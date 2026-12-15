@@ -8,14 +8,21 @@ export const auth = {
   set(t: string) { try { t ? localStorage.setItem(KEY, t) : localStorage.removeItem(KEY); } catch {} },
 };
 export class ApiError extends Error { constructor(public status: number, msg: string) { super(msg); } }
+export const DOWN_MSG = "Сервис временно недоступен, попробуй позже";
+/** сервер не отвечает (лимит, сбой, нет связи): показываем спокойную заглушку, а не поломанный экран */
+export const isDown = (e: unknown) => e instanceof ApiError && (e.status === 503 || e.status === 0);
 export async function call<T = any>(path: string, body?: unknown): Promise<T> {
   let r: Response;
   try {
     r = await fetch(API + path, { method: body === undefined ? "GET" : "POST", headers: { "Content-Type": "application/json", ...(auth.token ? { Authorization: "Bearer " + auth.token } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
-  } catch { throw new ApiError(0, "Нет связи с сервером. Проверь интернет."); }
-  const j: any = await r.json().catch(() => ({}));
-  if (!r.ok) { if (r.status === 401) { auth.set(""); window.dispatchEvent(new Event("xorus-logout")); } throw new ApiError(r.status, j.error || "Ошибка " + r.status); }
-  return j as T;
+  } catch { throw new ApiError(0, navigator.onLine === false ? "Нет связи. Проверь интернет." : DOWN_MSG); }
+  const raw = await r.text(); let j: any = null; try { j = JSON.parse(raw); } catch {}
+  if (!r.ok) {
+    if (r.status === 401) { auth.set(""); window.dispatchEvent(new Event("xorus-logout")); }
+    if (j === null || r.status === 502 || r.status === 503 || r.status === 504) throw new ApiError(503, DOWN_MSG); // страница ошибки Cloudflare вместо ответа API
+    throw new ApiError(r.status, j.error || "Ошибка " + r.status);
+  }
+  return (j || {}) as T;
 }
 
 const urlCache = new Map<number, Promise<string>>();

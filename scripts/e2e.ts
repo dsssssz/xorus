@@ -544,6 +544,61 @@ const decR = await call(mod, "/mod/cases/" + csR2.id + "/decide", { action: "app
 ok(decR.case?.decision === "pay_teen" && (await call(tR, "/wallet")).balance - b0 === 1000 && (await call(tR, "/deals/" + dR2.dealId)).deal.stage === "paid", "модератор выплачивает исполнителю по жалобе «Заказчик не отвечает»");
 ok((await call(cR, "/deals/" + dR2.dealId + "/accept", {}))._status === 400, "после решения модератора принять работу уже нельзя");
 
+// ---- гостевой просмотр: без входа видно только безопасное, всё остальное закрыто ----
+{
+  const gC = await mkUser("customer", "gc", "Guest Studio");
+  const gcId = (await call(gC, "/me")).user.id;
+  const gTeen = (await call(null, "/auth/register", { invite: inv, login: "e2egt" + sfx, password: "test-" + sfx, name: "Quiet Owl", role: "teen", ageBand: "14-15", parentContact: "+7 911 222-33-44" })).token as string;
+  await consentAll();
+  const gTask = await newTask(gC, "Гостевая задача Альфа", 1234);
+  const gTask2 = await newTask(gC, "Гостевая задача Бета", 2222);
+  const av = await call(gC, "/files", { kind: "avatar", data: b64of(JPG) });
+  const avCase = (await call(mod, "/mod/cases?type=avatar")).cases.find((c: any) => c.adult === "Guest Studio" && c.status === "open");
+  if (avCase) await call(mod, "/mod/cases/" + avCase.id + "/decide", { action: "approve", reason: "Нормальное фото" });
+  const respG = await call(gTeen, "/tasks/" + gTask + "/respond", { text: "Привет! Мой телефон +7 911 222-33-44, пиши" });
+  const guestGet = async (path: string) => { const r = await fetch(API + path); const t = await r.text(); let j: any = null; try { j = JSON.parse(t); } catch {} return { status: r.status, j, text: t }; };
+
+  const lst = await guestGet("/public/tasks");
+  ok(lst.status === 200 && Array.isArray(lst.j?.tasks) && lst.j.tasks.length > 0, "гость без входа видит ленту задач (" + (lst.j?.tasks?.length ?? 0) + ")");
+  ok(lst.j?.stats && typeof lst.j.stats.open === "number" && Array.isArray(lst.j.cats), "гостю доступна общая сводка: сколько задач, средний бюджет");
+  const mine = lst.j.tasks.find((t: any) => t.id === gTask);
+  ok(mine && mine.title.startsWith("Гостевая задача Альфа") && mine.price === 1234 && mine.cat === "Дизайн" && mine.customer === "Guest Studio" && mine.desc.length > 10, "в карточке есть заголовок, описание, цена, категория и ник заказчика");
+  const ALLOWED = ["id", "title", "desc", "cat", "price", "days", "customer", "customerDeals", "responses", "createdAt", "online", "guest"];
+  ok(lst.j.tasks.every((t: any) => Object.keys(t).every((k) => ALLOWED.includes(k))), "у каждой задачи для гостя только разрешённые поля");
+  ok(lst.j.tasks.every((t: any) => !("customerId" in t) && !("chatId" in t) && !("avatar" in t) && !("login" in t) && !("status" in t) && !("responded" in t)), "нет id людей, аватаров, логинов, чатов");
+  ok(mine.responses === 1, "число откликов видно, а кто откликнулся — нет");
+  const blob = lst.text;
+  ok(!blob.includes("e2egt" + sfx) && !blob.includes("Quiet Owl") && !blob.includes("222-33-44") && !blob.includes("14-15") && !blob.includes("16-17") && !blob.includes("18+"), "ни логина, ни ника подростка, ни контакта родителя, ни возраста в ответе нет");
+  ok(!blob.includes("e2egc" + sfx) && !/"avatar"|"ageBand"|"age_band"|"phone"|"email"|"pw_hash"|"token"|"parentContact"|"school"|"customerId"|"customer_id"/.test(blob), "в ответе нет логина заказчика, аватаров, возраста, школы и служебных полей");
+  const one = await guestGet("/public/tasks/" + gTask);
+  ok(one.status === 200 && one.j.task.id === gTask && one.j.task.customer === "Guest Studio" && Object.keys(one.j.task).every((k) => ALLOWED.includes(k)), "гость открывает задачу целиком, только с разрешёнными полями");
+  ok(!one.text.includes("Quiet Owl") && !one.text.includes("e2egt" + sfx) && !one.text.includes("222-33-44") && !("chatId" in one.j) && !("chatId" in one.j.task), "в открытой задаче нет чата и данных откликнувшегося");
+  const sr = await guestGet("/public/tasks?q=" + encodeURIComponent("бета")); ok(sr.j?.tasks?.some((t: any) => t.id === gTask2) && !sr.j.tasks.some((t: any) => t.id === gTask), "поиск работает и без входа");
+  const cr = await guestGet("/public/tasks?cat=" + encodeURIComponent("Музыка")); ok(cr.status === 200 && cr.j.tasks.every((t: any) => t.cat === "Музыка"), "категории работают и без входа");
+  ok((await guestGet("/public/tasks/999999")).status === 404, "несуществующая задача — 404");
+  await call(gC, "/tasks/" + gTask2 + "/close", {});
+  ok((await guestGet("/public/tasks/" + gTask2)).status === 404 && !(await guestGet("/public/tasks")).j.tasks.some((t: any) => t.id === gTask2), "снятая задача гостю не видна");
+
+  // всё остальное по-прежнему только после входа
+  for (const [path, label] of [["/tasks", "полная лента"], ["/tasks/" + gTask, "задача для вошедших"], ["/me", "профиль"], ["/chats", "чаты"], ["/chats/" + respG.chatId, "чужой чат"], ["/deals", "сделки"], ["/wallet", "кошелёк"], ["/notifications", "уведомления"], ["/my/tasks", "мои задачи"], ["/files/" + av.id, "фото профиля"], ["/mod/users", "список людей"], ["/appeals", "апелляции"], ["/parent/overview", "кабинет родителя"]] as const)
+    ok((await guestGet(path)).status === 401, "гостю закрыто: " + label);
+  const post = async (path: string, body: any) => (await fetch(API + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).status;
+  ok((await post("/tasks", { title: "Тест", desc: "Описание задачи для проверки", cat: "Дизайн", price: 500, days: 2 })) === 401, "гость не может опубликовать задачу");
+  ok((await post("/tasks/" + gTask + "/respond", { text: "Привет" })) === 401, "гость не может откликнуться");
+  ok((await post("/chats/" + respG.chatId + "/messages", { text: "Привет" })) === 401, "гость не может писать в чат");
+  ok((await post("/reports", { taskId: gTask, reason: "Другое" })) === 401, "гость не может жаловаться без входа");
+  ok((await post("/wallet/withdraw", { amount: 100 })) === 401 && (await post("/files", { kind: "avatar", data: "AA" })) === 401, "деньги и загрузки гостю закрыты");
+  ok((await post("/public/tasks", {})) === 404 && (await guestGet("/public/chats")).status === 404 && (await guestGet("/public/users/1")).status === 404, "гостевой раздел только для чтения: записи и чужие адреса — 404");
+  // у «вошедшего» тех же задач больше, чем у гостя, — значит гость не получает лишнего
+  const full = await call(gTeen, "/tasks"); const fullT = full.tasks.find((t: any) => t.id === gTask);
+  ok(fullT && "customerId" in fullT && !("customerId" in mine), "вошедший видит id заказчика, гость — нет");
+
+  // лимит частоты: гость не может засыпать сервер; «адрес» из заголовка без ключа админа не подделать
+  let got429 = 0; for (let i = 0; i < 70; i++) { const r = await fetch(API + "/public/tasks", { headers: { "X-Test-Ip": "9.9.9." + i } }); if (r.status === 429) got429++; }
+  ok(got429 >= 1, "лимит для гостей работает, поддельный адрес в заголовке не помогает (" + got429 + " отказов)");
+  const spoof = await fetch(API + "/public/tasks", { headers: { "X-Test-Ip": "8.8.8.8", ...(ADMIN_KEY ? { "X-Admin-Key": ADMIN_KEY } : {}) } });
+  ok(!ADMIN_KEY || spoof.status === 200, "у другого гостя свой лимит (проверка с ключом админа)");
+}
 // ---- метка «пришло ночью» только для настоящей ночи ----
 {
   const allC = [...((await call(mod, "/mod/cases?status=open")).cases || []), ...((await call(mod, "/mod/cases?status=decided")).cases || [])];

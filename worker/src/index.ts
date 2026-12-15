@@ -203,6 +203,22 @@ function tokenStr() { const u = crypto.getRandomValues(new Uint8Array(24)); retu
 
 export class XorusDB {
   hits = new Map<string, number[]>();
+  /** гостевые запросы: лимит только в памяти объекта, ничего не пишется в базу (на бесплатном тарифе записи в базу считаются) */
+  guestHits = new Map<string, { n: number; start: number }>();
+  ipOf(req: Request) {
+    // для автотестов: ключ админа позволяет подставить «адрес» гостя; без ключа — только настоящий адрес от Cloudflare
+    if (this.env.ADMIN_KEY && req.headers.get("X-Admin-Key") === this.env.ADMIN_KEY && req.headers.get("X-Test-Ip")) return String(req.headers.get("X-Test-Ip")).slice(0, 64);
+    return req.headers.get("CF-Connecting-IP") || "?";
+  }
+  guestLimit(req: Request, kind: string, max: number) {
+    const now = Date.now(); const k = kind + ":" + this.ipOf(req); const h = this.guestHits.get(k);
+    if (!h || now - h.start >= 60000) {
+      if (this.guestHits.size > 4000) { for (const [kk, v] of this.guestHits) if (now - v.start >= 60000) this.guestHits.delete(kk); if (this.guestHits.size > 4000) this.guestHits.clear(); }
+      this.guestHits.set(k, { n: 1, start: now }); return;
+    }
+    if (h.n >= max) throw new HttpError(429, "Слишком часто. Подожди минуту и попробуй снова.");
+    h.n++;
+  }
   /** простой лимит частоты в памяти объекта: kind + кто, max за окно */
   /** лимит частоты в SQLite объекта (переживает перезапуск): фиксированное окно на ключ */
   limit(key: string, max: number, windowMs: number) {
@@ -399,6 +415,28 @@ export class XorusDB {
     let r: RegExpMatchArray | null;
 
     if (p === "/health") return { ok: !!this.one("SELECT 1 AS x"), version: VERSION, errors24h: this.one("SELECT COUNT(*) AS n FROM errlog WHERE src='api' AND created_at>?", Date.now() - DAY).n, demoLogin: this.env.DEMO_LOGIN === "1", payments: this.pay.mode, kupolRules: rulesInfo(this.rules).contact.length > 0, tgAlerts: this.tgOn(), tg: this.tgOn() };
+
+    // ---------- гостям: только чтение, без входа ----------
+    // Видно: заголовок, описание, цена, срок, категория, ник заказчика, число его завершённых сделок, число откликов.
+    // Не видно: id пользователей, аватары, возраст, контакты, чаты, сделки, фото из переписки. Рейтинга в XORUS пока нет, есть число завершённых сделок.
+    if (p === "/public/tasks" && M === "GET") {
+      this.guestLimit(req, "pub", 60);
+      const cat = url.searchParams.get("cat"); const qq = (url.searchParams.get("q") || "").toLowerCase().trim().slice(0, 60);
+      let rows = this.q("SELECT t.*, u.name AS cust_name FROM tasks t JOIN users u ON u.id=t.customer_id WHERE t.status='open' AND u.status='active' AND u.role='customer' ORDER BY t.created_at DESC LIMIT 100");
+      if (cat && CATS.includes(cat)) rows = rows.filter((t) => t.cat === cat);
+      if (qq) rows = rows.filter((t) => (t.title + " " + t.descr).toLowerCase().includes(qq));
+      const stats = this.one("SELECT COUNT(*) AS n, COALESCE(AVG(price),0) AS avg FROM tasks WHERE status='open'");
+      const paid = this.one("SELECT COALESCE(SUM(amount),0) AS s FROM ledger WHERE type='release'").s;
+      const deals = new Map<number, number>(this.q("SELECT customer_id AS c, COUNT(*) AS n FROM deals WHERE stage='paid' GROUP BY customer_id").map((x) => [x.c, x.n]));
+      return { tasks: rows.map((t) => this.publicTask(t, deals.get(t.customer_id) || 0)), cats: CATS, stats: { open: stats.n, avg: Math.round(stats.avg), paid } };
+    }
+    if ((r = p.match(/^\/public\/tasks\/(\d+)$/)) && M === "GET") {
+      this.guestLimit(req, "pubone", 120);
+      const t = this.one("SELECT t.*, u.name AS cust_name FROM tasks t JOIN users u ON u.id=t.customer_id WHERE t.id=? AND t.status='open' AND u.status='active' AND u.role='customer'", +r[1]);
+      if (!t) throw new HttpError(404, "Задача не найдена или уже закрыта");
+      return { task: this.publicTask(t, this.one("SELECT COUNT(*) AS n FROM deals WHERE customer_id=? AND stage='paid'", t.customer_id).n) };
+    }
+    if (p.startsWith("/public/")) throw new HttpError(404, "Нет такого адреса");
 
     if ((r = p.match(/^\/admin\/deals\/(\d+)\/backdate-delivery$/)) && M === "POST") {
       // только автотесты: «состарить» сдачу работы, чтобы проверить кнопку «Заказчик не отвечает»
@@ -1058,6 +1096,10 @@ export class XorusDB {
     throw new HttpError(404, "Нет такого адреса");
   }
 
+  /** Задача для гостя: только то, что нужно, чтобы её прочитать. Никаких id людей, аватаров, возраста и контактов */
+  publicTask(t: any, customerDeals: number) {
+    return { id: t.id, title: t.title, desc: t.descr, cat: t.cat, price: t.price, days: t.days, customer: t.cust_name, customerDeals, responses: t.responses, createdAt: t.created_at, online: true, guest: true };
+  }
   taskOut(t: any, responded: boolean) {
     return { id: t.id, title: t.title, desc: t.descr, cat: t.cat, price: t.price, days: t.days, customer: t.cust_name, customerId: t.customer_id, responses: t.responses, createdAt: t.created_at, status: t.status, responded, online: true };
   }

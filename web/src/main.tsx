@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { call, auth, ApiError, uploadPhoto } from "./api";
+import { call, auth, ApiError, uploadPhoto, isDown, DOWN_MSG } from "./api";
 import { Wordmark, XEmblem, Icon, Avatar, AuthImg, PhotoViewer, PhotoButton, Nick, Sheet, Toaster, toast, useWide, usePoll, rub, num, ago, time, dateTime, dateShort, plural } from "./ui";
 import { OfferCard, OfferComposer, Tracker, EscrowRail, Lock, type Offer, type Deal } from "./offer";
 import "./app.css";
@@ -23,8 +23,21 @@ const STAGE: Record<string, string> = { accepted: "Ждёт оплаты", held:
 const REPORT_REASONS = ["Просят фото или встречу", "Просят личные данные", "Зовут в другой мессенджер", "Просят платить вне XORUS", "Угрозы или шантаж", "Оскорбления или давление", "Неподходящий контент (18+)", "Обман или подозрительная задача", "Другое"];
 const CAT_IC: Record<string, string> = { Дизайн: "edit", Монтаж: "send", Боты: "grid", Тексты: "log", Репетиторство: "people", Музыка: "bell" };
 
-/* ---------------- auth ---------------- */
-function AuthScreen(p: { onIn: () => void }) {
+/* ---------------- гость: смотрит без входа, окно входа — только после нажатия ---------------- */
+type Intent = { kind: "respond" | "write" | "chats" | "deals" | "profile" | "post" | "report" | "generic"; route?: string; taskId?: number; text?: string };
+let pendingIntent: Intent | null = null; // что человек хотел сделать до входа (в памяти: страница при входе не перезагружается)
+const askAuth = (i: Intent) => window.dispatchEvent(new CustomEvent("xorus-auth", { detail: i }));
+const INTENT_TEXT: Record<Intent["kind"], [string, string]> = {
+  respond: ["Войди, чтобы откликнуться", "Отклик уйдёт заказчику в чат XORUS. То, что ты написал, сохранится."],
+  write: ["Войди, чтобы написать", "Переписка идёт только внутри XORUS: так тебя защищает безопасная сделка."],
+  chats: ["Войди, чтобы открыть чаты", "Здесь будут твои переписки с заказчиками."],
+  deals: ["Войди, чтобы открыть сделки", "Здесь будут твои сделки и оплата."],
+  profile: ["Войди, чтобы открыть профиль", "Профиль, баланс и настройки — после входа."],
+  post: ["Войди, чтобы создать задачу", "Задачи публикуют заказчики. Аккаунт создаётся по приглашению."],
+  report: ["Войди, чтобы пожаловаться", "Жалобу видит только модератор. Другая сторона не узнает, кто пожаловался."],
+  generic: ["Войти в XORUS", "Смотреть задачи можно и без входа."],
+};
+function AuthForm(p: { onIn: (role?: string) => void; title?: string; lead?: string }) {
   const [mode, setMode] = useState<"in" | "up">("in");
   const [f, setF] = useState<any>({ login: "", password: "", invite: "", name: "", role: "teen", ageBand: "16-17", adult: false, parentContact: "", terms: false });
   const [e, setE] = useState(""); const [busy, setBusy] = useState(false); const [resetMode, setResetMode] = useState(false);
@@ -32,7 +45,7 @@ function AuthScreen(p: { onIn: () => void }) {
   useEffect(() => { call<{ demoLogin?: boolean }>("/health").then((h) => setDemo(!!h.demoLogin)).catch(() => {}); }, []);
   const demoIn = async (role: string) => {
     setBusy(true); setE("");
-    try { const r: any = await call("/auth/demo", { role }); auth.set(r.token); go(r.user.role === "moderator" ? "/mod" : "/"); p.onIn(); }
+    try { const r: any = await call("/auth/demo", { role }); auth.set(r.token); p.onIn(r.user?.role); }
     catch (x) { setE(err(x)); } finally { setBusy(false); }
   };
   const set = (k: string, v: any) => setF((x: any) => ({ ...x, [k]: v }));
@@ -40,16 +53,15 @@ function AuthScreen(p: { onIn: () => void }) {
     setBusy(true); setE("");
     try {
       const r: any = await call(mode === "in" ? "/auth/login" : "/auth/register", mode === "in" ? { login: f.login, password: f.password } : f);
-      auth.set(r.token); p.onIn();
+      auth.set(r.token); p.onIn(r.user?.role);
     } catch (x) { setE(err(x)); } finally { setBusy(false); }
   };
-  if (resetMode) return <div className="view" style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: "24px 18px" }}><div style={{ width: "100%", maxWidth: 420 }}><Wordmark size={34} /><ResetPassword initialLogin={f.login} onBack={() => setResetMode(false)} /></div></div>;
+  if (resetMode) return <div><ResetPassword initialLogin={f.login} onBack={() => setResetMode(false)} /></div>;
   return (
-    <div className="view" style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: "24px 18px" }}>
-      <div style={{ width: "100%", maxWidth: 420 }}>
-        <Wordmark size={34} />
-        <h1 className="h1" style={{ marginTop: 22 }}>{mode === "in" ? "Вход" : "Регистрация"}</h1>
-        <div className="sub" style={{ marginBottom: 16 }}>Закрытый тест XORUS. Все аккаунты и деньги здесь выдуманные.</div>
+    <div>
+      <div>
+        <h1 className="h1" style={{ marginTop: 6, fontSize: 26, paddingRight: 52 }}>{p.title || (mode === "in" ? "Вход" : "Регистрация")}</h1>
+        <div className="sub" style={{ marginBottom: 16 }}>{p.lead ? p.lead + " " : ""}Закрытый тест: все аккаунты и деньги здесь выдуманные.</div>
         <div className="seg"><button className={mode === "in" ? "on" : ""} onClick={() => setMode("in")}>Вход</button><button className={mode === "up" ? "on" : ""} onClick={() => setMode("up")}>По приглашению</button></div>
         {mode === "up" && (<>
           <label className="field"><span>Код приглашения</span><input className="input" value={f.invite} autoCapitalize="characters" onChange={(x) => set("invite", x.target.value)} placeholder="XORUS-0000" /></label>
@@ -81,6 +93,64 @@ function AuthScreen(p: { onIn: () => void }) {
         <DocLinks />
       </div>
     </div>
+  );
+}
+
+function AuthSheet(p: { intent: Intent | null; onClose: () => void; onIn: (role?: string) => void }) {
+  const [last, setLast] = useState<Intent | null>(null);
+  useEffect(() => { if (p.intent) setLast(p.intent); }, [p.intent]);
+  const i = p.intent || last; const [title, lead] = INTENT_TEXT[i?.kind || "generic"];
+  return (
+    <Sheet open={!!p.intent} onClose={p.onClose} label="Вход или регистрация">
+      <button className="iconbtn" aria-label="Закрыть" onClick={p.onClose} style={{ position: "absolute", top: 12, right: 14 }}><Icon n="x" /></button>
+      <AuthForm onIn={p.onIn} title={title} lead={lead} />
+    </Sheet>
+  );
+}
+function DownNote(p: { onRetry?: () => void; big?: boolean }) {
+  return (
+    <div className={p.big ? "empty" : "note"} role="status" style={p.big ? { padding: "40px 16px" } : { margin: "0 0 12px" }}>
+      <b style={{ color: "#111", fontSize: p.big ? 18 : 15 }}>{DOWN_MSG}</b>
+      <div style={{ marginTop: 6 }}>{p.big ? "Это не из-за тебя: сервис отдыхает. Попробуй чуть позже." : "Показываю то, что загрузилось раньше."}</div>
+      {p.onRetry && <button className="btn ghost sm" style={{ marginTop: 12 }} onClick={p.onRetry}>Попробовать снова</button>}
+    </div>
+  );
+}
+function GuestHead() {
+  return (
+    <header className="mhead">
+      <Wordmark size={24} />
+      <button className="btn ghost sm" onClick={() => askAuth({ kind: "generic" })}>Войти</button>
+    </header>
+  );
+}
+function GuestNav(p: { route: string }) {
+  const [q, setQ] = useState(""); const r = p.route;
+  const B = (kind: Intent["kind"], label: string) => <button className="navlink" onClick={() => askAuth({ kind, route: kind === "chats" ? "/chats" : kind === "deals" ? "/deals" : "/profile" })}>{label}</button>;
+  return (
+    <header className="topnav">
+      <Wordmark size={22} />
+      <nav style={{ display: "flex", gap: 18, marginLeft: 12 }}>
+        <a className={"navlink" + (r === "/" || r.startsWith("/task") ? " on" : "")} href="#/">Лента</a>{B("deals", "Сделки")}{B("chats", "Чаты")}{B("profile", "Профиль")}
+      </nav>
+      <div style={{ flex: 1 }} />
+      <div className="search" style={{ maxWidth: 300, height: 40 }}><Icon n="search" s={18} /><input placeholder="Поиск задач" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { go("/"); window.dispatchEvent(new CustomEvent("xorus-search", { detail: q })); } }} /><span className="kbd">/</span></div>
+      <button className="btn ghost sm" onClick={() => askAuth({ kind: "post", route: "/new" })}>Создать задачу</button>
+      <button className="btn black sm" onClick={() => askAuth({ kind: "generic" })}>Войти</button>
+    </header>
+  );
+}
+function GuestTabBar(p: { route: string }) {
+  const r = p.route;
+  const B = (kind: Intent["kind"], ic: string, label: string, route: string) => <button className="tab" aria-label={label} onClick={() => askAuth({ kind, route })}><span className="ti"><Icon n={ic} s={21} /></span>{label}</button>;
+  return (
+    <nav className="tabbar">
+      <a className={"tab" + (r === "/" || r.startsWith("/task") ? " on" : "")} href="#/" aria-label="Лента"><span className="ti"><Icon n="grid" s={21} /></span>Лента</a>
+      {B("deals", "bag", "Сделки", "/deals")}
+      <button className="plus" aria-label="Создать задачу" onClick={() => askAuth({ kind: "post", route: "/new" })}><Icon n="plus" s={24} sw={2.4} /></button>
+      {B("chats", "chat", "Чаты", "/chats")}
+      {B("profile", "user", "Профиль", "/profile")}
+    </nav>
   );
 }
 
@@ -155,11 +225,13 @@ function TaskCard(p: { t: any; onOpen: () => void }) {
   );
 }
 const BUDGETS = [{ k: "", l: "Любой бюджет" }, { k: "lt1", l: "до 1 000 ₽" }, { k: "1-3", l: "1 000 – 3 000 ₽" }, { k: "gt3", l: "от 3 000 ₽" }];
-function Feed(p: { me: Me; wide: boolean; desk: boolean; onQuestions: () => void }) {
+function Feed(p: { me: Me | null; wide: boolean; desk: boolean; onQuestions: () => void }) {
   const [data, setData] = useState<any>(null);
   const [cat, setCat] = useState(""); const [q, setQ] = useState(""); const [budget, setBudget] = useState(""); const [sort, setSort] = useState<"new" | "price">("new");
-  const load = useCallback(() => { call("/tasks").then(setData).catch(() => {}); }, []);
-  usePoll(load, 30000, []);
+  const [down, setDown] = useState(false);
+  const guest = !p.me;
+  const load = useCallback(() => { call(guest ? "/public/tasks" : "/tasks").then((d) => { setData(d); setDown(false); }).catch((x) => { if (isDown(x)) setDown(true); }); }, [guest]);
+  usePoll(load, 30000, [guest]);
   useEffect(() => { const f = (e: any) => setQ(e.detail || ""); window.addEventListener("xorus-search", f); return () => window.removeEventListener("xorus-search", f); }, []);
   const all: any[] = data?.tasks || [];
   const list = useMemo(() => {
@@ -169,25 +241,27 @@ function Feed(p: { me: Me; wide: boolean; desk: boolean; onQuestions: () => void
     return l;
   }, [all, cat, q, budget, sort]);
   const counts = useMemo(() => { const c: Record<string, number> = {}; for (const t of all) c[t.cat] = (c[t.cat] || 0) + 1; return c; }, [all]);
-  const u = p.me.user; const first = u.name.split(" ")[0];
+  const u = p.me?.user; const first = u ? u.name.split(" ")[0] : "";
   const banner = (<>
-    {p.me.questions > 0 && <button className="qbanner" onClick={p.onQuestions}><Icon n="shield" s={22} /><span style={{ flex: 1 }}><b>Есть вопросы по проверке</b><br /><span style={{ fontSize: 13, opacity: .8 }}>Ответь, когда будет удобно. Можно отказаться.</span></span><Icon n="chev" s={18} /></button>}
+    {down && data && <DownNote />}
+    {p.me && p.me.questions > 0 && <button className="qbanner" onClick={p.onQuestions}><Icon n="shield" s={22} /><span style={{ flex: 1 }}><b>Есть вопросы по проверке</b><br /><span style={{ fontSize: 13, opacity: .8 }}>Ответь, когда будет удобно. Можно отказаться.</span></span><Icon n="chev" s={18} /></button>}
   </>);
   const grid = (
     <div className="grid tgrid">
-      {data === null ? [0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="card fill" style={{ height: 150 }} />) : list.length ? list.map((t) => <TaskCard key={t.id} t={t} onOpen={() => go("/task/" + t.id)} />) : <div className="empty">Ничего не нашлось. Попробуй другую категорию.</div>}
+      {data === null ? (down ? <DownNote big onRetry={load} /> : [0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="card fill" style={{ height: 150 }} />)) : list.length ? list.map((t) => <TaskCard key={t.id} t={t} onOpen={() => go("/task/" + t.id)} />) : <div className="empty">Ничего не нашлось. Попробуй другую категорию.</div>}
     </div>
   );
   if (!p.wide) return (
     <div className="page view">
-      <h1 className="h1">Привет, {first}</h1>
+      <h1 className="h1">{u ? "Привет, " + first : "Задачи для подростков"}</h1>
       <div className="mut" style={{ display: "flex", alignItems: "center", gap: 6 }}><span className="tag test">ТЕСТ</span> Закрытый тест · только онлайн-задачи</div>
+      {!u && <div className="mut" style={{ marginTop: 6 }}>Смотри задачи без входа. Аккаунт нужен, только чтобы откликнуться или опубликовать своё.</div>}
       {banner}
       <div style={{ display: "flex", gap: 10, margin: "16px 0 12px" }}><div className="search"><Icon n="search" s={20} /><input placeholder="Поиск задач" value={q} onChange={(e) => setQ(e.target.value)} /></div></div>
-      <div className="chips" style={{ marginBottom: 6 }}>
+      {data && <div className="chips" style={{ marginBottom: 6 }}>
         <button className={"chip" + (!cat ? " on" : "")} onClick={() => setCat("")}>Все {all.length}</button>
         {(data?.cats || []).map((c: string) => <button key={c} className={"chip" + (cat === c ? " on" : "")} onClick={() => setCat(cat === c ? "" : c)}>{c} <span style={{ opacity: .55 }}>{counts[c] || 0}</span></button>)}
-      </div>
+      </div>}
       <div className="sect"><span className="h2">{cat || "Все задачи"}</span><button className="mut" onClick={() => setSort(sort === "new" ? "price" : "new")} style={{ fontWeight: 600, color: "#111", minHeight: 44, padding: "0 4px" }}>{sort === "new" ? "Сначала новые" : "Сначала дороже"} ↕</button></div>
       {grid}
     </div>
@@ -214,7 +288,7 @@ function Feed(p: { me: Me; wide: boolean; desk: boolean; onQuestions: () => void
             <div style={{ display: "flex", alignItems: "baseline", fontSize: p.desk ? 92 : 72, lineHeight: 1, margin: "20px 0 14px", letterSpacing: ".01em" }} aria-label="XORUS" role="img">
               <XEmblem h={Math.round((p.desk ? 92 : 72) * 0.72)} color="#0A0A0A" style={{ marginRight: 8 }} /><span style={{ fontWeight: 300 }}>ORUS</span>
             </div>
-            <div className="sub">Привет, {first}. {u.role === "customer" ? "Опубликуй задачу — подростки откликнутся в чате." : "Выбирай задачу и откликайся."}</div>
+            <div className="sub">{!u ? "Смотри задачи без входа. Аккаунт нужен, только чтобы откликнуться или опубликовать своё." : "Привет, " + first + ". " + (u.role === "customer" ? "Опубликуй задачу — подростки откликнутся в чате." : "Выбирай задачу и откликайся.")}</div>
             <div className="stats">
               <div className="stat"><b className="num">{data?.stats?.open ?? "—"}</b><span>открытых задач</span></div>
               <div className="stat"><b className="num">{data ? rub(data.stats.paid) : "—"}</b><span>выплачено (тест)</span></div>
@@ -231,16 +305,22 @@ function Feed(p: { me: Me; wide: boolean; desk: boolean; onQuestions: () => void
   );
 }
 
-function TaskDetail(p: { id: number; me: Me; onReport: (t: { taskId: number }) => void; asDrawer: boolean }) {
+function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: number }) => void; asDrawer: boolean }) {
   const [d, setD] = useState<any>(null); const [text, setText] = useState("Привет! Могу взяться за задачу и начать сегодня."); const [busy, setBusy] = useState(false); const [e, setE] = useState("");
-  useEffect(() => { setD(null); call("/tasks/" + p.id).then(setD).catch((x) => setE(err(x))); }, [p.id]);
+  const uid = p.me?.user.id ?? 0; const isTeen = p.me?.user.role === "teen";
+  useEffect(() => { setD(null); setE(""); call((uid ? "/tasks/" : "/public/tasks/") + p.id).then(setD).catch((x) => setE(err(x))); }, [p.id, uid]);
+  // после входа из окна «Войди, чтобы откликнуться» возвращаемся сюда и подставляем то, что человек уже написал
+  useEffect(() => {
+    const i = pendingIntent;
+    if (isTeen && i && (i.kind === "respond" || i.kind === "write") && i.taskId === p.id) { if (i.text) setText(i.text); pendingIntent = null; toast("Ты вошёл. Проверь сообщение и нажми «Откликнуться»"); }
+  }, [uid, p.id]);
   const respond = async () => { setBusy(true); setE(""); try { const r: any = await call("/tasks/" + p.id + "/respond", { text }); go("/chats/" + r.chatId); } catch (x) { setE(err(x)); } finally { setBusy(false); } };
   const t = d?.task;
   const body = !t ? <div className="empty">{e || "Загружаем…"}</div> : (
     <div className="view">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <button className="iconbtn" aria-label="Назад" onClick={() => history.length > 1 ? history.back() : go("/")}><Icon n={p.asDrawer ? "x" : "back"} /></button>
-        {p.me.user.role !== "customer" || t.customerId !== p.me.user.id ? <button className="btn text sm" onClick={() => p.onReport({ taskId: t.id })}><Icon n="flag" s={16} /> Пожаловаться</button> : t.status === "open" ? <button className="btn text sm" onClick={async () => { if (!confirm("Снять задачу с публикации? Исполнители больше не смогут откликнуться.")) return; try { await call("/tasks/" + t.id + "/close", {}); toast("Задача снята"); go("/profile"); } catch (x) { toast(err(x)); } }}>Снять задачу</button> : null}
+        {!p.me || p.me.user.role !== "customer" || t.customerId !== p.me.user.id ? <button className="btn text sm" onClick={() => p.me ? p.onReport({ taskId: t.id }) : askAuth({ kind: "report", route: "/task/" + t.id })}><Icon n="flag" s={16} /> Пожаловаться</button> : t.status === "open" ? <button className="btn text sm" onClick={async () => { if (!confirm("Снять задачу с публикации? Исполнители больше не смогут откликнуться.")) return; try { await call("/tasks/" + t.id + "/close", {}); toast("Задача снята"); go("/profile"); } catch (x) { toast(err(x)); } }}>Снять задачу</button> : null}
       </div>
       <div className="tmeta" style={{ marginTop: 16 }}><span className="tag" style={{ color: "#111" }}>{t.cat}</span><span className="tag out">Онлайн</span><span className="tag out">{ago(t.createdAt)} назад</span></div>
       <h1 className="h1" style={{ fontSize: 26 }}>{t.title}</h1>
@@ -249,9 +329,15 @@ function TaskDetail(p: { id: number; me: Me; onReport: (t: { taskId: number }) =
         <div className="stat"><b className="num" style={{ fontSize: 28 }}>{t.days} {plural(t.days, "день", "дня", "дней")}</b><span>срок</span></div>
       </div>
       <p style={{ fontSize: 16, lineHeight: 1.55, whiteSpace: "pre-wrap" }}>{t.desc}</p>
-      <div className="card fill" style={{ display: "flex", alignItems: "center", gap: 12, margin: "16px 0" }}><Avatar name={t.customer} size={44} /><div><b>{t.customer}</b><div className="mut">Заказчик · {t.responses} {plural(t.responses, "отклик", "отклика", "откликов")}</div></div></div>
+      <div className="card fill" style={{ display: "flex", alignItems: "center", gap: 12, margin: "16px 0" }}><Avatar name={t.customer} size={44} /><div><b>{t.customer}</b><div className="mut">Заказчик · {t.responses} {plural(t.responses, "отклик", "отклика", "откликов")}{t.customerDeals > 0 ? " · " + t.customerDeals + " " + plural(t.customerDeals, "завершённая сделка", "завершённые сделки", "завершённых сделок") : ""}</div></div></div>
       <div className="note"><Icon n="shield" s={15} style={{ verticalAlign: -3 }} /> Оплата — через безопасную сделку: деньги ждут на удержании, пока работа не принята. Общайся только в чате XORUS.</div>
-      {p.me.user.role === "teen" && (
+      {!p.me && (<>
+        <label className="field" style={{ marginTop: 16 }}><span>Сообщение заказчику</span><textarea className="input" rows={3} value={text} maxLength={500} onChange={(x) => setText(x.target.value)} /></label>
+        <button className="btn black wide" onClick={() => askAuth({ kind: "respond", route: "/task/" + p.id, taskId: p.id, text })}>Откликнуться</button>
+        <button className="btn ghost wide" style={{ marginTop: 8 }} onClick={() => askAuth({ kind: "write", route: "/task/" + p.id, taskId: p.id, text })}>Написать заказчику</button>
+        <div className="mut" style={{ textAlign: "center", marginTop: 10, fontSize: 13.5 }}>Читать задачи можно без входа. Аккаунт нужен, только чтобы написать.</div>
+      </>)}
+      {p.me?.user.role === "teen" && (
         d.chatId ? <button className="btn black wide" style={{ marginTop: 16 }} onClick={() => go("/chats/" + d.chatId)}>Открыть чат</button> : (<>
           <label className="field" style={{ marginTop: 16 }}><span>Сообщение заказчику</span><textarea className="input" rows={3} value={text} maxLength={500} onChange={(x) => setText(x.target.value)} /></label>
           {e && <div className="err">{e}</div>}
@@ -1030,16 +1116,59 @@ function App() {
   const route = useRoute(); const { wide, desk } = useWide();
   const [me, setMe] = useState<Me | null>(null); const [ready, setReady] = useState(false);
   const [bell, setBell] = useState(false); const [qOpen, setQOpen] = useState(false); const [report, setReport] = useState<any>(null);
-  const refreshMe = useCallback(() => { if (!auth.token) { setMe(null); setReady(true); return; } call<Me>("/me").then((m) => { setMe(m); setReady(true); }).catch(() => { setReady(true); }); }, []);
+  const [authIntent, setAuthIntent] = useState<Intent | null>(null); const [down, setDown] = useState(false);
+  const refreshMe = useCallback(() => { if (!auth.token) { setMe(null); setReady(true); return; } call<Me>("/me").then((m) => { setMe(m); setDown(false); setReady(true); }).catch((x) => { if (isDown(x)) setDown(true); setReady(true); }); }, []);
   usePoll(refreshMe, 20000, []);
   useEffect(() => { const f = () => setMe(null); window.addEventListener("xorus-logout", f); const g = () => setQOpen(true); window.addEventListener("xorus-questions", g); return () => { window.removeEventListener("xorus-logout", f); window.removeEventListener("xorus-questions", g); }; }, []);
   useEffect(() => { window.scrollTo({ top: 0 }); }, [route.split("/")[1]]);
+  useEffect(() => { const f = (e: any) => setAuthIntent(e.detail as Intent); window.addEventListener("xorus-auth", f); return () => window.removeEventListener("xorus-auth", f); }, []);
+  // гость открыл по ссылке закрытый раздел: показываем ленту, а окно входа открывается само, потому что человек сам пошёл туда
+  useEffect(() => {
+    if (!ready || me) return;
+    const s = route.split("/").filter(Boolean)[0] || "";
+    const kinds: Record<string, Intent["kind"]> = { chats: "chats", deals: "deals", deal: "deals", profile: "profile", new: "post", appeal: "profile", login: "generic" };
+    if (kinds[s]) setAuthIntent({ kind: kinds[s], route: s === "login" ? "/" : route });
+  }, [route, me, ready]);
+  // после входа: довести начатое до конца или спокойно объяснить, почему так нельзя
+  useEffect(() => {
+    if (!me || !pendingIntent) return;
+    const i = pendingIntent; const role = me.user.role; pendingIntent = null;
+    if ((i.kind === "respond" || i.kind === "write") && role === "customer") toast("Откликаются исполнители. Ты вошёл как заказчик: свои задачи создаются через «+».");
+    else if (i.kind === "post" && role === "teen") { toast("Задачи публикуют заказчики. Выбирай задачу в ленте."); go("/"); }
+    else if (i.kind === "report") toast("Ты вошёл. Нажми «Пожаловаться» ещё раз.");
+  }, [me]);
   if (!ready) return <div style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center" }}><XEmblem h={28} color="#111" /></div>;
   const legalSeg = route.split("/").filter(Boolean)[0] || "";
   if (["terms", "privacy", "rules"].includes(legalSeg)) return <><LegalPage kind={legalSeg} standalone={!me} /><Toaster /></>;
   if (legalSeg === "help") return <><HelpPage loggedIn={!!me} standalone /><Toaster /></>;
   if (!me && route.startsWith("/parent/")) return <><ParentJoin token={route.slice(8)} me={null} onIn={refreshMe} /><Toaster /></>;
-  if (!me) return <><AuthScreen onIn={refreshMe} /><Toaster /><PhotoViewer /></>;
+  const closeSheet = () => { setAuthIntent(null); const s = route.split("/").filter(Boolean)[0] || ""; if (s && s !== "task") go("/"); };
+  const onGuestIn = (role?: string) => {
+    const i = authIntent; pendingIntent = i; setAuthIntent(null);
+    if (role === "moderator") { pendingIntent = null; go("/mod"); }
+    else if (i?.route) go(i.route);
+    else if ((route.split("/").filter(Boolean)[0] || "") !== "task") go("/");
+    refreshMe();
+  };
+  if (!me && auth.token && down) return <><div className="view" style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: "24px 18px" }}><div style={{ maxWidth: 420, textAlign: "center" }}><Wordmark size={30} /><DownNote big onRetry={refreshMe} /></div></div><Toaster /></>;
+  if (!me) {
+    const gseg = route.split("/").filter(Boolean); const gtid = gseg[0] === "task" ? +gseg[1] : 0;
+    const known = !gseg[0] || gseg[0] === "task" || ["chats", "deals", "deal", "profile", "appeal", "new", "login"].includes(gseg[0]);
+    const gscreen = !known ? <NotFound /> : gtid && !wide ? <div className="page"><TaskDetail id={gtid} me={null} onReport={() => {}} asDrawer={false} /></div> : <Feed me={null} wide={wide} desk={desk} onQuestions={() => {}} />;
+    return (
+      <div className="app">
+        {wide ? <GuestNav route={route} /> : !gtid && <GuestHead />}
+        <div key={gseg[0] || "feed"}>{gscreen}</div>
+        {wide && (<>
+          <div className={"scrim" + (gtid ? " on" : "")} style={{ top: 64, zIndex: 39 }} onClick={() => go("/")} />
+          <aside className={"drawer" + (gtid ? " on" : "")} aria-hidden={!gtid}>{gtid ? <TaskDetail id={gtid} me={null} onReport={() => {}} asDrawer /> : null}</aside>
+        </>)}
+        {!wide && <GuestTabBar route={route} />}
+        <AuthSheet intent={authIntent} onClose={closeSheet} onIn={onGuestIn} />
+        <Toaster /><PhotoViewer />
+      </div>
+    );
+  }
   const role = me.user.role; const seg = route.split("/").filter(Boolean);
   const logout = async () => { try { await call("/auth/logout", {}); } catch {} auth.set(""); setMe(null); go("/"); };
   if (me.mfa?.required) return <><MfaScreen me={me} onLogout={logout} onDone={refreshMe} /><Toaster /></>;
