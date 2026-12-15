@@ -13,6 +13,14 @@ async function call(tok: string | null, path: string, body?: any) {
 const login = async (l: string, p: string) => (await call(null, "/auth/login", { login: l, password: p })).token as string;
 const sfx = Date.now().toString(36).slice(-5);
 const mod = await login("moder", pw("moder")); ok(mod, "модератор вошёл");
+const mod2 = await login("moder2", pw("moder2")); ok(mod2, "второй модератор вошёл");
+const JPG = Uint8Array.from(atob("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAQABgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDyyR4Psl1LNdTyadJKftt/kifVZwQ5ijLDIjBKsSw4yHcFjFELH+lR6h/ywttXt4vdbfQ4AfxIlBb3ZWb+Kd/kP9Kj1D/lhbavbxe62+hwA/iRKC3uys38U7/JXjSD7JaxQ2s8mnSSj7FYYIn1WcEoJZApyIwSygKeMlEJYyygAI0g+yWsUNrPJp0ko+xWGCJ9VnBKCWQKciMEsoCnjJRCWMsoKkZmZ715L1PN2iPUtUjVWSBCu0WtsFwrEqpT5cAhSqlYVd3KAP/Z"), (c) => c.charCodeAt(0));
+const gpsTxt = new TextEncoder().encode("Exif\0\0GPSLatitude 45.0355 N GPSLongitude 38.9753 E");
+const app1 = new Uint8Array([0xff, 0xe1, ((gpsTxt.length + 2) >> 8) & 255, (gpsTxt.length + 2) & 255, ...gpsTxt]);
+const withGps = new Uint8Array([...JPG.subarray(0, 2), ...app1, ...JPG.subarray(2)]);
+const b64of = (u: Uint8Array) => { let s = ""; for (const x of u) s += String.fromCharCode(x); return btoa(s); };
+const getFile = async (tok: string, id: number) => { const r = await fetch(API + "/files/" + id, { headers: { Authorization: "Bearer " + tok } }); return { status: r.status, bytes: new Uint8Array(await r.arrayBuffer()) }; };
+
 // регистрация по инвайту
 const inv = seed.invites[0].code;
 const badInv = await call(null, "/auth/register", { invite: "WRONG", login: "x" + sfx, password: "123456", name: "Тест", role: "teen", ageBand: "14-15" });
@@ -201,7 +209,37 @@ await call(tD, "/deals/" + dD.dealId + "/deliver", { note: "Сдал файл, �
 const bal0 = (await call(tD, "/wallet")).balance;
 const banFor = async (chatId: number, who: string) => { await call(tD, "/reports", { chatId, reason: "Грубость или давление", note: "" }); const cs = (await call(mod, "/mod/cases?chat=" + chatId)).cases.find((c: any) => c.chatId === chatId); const r = await call(mod, "/mod/cases/" + cs.id + "/decide", { action: "change", decision: "ban", reason: "Тест: бан заказчика " + who }); return r.case?.decision === "ban"; };
 ok(await banFor(dB.chatId, "B"), "модератор заблокировал заказчика B"); ok(await banFor(dC.chatId, "C"), "модератор заблокировал заказчика C"); ok(await banFor(dD.chatId, "D"), "модератор заблокировал заказчика D");
-ok((await call(null, "/auth/login", { login: "e2ekb" + sfx, password: "test-" + sfx }))._status === 403, "заблокированный заказчик не входит");
+// апелляции: заблокированный входит только в режим апелляции; разбирает другой модератор
+const bTok = (await call(null, "/auth/login", { login: "e2ekb" + sfx, password: "test-" + sfx })).token;
+ok(bTok && (await call(bTok, "/me")).user?.status === "banned", "заблокированный заказчик входит только в режим апелляции");
+ok((await call(bTok, "/tasks"))._status === 403 && (await call(bTok, "/chats"))._status === 403, "заблокированному закрыты лента и чаты");
+const banItem = (await call(bTok, "/appeals")).items?.find((x: any) => x.decision === "ban");
+ok(banItem && banItem.canAppeal, "заблокированный видит решение и может подать апелляцию");
+ok((await call(bTok, "/appeals", { caseId: banItem.caseId, text: "коротко" }))._status === 400, "апелляция без объяснения не принимается");
+const ap1 = await call(bTok, "/appeals", { caseId: banItem.caseId, text: "Я не грубил, это было недопонимание по срокам. Прошу пересмотреть." }); ok(ap1.ok, "апелляция подана");
+ok((await call(bTok, "/appeals", { caseId: banItem.caseId, text: "Подаю вторую апелляцию по тому же решению, вдруг повезёт." }))._status === 409, "вторая апелляция по тому же решению не принимается");
+const apPh = await call(bTok, "/files", { kind: "appeal", refId: ap1.appeal.id, data: b64of(JPG) }); ok(apPh.ok, "к апелляции приложено фото");
+ok((await call(bTok, "/files", { kind: "avatar", data: b64of(JPG) }))._status === 403, "заблокированный не может менять аватар");
+ok((await getFile(tD, apPh.id)).status === 404, "фото апелляции не видит подросток");
+const apM = (await call(mod, "/mod/appeals/" + ap1.appeal.id)).appeal; ok(apM && apM.canDecide === false && apM.decidedByMe, "модератор, принявший решение, видит запрет разбирать апелляцию");
+ok((await call(mod, "/mod/appeals/" + ap1.appeal.id + "/decide", { outcome: "lift", reason: "Пересмотр" }))._status === 403, "сервер не даёт разобрать апелляцию тому же модератору");
+const apM2 = (await call(mod2, "/mod/appeals/" + ap1.appeal.id)).appeal; ok(apM2?.canDecide && apM2.photos.length === 1, "второй модератор видит апелляцию с фото");
+ok((await call(mod2, "/mod/appeals")).appeals.some((a: any) => a.id === ap1.appeal.id), "апелляция в очереди модераторов");
+ok((await call(mod2, "/mod/appeals/" + ap1.appeal.id + "/decide", { outcome: "reduce", reduceTo: "ban", reason: "тест" }))._status === 400, "смягчить можно только до меры мягче");
+const rB = await call(mod2, "/mod/appeals/" + ap1.appeal.id + "/decide", { outcome: "reduce", reduceTo: "hide_profile", reason: "Грубость подтверждена, но без угроз: бан заменён скрытием профиля" });
+ok(rB.ok && (await call(bTok, "/me")).user.status === "hidden", "смягчение: бан → скрытый профиль");
+ok((await call(bTok, "/appeals")).items.find((x: any) => x.caseId === banItem.caseId).appeal.outcome === "reduce", "автор видит итог апелляции");
+const dTok = (await call(null, "/auth/login", { login: "e2ekd" + sfx, password: "test-" + sfx })).token;
+const dItem = (await call(dTok, "/appeals")).items[0];
+const apD = await call(dTok, "/appeals", { caseId: dItem.caseId, text: "Прошу проверить переписку: я не давил и не грубил, только уточнял сроки." });
+const lD = await call(mod2, "/mod/appeals/" + apD.appeal.id + "/decide", { outcome: "lift", reason: "Переписка не подтверждает нарушение" });
+ok(lD.ok && (await call(dTok, "/me")).user.status === "active" && (await call(dTok, "/tasks"))._status === 200, "мера снята: аккаунт снова активен");
+ok((await call(tD, "/chats/" + dD.chatId)).frozen === true, "чат, по которому была жалоба, после снятия меры остаётся закрытым");
+const cTok = (await call(null, "/auth/login", { login: "e2ekc" + sfx, password: "test-" + sfx })).token;
+const apC = await call(cTok, "/appeals", { caseId: (await call(cTok, "/appeals")).items[0].caseId, text: "Не согласен с решением, прошу пересмотреть ещё раз внимательно." });
+const uC = await call(mod2, "/mod/appeals/" + apC.appeal.id + "/decide", { outcome: "uphold", reason: "Нарушение подтверждено перепиской" });
+ok(uC.ok && (await call(cTok, "/me")).user.status === "banned", "решение оставлено в силе: блокировка остаётся");
+ok((await call(mod2, "/mod/appeals/" + apC.appeal.id + "/decide", { outcome: "lift", reason: "повторно" }))._status === 400, "повторно решить апелляцию нельзя");
 ok((await call(tD, "/wallet")).balance === bal0, "деньги при бане сами никому не ушли");
 const dl = (await call(tD, "/deals")).deals; const gb = dl.find((x: any) => x.id === dB.dealId); const gb2 = dl.find((x: any) => x.id === dB2.dealId);
 ok(gb.stage === "dispute" && gb.hold?.banned && gb.hold.canAdd && gb.hold.status === "open", "сделка с деньгами → «на проверке», исполнитель видит статус дела");
@@ -269,12 +307,6 @@ else {
 }
 
 // ---- фото: сжатие на телефоне, здесь — проверка сервера (только картинки, вырезание EXIF/GPS, доступ) ----
-const JPG = Uint8Array.from(atob("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAQABgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDyyR4Psl1LNdTyadJKftt/kifVZwQ5ijLDIjBKsSw4yHcFjFELH+lR6h/ywttXt4vdbfQ4AfxIlBb3ZWb+Kd/kP9Kj1D/lhbavbxe62+hwA/iRKC3uys38U7/JXjSD7JaxQ2s8mnSSj7FYYIn1WcEoJZApyIwSygKeMlEJYyygAI0g+yWsUNrPJp0ko+xWGCJ9VnBKCWQKciMEsoCnjJRCWMsoKkZmZ715L1PN2iPUtUjVWSBCu0WtsFwrEqpT5cAhSqlYVd3KAP/Z"), (c) => c.charCodeAt(0));
-const gpsTxt = new TextEncoder().encode("Exif\0\0GPSLatitude 45.0355 N GPSLongitude 38.9753 E");
-const app1 = new Uint8Array([0xff, 0xe1, ((gpsTxt.length + 2) >> 8) & 255, (gpsTxt.length + 2) & 255, ...gpsTxt]);
-const withGps = new Uint8Array([...JPG.subarray(0, 2), ...app1, ...JPG.subarray(2)]);
-const b64of = (u: Uint8Array) => { let s = ""; for (const x of u) s += String.fromCharCode(x); return btoa(s); };
-const getFile = async (tok: string, id: number) => { const r = await fetch(API + "/files/" + id, { headers: { Authorization: "Bearer " + tok } }); return { status: r.status, bytes: new Uint8Array(await r.arrayBuffer()) }; };
 const cG = await mkUser("customer", "kg", "Oak Studio"); const tG = await mkUser("teen", "tg", "Swift Lynx"); const tH = await mkUser("teen", "th", "Calm Bear"); await consentAll();
 const tkG = await newTask(cG, "Обложка для трека"); const chG = (await call(tG, "/tasks/" + tkG + "/respond", { text: "Привет!" })).chatId;
 ok((await call(tG, "/files", { kind: "chat", refId: chG, data: Buffer.from("это не картинка, а просто текст ".repeat(10)).toString("base64") }))._status === 400, "не картинка не принимается");

@@ -69,7 +69,7 @@ function AuthScreen(p: { onIn: () => void }) {
             <div className="demo-head"><span className="eyebrow" style={{ color: "#111" }}>Тестовый вход</span><span className="tag test">ТЕСТ</span></div>
             <div className="mut" style={{ margin: "2px 0 10px" }}>Войти одной кнопкой, без логина и пароля. Аккаунты выдуманные.</div>
             <div className="demo-grid">
-              {([["teen14", "Подросток 14–15", "Даша"], ["teen16", "Подросток 16–17", "Кирилл"], ["customer", "Заказчик", "Школа №14"], ["moderator", "Модератор", "проверка дел"]] as const).map(([r, a, b]) => (
+              {([["teen14", "Подросток 14–15", "Даша"], ["teen16", "Подросток 16–17", "Кирилл"], ["customer", "Заказчик", "Школа №14"], ["moderator", "Модератор", "Nord · дела"], ["moderator2", "Модератор 2", "Vega · апелляции"]] as const).map(([r, a, b]) => (
                 <button key={r} className="demo-btn" disabled={busy} onClick={() => demoIn(r)} data-demo={r}><b>{a}</b><span>{b}</span></button>
               ))}
             </div>
@@ -91,6 +91,7 @@ function TopNav(p: { me: Me; route: string; chats: number; onBell: () => void })
       <nav style={{ display: "flex", gap: 18, marginLeft: 12 }}>
         {role === "moderator" ? (<>
           {L("/mod", "Дела", r === "/" || r.startsWith("/mod/case") || r === "/mod", p.me.openCases)}
+          {L("/mod/appeals", "Апелляции", r.startsWith("/mod/appeals"))}
           {L("/mod/log", "Журнал", r === "/mod/log")}
           {L("/mod/users", "Аккаунты", r === "/mod/users")}
         </>) : (<>
@@ -122,7 +123,7 @@ function MobileHead(p: { me: Me; onBell: () => void }) {
 function TabBar(p: { me: Me; route: string; chats: number }) {
   const r = p.route; const role = p.me.user.role;
   const T = (path: string, ic: string, label: string, on: boolean, count?: number) => <a className={"tab" + (on ? " on" : "")} href={"#" + path} aria-label={label}><span className="ti"><Icon n={ic} s={21} /></span>{label}{count ? <span className="badge">{count}</span> : null}</a>;
-  if (role === "moderator") return <nav className="tabbar">{T("/mod", "case", "Дела", r === "/" || r.startsWith("/mod/case") || r === "/mod", p.me.openCases)}{T("/mod/log", "log", "Журнал", r === "/mod/log")}{T("/mod/users", "people", "Аккаунты", r === "/mod/users")}{T("/profile", "user", "Профиль", r === "/profile")}</nav>;
+  if (role === "moderator") return <nav className="tabbar">{T("/mod", "case", "Дела", r === "/" || r.startsWith("/mod/case") || r === "/mod", p.me.openCases)}{T("/mod/appeals", "shield", "Апелляции", r.startsWith("/mod/appeals"))}{T("/mod/log", "log", "Журнал", r === "/mod/log")}{T("/mod/users", "people", "Аккаунты", r === "/mod/users")}{T("/profile", "user", "Профиль", r === "/profile")}</nav>;
   return (
     <nav className="tabbar">
       {T("/", "grid", "Лента", r === "/" || r.startsWith("/task"))}
@@ -539,6 +540,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
         <div style={{ position: "relative" }}><Avatar name={u.name} size={72} dark img={u.avatar} /><PhotoButton className="avbtn" label="Сменить фото профиля" onPick={async (f) => { try { await uploadPhoto(f, "avatar"); toast(u.role === "teen" ? "Фото обновлено. Его видят только те, с кем у тебя чат, и модераторы" : "Фото обновлено"); p.refreshMe(); } catch (x) { toast(err(x)); } }}><Icon n="camera" s={16} /></PhotoButton></div>
         <div><h1 className="h1" style={{ margin: 0 }}><Nick name={u.name} role={u.role} /></h1><div className="tmeta" style={{ margin: "6px 0 0" }}>{u.role !== "moderator" && <span className="tag ink">{ROLE[u.role]}</span>}{u.ageBand && <span className="tag">{AGE[u.ageBand]}</span>}{u.role === "teen" && <span className="tag out">{u.consent ? "Согласие родителя есть" : "Нет согласия родителя"}</span>}{u.status !== "active" && <span className="tag ink">На проверке</span>}</div></div>
       </div>
+      {u.status === "hidden" && <a className="holdbox" href="#/appeal" style={{ display: "block", textDecoration: "none", color: "inherit", marginBottom: 16 }}><b style={{ fontSize: 17 }}>Профиль скрыт после проверки</b><p style={{ margin: "6px 0 0", fontSize: 14.5 }}>Твои задачи не видны исполнителям. Если считаешь решение ошибкой — подай апелляцию.</p><span className="btn line sm" style={{ marginTop: 10 }}>Обжаловать</span></a>}
       {u.role !== "moderator" && (
         <div style={{ background: "#111", color: "#fff", borderRadius: 24, padding: 20, position: "relative", overflow: "hidden" }}>
           <XEmblem h={150} color="#fff" style={{ position: "absolute", right: -30, bottom: -40, opacity: .07 }} />
@@ -739,6 +741,111 @@ function ModCases(p: { id?: number; wide: boolean; refreshMe: () => void }) {
   if (!p.wide) return <div className="page view">{p.id ? <CaseCard id={p.id} wide={false} onChanged={() => { load(); p.refreshMe(); }} /> : listEl}</div>;
   return <div className="page"><div className="modpane">{listEl}<div>{p.id ? <CaseCard id={p.id} wide onChanged={() => { load(); p.refreshMe(); }} /> : <div className="empty" style={{ marginTop: 80 }}>Выбери дело слева. Критические и ночные — сверху.</div>}</div></div></div>;
 }
+/* ---------------- апелляции ---------------- */
+function BannedScreen(p: { me: Me; onLogout: () => void; onChanged: () => void }) {
+  return (
+    <div className="view" style={{ minHeight: "100dvh", padding: "calc(20px + var(--safe-t)) 18px calc(24px + var(--safe-b))" }}>
+      <div style={{ maxWidth: 560, margin: "0 auto" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><Wordmark size={24} /><button className="btn ghost sm" onClick={p.onLogout}><Icon n="logout" s={18} /> Выйти</button></div>
+        <div className="paused" style={{ marginTop: 22, textAlign: "left" }}><Lock s={22} /><div style={{ fontWeight: 800, fontSize: 22, marginTop: 8 }}>Аккаунт заблокирован</div><div className="mut" style={{ marginTop: 6, lineHeight: 1.5 }}>Лента, чаты и сделки закрыты. Деньги на удержании по твоим сделкам решает модератор отдельно — они никуда не пропадут. Если считаешь решение ошибкой, подай апелляцию.</div></div>
+        <Appeals onChanged={p.onChanged} />
+      </div>
+    </div>
+  );
+}
+function Appeals(p: { onChanged: () => void }) {
+  const [d, setD] = useState<any>(null); const [txt, setTxt] = useState<Record<number, string>>({}); const [pics, setPics] = useState<Record<number, File[]>>({}); const [busy, setBusy] = useState(false);
+  const load = useCallback(() => { call("/appeals").then(setD).catch((x) => toast(err(x))); }, []);
+  useEffect(load, []);
+  const send = async (caseId: number) => {
+    setBusy(true);
+    try {
+      const r: any = await call("/appeals", { caseId, text: (txt[caseId] || "").trim() });
+      for (const f of pics[caseId] || []) { try { await uploadPhoto(f, "appeal", r.appeal.id); } catch (x) { toast(err(x)); } }
+      toast("Апелляция отправлена"); load(); p.onChanged();
+    } catch (x) { toast(err(x)); } finally { setBusy(false); }
+  };
+  if (!d) return <div className="empty">Загружаем…</div>;
+  if (!d.items.length) return <div className="empty">Решений, которые можно обжаловать, нет</div>;
+  return (<>{d.items.map((it: any) => (
+    <div key={it.caseId} className="card" style={{ marginTop: 16 }}>
+      <div className="eyebrow">Решение по делу № {it.caseId} · {dateShort(it.at)}</div>
+      <div style={{ fontWeight: 800, fontSize: 19, margin: "4px 0" }}>{it.decisionLabel}</div>
+      <div className="mut" style={{ fontSize: 14.5 }}>Причина проверки: {it.what}</div>
+      {it.appeal ? (
+        <div style={{ marginTop: 12 }}>
+          <div className="evi"><small>Твоя апелляция · {dateTime(it.appeal.createdAt)}</small>{it.appeal.text}{it.appeal.photos.length > 0 && <div className="pgrid" style={{ marginTop: 8 }}>{it.appeal.photos.map((id: number) => <AuthImg key={id} id={id} alt="Фото к апелляции" className="pimg" zoom />)}</div>}</div>
+          {it.appeal.status === "open"
+            ? <div className="note" style={{ marginTop: 10 }}><b style={{ color: "#111" }}>На рассмотрении.</b> Разбирает другой модератор — не тот, кто принимал решение. Ответ придёт в уведомления.</div>
+            : <div className="sugg" style={{ marginTop: 10 }}><div className="eyebrow">Итог апелляции</div><div style={{ fontSize: 19, fontWeight: 800, margin: "4px 0" }}>{it.appeal.outcomeLabel}</div><div style={{ color: "#C7C7CC", fontSize: 14 }}>{it.appeal.reason}</div></div>}
+        </div>
+      ) : (
+        <div style={{ marginTop: 12 }}>
+          <label className="field" style={{ margin: 0 }}><span>Почему решение неверное</span><textarea className="input" rows={4} maxLength={2000} value={txt[it.caseId] || ""} onChange={(x) => setTxt((t) => ({ ...t, [it.caseId]: x.target.value }))} placeholder="Опиши, что произошло. Минимум 20 символов" /></label>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 8, flexWrap: "wrap" }}>
+            <PhotoButton className="btn line sm" label="Приложить фото" disabled={busy || (pics[it.caseId]?.length || 0) >= 3} onPick={(f) => setPics((x) => ({ ...x, [it.caseId]: [...(x[it.caseId] || []), f].slice(0, 3) }))}><Icon n="camera" s={18} /> Фото</PhotoButton>
+            {(pics[it.caseId]?.length || 0) > 0 && <span className="mut" style={{ fontSize: 14 }}>Приложено: {pics[it.caseId].length} из 3 <button className="linkbtn" onClick={() => setPics((x) => ({ ...x, [it.caseId]: [] }))}>убрать</button></span>}
+          </div>
+          <button className="btn black wide" style={{ marginTop: 12 }} disabled={busy || (txt[it.caseId] || "").trim().length < 20} onClick={() => send(it.caseId)}>Подать апелляцию</button>
+          <div className="mut" style={{ marginTop: 6, fontSize: 12.5 }}>Подать можно один раз. Разберёт другой модератор. Итог: оставить решение, снять меру или смягчить её.</div>
+        </div>
+      )}
+    </div>
+  ))}</>);
+}
+function AppealCard(p: { id: number; onChanged: () => void; wide: boolean }) {
+  const [a, setA] = useState<any>(null); const [out, setOut] = useState(""); const [to, setTo] = useState(""); const [reason, setReason] = useState(""); const [busy, setBusy] = useState(false);
+  const load = useCallback(() => { call("/mod/appeals/" + p.id).then((r: any) => setA(r.appeal)).catch((x) => toast(err(x))); }, [p.id]);
+  useEffect(() => { setA(null); setOut(""); setTo(""); setReason(""); load(); }, [p.id]);
+  if (!a) return <div className="empty">Загружаем…</div>;
+  const SEV: Record<string, number> = { ban: 3, police: 3, hide_profile: 2, warn: 1 };
+  const softer = [["hide_profile", "Скрыть профиль"], ["warn", "Предупреждение"]].filter(([k]) => SEV[k] < (SEV[a.decision] || 0));
+  const decide = async () => { setBusy(true); try { await call("/mod/appeals/" + a.id + "/decide", { outcome: out, reduceTo: out === "reduce" ? to : undefined, reason: reason.trim() }); toast("Апелляция рассмотрена"); load(); p.onChanged(); } catch (x) { toast(err(x)); } finally { setBusy(false); } };
+  return (
+    <div className="card" style={{ padding: 18 }}>
+      {!p.wide && <button className="iconbtn" aria-label="Назад" onClick={() => go("/mod/appeals")} style={{ marginBottom: 8 }}><Icon n="back" /></button>}
+      <div className="eyebrow">Апелляция № {a.id} · {dateTime(a.createdAt)}</div>
+      <h2 className="h2" style={{ margin: "4px 0" }}><Nick name={a.user?.name || "—"} role={a.user?.role} /></h2>
+      <div className="mut" style={{ fontSize: 14.5 }}>Обжалует: <b style={{ color: "#111" }}>{a.decisionLabel}</b> · дело <a href={"#/mod/case/" + a.caseId}>№ {a.caseId}</a> · решал {a.decidedBy || "—"}{a.decidedByMe ? " (ты)" : ""}</div>
+      <div className="evi" style={{ marginTop: 12 }}><small>Текст апелляции</small>{a.text}</div>
+      {a.photos.length > 0 && <div className="pgrid" style={{ marginTop: 10 }}>{a.photos.map((id: number) => <AuthImg key={id} id={id} alt="Фото к апелляции" className="pimg" zoom />)}</div>}
+      {a.case && <div className="note" style={{ marginTop: 12 }}><b style={{ color: "#111" }}>{a.case.what}.</b> Причина решения: {a.case.decisionReason || "—"}</div>}
+      {a.status === "decided" ? (
+        <div className="sugg" style={{ marginTop: 14 }}><div className="eyebrow">Итог</div><div style={{ fontSize: 20, fontWeight: 800, margin: "4px 0" }}>{a.outcomeLabel}</div><div style={{ color: "#C7C7CC", fontSize: 14 }}>{a.reason} · {a.appealDecidedBy}</div></div>
+      ) : !a.canDecide ? (
+        <div className="holdbox" style={{ marginTop: 14 }}><b>Разбирает другой модератор</b><p style={{ margin: "6px 0 0", fontSize: 14.5 }}>{a.whyNot}</p></div>
+      ) : (
+        <div style={{ marginTop: 14 }}>
+          <div className="eyebrow" style={{ marginBottom: 6 }}>Итог апелляции</div>
+          <div className="seg"><button className={out === "uphold" ? "on" : ""} onClick={() => setOut("uphold")}>Оставить</button><button className={out === "lift" ? "on" : ""} onClick={() => setOut("lift")}>Снять</button><button className={out === "reduce" ? "on" : ""} disabled={!softer.length} onClick={() => { setOut("reduce"); setTo(softer[0]?.[0] || ""); }}>Смягчить</button></div>
+          {out === "reduce" && <div className="seg" style={{ marginTop: 8 }}>{softer.map(([k, l]) => <button key={k} className={to === k ? "on" : ""} onClick={() => setTo(k)}>{l}</button>)}</div>}
+          <textarea className="input" rows={3} style={{ marginTop: 10 }} maxLength={1000} value={reason} onChange={(x) => setReason(x.target.value)} placeholder="Причина — её увидит автор апелляции" />
+          <button className="btn black wide" style={{ marginTop: 10 }} disabled={busy || !out || reason.trim().length < 5 || (out === "reduce" && !to)} onClick={decide}>Принять решение</button>
+        </div>
+      )}
+    </div>
+  );
+}
+function ModAppeals(p: { id?: number; wide: boolean }) {
+  const [tab, setTab] = useState<"open" | "decided">("open"); const [list, setList] = useState<any[] | null>(null);
+  const load = useCallback(() => { call("/mod/appeals?status=" + tab).then((r: any) => setList(r.appeals)).catch(() => {}); }, [tab]);
+  usePoll(load, 15000, [tab]);
+  const listEl = (
+    <div className="modlist">
+      <h1 className="h1" style={{ margin: "6px 0 12px" }}>Апелляции</h1>
+      <div className="seg" style={{ marginBottom: 12 }}><button className={tab === "open" ? "on" : ""} onClick={() => setTab("open")}>Ждут</button><button className={tab === "decided" ? "on" : ""} onClick={() => setTab("decided")}>Рассмотрены</button></div>
+      {!list ? <div className="empty">Загружаем…</div> : !list.length ? <div className="empty">Апелляций нет</div> : list.map((a) => (
+        <a key={a.id} className={"casei" + (p.id === a.id ? " on" : "")} href={"#/mod/appeals/" + a.id} style={{ display: "block", textDecoration: "none" }}>
+          <div className="eyebrow">№ {a.id} · {ago(a.createdAt)}</div>
+          <b><Nick name={a.user?.name || "—"} role={a.user?.role} /></b> <span className="mut">· {a.decisionLabel}</span>
+          <div className="mut" style={{ fontSize: 13.5, marginTop: 2 }}>{a.status === "decided" ? a.outcomeLabel : a.canDecide ? "Можно разобрать" : "Решал ты — разберёт другой модератор"}</div>
+        </a>
+      ))}
+    </div>
+  );
+  if (!p.wide) return <div className="page view">{p.id ? <AppealCard id={p.id} wide={false} onChanged={load} /> : listEl}</div>;
+  return <div className="page"><div className="modpane">{listEl}<div>{p.id ? <AppealCard id={p.id} wide onChanged={load} /> : <div className="empty" style={{ marginTop: 80 }}>Выбери апелляцию слева. Свою же — разобрать нельзя.</div>}</div></div></div>;
+}
 function ModLog() {
   const [log, setLog] = useState<any[]>([]);
   useEffect(() => { call("/mod/log").then((r: any) => setLog(r.log)).catch(() => {}); }, []);
@@ -775,11 +882,13 @@ function App() {
   if (!me) return <><AuthScreen onIn={refreshMe} /><Toaster /><PhotoViewer /></>;
   const role = me.user.role; const seg = route.split("/").filter(Boolean);
   const logout = async () => { try { await call("/auth/logout", {}); } catch {} auth.set(""); setMe(null); go("/"); };
+  if (me.user.status === "banned") return <><BannedScreen me={me} onLogout={logout} onChanged={refreshMe} /><Toaster /><PhotoViewer /></>;
   const onReportDone = (r: any) => { setReport(null); toast(r.frozen ? "Жалоба отправлена. Чат закрыт на проверку." : "Жалоба отправлена"); refreshMe(); };
   let screen: React.ReactNode = null; let chrome = true; let full = false;
   const tid = seg[0] === "task" ? +seg[1] : 0;
   if (role === "moderator") {
     if (seg[0] === "mod" && seg[1] === "log") screen = <ModLog />;
+    else if (seg[0] === "mod" && seg[1] === "appeals") screen = <ModAppeals id={seg[2] ? +seg[2] : undefined} wide={wide} />;
     else if (seg[0] === "mod" && seg[1] === "users") screen = <ModUsers />;
     else if (seg[0] === "profile") screen = <Profile me={me} refreshMe={refreshMe} onLogout={logout} />;
     else screen = <ModCases id={seg[0] === "mod" && seg[1] === "case" ? +seg[2] : undefined} wide={wide} refreshMe={refreshMe} />;
@@ -787,6 +896,7 @@ function App() {
   else if (seg[0] === "deals") screen = <Deals me={me} />;
   else if (seg[0] === "deal") screen = <DealPage id={+seg[1]} me={me} refreshMe={refreshMe} />;
   else if (seg[0] === "profile") screen = <Profile me={me} refreshMe={refreshMe} onLogout={logout} />;
+  else if (seg[0] === "appeal") screen = <div className="page view" style={{ maxWidth: 680 }}><div style={{ display: "flex", alignItems: "center", gap: 12, margin: "14px 0" }}><button className="iconbtn" aria-label="Назад" onClick={() => go("/profile")}><Icon n="back" /></button><h1 className="h2" style={{ margin: 0 }}>Обжаловать решение</h1></div><Appeals onChanged={refreshMe} /></div>;
   else if (seg[0] === "new" && role === "customer") screen = <CreateTask />;
   else if (tid && !wide) { screen = <div className="page"><TaskDetail id={tid} me={me} onReport={setReport} asDrawer={false} /></div>; }
   else screen = <Feed me={me} wide={wide} desk={desk} onQuestions={() => setQOpen(true)} />;
