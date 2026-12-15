@@ -107,5 +107,48 @@ ok(dfull.case.suggestion === "split", "по спору система предл
 const ch = await call(mod, "/mod/cases/" + ds.id + "/decide", { action: "change", decision: "split", reason: "Часть субтитров с ошибками — делим" });
 ok(ch.case?.deal?.stage === "split", "решение по спору исполнено: 50/50 с удержанием 5%");
 const log = await call(mod, "/mod/log"); ok(log.log.length > 0, "журнал действий ведётся (" + log.log.length + " записей)");
+
+// ---- регрессии аудита ----
+const H = (tok: string) => ({ "Content-Type": "application/json", Authorization: "Bearer " + tok });
+ok((await call(teen2, "/chats/" + chat))._status === 404, "IDOR: чужой чат не открывается");
+ok((await call(teen2, "/deals/" + deal))._status === 404, "IDOR: чужая сделка не открывается");
+ok((await call(teen2, "/deals/" + deal + "/accept", {}))._status === 404, "IDOR: чужую сделку нельзя менять");
+ok((await call(teen, "/mod/cases"))._status === 403 && (await call(cust, "/mod/users"))._status === 403, "подросток и заказчик не попадают в /mod");
+ok((await call(cust, "/questions/" + qT.id, { answers: ["x"] }))._status === 404, "IDOR: на чужие вопросы ответить нельзя");
+ok((await call(cust, "/deals/" + deal + "/pay", {}))._status === 400, "повторная оплата закрытой сделки не проходит");
+ok((await call(cust, "/wallet/topup", { amount: -5000 }))._status === 400, "отрицательное пополнение не проходит");
+ok((await call(teen, "/wallet/withdraw", { amount: 10000000 }))._status === 400, "вывод больше баланса не проходит");
+ok((await call(cust, "/chats/" + chat + "/offers", { amount: 1000, days: 2, doneText: "Ещё одна обложка" }))._status === 400, "оффер по закрытой задаче не проходит");
+const cust3 = (await call(null, "/auth/register", { invite: inv, login: "e2eg" + sfx, password: "test-" + sfx, name: "Заказчик-3 Е2Е", role: "customer", adult: true })).token;
+await call(cust3, "/wallet/topup", { amount: 10000 });
+const t5 = await call(cust3, "/tasks", { title: "Баннер для канала " + sfx, desc: "Шапка для канала 2560×1440, строгий стиль.", cat: "Дизайн", price: 1500, days: 2 });
+const ch5 = (await call(teen, "/tasks/" + t5.id + "/respond", { text: "Сделаю" })).chatId;
+const o5 = await call(cust3, "/chats/" + ch5 + "/offers", { amount: 1500, days: 2, doneText: "Шапка в PNG, одна правка" });
+ok((await call(teen, "/deals/0/pay", {}))._status === 404, "несуществующая сделка — 404");
+const d5 = (await call(teen, "/offers/" + o5.offerId + "/accept", {})).dealId;
+ok((await call(teen, "/deals/" + d5 + "/pay", {}))._status === 403, "исполнитель не может оплатить за заказчика");
+ok((await call(cust3, "/deals/" + d5 + "/accept", {}))._status === 400, "принять работу до сдачи нельзя (порядок этапов)");
+const canc = await call(teen, "/deals/" + d5 + "/cancel", {}); ok(canc.deal?.stage === "cancelled", "сделку можно отменить до оплаты");
+ok((await call(cust3, "/deals/" + d5 + "/pay", {}))._status === 400, "оплатить отменённую сделку нельзя");
+const o6 = await call(cust3, "/chats/" + ch5 + "/offers", { amount: 1500, days: 2, doneText: "Шапка в PNG, одна правка" });
+const d6 = (await call(teen, "/offers/" + o6.offerId + "/accept", {})).dealId; await call(cust3, "/deals/" + d6 + "/pay", {});
+ok((await call(cust3, "/deals/" + d6 + "/cancel", {}))._status === 400, "после оплаты отменить нельзя — только спор");
+ok((await call(cust3, "/deals/" + d6 + "/dispute", { reason: "Не сдал" }))._status === 400, "заказчик не открывает спор до сдачи, пока срок не прошёл");
+// Купол: номер по частям и обходы
+await call(cust3, "/chats/" + ch5 + "/messages", { text: "8918" }); await call(cust3, "/chats/" + ch5 + "/messages", { text: "123" });
+const sp = await call(cust3, "/chats/" + ch5 + "/messages", { text: "45 67" });
+const v6 = await call(teen, "/chats/" + ch5); const spm = v6.messages.find((x: any) => x.id === sp.id);
+ok(spm && !spm.text.includes("45") && spm.hint, "номер по частям в нескольких сообщениях скрывается");
+const tg = await call(cust3, "/chats/" + ch5 + "/messages", { text: "мой тг vasya_pro" });
+ok(!(await call(teen, "/chats/" + ch5)).messages.find((x: any) => x.id === tg.id).text.includes("vasya"), "ник Telegram без @ скрывается");
+const sk = await call(cust3, "/chats/" + ch5 + "/messages", { text: "с к и н ь ф 0 т о" });
+ok(!(await call(teen, "/chats/" + ch5)).messages.some((x: any) => x.id === sk.id), "«с к и н ь ф 0 т о» задержано Куполом");
+// CORS и лимиты
+const cr = await fetch(API + "/health", { headers: { Origin: "null" } }); ok(cr.headers.get("access-control-allow-origin") !== "null", "CORS не пускает Origin: null");
+ok((await call(null, "/auth/demo", { role: "cust5" }))._status === 400, "тестовый вход только для 4 ролей");
+let lim = 0; for (let i = 0; i < 12; i++) { const x = await call(null, "/auth/login", { login: "e2et" + sfx, password: "wrong" }); if (x._status === 429) { lim = i; break; } }
+ok(lim > 0, "подбор пароля упирается в лимит (после " + lim + " попыток)");
+let ml = 0; for (let i = 0; i < 35; i++) { const x = await call(teen, "/chats/" + chat + "/messages", { text: "проверка лимита " + i }); if (x._status === 429) { ml = i; break; } }
+ok(ml > 0, "сообщения упираются в лимит (после " + ml + " в минуту)");
 console.log(fails ? "\nПРОВАЛЕНО: " + fails : "\nВСЁ ЗЕЛЁНОЕ");
 process.exit(fails ? 1 : 0);

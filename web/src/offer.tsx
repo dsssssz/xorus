@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { XEmblem, Icon, rub, num, dateShort, dateTime, plural } from "./ui";
 
 export type Offer = { id: number; amount: number; fee: number; payout: number; days: number; doneText: string; status: string; createdAt: number; decidedAt: number | null; dealId: number | null; dealStage: string | null; dueAt: number | null; deliveryNote: string | null };
-export type Deal = { id: number; title: string; amount: number; fee: number; payout: number; days: number; doneText: string; stage: string; chatId: number; offerId: number; role: "teen" | "customer"; other: string; dueAt: number; deliveryNote: string | null; events: { type: string; note: string; at: number }[]; frozen: boolean; createdAt: number };
+export type Deal = { id: number; title: string; amount: number; fee: number; payout: number; days: number; doneText: string; stage: string; chatId: number; offerId: number; role: "teen" | "customer"; other: string; dueAt: number; deliveryNote: string | null; events: { type: string; note: string; at: number }[]; frozen: boolean; createdAt: number; overdue?: boolean };
 
 const STEPS = ["Принят", "На удержании", "Сдано", "Принято", "Выплачено"];
 function stepOf(stage: string | null) {
@@ -53,6 +53,7 @@ const NOW_TEXT: Record<string, { teen: [string, string]; customer: [string, stri
   held: { teen: ["Можно работать", "Деньги уже на удержании. Сдай работу, когда всё будет по условию «готово»."], customer: ["Исполнитель работает", "Деньги на удержании. Ты примешь работу, когда она будет сдана."] },
   delivered: { teen: ["Работа сдана", "Заказчик проверяет по условию «готово»."], customer: ["Проверь работу", "Если всё по условию «готово» — прими. Если нет — открой спор."] },
   dispute: { teen: ["Идёт спор", "Деньги на удержании. Ответь на вопросы модератора — их задают обеим сторонам."], customer: ["Идёт спор", "Деньги на удержании. Ответь на вопросы модератора — их задают обеим сторонам."] },
+  cancelled: { teen: ["Сделка отменена", "Отменена до оплаты, деньги не списывались."], customer: ["Сделка отменена", "Отменена до оплаты, деньги не списывались."] },
   paid: { teen: ["Выплачено", "Деньги пришли в тестовый кошелёк за вычетом 5%."], customer: ["Сделка закрыта", "Спасибо! Деньги ушли исполнителю."] },
   split: { teen: ["Решение по спору", "Модератор разделил сумму 50/50."], customer: ["Решение по спору", "Модератор разделил сумму 50/50."] },
   refunded: { teen: ["Решение по спору", "Деньги вернулись заказчику."], customer: ["Решение по спору", "Деньги вернулись на твой тестовый кошелёк."] },
@@ -60,13 +61,13 @@ const NOW_TEXT: Record<string, { teen: [string, string]; customer: [string, stri
 
 export type OfferHandlers = {
   onAccept?: () => void; onDecline?: () => void; onDiscuss?: () => void; onWithdraw?: () => void;
-  onPay?: () => void; onDeliver?: (note: string) => void; onAcceptWork?: () => void; onDispute?: (reason: string) => void;
+  onPay?: () => void; onCancel?: () => void; onDeliver?: (note: string) => void; onAcceptWork?: () => void; onDispute?: (reason: string) => void;
 };
 
 /** Карточка оффера — предложение сделки в виде «договора-билета». После принятия превращается в трекер сделки */
 export function OfferCard(p: { offer: Offer; deal?: Deal | null; role: "teen" | "customer"; title: string; customer: string; teen: string; frozen?: boolean; busy?: boolean; compact?: boolean; perfBg?: string } & OfferHandlers) {
   const o = p.offer; const stage = p.deal?.stage ?? o.dealStage; const signed = o.status === "accepted";
-  const dead = o.status === "declined" || o.status === "withdrawn";
+  const dead = o.status === "declined" || o.status === "withdrawn" || stage === "cancelled";
   const due = o.dueAt ?? (p.deal?.dueAt ?? null);
   const [mode, setMode] = useState<"" | "deliver" | "dispute">("");
   const [txt, setTxt] = useState("");
@@ -78,6 +79,7 @@ export function OfferCard(p: { offer: Offer; deal?: Deal | null; role: "teen" | 
       {signed && <div className="stamp">ПРИНЯТ<small>{o.decidedAt ? dateShort(o.decidedAt) : ""}</small></div>}
       {o.status === "declined" && <div className="stamp">ОТКЛОНЁН</div>}
       {o.status === "withdrawn" && <div className="stamp">ОТОЗВАН</div>}
+      {signed && stage === "cancelled" && <div className="stamp" style={{ top: 160 }}>ОТМЕНЁН</div>}
       <div className="o-sec">
         <div className="o-top"><span className="o-no">ОФФЕР № {String(o.id).padStart(4, "0")}</span><span className="tag test">ТЕСТ</span></div>
         <div className="o-title">{p.title}</div>
@@ -121,7 +123,13 @@ export function OfferCard(p: { offer: Offer; deal?: Deal | null; role: "teen" | 
             <button className="btn text decline" onClick={p.onWithdraw}>Отозвать предложение</button>
           </div>
         )}
-        {signed && live && stage === "accepted" && p.role === "customer" && <div className="o-act" style={{ gridTemplateColumns: "1fr" }}><button className="btn black" onClick={p.onPay}><Lock s={16} /> Внести {rub(o.amount)} на удержание</button></div>}
+        {signed && live && stage === "accepted" && (
+          <div className="o-act" style={{ gridTemplateColumns: "1fr" }}>
+            {p.role === "customer" && <button className="btn black" onClick={p.onPay}><Lock s={16} /> Внести {rub(o.amount)} на удержание</button>}
+            <button className="btn text decline" onClick={p.onCancel}>Отменить сделку</button>
+          </div>
+        )}
+        {signed && live && stage === "held" && p.role === "customer" && p.deal?.overdue && mode === "" && <div className="o-act" style={{ gridTemplateColumns: "1fr" }}><div className="mut">Срок сдачи прошёл, работы нет.</div><button className="btn line" onClick={() => setMode("dispute")}>Открыть спор</button></div>}
         {signed && live && stage === "held" && p.role === "teen" && mode !== "deliver" && <div className="o-act"><button className="btn black" onClick={() => setMode("deliver")}>Сдать работу</button><button className="btn line" onClick={() => setMode("dispute")}>Спор</button></div>}
         {signed && live && stage === "delivered" && p.role === "customer" && mode === "" && <div className="o-act"><button className="btn black" onClick={p.onAcceptWork}>Принять работу</button><button className="btn line" onClick={() => setMode("dispute")}>Открыть спор</button></div>}
         {mode && live && (

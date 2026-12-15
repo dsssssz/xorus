@@ -22,7 +22,7 @@ const CATS = ["Дизайн", "Монтаж", "Боты", "Тексты", "Ре�
 function corsHeaders(req: Request, env: Env) {
   const origin = req.headers.get("Origin") || "";
   const allowed = (env.ALLOWED_ORIGINS || "https://dsssssz.github.io,http://localhost:8787,http://127.0.0.1:8080").split(",");
-  const ok = allowed.includes(origin) || origin.startsWith("file:") || origin === "null";
+  const ok = allowed.includes(origin);
   return {
     "Access-Control-Allow-Origin": ok ? origin || "*" : allowed[0],
     "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
@@ -121,6 +121,14 @@ async function hashPw(pw: string, saltB64?: string) {
 function tokenStr() { const u = crypto.getRandomValues(new Uint8Array(24)); return Array.from(u, (b) => b.toString(16).padStart(2, "0")).join(""); }
 
 export class XorusDB {
+  hits = new Map<string, number[]>();
+  /** простой лимит частоты в памяти объекта: kind + кто, max за окно */
+  limit(key: string, max: number, windowMs: number) {
+    const now = Date.now(); const arr = (this.hits.get(key) || []).filter((t) => now - t < windowMs);
+    if (arr.length >= max) throw new HttpError(429, "Слишком часто. Подожди немного и попробуй снова.");
+    arr.push(now); this.hits.set(key, arr);
+    if (this.hits.size > 5000) this.hits.clear();
+  }
   sql: any; storage: any; env: Env; rules = ""; rulesAt = 0; seeded = false; pay: PaymentProvider; ready: Promise<void>;
   constructor(state: DurableObjectState, env: Env) {
     this.storage = state.storage; this.sql = state.storage.sql; this.env = env;
@@ -232,6 +240,8 @@ export class XorusDB {
       return { token, user: this.pub(u) };
     }
     if (p === "/auth/login" && M === "POST") {
+      this.limit("login:" + String(b.login || "").trim().toLowerCase(), 10, 600000);
+      this.limit("loginip:" + (req.headers.get("CF-Connecting-IP") || "?"), 40, 600000);
       const u = this.one("SELECT * FROM users WHERE login=?", String(b.login || "").trim().toLowerCase());
       if (!u) throw bad("Неверный логин или пароль");
       const h = await hashPw(String(b.password || ""), u.pw_salt);
@@ -242,6 +252,7 @@ export class XorusDB {
       return { token, user: this.pub(u) };
     }
     if (p === "/auth/register" && M === "POST") {
+      this.limit("reg:" + (req.headers.get("CF-Connecting-IP") || "?"), 10, 3600000);
       const inv = this.one("SELECT * FROM invites WHERE code=? AND uses_left>0", String(b.invite || "").trim().toUpperCase());
       if (!inv) throw bad("Код приглашения не подошёл. Сейчас идёт закрытый тест.");
       const login = String(b.login || "").trim().toLowerCase();
@@ -297,6 +308,7 @@ export class XorusDB {
     }
     if (p === "/tasks" && M === "POST") {
       if (me.role !== "customer") throw new HttpError(403, "Задачи публикуют заказчики");
+      this.limit("task:" + me.id, 10, 3600000);
       if (me.status !== "active") throw new HttpError(403, "Аккаунт на проверке");
       const title = String(b.title || "").trim().slice(0, 90); const descr = String(b.desc || "").trim().slice(0, 1200);
       const cat = CATS.includes(b.cat) ? b.cat : null; const price = Math.round(+b.price); const days = Math.round(+b.days);
@@ -350,6 +362,7 @@ export class XorusDB {
     if ((r = m(/^\/chats\/(\d+)\/messages$/)) && M === "POST") {
       const c = this.chatFor(me, +r[1]);
       const text = String(b.text || "").trim().slice(0, 2000); if (!text) throw bad("Пустое сообщение");
+      this.limit("msg:" + me.id, 30, 60000);
       const res = this.postMessage(me, c, text);
       return { ...res, chat: this.chatOut(me, this.one("SELECT * FROM chats WHERE id=?", c.id), +(b.after || 0)) };
     }
@@ -361,6 +374,8 @@ export class XorusDB {
     if ((r = m(/^\/chats\/(\d+)\/offers$/)) && M === "POST") {
       const c = this.chatFor(me, +r[1]);
       if (me.id !== c.customer_id) throw new HttpError(403, "Предложение отправляет заказчик");
+      this.limit("offer:" + me.id, 20, 3600000);
+      if (this.one("SELECT status FROM tasks WHERE id=?", c.task_id)?.status !== "open") throw bad("Задача уже закрыта");
       this.assertOpen(me, c);
       if (this.one("SELECT id FROM offers WHERE chat_id=? AND status='sent'", c.id)) throw bad("Уже есть активное предложение. Отзови его, чтобы отправить новое.");
       if (this.one("SELECT id FROM deals WHERE chat_id=? AND stage NOT IN ('paid','refunded','cancelled','split')", c.id)) throw bad("По этому чату уже идёт сделка");
@@ -391,6 +406,7 @@ export class XorusDB {
       if (me.id !== o.teen_id) throw new HttpError(403, "Отвечает исполнитель");
       if (act === "decline") { this.run("UPDATE offers SET status='declined', decided_at=? WHERE id=?", now, o.id); this.sys(c.id, "Предложение отклонено"); this.notify(o.customer_id, "Предложение отклонено", "chat:" + c.id); return { ok: true }; }
       if (!me.consent) throw new HttpError(403, "Нужно согласие родителя");
+      if (this.one("SELECT status FROM tasks WHERE id=?", o.task_id)?.status !== "open") throw bad("Задача уже закрыта");
       const dealId = this.tx(() => {
         const fee = feeOf(o.amount);
         const d = this.run("INSERT INTO deals(offer_id,chat_id,task_id,customer_id,teen_id,amount,fee,payout,days,done_text,stage,created_at,updated_at,due_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)", o.id, o.chat_id, o.task_id, o.customer_id, o.teen_id, o.amount, fee, o.amount - fee, o.days, o.done_text, "accepted", now, now, now + o.days * DAY);
@@ -409,12 +425,16 @@ export class XorusDB {
       return { deals: rows.map((d) => this.dealOut(d, me)) };
     }
     if ((r = m(/^\/deals\/(\d+)$/)) && M === "GET") { const d = this.dealFor(me, +r[1]); return { deal: this.dealOut(d, me) }; }
-    if ((r = m(/^\/deals\/(\d+)\/(pay|deliver|accept|dispute)$/)) && M === "POST") {
+    if ((r = m(/^\/deals\/(\d+)\/(pay|deliver|accept|dispute|cancel)$/)) && M === "POST") {
       const d = this.dealFor(me, +r[1]); const act = r[2]; const now = Date.now();
       const c = this.one("SELECT * FROM chats WHERE id=?", d.chat_id);
       const ev = (type: string, note: string) => this.run("INSERT INTO deal_events(deal_id,actor_id,type,note,created_at) VALUES(?,?,?,?,?)", d.id, me.id, type, note, now);
       const stage = (s: string) => this.run("UPDATE deals SET stage=?, updated_at=? WHERE id=?", s, now, d.id);
-      if (act === "pay") {
+      if (act === "cancel") {
+        if (d.stage !== "accepted") throw bad("Отменить можно только до оплаты. Если деньги уже на удержании — открой спор");
+        this.tx(() => { stage("cancelled"); ev("cancelled", (me.id === d.teen_id ? "Исполнитель" : "Заказчик") + " отменил сделку до оплаты"); this.sys(d.chat_id, "Сделка отменена до оплаты. Деньги не списывались."); });
+        this.notify(me.id === d.teen_id ? d.customer_id : d.teen_id, "Сделка отменена до оплаты", "chat:" + d.chat_id);
+      } else if (act === "pay") {
         if (me.id !== d.customer_id) throw new HttpError(403, "Оплачивает заказчик");
         if (d.stage !== "accepted") throw bad("Оплата уже внесена");
         this.assertOpen(me, c);
@@ -436,6 +456,7 @@ export class XorusDB {
         this.notify(d.teen_id, "Выплачено " + res.payout + " ₽ (тестовые деньги)", "deal:" + d.id);
       } else if (act === "dispute") {
         if (!["held", "delivered"].includes(d.stage)) throw bad("Спор можно открыть, когда деньги на удержании");
+        if (d.stage === "held" && me.id === d.customer_id && Date.now() < d.due_at) throw bad("Спор до сдачи работы можно открыть, когда срок прошёл");
         const reason = String(b.reason || "").trim().slice(0, 300) || "Спор по сделке";
         const caseId = this.openCase({ level: "normal", type: "dispute", chat: c, deal: d, reporter: me.id, reason, freeze: false });
         this.tx(() => { stage("dispute"); this.run("UPDATE deals SET case_id=? WHERE id=?", caseId, d.id); ev("dispute", "Открыт спор, дело №" + caseId); this.sys(d.chat_id, "Открыт спор. Деньги остаются на удержании, пока модератор не примет решение."); });
@@ -463,6 +484,7 @@ export class XorusDB {
 
     // ---------- reports ----------
     if (p === "/reports" && M === "POST") {
+      this.limit("report:" + me.id, 6, 3600000);
       const reason = String(b.reason || "Другое").slice(0, 80); const note = String(b.note || "").slice(0, 300);
       let c: any = null; let task: any = null;
       if (b.chatId) c = this.chatFor(me, +b.chatId);
@@ -549,7 +571,7 @@ export class XorusDB {
     const other = this.one("SELECT name FROM users WHERE id=?", me.id === d.teen_id ? d.customer_id : d.teen_id);
     const events = this.q("SELECT * FROM deal_events WHERE deal_id=? ORDER BY id", d.id).map((e) => ({ type: e.type, note: e.note, at: e.created_at }));
     const c = this.one("SELECT frozen FROM chats WHERE id=?", d.chat_id);
-    return { id: d.id, title: d.title, amount: d.amount, fee: d.fee, payout: d.payout, days: d.days, doneText: d.done_text, stage: d.stage, chatId: d.chat_id, offerId: d.offer_id, role: me.id === d.teen_id ? "teen" : "customer", other: other?.name, dueAt: d.due_at, deliveryNote: d.delivery_note, events, frozen: !!c?.frozen, test: true, createdAt: d.created_at };
+    return { id: d.id, title: d.title, amount: d.amount, fee: d.fee, payout: d.payout, days: d.days, doneText: d.done_text, stage: d.stage, chatId: d.chat_id, offerId: d.offer_id, role: me.id === d.teen_id ? "teen" : "customer", other: other?.name, dueAt: d.due_at, deliveryNote: d.delivery_note, events, frozen: !!c?.frozen, test: true, createdAt: d.created_at, overdue: d.stage === "held" && Date.now() > d.due_at };
   }
   chatOut(me: any, c: any, after: number) {
     const isTeen = me.id === c.teen_id;
@@ -574,8 +596,15 @@ export class XorusDB {
   postMessage(me: any, c: any, text: string) {
     this.assertOpen(me, c);
     const isTeen = me.id === c.teen_id; const recipient = isTeen ? c.customer_id : c.teen_id;
-    const v = check(text, this.rules);
+    let v = check(text, this.rules);
     const rules = this.rules ? rulesInfo(this.rules) : null;
+    const digits = text.replace(/\D/g, "");
+    if (!v.severity && digits.length >= 2 && text.replace(/[\d\s\-+().]/g, "").length <= 2) {
+      const prev = this.q("SELECT body FROM messages WHERE chat_id=? AND sender_id=? AND kind='text' AND created_at>? ORDER BY id DESC LIMIT 4", c.id, me.id, Date.now() - 600000);
+      let joined = digits;
+      for (const pm of prev) { const pd = String(pm.body); if (pd.replace(/[\d\s\-+().]/g, "").length > 2) break; joined = pd.replace(/\D/g, "") + joined; }
+      if (joined.length >= 10 && /^(\+?7|8|9)/.test(joined)) v = { severity: "low", rules: ["contact", "split"], masked: "•••" };
+    }
     const now = Date.now();
     let held = 0; let hint = 0; let shown = text; let action: string | null = null;
     // повтор одной и той же «заготовки» 5+ разным подросткам

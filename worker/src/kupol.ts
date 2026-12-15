@@ -25,13 +25,13 @@ export function loadRules(raw: string | undefined) {
   return cache;
 }
 
-const LAT: Record<string, string> = { a: "а", e: "е", o: "о", p: "р", c: "с", x: "х", y: "у", k: "к", m: "м", t: "т", b: "в", h: "н" };
+const LAT: Record<string, string> = { a: "а", e: "е", o: "о", p: "р", c: "с", x: "х", y: "у", k: "к", m: "м", t: "т", b: "в", h: "н", "0": "о", "1": "и", "3": "з", "4": "ч", "6": "б" };
 export function norm(s: string) {
   return s.toLowerCase().replace(/ё/g, "е").replace(/[\u200b-\u200f\u2060\ufeff]/g, "").replace(/\s+/g, " ").trim();
 }
 /** «т е л е г р а м», «t.e.l.e» и латиница вместо кириллицы — сжимаем для второй проверки */
 export function squash(s: string) {
-  return norm(s).replace(/[a-z]/g, (ch) => LAT[ch] ?? ch).replace(/[^a-zа-я0-9@]/g, "");
+  return norm(s).replace(/[a-z01346]/g, (ch) => LAT[ch] ?? ch).replace(/[^a-zа-я0-9@]/g, "");
 }
 export function templateKey(s: string) { return norm(s).replace(/[0-9]/g, "#").replace(/[^a-zа-я#]/g, ""); }
 

@@ -140,7 +140,7 @@ function TaskCard(p: { t: any; onOpen: () => void }) {
   return (
     <button className="card tcard" onClick={p.onOpen}>
       <div className="trow"><div className="ttitle">{t.title}</div><div className="tprice num">{rub(t.price)}<small>бюджет</small></div></div>
-      <div className="tmeta"><span className="tag" style={{ color: "#111" }}>{t.cat}</span><span className="tag out">Онлайн</span><span className="tag out"><Icon n="clock" s={12} sw={2.2} /> {t.days} {plural(t.days, "день", "дня", "дней")}</span>{t.responded && <span className="tag ink"><Icon n="check" s={12} sw={2.6} /> Ты откликнулся</span>}</div>
+      <div className="tmeta"><span className="tag" style={{ color: "#111" }}>{t.cat}</span><span className="tag out">Онлайн</span><span className="tag out"><Icon n="clock" s={12} sw={2.2} /> {t.days} {plural(t.days, "день", "дня", "дней")}</span>{t.responded && <span className="tag ink"><Icon n="check" s={12} sw={2.6} /> Отклик отправлен</span>}</div>
       <div className="tfoot">
         <div className="who"><Avatar name={t.customer} size={32} /><div style={{ minWidth: 0 }}><b>{t.customer}</b><span>{t.responses} {plural(t.responses, "отклик", "отклика", "откликов")}</span></div></div>
         <span className={"tag" + (fresh ? " ink" : "")}>{fresh ? "Новый · " : ""}{ago(t.createdAt)}</span>
@@ -227,7 +227,7 @@ function Feed(p: { me: Me; wide: boolean; desk: boolean; onQuestions: () => void
 }
 
 function TaskDetail(p: { id: number; me: Me; onReport: (t: { taskId: number }) => void; asDrawer: boolean }) {
-  const [d, setD] = useState<any>(null); const [text, setText] = useState("Привет! Готов взяться. Могу начать сегодня."); const [busy, setBusy] = useState(false); const [e, setE] = useState("");
+  const [d, setD] = useState<any>(null); const [text, setText] = useState("Привет! Могу взяться за задачу и начать сегодня."); const [busy, setBusy] = useState(false); const [e, setE] = useState("");
   useEffect(() => { setD(null); call("/tasks/" + p.id).then(setD).catch((x) => setE(err(x))); }, [p.id]);
   const respond = async () => { setBusy(true); setE(""); try { const r: any = await call("/tasks/" + p.id + "/respond", { text }); go("/chats/" + r.chatId); } catch (x) { setE(err(x)); } finally { setBusy(false); } };
   const t = d?.task;
@@ -336,7 +336,7 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
     <OfferCard key={"o" + o.id} offer={o} deal={c.deal && c.deal.offerId === o.id ? c.deal : null} role={c.role} title={c.task.title} customer={names.customer} teen={names.teen} frozen={c.frozen || c.view !== "open"} busy={busy} perfBg={perfBg}
       onAccept={() => act("/offers/" + o.id + "/accept", {}, "Сделка заключена")} onDecline={() => act("/offers/" + o.id + "/decline", {}, "Предложение отклонено")}
       onDiscuss={() => { setText("По предложению: "); input.current?.focus(); }} onWithdraw={() => act("/offers/" + o.id + "/withdraw", {}, "Предложение отозвано")}
-      onPay={() => act("/deals/" + o.dealId + "/pay", {}, "Деньги на удержании (тест)")} onDeliver={(note) => act("/deals/" + o.dealId + "/deliver", { note }, "Работа сдана")}
+      onPay={() => act("/deals/" + o.dealId + "/pay", {}, "Деньги на удержании (тест)")} onCancel={() => act("/deals/" + o.dealId + "/cancel", {}, "Сделка отменена")} onDeliver={(note) => act("/deals/" + o.dealId + "/deliver", { note }, "Работа сдана")}
       onAcceptWork={() => act("/deals/" + o.dealId + "/accept", {}, "Работа принята, выплата отправлена")} onDispute={(reason) => act("/deals/" + o.dealId + "/dispute", { reason }, "Спор открыт")} />
   );
   const convo = (
@@ -431,7 +431,7 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
       <div style={{ display: "grid", gap: 20, gridTemplateColumns: "repeat(auto-fit,minmax(300px,1fr))", alignItems: "start" }}>
         <div style={{ display: "flex", justifyContent: "center" }}>
           <OfferCard offer={o} deal={d} role={d.role} title={d.title} customer={isTeen ? d.other : p.me.user.name} teen={isTeen ? p.me.user.name : d.other} frozen={d.frozen} busy={busy}
-            onPay={() => act("/deals/" + d.id + "/pay", {}, "Деньги на удержании (тест)")} onDeliver={(note) => act("/deals/" + d.id + "/deliver", { note }, "Работа сдана")}
+            onPay={() => act("/deals/" + d.id + "/pay", {}, "Деньги на удержании (тест)")} onCancel={() => act("/deals/" + d.id + "/cancel", {}, "Сделка отменена")} onDeliver={(note) => act("/deals/" + d.id + "/deliver", { note }, "Работа сдана")}
             onAcceptWork={() => act("/deals/" + d.id + "/accept", {}, "Работа принята")} onDispute={(reason) => act("/deals/" + d.id + "/dispute", { reason }, "Спор открыт")} />
         </div>
         <div>
