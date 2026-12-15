@@ -70,6 +70,10 @@ export function DocLinks() {
   return <div className="doclinks"><a href="#/terms">Правила</a><a href="#/privacy">Конфиденциальность</a><a href="#/rules">Безопасность</a><a href="#/help">Помощь</a></div>;
 }
 
+export function NotFound() {
+  return <div className="page view" style={{ maxWidth: 520 }}><div className="empty" style={{ textAlign: "left", padding: "40px 4px" }}><h1 className="h1">Такой страницы нет</h1><p className="sub">Ссылка устарела или в ней опечатка.</p><a className="btn black wide" href="#/" style={{ textDecoration: "none" }}>На главную</a></div></div>;
+}
+
 /* ---------------- помощь и поддержка ---------------- */
 const FAQ: [string, string][] = [
   ["Когда я получу деньги?", "Когда заказчик примет работу, вся цена задачи сразу приходит на твой баланс. Вывести можно от 100 ₽, комиссия за вывод — 3%."],

@@ -4,7 +4,7 @@ import { call, auth, ApiError, uploadPhoto } from "./api";
 import { Wordmark, XEmblem, Icon, Avatar, AuthImg, PhotoViewer, PhotoButton, Nick, Sheet, Toaster, toast, useWide, usePoll, rub, num, ago, time, dateTime, dateShort, plural } from "./ui";
 import { OfferCard, OfferComposer, Tracker, EscrowRail, Lock, type Offer, type Deal } from "./offer";
 import "./app.css";
-import { TermsCheck, LegalPage, HelpPage, ResetPassword, AccountBlock, GuardedImg, installErrorReporter, DocLinks } from "./account";
+import { NotFound, TermsCheck, LegalPage, HelpPage, ResetPassword, AccountBlock, GuardedImg, installErrorReporter, DocLinks } from "./account";
 
 declare const BUILD: string;
 type Me = { user: { id: number; login: string; name: string; role: "teen" | "customer" | "moderator" | "parent"; ageBand: string | null; consent: boolean; status: string; avatar?: number | null }; balance: number; unread: number; questions: number; openCases: number; testMoney: boolean; parent?: { linked: boolean; consent: boolean; blockedUntil: number | null } | null; mfa?: { required: boolean; tgLinked: boolean; canLink: boolean; bot: string | null } | null };
@@ -190,7 +190,7 @@ function Feed(p: { me: Me; wide: boolean; desk: boolean; onQuestions: () => void
         <button className={"chip" + (!cat ? " on" : "")} onClick={() => setCat("")}>Все {all.length}</button>
         {(data?.cats || []).map((c: string) => <button key={c} className={"chip" + (cat === c ? " on" : "")} onClick={() => setCat(cat === c ? "" : c)}>{c} <span style={{ opacity: .55 }}>{counts[c] || 0}</span></button>)}
       </div>
-      <div className="sect"><span className="h2">{cat || "Все задачи"}</span><button className="mut" onClick={() => setSort(sort === "new" ? "price" : "new")} style={{ fontWeight: 600, color: "#111" }}>{sort === "new" ? "Сначала новые" : "Сначала дороже"} ↕</button></div>
+      <div className="sect"><span className="h2">{cat || "Все задачи"}</span><button className="mut" onClick={() => setSort(sort === "new" ? "price" : "new")} style={{ fontWeight: 600, color: "#111", minHeight: 44, padding: "0 4px" }}>{sort === "new" ? "Сначала новые" : "Сначала дороже"} ↕</button></div>
       {grid}
     </div>
   );
@@ -1047,7 +1047,8 @@ function App() {
   const onReportDone = (r: any) => { setReport(null); toast(r.frozen ? "Жалоба отправлена. Чат закрыт на проверку." : "Жалоба отправлена"); refreshMe(); };
   let screen: React.ReactNode = null; let chrome = true; let full = false;
   const tid = seg[0] === "task" ? +seg[1] : 0;
-  if (role === "parent") {
+  if (seg[0] && !["task", "chats", "deals", "deal", "profile", "appeal", "new", "mod", "parent"].includes(seg[0])) screen = <NotFound />;
+  else if (role === "parent") {
     if (seg[0] === "parent" && seg[1]) screen = <ParentJoin token={seg[1]} me={me} onIn={refreshMe} />;
     else if (seg[0] === "profile") screen = <Profile me={me} refreshMe={refreshMe} onLogout={logout} />;
     else screen = <ParentHome />;
