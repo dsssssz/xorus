@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { XEmblem, Icon, rub, num, dateShort, dateTime, plural } from "./ui";
 
-export type Offer = { id: number; amount: number; fee: number; payout: number; days: number; doneText: string; status: string; createdAt: number; decidedAt: number | null; dealId: number | null; dealStage: string | null; dueAt: number | null; deliveryNote: string | null };
-export type Deal = { id: number; title: string; amount: number; fee: number; payout: number; days: number; doneText: string; stage: string; chatId: number; offerId: number; role: "teen" | "customer"; other: string; dueAt: number; deliveryNote: string | null; events: { type: string; note: string; at: number }[]; frozen: boolean; createdAt: number; overdue?: boolean; otherRole?: string; hold?: { caseId: number; type: string; status: string; banned: boolean; canAdd: boolean; decisionLabel: string | null; evidence: { id: number; text: string; at: number }[] } | null };
+export type Offer = { id: number; amount: number; fee: number; total: number; payout: number; days: number; doneText: string; status: string; createdAt: number; decidedAt: number | null; dealId: number | null; dealStage: string | null; dueAt: number | null; deliveryNote: string | null };
+export type Deal = { id: number; title: string; amount: number; fee: number; total: number; payout: number; days: number; doneText: string; stage: string; chatId: number; offerId: number; role: "teen" | "customer"; other: string; dueAt: number; deliveryNote: string | null; events: { type: string; note: string; at: number }[]; frozen: boolean; createdAt: number; overdue?: boolean; otherRole?: string; hold?: { caseId: number; type: string; status: string; banned: boolean; canAdd: boolean; decisionLabel: string | null; evidence: { id: number; text: string; at: number }[] } | null };
 
 const STEPS = ["Принят", "На удержании", "Сдано", "Принято", "Выплачено"];
 function stepOf(stage: string | null) {
@@ -49,12 +49,12 @@ export function Tracker(p: { stage: string }) {
 }
 
 const NOW_TEXT: Record<string, { teen: [string, string]; customer: [string, string] }> = {
-  accepted: { teen: ["Ждём оплату", "Заказчик вносит тестовые деньги на удержание. Работу начинай после этого."], customer: ["Внеси оплату", "Деньги будут на удержании XORUS, пока ты не примешь работу."] },
+  accepted: { teen: ["Ждём оплату", "Заказчик вносит тестовые деньги на удержание. Работу начинай после этого."], customer: ["Внеси оплату", "Цена + комиссия сервиса 5%. Деньги будут на удержании XORUS, пока ты не примешь работу."] },
   held: { teen: ["Можно работать", "Деньги уже на удержании. Сдай работу, когда всё будет по условию «готово»."], customer: ["Исполнитель работает", "Деньги на удержании. Ты примешь работу, когда она будет сдана."] },
   delivered: { teen: ["Работа сдана", "Заказчик проверяет по условию «готово»."], customer: ["Проверь работу", "Если всё по условию «готово» — прими. Если нет — открой спор."] },
   dispute: { teen: ["Идёт спор", "Деньги на удержании. Ответь на вопросы модератора — их задают обеим сторонам."], customer: ["Идёт спор", "Деньги на удержании. Ответь на вопросы модератора — их задают обеим сторонам."] },
   cancelled: { teen: ["Сделка отменена", "Отменена до оплаты, деньги не списывались."], customer: ["Сделка отменена", "Отменена до оплаты, деньги не списывались."] },
-  paid: { teen: ["Выплачено", "Деньги пришли в тестовый кошелёк за вычетом 5%."], customer: ["Сделка закрыта", "Спасибо! Деньги ушли исполнителю."] },
+  paid: { teen: ["Выплачено", "Цена пришла в тестовый кошелёк целиком: комиссию сервиса оплатил заказчик."], customer: ["Сделка закрыта", "Спасибо! Деньги ушли исполнителю."] },
   split: { teen: ["Решение по спору", "Модератор разделил сумму 50/50."], customer: ["Решение по спору", "Модератор разделил сумму 50/50."] },
   refunded: { teen: ["Решение по спору", "Деньги вернулись заказчику."], customer: ["Решение по спору", "Деньги вернулись на твой тестовый кошелёк."] },
 };
@@ -96,11 +96,12 @@ export function OfferCard(p: { offer: Offer; deal?: Deal | null; role: "teen" | 
       <div className="perf" />
       <div className="o-sec">
         <div className="ledger">
-          <div className="lr"><span>Заказчик вносит</span><span className="dots" /><b className="num">{rub(o.amount)}</b></div>
-          <div className="lr"><span>Комиссия XORUS 5%</span><span className="dots" /><b className="num">−{rub(o.fee)}</b></div>
-          <div className="lr total"><span>Исполнителю</span><span className="dots" /><b className="num">{rub(o.payout)}</b></div>
+          <div className="lr"><span>Цена работы</span><span className="dots" /><b className="num">{rub(o.amount)}</b></div>
+          <div className="lr"><span>Комиссия сервиса 5%</span><span className="dots" /><b className="num">+{rub(o.fee)}</b></div>
+          <div className="lr total"><span>{p.role === "customer" ? "Итого ты вносишь" : "Заказчик вносит"}</span><span className="dots" /><b className="num">{rub(o.total)}</b></div>
+          <div className="lr"><span>Исполнитель получит</span><span className="dots" /><b className="num">{rub(o.payout)}</b></div>
         </div>
-        <EscrowRail stage={dead ? null : stage} amount={o.amount} payout={o.payout} />
+        <EscrowRail stage={dead ? null : stage} amount={o.total} payout={o.payout} />
         {signed && stage && (
           <div style={{ marginTop: 16 }}>
             <Tracker stage={stage} />
@@ -128,7 +129,7 @@ export function OfferCard(p: { offer: Offer; deal?: Deal | null; role: "teen" | 
         )}
         {signed && live && stage === "accepted" && (
           <div className="o-act" style={{ gridTemplateColumns: "1fr" }}>
-            {p.role === "customer" && <button className="btn black" onClick={p.onPay}><Lock s={16} /> Внести {rub(o.amount)} на удержание</button>}
+            {p.role === "customer" && <button className="btn black" onClick={p.onPay}><Lock s={16} /> Внести {rub(o.total)} на удержание</button>}
             <button className="btn text decline" onClick={p.onCancel}>Отменить сделку</button>
           </div>
         )}
@@ -168,9 +169,10 @@ export function OfferComposer(p: { price: number; days: number; title: string; o
       </div>
       <label className="field"><span>Что считается «готово»</span><textarea className="input" rows={3} maxLength={300} value={done} onChange={(e) => setDone(e.target.value)} placeholder="Например: два варианта в PNG 3000×3000, одна правка" /></label>
       <div className="ledger note" style={{ background: "var(--card)" }}>
-        <div className="lr"><span>Ты вносишь на удержание</span><span className="dots" /><b className="num">{rub(a)}</b></div>
-        <div className="lr"><span>Комиссия XORUS 5%</span><span className="dots" /><b className="num">−{rub(fee)}</b></div>
-        <div className="lr total"><span>Исполнитель получит</span><span className="dots" /><b className="num">{rub(a - fee)}</b></div>
+        <div className="lr"><span>Цена работы</span><span className="dots" /><b className="num">{rub(a)}</b></div>
+        <div className="lr"><span>Комиссия сервиса 5%</span><span className="dots" /><b className="num">+{rub(fee)}</b></div>
+        <div className="lr total"><span>Итого ты внесёшь</span><span className="dots" /><b className="num">{rub(a + fee)}</b></div>
+        <div className="lr"><span>Исполнитель получит</span><span className="dots" /><b className="num">{rub(a)}</b></div>
         <div style={{ marginTop: 6 }}><span className="tag test">ТЕСТОВЫЕ ДЕНЬГИ</span></div>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 14 }}>

@@ -1,5 +1,5 @@
 import { check, checkTask, templateKey, rulesInfo } from "./kupol";
-import { TestMoneyProvider, feeOf, type PaymentProvider } from "./payments";
+import { TestMoneyProvider, feeOf, withdrawFeeOf, WITHDRAW_MIN, WITHDRAW_RATE, WITHDRAW_CAP, type PaymentProvider } from "./payments";
 import { SEED_TASKS } from "./seed-tasks";
 
 export interface Env {
@@ -499,7 +499,7 @@ export class XorusDB {
       if (this.one("SELECT status FROM tasks WHERE id=?", o.task_id)?.status !== "open") throw bad("Задача уже закрыта");
       const dealId = this.tx(() => {
         const fee = feeOf(o.amount);
-        const d = this.run("INSERT INTO deals(offer_id,chat_id,task_id,customer_id,teen_id,amount,fee,payout,days,done_text,stage,created_at,updated_at,due_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)", o.id, o.chat_id, o.task_id, o.customer_id, o.teen_id, o.amount, fee, o.amount - fee, o.days, o.done_text, "accepted", now, now, now + o.days * DAY);
+        const d = this.run("INSERT INTO deals(offer_id,chat_id,task_id,customer_id,teen_id,amount,fee,payout,days,done_text,stage,created_at,updated_at,due_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)", o.id, o.chat_id, o.task_id, o.customer_id, o.teen_id, o.amount, fee, o.amount, o.days, o.done_text, "accepted", now, now, now + o.days * DAY);
         this.run("UPDATE offers SET status='accepted', decided_at=?, deal_id=? WHERE id=?", now, d, o.id);
         this.run("INSERT INTO deal_events(deal_id,actor_id,type,note,created_at) VALUES(?,?,?,?,?)", d, me.id, "accepted", "Исполнитель принял предложение", now);
         this.sys(c.id, "Сделка заключена. Ждём, когда заказчик внесёт деньги на удержание.");
@@ -550,7 +550,7 @@ export class XorusDB {
       } else if (act === "accept") {
         if (me.id !== d.customer_id) throw new HttpError(403, "Принимает заказчик");
         if (d.stage !== "delivered") throw bad("Принять можно только сданную работу");
-        const res = this.tx(() => { const x = this.pay.release(d); stage("paid"); ev("paid", "Выплачено " + x.payout + " ₽, комиссия " + x.fee + " ₽"); this.sys(d.chat_id, "Работа принята. Выплачено " + x.payout + " ₽ (тест), комиссия XORUS 5% — " + x.fee + " ₽."); this.run("UPDATE tasks SET status='closed' WHERE id=?", d.task_id); return x; });
+        const res = this.tx(() => { const x = this.pay.release(d); stage("paid"); ev("paid", "Выплачено " + x.payout + " ₽ (комиссию сервиса " + x.fee + " ₽ оплатил заказчик)"); this.sys(d.chat_id, "Работа принята. Исполнителю выплачено " + x.payout + " ₽ (тест). Комиссию сервиса 5% (" + x.fee + " ₽) оплатил заказчик."); this.run("UPDATE tasks SET status='closed' WHERE id=?", d.task_id); return x; });
         this.notify(d.teen_id, "Выплачено " + res.payout + " ₽ (тестовые деньги)", "deal:" + d.id);
       } else if (act === "dispute") {
         if (!["held", "delivered"].includes(d.stage)) throw bad("Спор можно открыть, когда деньги на удержании");
@@ -566,8 +566,8 @@ export class XorusDB {
     if (p === "/wallet") {
       const rows = this.q("SELECT l.*, t.title FROM ledger l LEFT JOIN deals d ON d.id=l.deal_id LEFT JOIN tasks t ON t.id=d.task_id WHERE l.user_id=? ORDER BY l.id DESC LIMIT 50", me.id);
       const heldIn = me.role === "teen" ? this.one("SELECT COALESCE(SUM(payout),0) AS s FROM deals WHERE teen_id=? AND stage IN ('held','delivered','dispute')", me.id).s : 0;
-      const heldOut = me.role === "customer" ? this.one("SELECT COALESCE(SUM(amount),0) AS s FROM deals WHERE customer_id=? AND stage IN ('held','delivered','dispute')", me.id).s : 0;
-      return { balance: this.balance(me.id), heldIn, heldOut, test: true, items: rows.map((l) => ({ id: l.id, type: l.type, amount: l.amount, note: l.note, title: l.title, at: l.created_at, test: !!l.test })) };
+      const heldOut = me.role === "customer" ? this.one("SELECT COALESCE(SUM(amount+fee),0) AS s FROM deals WHERE customer_id=? AND stage IN ('held','delivered','dispute')", me.id).s : 0;
+      return { balance: this.balance(me.id), heldIn, heldOut, test: true, withdraw: { rate: me.role === "teen" ? WITHDRAW_RATE : 0, cap: me.role === "teen" ? WITHDRAW_CAP : 0, min: WITHDRAW_MIN }, items: rows.map((l) => ({ id: l.id, type: l.type, amount: l.amount, note: l.note, title: l.title, at: l.created_at, test: !!l.test })) };
     }
     if (p === "/wallet/topup" && M === "POST") {
       if (me.role !== "customer") throw new HttpError(403, "Пополнять может заказчик");
@@ -576,8 +576,12 @@ export class XorusDB {
     }
     if (p === "/wallet/withdraw" && M === "POST") {
       const a = Math.round(+b.amount); const bal = this.balance(me.id);
-      if (!(a >= 100 && a <= bal)) throw bad("Сумма больше баланса");
-      this.ledgerAdd(me.id, null, "withdraw", -a, "Вывод (тест, деньги никуда не уходят)"); return { balance: this.balance(me.id) };
+      if (!(a >= WITHDRAW_MIN)) throw bad("Минимальный вывод — " + WITHDRAW_MIN + " ₽");
+      if (a > bal) throw bad("Сумма больше баланса");
+      if (me.role === "teen" && !me.consent) throw new HttpError(403, "Вывод доступен после согласия родителя");
+      const wf = me.role === "teen" ? withdrawFeeOf(a) : 0;
+      this.tx(() => { this.ledgerAdd(me.id, null, "withdraw", -a, "Вывод " + a + " ₽" + (wf ? ": комиссия " + wf + " ₽, к получению " + (a - wf) + " ₽" : "") + " (тест, деньги никуда не уходят)"); if (wf) this.ledgerAdd(-1, null, "withdraw_fee", wf, "Комиссия за вывод 3% (не больше 50 ₽)"); });
+      return { balance: this.balance(me.id), fee: wf, net: a - wf };
     }
 
     // ---------- reports ----------
@@ -674,7 +678,7 @@ export class XorusDB {
   }
   offerOut(o: any) {
     const fee = feeOf(o.amount); const d = o.deal_id ? this.one("SELECT * FROM deals WHERE id=?", o.deal_id) : null;
-    return { id: o.id, amount: o.amount, fee, payout: o.amount - fee, days: o.days, doneText: o.done_text, status: o.status, createdAt: o.created_at, decidedAt: o.decided_at, dealId: o.deal_id, dealStage: d?.stage ?? null, dueAt: d?.due_at ?? null, deliveryNote: d?.delivery_note ?? null };
+    return { id: o.id, amount: o.amount, fee, total: o.amount + fee, payout: o.amount, days: o.days, doneText: o.done_text, status: o.status, createdAt: o.created_at, decidedAt: o.decided_at, dealId: o.deal_id, dealStage: d?.stage ?? null, dueAt: d?.due_at ?? null, deliveryNote: d?.delivery_note ?? null };
   }
   dealOut(d: any, me: any) {
     const other = this.one("SELECT name, role FROM users WHERE id=?", me.id === d.teen_id ? d.customer_id : d.teen_id);
@@ -685,7 +689,7 @@ export class XorusDB {
     }
     const events = this.q("SELECT * FROM deal_events WHERE deal_id=? ORDER BY id", d.id).map((e) => ({ type: e.type, note: e.note, at: e.created_at }));
     const c = this.one("SELECT frozen FROM chats WHERE id=?", d.chat_id);
-    return { id: d.id, title: d.title, amount: d.amount, fee: d.fee, payout: d.payout, days: d.days, doneText: d.done_text, stage: d.stage, chatId: d.chat_id, offerId: d.offer_id, role: me.id === d.teen_id ? "teen" : "customer", other: other?.name, otherRole: other?.role, hold, dueAt: d.due_at, deliveryNote: d.delivery_note, events, frozen: !!c?.frozen, test: true, createdAt: d.created_at, overdue: d.stage === "held" && Date.now() > d.due_at };
+    return { id: d.id, title: d.title, amount: d.amount, fee: d.fee, total: d.amount + d.fee, payout: d.payout, days: d.days, doneText: d.done_text, stage: d.stage, chatId: d.chat_id, offerId: d.offer_id, role: me.id === d.teen_id ? "teen" : "customer", other: other?.name, otherRole: other?.role, hold, dueAt: d.due_at, deliveryNote: d.delivery_note, events, frozen: !!c?.frozen, test: true, createdAt: d.created_at, overdue: d.stage === "held" && Date.now() > d.due_at };
   }
   chatOut(me: any, c: any, after: number) {
     const isTeen = me.id === c.teen_id;
@@ -970,7 +974,7 @@ export class XorusDB {
         if (["held", "delivered", "dispute"].includes(d.stage)) {
           if (decision === "pay_teen") { const x = this.pay.release(d); this.run("UPDATE deals SET stage='paid', updated_at=? WHERE id=?", now, d.id); this.run("INSERT INTO deal_events(deal_id,actor_id,type,note,created_at) VALUES(?,?,?,?,?)", d.id, me.id, "paid", "Решение модератора: выплачено " + x.payout + " ₽", now); }
           if (decision === "refund") { const s = this.pay.refund(d); this.run("UPDATE deals SET stage='refunded', updated_at=? WHERE id=?", now, d.id); this.run("INSERT INTO deal_events(deal_id,actor_id,type,note,created_at) VALUES(?,?,?,?,?)", d.id, me.id, "refunded", "Решение модератора: возврат " + s + " ₽", now); }
-          if (decision === "split") { const x = this.pay.release(d, 0.5); const s = this.pay.refund(d, 0.5, d.amount - Math.round(d.amount * 0.5)); this.run("UPDATE deals SET stage='split', updated_at=? WHERE id=?", now, d.id); this.run("INSERT INTO deal_events(deal_id,actor_id,type,note,created_at) VALUES(?,?,?,?,?)", d.id, me.id, "split", "Решение модератора: исполнителю " + x.payout + " ₽, возврат " + s + " ₽", now); }
+          if (decision === "split") { const x = this.pay.release(d, 0.5); const s = this.pay.refund(d, d.amount + d.fee - x.payout - x.fee); this.run("UPDATE deals SET stage='split', updated_at=? WHERE id=?", now, d.id); this.run("INSERT INTO deal_events(deal_id,actor_id,type,note,created_at) VALUES(?,?,?,?,?)", d.id, me.id, "split", "Решение модератора: исполнителю " + x.payout + " ₽, возврат " + s + " ₽", now); }
           if (chat) this.sys(chat.id, "По сделке принято решение: " + DECISIONS[decision] + "." + appeal);
         }
         if (c.type !== "hold_ban") unfreeze();

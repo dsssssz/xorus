@@ -408,7 +408,7 @@ function Deals(p: { me: Me }) {
         <div className="grid tgrid">
           {list.map((d) => (
             <a key={d.id} className="card tcard" href={"#/deal/" + d.id} style={{ textDecoration: "none" }}>
-              <div className="trow"><div className="ttitle">{d.title}</div><div className="tprice num">{rub(d.amount)}<small>{d.role === "teen" ? "тебе " + rub(d.payout) : "сделка"}</small></div></div>
+              <div className="trow"><div className="ttitle">{d.title}</div><div className="tprice num">{rub(d.amount)}<small>{d.role === "teen" ? "тебе " + rub(d.payout) : "итого " + rub(d.total)}</small></div></div>
               <div className="tmeta"><span className={"tag" + (["held", "delivered", "dispute"].includes(d.stage) ? " ink" : "")}>{STAGE[d.stage] || d.stage}</span><span className="tag test">ТЕСТ</span>{d.frozen && <span className="tag out"><Lock s={11} /> на проверке</span>}</div>
               <Tracker stage={d.stage} />
               <div className="tfoot" style={{ marginTop: 12 }}><div className="who"><Avatar name={d.other} size={30} /><div><b><Nick name={d.other} role={d.otherRole} /></b><span>{d.role === "teen" ? "заказчик" : "исполнитель"}</span></div></div><span className="mut">до {dateShort(d.dueAt)}</span></div>
@@ -506,14 +506,18 @@ function TgBlock() {
 }
 
 /* ---------------- profile & wallet ---------------- */
-const LEDGER_LABEL: Record<string, string> = { topup: "Пополнение", hold: "На удержание", release: "Выплата", refund: "Возврат", withdraw: "Вывод" };
+const LEDGER_LABEL: Record<string, string> = { topup: "Пополнение", hold: "На удержание", release: "Выплата", refund: "Возврат", withdraw: "Вывод", withdraw_fee: "Комиссия за вывод" };
 function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
   const [w, setW] = useState<any>(null); const [mine, setMine] = useState<any[]>([]);
   const load = useCallback(() => { if (p.me.user.role !== "moderator") call("/wallet").then(setW).catch(() => {}); if (p.me.user.role === "customer") call("/my/tasks").then((r: any) => setMine(r.tasks)).catch(() => {}); }, []);
   useEffect(load, []);
   const u = p.me.user;
   const topup = async () => { try { await call("/wallet/topup", { amount: 5000 }); toast("+5 000 тестовых ₽"); load(); p.refreshMe(); } catch (x) { toast(err(x)); } };
-  const withdraw = async () => { if (!w || w.balance < 100) return toast("Пока нечего выводить"); try { await call("/wallet/withdraw", { amount: w.balance }); toast("Вывод записан (тест, деньги никуда не уходят)"); load(); p.refreshMe(); } catch (x) { toast(err(x)); } };
+  const [wOpen, setWOpen] = useState(false); const [wAmt, setWAmt] = useState("");
+  const wa = Math.round(+wAmt || 0); const wRate = w?.withdraw?.rate ?? 0; const wCap = w?.withdraw?.cap ?? 0; const wMin = w?.withdraw?.min ?? 100;
+  const wFee = wRate ? Math.min(wCap, Math.round(wa * wRate)) : 0;
+  const wOk = w && wa >= wMin && wa <= w.balance;
+  const withdraw = async () => { try { const r: any = await call("/wallet/withdraw", { amount: wa }); toast("Вывод записан: к получению " + rub(r.net) + " (тест)"); setWOpen(false); setWAmt(""); load(); p.refreshMe(); } catch (x) { toast(err(x)); } };
   return (
     <div className="page view" style={{ maxWidth: 760 }}>
       <div style={{ display: "flex", gap: 16, alignItems: "center", margin: "18px 0" }}>
@@ -527,7 +531,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
           <div className="num" style={{ fontSize: 44, fontWeight: 900, letterSpacing: "-.03em", margin: "10px 0 2px" }}>{w ? rub(w.balance) : "—"}</div>
           <div style={{ color: "#A1A1A6", fontSize: 13.5 }}>{u.role === "teen" ? "Ждёт на удержании: " + rub(w?.heldIn || 0) : "На удержании в сделках: " + rub(w?.heldOut || 0)}</div>
           <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
-            {u.role === "customer" ? <button className="btn sm" style={{ background: "#fff", color: "#111" }} onClick={topup}>Пополнить +5 000</button> : <button className="btn sm" style={{ background: "#fff", color: "#111" }} onClick={withdraw}>Вывести (тест)</button>}
+            {u.role === "customer" ? <button className="btn sm" style={{ background: "#fff", color: "#111" }} onClick={topup}>Пополнить +5 000</button> : <button className="btn sm" style={{ background: "#fff", color: "#111" }} onClick={() => { if (!w || w.balance < wMin) return toast("Пока нечего выводить: минимум " + rub(wMin)); setWAmt(String(w.balance)); setWOpen(true); }}>Вывести (тест)</button>}
           </div>
         </div>
       )}
@@ -539,6 +543,17 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
         <div className="sect"><span className="h2">Мои задачи</span><a className="btn text sm" href="#/new">+ Новая</a></div>
         <div className="grid">{mine.length ? mine.map((t) => <a key={t.id} className="card tcard" href={"#/task/" + t.id} style={{ textDecoration: "none" }}><div className="trow"><div className="ttitle">{t.title}</div><div className="tprice num">{rub(t.price)}</div></div><div className="mut" style={{ marginTop: 6 }}>{t.status === "open" ? "Открыта" : t.status === "closed" ? "Закрыта" : "Скрыта"} · {t.responses} {plural(t.responses, "отклик", "отклика", "откликов")}</div></a>) : <div className="note">Задач пока нет.</div>}</div>
       </>)}
+      <Sheet open={wOpen} onClose={() => setWOpen(false)} label="Вывод">
+        <h2 className="h2">Вывод денег</h2>
+        <label className="field"><span>Сколько вывести, ₽ (доступно {w ? rub(w.balance) : "—"})</span><input className="input num" inputMode="numeric" value={wAmt} onChange={(e) => setWAmt(e.target.value.replace(/\D/g, "").slice(0, 6))} /></label>
+        <div className="ledger note" style={{ background: "var(--card)", marginTop: 10 }}>
+          <div className="lr"><span>Выводишь</span><span className="dots" /><b className="num">{rub(wa)}</b></div>
+          {wRate > 0 && <div className="lr"><span>Комиссия за вывод 3%, не больше 50 ₽</span><span className="dots" /><b className="num">−{rub(wFee)}</b></div>}
+          <div className="lr total"><span>Придёт тебе</span><span className="dots" /><b className="num">{rub(Math.max(0, wa - wFee))}</b></div>
+        </div>
+        <div className="mut" style={{ margin: "8px 0 12px" }}>Минимум {rub(wMin)}. Тестовые деньги никуда не уходят — вывод только записывается.</div>
+        <button className="btn black wide" disabled={!wOk} onClick={withdraw}>Вывести {wOk ? rub(wa - wFee) : ""}</button>
+      </Sheet>
       <TgBlock />
       <div className="sect"><span className="h2">Безопасность</span></div>
       <div className="card">

@@ -48,7 +48,7 @@ const seen = tv.messages.find((m: any) => m.id === m1.id);
 ok(seen && seen.text.includes("•••") && !seen.text.includes("918"), "номер телефона скрыт у получателя");
 ok(seen?.hint === true, "мягкое предупреждение видит адресат");
 const cv = await call(cust, "/chats/" + chat); ok(cv.messages.find((m: any) => m.id === m1.id)?.hint === false, "отправитель предупреждение не видит");
-// оффер → сделка → удержание → сдача → приём → выплата минус 5%
+// оффер → сделка → удержание (цена + 5% сверху) → сдача → приём → исполнителю вся цена
 const of = await call(cust, "/chats/" + chat + "/offers", { amount: 3450, days: 3, doneText: "Два варианта обложки в PNG 3000×3000, одна правка" });
 ok(of.ok, "заказчик отправил предложение (оффер)");
 const tBal0 = (await call(teen, "/wallet")).balance; const cBal0 = (await call(cust, "/wallet")).balance;
@@ -56,11 +56,18 @@ const acc = await call(teen, "/offers/" + of.offerId + "/accept", {}); ok(acc.de
 const deal = acc.dealId;
 const early = await call(teen, "/deals/" + deal + "/deliver", { note: "готово" }); ok(early._status === 400, "сдать до оплаты нельзя");
 const pay = await call(cust, "/deals/" + deal + "/pay", {}); ok(pay.deal?.stage === "held", "тестовые деньги на удержании");
-ok((await call(cust, "/wallet")).balance === cBal0 - 3450, "с заказчика списано 3450 тестовых ₽ в удержание");
+ok((await call(cust, "/wallet")).balance === cBal0 - 3623, "с заказчика списано 3450 + комиссия 5% (173) = 3623 тестовых ₽ в удержание");
+ok(of.ok && (await call(cust, "/chats/" + chat)).offers.find((x: any) => x.id === of.offerId)?.total === 3623, "заказчик видит итог «цена + комиссия 5%» = 3623 ₽ до оплаты");
 const del = await call(teen, "/deals/" + deal + "/deliver", { note: "Сдал два варианта в чате, жду правок" }); ok(del.deal?.stage === "delivered", "работа сдана");
 const accp = await call(cust, "/deals/" + deal + "/accept", {}); ok(accp.deal?.stage === "paid", "заказчик принял работу");
 const tBal1 = (await call(teen, "/wallet")).balance;
-ok(tBal1 - tBal0 === 3450 - Math.round(3450 * 0.05), "подростку выплачено " + (tBal1 - tBal0) + " ₽ (3450 − 5% = 3277)");
+ok(tBal1 - tBal0 === 3450, "подростку выплачена вся цена: " + (tBal1 - tBal0) + " ₽ (комиссию оплатил заказчик)");
+// вывод: 3%, не больше 50 ₽, минимум 100 ₽
+ok((await call(teen, "/wallet/withdraw", { amount: 50 }))._status === 400, "вывод меньше 100 ₽ не проходит");
+const w1 = await call(teen, "/wallet/withdraw", { amount: 300 }); ok(w1.fee === 9 && w1.net === 291, "вывод 300 ₽: комиссия 3% = 9 ₽, придёт 291 ₽");
+const w2 = await call(teen, "/wallet/withdraw", { amount: 2500 }); ok(w2.fee === 50 && w2.net === 2450, "вывод 2500 ₽: комиссия не больше 50 ₽");
+ok((await call(teen, "/wallet")).withdraw?.cap === 50, "условия вывода приходят в кошелёк (для экрана)");
+const w3 = await call(cust, "/wallet/withdraw", { amount: 100 }); ok(w3.fee === 0, "у заказчика комиссии за вывод нет");
 // спор по второй сделке
 const t2 = await call(cust, "/tasks", { title: "Субтитры к ролику " + sfx, desc: "Ролик на 2 минуты, аккуратные субтитры по примеру.", cat: "Монтаж", price: 2000, days: 2 });
 const ch2 = (await call(teen, "/tasks/" + t2.id + "/respond", { text: "Возьмусь" })).chatId;
@@ -106,7 +113,7 @@ const after = await call(teen2, "/chats/" + ch3); ok(after.frozen, "после �
 const dfull = await call(mod, "/mod/cases/" + ds.id);
 ok(dfull.case.suggestion === "split", "по спору система предложила: " + dfull.case.suggestionLabel);
 const ch = await call(mod, "/mod/cases/" + ds.id + "/decide", { action: "change", decision: "split", reason: "Часть субтитров с ошибками — делим" });
-ok(ch.case?.deal?.stage === "split", "решение по спору исполнено: 50/50 с удержанием 5%");
+ok(ch.case?.deal?.stage === "split", "решение по спору исполнено: 50/50, комиссия только с половины исполнителя");
 const log = await call(mod, "/mod/log"); ok(log.log.length > 0, "журнал действий ведётся (" + log.log.length + " записей)");
 
 // ---- регрессии аудита ----
@@ -214,11 +221,11 @@ ok((await call(mod, "/mod/cases/" + hB.id + "/decide", { action: "change", decis
 const tb1 = (await call(tD, "/wallet")).balance;
 const sB = await call(mod, "/mod/cases/" + hB.id + "/decide", { action: "approve", reason: "Сделана часть работы: делим пополам" });
 ok(sB.case?.decision === "split", "решение 50/50");
-const tb2 = (await call(tD, "/wallet")).balance; ok(tb2 - tb1 === 501 - 25, "50/50: исполнителю " + (tb2 - tb1) + " ₽ (половина 501 минус 5% комиссии с его части = 476)");
+const tb2 = (await call(tD, "/wallet")).balance; ok(tb2 - tb1 === 501, "50/50: исполнителю половина цены целиком — " + (tb2 - tb1) + " ₽");
 const sC = await call(mod, "/mod/cases/" + hC.id + "/decide", { action: "approve", reason: "Ничего не сделано: возврат заказчику" }); ok(sC.case?.decision === "refund", "решение: полный возврат заказчику");
 ok((await call(tD, "/wallet")).balance === tb2, "при возврате исполнителю ничего не начислено");
 const sD = await call(mod, "/mod/cases/" + hD.id + "/decide", { action: "approve", reason: "Работа сдана полностью" }); ok(sD.case?.decision === "pay_teen", "решение: полная выплата исполнителю");
-ok((await call(tD, "/wallet")).balance - tb2 === 1001 - 50, "полная выплата: 1001 − 5% = 951");
+ok((await call(tD, "/wallet")).balance - tb2 === 1001, "полная выплата: вся цена 1001 ₽");
 const dl2 = (await call(tD, "/deals")).deals;
 ok(["split", "refunded", "paid"].join() === [dB.dealId, dC.dealId, dD.dealId].map((i) => dl2.find((x: any) => x.id === i).stage).join(), "итоговые стадии сделок: split / refunded / paid");
 ok(dl2.find((x: any) => x.id === dB.dealId).hold?.status === "decided" && dl2.find((x: any) => x.id === dB.dealId).hold?.canAdd === false, "после решения доказательства больше не добавить");
@@ -230,7 +237,12 @@ const dE = await mkDeal(cE, tE, "Плакат", 1001); await call(tE, "/deals/" 
 const cE0 = (await call(cE, "/wallet")).balance; const tE0 = (await call(tE, "/wallet")).balance;
 const csE = (await call(mod, "/mod/cases")).cases.find((c: any) => c.dealId === dE.dealId); await call(mod, "/mod/cases/" + csE.id + "/decide", { action: "change", decision: "split", reason: "Тест округления" });
 const cE1 = (await call(cE, "/wallet")).balance; const tE1 = (await call(tE, "/wallet")).balance;
-ok(cE1 - cE0 + 501 === 1001 && tE1 - tE0 === 476, "50/50 на сумме 1001: заказчику вернулось 500, исполнителю 476, комиссия 25 — ровно 1001");
+ok(cE1 - cE0 === 525 && tE1 - tE0 === 501, "50/50 на цене 1001 (заказчик внёс 1051): исполнителю 501, заказчику 525, сервису 25 — ровно 1051");
+const cF0 = (await call(cE, "/wallet")).balance; const dF = await mkDeal(cE, tE, "Буклет", 1000);
+ok((await call(cE, "/wallet")).balance === cF0 - 1050, "оплата 1000 + 5% = 1050");
+await call(tE, "/deals/" + dF.dealId + "/deliver", { note: "Буклет" }); await call(cE, "/deals/" + dF.dealId + "/dispute", { reason: "Не то" });
+const csF = (await call(mod, "/mod/cases")).cases.find((c: any) => c.dealId === dF.dealId); await call(mod, "/mod/cases/" + csF.id + "/decide", { action: "change", decision: "refund", reason: "Тест возврата" });
+ok((await call(cE, "/wallet")).balance === cF0, "возврат: заказчику вернулось всё, что он внёс, вместе с комиссией (1050)");
 // Telegram
 const tg0 = await call(cA, "/tg/status"); ok(typeof tg0.enabled === "boolean" && tg0.linked === false, "статус Telegram доступен (подключён: нет)");
 if (!tg0.enabled) { ok((await call(cA, "/tg/link", {}))._status === 404, "пока бот не настроен, подключение недоступно («Скоро»)"); }
