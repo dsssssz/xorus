@@ -1,4 +1,6 @@
-const qsApi = new URLSearchParams(location.search).get("api");
+// ?api= только для локальной разработки: иначе ссылка вида ?api=https://чужой-сервер увела бы пароль и вход
+const qsRaw = new URLSearchParams(location.search).get("api");
+const qsApi = qsRaw && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(qsRaw) && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? qsRaw : null;
 export const API = (qsApi || "https://xorus-api.pitlane-taksimaga.workers.dev") + "/api";
 const KEY = "xorus-token-v1";
 export const auth = {

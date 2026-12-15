@@ -444,6 +444,8 @@ ok((await call(paT, "/me/delete", { password: "reset-" + sfx }))._status === 409
 await call(paT, "/wallet/withdraw", { amount: bal });
 ok((await call(paT, "/me/delete", { password: "wrong-pass" }))._status === 400, "удаление требует пароль");
 ok((await call(paT, "/me/delete", { password: "reset-" + sfx })).ok && (await call(paT, "/me"))._status === 401 && (await call(null, "/auth/login", { login: "e2eqa" + sfx, password: "reset-" + sfx }))._status === 400, "аккаунт удалён: вход невозможен, сессии завершены");
+const sup = await call(otherC, "/support", { topic: "Деньги", text: "Не пришла выплата за сделку, проверьте пожалуйста" }); ok(sup.ok && sup.id, "обращение в поддержку создаётся");
+ok((await call(otherC, "/support", { text: "коротко" }))._status === 400, "пустое обращение не принимается");
 const demoT = (await call(null, "/auth/demo", { role: "teen16" })).token; ok((await call(demoT, "/me/delete", { password: "x" }))._status === 403, "тестовый аккаунт удалить нельзя");
 }
 

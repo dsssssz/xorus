@@ -4,6 +4,7 @@ import { call, auth, ApiError, uploadPhoto } from "./api";
 import { Wordmark, XEmblem, Icon, Avatar, AuthImg, PhotoViewer, PhotoButton, Nick, Sheet, Toaster, toast, useWide, usePoll, rub, num, ago, time, dateTime, dateShort, plural } from "./ui";
 import { OfferCard, OfferComposer, Tracker, EscrowRail, Lock, type Offer, type Deal } from "./offer";
 import "./app.css";
+import { TermsCheck, LegalPage, HelpPage, ResetPassword, AccountBlock, GuardedImg, installErrorReporter, DocLinks } from "./account";
 
 declare const BUILD: string;
 type Me = { user: { id: number; login: string; name: string; role: "teen" | "customer" | "moderator" | "parent"; ageBand: string | null; consent: boolean; status: string; avatar?: number | null }; balance: number; unread: number; questions: number; openCases: number; testMoney: boolean; parent?: { linked: boolean; consent: boolean; blockedUntil: number | null } | null; mfa?: { required: boolean; tgLinked: boolean; canLink: boolean; bot: string | null } | null };
@@ -25,8 +26,8 @@ const CAT_IC: Record<string, string> = { Дизайн: "edit", Монтаж: "se
 /* ---------------- auth ---------------- */
 function AuthScreen(p: { onIn: () => void }) {
   const [mode, setMode] = useState<"in" | "up">("in");
-  const [f, setF] = useState<any>({ login: "", password: "", invite: "", name: "", role: "teen", ageBand: "16-17", adult: false, parentContact: "" });
-  const [e, setE] = useState(""); const [busy, setBusy] = useState(false);
+  const [f, setF] = useState<any>({ login: "", password: "", invite: "", name: "", role: "teen", ageBand: "16-17", adult: false, parentContact: "", terms: false });
+  const [e, setE] = useState(""); const [busy, setBusy] = useState(false); const [resetMode, setResetMode] = useState(false);
   const [demo, setDemo] = useState(false);
   useEffect(() => { call<{ demoLogin?: boolean }>("/health").then((h) => setDemo(!!h.demoLogin)).catch(() => {}); }, []);
   const demoIn = async (role: string) => {
@@ -42,6 +43,7 @@ function AuthScreen(p: { onIn: () => void }) {
       auth.set(r.token); p.onIn();
     } catch (x) { setE(err(x)); } finally { setBusy(false); }
   };
+  if (resetMode) return <div className="view" style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: "24px 18px" }}><div style={{ width: "100%", maxWidth: 420 }}><Wordmark size={34} /><ResetPassword initialLogin={f.login} onBack={() => setResetMode(false)} /></div></div>;
   return (
     <div className="view" style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: "24px 18px" }}>
       <div style={{ width: "100%", maxWidth: 420 }}>
@@ -62,8 +64,10 @@ function AuthScreen(p: { onIn: () => void }) {
         </>)}
         <label className="field"><span>Логин</span><input className="input" value={f.login} autoCapitalize="none" autoCorrect="off" onChange={(x) => set("login", x.target.value)} /></label>
         <label className="field"><span>Пароль</span><input className="input" type="password" value={f.password} onChange={(x) => set("password", x.target.value)} onKeyDown={(x) => { if (x.key === "Enter") submit(); }} /></label>
+        {mode === "up" && <TermsCheck checked={f.terms} onChange={(v) => set("terms", v)} />}
         {e && <div className="err">{e}</div>}
-        <button className="btn black wide" style={{ marginTop: 8 }} disabled={busy} onClick={submit}>{mode === "in" ? "Войти" : "Создать аккаунт"}</button>
+        <button className="btn black wide" style={{ marginTop: 8 }} disabled={busy || (mode === "up" && !f.terms)} onClick={submit}>{mode === "in" ? "Войти" : "Создать аккаунт"}</button>
+        {mode === "in" && <button type="button" className="btn text wide" style={{ marginTop: 6 }} onClick={() => setResetMode(true)}>Забыли пароль?</button>}
         {mode === "up" && <div className="note" style={{ marginTop: 12 }}>Не указывай настоящие фамилию, телефон, школу и адрес. Это тест: настоящих личных данных здесь быть не должно.</div>}
         {demo && (
           <section className="demo" aria-label="Тестовый вход">
@@ -76,6 +80,7 @@ function AuthScreen(p: { onIn: () => void }) {
             </div>
           </section>
         )}
+        <DocLinks />
       </div>
     </div>
   );
@@ -237,7 +242,7 @@ function TaskDetail(p: { id: number; me: Me; onReport: (t: { taskId: number }) =
     <div className="view">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <button className="iconbtn" aria-label="Назад" onClick={() => history.length > 1 ? history.back() : go("/")}><Icon n={p.asDrawer ? "x" : "back"} /></button>
-        {p.me.user.role !== "customer" || t.customerId !== p.me.user.id ? <button className="btn text sm" onClick={() => p.onReport({ taskId: t.id })}><Icon n="flag" s={16} /> Пожаловаться</button> : null}
+        {p.me.user.role !== "customer" || t.customerId !== p.me.user.id ? <button className="btn text sm" onClick={() => p.onReport({ taskId: t.id })}><Icon n="flag" s={16} /> Пожаловаться</button> : t.status === "open" ? <button className="btn text sm" onClick={async () => { if (!confirm("Снять задачу с публикации? Исполнители больше не смогут откликнуться.")) return; try { await call("/tasks/" + t.id + "/close", {}); toast("Задача снята"); go("/profile"); } catch (x) { toast(err(x)); } }}>Снять задачу</button> : null}
       </div>
       <div className="tmeta" style={{ marginTop: 16 }}><span className="tag" style={{ color: "#111" }}>{t.cat}</span><span className="tag out">Онлайн</span><span className="tag out">{ago(t.createdAt)} назад</span></div>
       <h1 className="h1" style={{ fontSize: 26 }}>{t.title}</h1>
@@ -355,7 +360,7 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
         {c.messages.map((m: any) => m.kind === "system" ? <div key={m.id} className="sysmsg">{m.text}</div>
           : m.kind === "offer" ? (offersById[m.offerId] ? card(offersById[m.offerId], "#fff") : null)
           : (<React.Fragment key={m.id}>
-              {m.kind === "image" && m.fileId ? <div className={"bub pic " + (m.mine ? "me" : "them")}><AuthImg id={m.fileId} alt="Фото в чате" className="msgimg" zoom /><div className="tm">{time(m.at)}</div></div>
+              {m.kind === "image" && m.fileId ? <div className={"bub pic " + (m.mine ? "me" : "them")}><GuardedImg id={m.fileId} pre={!!m.pre} /><div className="tm">{time(m.at)}</div></div>
                 : <div className={"bub " + (m.mine ? "me" : "them")}>{m.text}<div className="tm">{time(m.at)}</div></div>}
               {m.hint && <div className="hint"><Icon n="shield" s={14} /> Не переходи в другие мессенджеры и не делись контактами — защита работает только в XORUS</div>}
             </React.Fragment>))}
@@ -580,6 +585,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
         <p style={{ margin: "0 0 8px" }}>Общайся и плати только в XORUS. Не отправляй адрес, школу, фото и коды из SMS. Если что-то не так — нажми флажок в чате: чат сразу закроется, а кто пожаловался, никто не узнает.</p>
         <div className="mut">Телефоны помощи: <b>112</b> · <b>124</b> · <b>8-800-2000-122</b> (бесплатно, анонимно)</div>
       </div>
+      <AccountBlock role={u.role} onLogout={p.onLogout} refreshMe={p.refreshMe} />
       <button className="btn ghost wide" style={{ marginTop: 18 }} onClick={p.onLogout}><Icon n="logout" s={18} /> Выйти</button>
       <div className="mut" style={{ textAlign: "center", margin: "18px 0" }}>XORUS · закрытый тест · версия {BUILD}</div>
     </div>
@@ -767,7 +773,7 @@ function ConsentBar(p: { linked: boolean }) {
 }
 function ParentJoin(p: { token: string; me: Me | null; onIn: () => void }) {
   const [info, setInfo] = useState<any>(null); const [e, setE] = useState(""); const [busy, setBusy] = useState(false);
-  const [f, setF] = useState<any>({ name: "", login: "", password: "", adult: false, consent: true });
+  const [f, setF] = useState<any>({ name: "", login: "", password: "", adult: false, consent: true, terms: false });
   const set = (k: string, v: any) => setF((x: any) => ({ ...x, [k]: v }));
   useEffect(() => { call("/parent/invite/" + p.token).then(setInfo).catch((x) => setE(err(x))); }, [p.token]);
   const submit = async () => { setBusy(true); setE(""); try { if (p.me) await call("/parent/link", { token: p.token, consent: f.consent }); else { const r: any = await call("/auth/register-parent", { token: p.token, ...f }); auth.set(r.token); } go("/"); p.onIn(); } catch (x) { setE(err(x)); } finally { setBusy(false); } };
@@ -787,7 +793,8 @@ function ParentJoin(p: { token: string; me: Me | null; onIn: () => void }) {
           </>)}
           <label className="field chk"><input type="checkbox" checked={f.consent} onChange={(x) => set("consent", x.target.checked)} /><span>Даю согласие: {info.teen} может откликаться на задачи, заключать сделки и получать выплаты. Согласие можно отозвать в кабинете в любой момент.</span></label>
           {e && <div className="err">{e}</div>}
-          <button className="btn black wide" style={{ marginTop: 8 }} disabled={busy || (!p.me && (!f.adult || f.password.length < 8 || f.login.length < 3 || f.name.trim().length < 2))} onClick={submit}>{p.me ? "Подключить к моему кабинету" : "Создать кабинет родителя"}</button>
+          {!p.me && <TermsCheck checked={f.terms} onChange={(v) => set("terms", v)} />}
+          <button className="btn black wide" style={{ marginTop: 8 }} disabled={busy || (!p.me && (!f.terms || !f.adult || f.password.length < 8 || f.login.length < 3 || f.name.trim().length < 2))} onClick={submit}>{p.me ? "Подключить к моему кабинету" : "Создать кабинет родителя"}</button>
         </>)}
       </div>
     </div>
@@ -1025,6 +1032,9 @@ function App() {
   useEffect(() => { const f = () => setMe(null); window.addEventListener("xorus-logout", f); const g = () => setQOpen(true); window.addEventListener("xorus-questions", g); return () => { window.removeEventListener("xorus-logout", f); window.removeEventListener("xorus-questions", g); }; }, []);
   useEffect(() => { window.scrollTo({ top: 0 }); }, [route.split("/")[1]]);
   if (!ready) return <div style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center" }}><XEmblem h={28} color="#111" /></div>;
+  const legalSeg = route.split("/").filter(Boolean)[0] || "";
+  if (["terms", "privacy", "rules"].includes(legalSeg)) return <><LegalPage kind={legalSeg} standalone={!me} /><Toaster /></>;
+  if (legalSeg === "help") return <><HelpPage loggedIn={!!me} standalone /><Toaster /></>;
   if (!me && route.startsWith("/parent/")) return <><ParentJoin token={route.slice(8)} me={null} onIn={refreshMe} /><Toaster /></>;
   if (!me) return <><AuthScreen onIn={refreshMe} /><Toaster /><PhotoViewer /></>;
   const role = me.user.role; const seg = route.split("/").filter(Boolean);
@@ -1080,4 +1090,5 @@ function App() {
   } catch {}
 })();
 document.addEventListener("keydown", (e) => { if (e.key === "/" && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) { const i = document.querySelector<HTMLInputElement>(".topnav .search input"); if (i) { e.preventDefault(); i.focus(); } } });
+installErrorReporter();
 createRoot(document.getElementById("root")!).render(<App />);

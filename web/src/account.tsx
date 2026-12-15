@@ -1,0 +1,207 @@
+import React, { useEffect, useState } from "react";
+import { call } from "./api";
+import { Icon, Sheet, toast, AuthImg } from "./ui";
+
+const go = (p: string) => { if (location.hash !== "#" + p) location.hash = p; };
+const errText = (x: any) => (x && x.message) || "Что-то пошло не так";
+
+/* ---------------- документы (черновики для юриста) ---------------- */
+type Doc = { title: string; lead: string; sections: [string, string[]][] };
+const DOCS: Record<string, Doc> = {
+  terms: {
+    title: "Правила сервиса",
+    lead: "Как устроен XORUS и что здесь можно и нельзя. Коротко и по делу.",
+    sections: [
+      ["Что такое XORUS", ["Площадка, где исполнители 14–17 лет выполняют онлайн-задачи заказчиков старше 18 лет: дизайн, монтаж, тексты, боты, музыка, репетиторство.", "Сейчас идёт закрытый тест: аккаунты и деньги выдуманные, настоящие платежи не проводятся."]],
+      ["Кто может пользоваться", ["Исполнитель — от 14 до 17 лет, с согласием родителя или законного представителя. Без согласия можно смотреть задачи, но нельзя откликаться и выводить деньги.", "Заказчик и родитель — только с 18 лет.", "Один человек — один аккаунт. Чужие данные указывать нельзя."]],
+      ["Безопасная сделка", ["Заказчик оплачивает цену задачи и комиссию сервиса 5% сверху. Деньги лежат на удержании, пока заказчик не примет работу.", "Исполнитель получает цену целиком. При выводе денег берётся комиссия 3% от суммы, минимальный вывод — 100 ₽.", "Если стороны не договорились, открывается спор. Модератор решает: выплатить исполнителю, разделить 50/50 или вернуть деньги заказчику."]],
+      ["Что запрещено", ["Общаться и платить мимо XORUS, оставлять телефоны, ники в мессенджерах, почту и ссылки.", "Просить фото, встречу, адрес, школу, коды из SMS и любые личные данные.", "Офлайн-задачи, задачи 18+, азартные игры, всё незаконное.", "Оскорбления, угрозы, давление, обман, накрутка отзывов."]],
+      ["Купол и модерация", ["Сообщения проверяет автоматическая защита «Купол»: контакты скрываются, опасные сообщения задерживаются.", "По жалобе чат этой пары сразу замораживается, другие чаты работают. Кто пожаловался, не раскрывается.", "Решение принимает живой модератор. Его можно обжаловать один раз — апелляцию разбирает другой модератор."]],
+      ["Родители", ["Родитель даёт согласие по ссылке из профиля подростка, видит сделки, выплаты и активные проверки.", "Переписку родитель не видит. Исключение — если модератор открыл её по конкретной проверке.", "Родитель может приостановить аккаунт на 1–7 дней или отозвать согласие."]],
+      ["Удаление аккаунта", ["Удалить аккаунт можно в профиле, когда нет активных сделок, проверок и денег на балансе.", "Профиль обезличивается сразу. Записи о сделках и платежах хранятся столько, сколько требует закон."]],
+      ["Изменения", ["Правила могут обновляться. О важных изменениях напишем в уведомлениях заранее."]],
+    ],
+  },
+  privacy: {
+    title: "Политика конфиденциальности",
+    lead: "Какие данные мы храним, зачем и как ты можешь ими управлять.",
+    sections: [
+      ["Кто оператор", ["Оператор персональных данных будет указан здесь перед запуском (ФИО или название, ИНН, адрес). Сейчас идёт закрытый тест на выдуманных данных."]],
+      ["Какие данные", ["Логин, имя или ник, возрастная группа, пароль в виде необратимого хеша.", "Контакт родителя — его видит только модератор.", "Переписка, фото (данные о месте съёмки удаляются), сделки, выплаты и выводы.", "Номер чата в Telegram, если ты подключил(а) уведомления.", "Технические данные для защиты от взлома и спама: IP-адрес и время запросов, недолго."]],
+      ["Зачем", ["Чтобы площадка работала: задачи, чат, сделки и расчёты.", "Чтобы защищать подростков: проверка сообщений, разбор жалоб и споров.", "Чтобы выполнять закон: бухгалтерский учёт, запросы госорганов."]],
+      ["Кто видит", ["Собеседник — только то, что ты сам(а) отправил(а) в чат.", "Модераторы — при проверках и спорах.", "Родитель — сделки, выплаты и проверки, без переписки.", "Платёжный провайдер — когда подключим настоящие платежи. Мы не продаём и не передаём данные рекламщикам."]],
+      ["Сколько храним", ["Пока аккаунт существует. После удаления профиль обезличивается сразу.", "Записи о сделках, платежах и материалы проверок храним столько, сколько требует закон, затем удаляем."]],
+      ["Где хранятся", ["Во время теста — на серверах Cloudflare. Перед запуском с настоящими людьми данные переедут на серверы в России, как требует 152-ФЗ."]],
+      ["Cookie и трекеры", ["Мы не используем рекламные cookie и трекеры. В браузере хранится только ключ входа, чтобы не вводить пароль каждый раз."]],
+      ["Несовершеннолетние", ["Данные подростков обрабатываются с согласия родителя или законного представителя. Согласие можно отозвать в кабинете родителя."]],
+      ["Твои права", ["Узнать, какие данные о тебе хранятся, исправить их, удалить аккаунт, отозвать согласие. Напиши в поддержку в разделе «Помощь» — ответим в течение 10 рабочих дней."]],
+    ],
+  },
+  rules: {
+    title: "Правила безопасности",
+    lead: "Пять правил, которые защищают тебя и твои деньги.",
+    sections: [
+      ["1. Всё — только в XORUS", ["Не переходи в Telegram, WhatsApp и другие мессенджеры. Там нет защиты и безопасной сделки."]],
+      ["2. Никаких личных данных", ["Не отправляй фамилию, адрес, школу, свои фото и коды из SMS. Нормальному заказчику это не нужно."]],
+      ["3. Деньги — только через сделку", ["Начинай работу, когда деньги на удержании. Оплата «напрямую на карту» — почти всегда обман."]],
+      ["4. Странно — жми флажок", ["Просят фото, встречу, держать в секрете, угрожают? Нажми флажок в чате. Чат сразу закроется, а кто пожаловался, никто не узнает. Ты ни в чём не виноват(а)."]],
+      ["5. Есть кому позвонить", ["112 — если есть угроза жизни. 124 и 8-800-2000-122 — детский телефон доверия, бесплатно и анонимно."]],
+    ],
+  },
+};
+
+export function LegalPage(p: { kind: string; standalone?: boolean }) {
+  const d = DOCS[p.kind]; if (!d) return null;
+  return (
+    <div className="page view legal" style={{ maxWidth: 720, padding: p.standalone ? "calc(16px + var(--safe-t)) 18px 40px" : undefined }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "14px 0" }}>
+        <button className="iconbtn" aria-label="Назад" onClick={() => (history.length > 1 ? history.back() : go("/"))}><Icon n="back" /></button>
+        <h1 className="h2" style={{ margin: 0 }}>{d.title}</h1>
+      </div>
+      <div className="note" style={{ marginBottom: 14 }}>Черновик. Перед запуском текст проверит юрист.</div>
+      <p className="sub" style={{ marginTop: 0 }}>{d.lead}</p>
+      {d.sections.map(([h, ps]) => <section key={h} className="card" style={{ marginBottom: 10 }}><h2 className="h3" style={{ margin: "0 0 6px", fontSize: 17 }}>{h}</h2>{ps.map((x, i) => <p key={i} style={{ margin: i ? "8px 0 0" : 0, lineHeight: 1.5 }}>{x}</p>)}</section>)}
+      <DocLinks />
+    </div>
+  );
+}
+
+export function DocLinks() {
+  return <div className="doclinks"><a href="#/terms">Правила</a><a href="#/privacy">Конфиденциальность</a><a href="#/rules">Безопасность</a><a href="#/help">Помощь</a></div>;
+}
+
+/* ---------------- помощь и поддержка ---------------- */
+const FAQ: [string, string][] = [
+  ["Когда я получу деньги?", "Когда заказчик примет работу, вся цена задачи сразу приходит на твой баланс. Вывести можно от 100 ₽, комиссия за вывод — 3%."],
+  ["Заказчик не отвечает после сдачи работы", "Открой сделку и нажми «Открыть спор». Деньги останутся на удержании, модератор разберётся."],
+  ["Меня просят перейти в Telegram", "Не переходи: там нет защиты. Нажми флажок в чате, если настаивают."],
+  ["Забыл(а) пароль", "На экране входа нажми «Забыли пароль?». Код придёт в Telegram, если он подключён в профиле."],
+  ["Как удалить аккаунт?", "Профиль → «Удалить аккаунт». Перед этим заверши сделки и выведи деньги."],
+];
+export function HelpPage(p: { loggedIn: boolean; standalone?: boolean }) {
+  const [topic, setTopic] = useState("Аккаунт"); const [text, setText] = useState(""); const [busy, setBusy] = useState(false); const [sent, setSent] = useState(0);
+  const send = async () => { setBusy(true); try { const r: any = await call("/support", { topic, text }); setSent(r.id); setText(""); } catch (x) { toast(errText(x)); } finally { setBusy(false); } };
+  return (
+    <div className="page view" style={{ maxWidth: 720, padding: p.standalone ? "calc(16px + var(--safe-t)) 18px 40px" : undefined }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "14px 0" }}>
+        <button className="iconbtn" aria-label="Назад" onClick={() => (history.length > 1 ? history.back() : go("/"))}><Icon n="back" /></button>
+        <h1 className="h2" style={{ margin: 0 }}>Помощь</h1>
+      </div>
+      <div className="card" style={{ marginBottom: 12 }}>
+        <b>Если тебе угрожают или страшно</b>
+        <p style={{ margin: "6px 0 10px" }}>Нажми флажок в чате — переписка сразу остановится. И позвони:</p>
+        <div className="phones"><a className="phone" href="tel:112"><b className="num">112</b><span>Экстренные службы</span></a><a className="phone" href="tel:124"><b className="num">124</b><span>Детский телефон доверия</span></a><a className="phone" href="tel:88002000122"><b className="num">8-800-2000-122</b><span>Бесплатно и анонимно</span></a></div>
+      </div>
+      <div className="sect"><span className="h2">Частые вопросы</span></div>
+      <div className="card">{FAQ.map(([q, a]) => <details key={q} className="faq"><summary>{q}</summary><p>{a}</p></details>)}</div>
+      <div className="sect"><span className="h2">Написать в поддержку</span></div>
+      {p.loggedIn ? (sent ? <div className="card"><b>Обращение № {sent} отправлено</b><p className="mut" style={{ margin: "6px 0 0" }}>Ответ придёт в уведомления{" "}(и в Telegram, если он подключён). Обычно отвечаем в течение дня.</p><button className="btn line sm" style={{ marginTop: 10 }} onClick={() => setSent(0)}>Написать ещё</button></div> : (
+        <div className="card">
+          <div className="chips" role="radiogroup" aria-label="Тема">{["Аккаунт", "Деньги", "Сделка", "Безопасность", "Другое"].map((t) => <button key={t} type="button" role="radio" aria-checked={topic === t} className={"chip" + (topic === t ? " on" : "")} onClick={() => setTopic(t)}>{t}</button>)}</div>
+          <label className="field" style={{ marginTop: 10 }}><span>Что случилось</span><textarea className="input" rows={4} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} placeholder="Опиши вопрос. Не пиши пароли и коды." /></label>
+          <button className="btn black wide" disabled={busy || text.trim().length < 10} onClick={send}>Отправить</button>
+        </div>
+      )) : <div className="card"><p style={{ margin: 0 }}>Чтобы написать в поддержку, войди в аккаунт. Не можешь войти — нажми «Забыли пароль?» на экране входа.</p></div>}
+      <DocLinks />
+    </div>
+  );
+}
+
+/* ---------------- согласие с документами ---------------- */
+export function TermsCheck(p: { checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="field termscheck" style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+      <input type="checkbox" checked={p.checked} onChange={(x) => p.onChange(x.target.checked)} style={{ width: 22, height: 22, flex: "none", marginTop: 1 }} />
+      <span style={{ margin: 0, fontSize: 14.5, lineHeight: 1.45 }}>Принимаю <a href="#/terms" target="_blank" rel="noopener">правила</a> и <a href="#/privacy" target="_blank" rel="noopener">политику конфиденциальности</a>, согласен(на) на обработку данных</span>
+    </label>
+  );
+}
+
+/* ---------------- восстановление пароля ---------------- */
+export function ResetPassword(p: { onBack: () => void; initialLogin?: string }) {
+  const [step, setStep] = useState<1 | 2>(1); const [login, setLogin] = useState(p.initialLogin || ""); const [code, setCode] = useState(""); const [pw, setPw] = useState("");
+  const [msg, setMsg] = useState(""); const [e, setE] = useState(""); const [busy, setBusy] = useState(false);
+  const start = async () => { setBusy(true); setE(""); try { const r: any = await call("/auth/reset/start", { login }); setMsg(r.text); setStep(2); } catch (x) { setE(errText(x)); } finally { setBusy(false); } };
+  const finish = async () => { setBusy(true); setE(""); try { await call("/auth/reset/finish", { login, code, password: pw }); toast("Пароль изменён. Войди с новым паролем"); p.onBack(); } catch (x) { setE(errText(x)); } finally { setBusy(false); } };
+  return (
+    <div>
+      <h1 className="h1" style={{ marginTop: 22 }}>Новый пароль</h1>
+      {step === 1 ? (<>
+        <div className="sub" style={{ marginBottom: 12 }}>Пришлём код в Telegram, если он подключён к аккаунту.</div>
+        <label className="field"><span>Логин</span><input className="input" value={login} autoCapitalize="none" autoCorrect="off" onChange={(x) => setLogin(x.target.value)} /></label>
+        {e && <div className="err">{e}</div>}
+        <button className="btn black wide" disabled={busy || login.trim().length < 3} onClick={start}>Получить код</button>
+      </>) : (<>
+        <div className="note" style={{ margin: "8px 0 12px" }}>{msg}</div>
+        <label className="field"><span>Код из Telegram</span><input className="input num" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(x) => setCode(x.target.value.replace(/\D/g, ""))} /></label>
+        <label className="field"><span>Новый пароль (от 8 символов)</span><input className="input" type="password" autoComplete="new-password" value={pw} onChange={(x) => setPw(x.target.value)} /></label>
+        {e && <div className="err">{e}</div>}
+        <button className="btn black wide" disabled={busy || code.length !== 6 || pw.length < 8} onClick={finish}>Сохранить пароль</button>
+      </>)}
+      <button className="btn ghost wide" style={{ marginTop: 10 }} onClick={p.onBack}>Назад ко входу</button>
+    </div>
+  );
+}
+
+/* ---------------- настройки аккаунта в профиле ---------------- */
+export function AccountBlock(p: { role: string; demo?: boolean; onLogout: () => void; refreshMe: () => void }) {
+  const [sheet, setSheet] = useState<"" | "profile" | "password" | "delete">("");
+  const [prof, setProf] = useState<{ name: string; about: string }>({ name: "", about: "" });
+  const [pw, setPw] = useState({ old: "", password: "" }); const [delPw, setDelPw] = useState(""); const [busy, setBusy] = useState(false); const [e, setE] = useState("");
+  const open = (s: typeof sheet) => { setE(""); setSheet(s); if (s === "profile") call("/me/profile").then((r: any) => setProf({ name: r.name, about: r.about })).catch(() => {}); };
+  const run = async (fn: () => Promise<void>) => { setBusy(true); setE(""); try { await fn(); } catch (x) { setE(errText(x)); } finally { setBusy(false); } };
+  const saveProf = () => run(async () => { await call("/me/profile", prof); toast("Профиль сохранён"); setSheet(""); p.refreshMe(); });
+  const savePw = () => run(async () => { await call("/me/password", pw); toast("Пароль изменён. Другие входы завершены"); setPw({ old: "", password: "" }); setSheet(""); });
+  const del = () => run(async () => { await call("/me/delete", { password: delPw }); toast("Аккаунт удалён"); p.onLogout(); });
+  const Row = (q: { label: string; onClick: () => void; ic: string }) => <button type="button" className="setrow" onClick={q.onClick}><Icon n={q.ic} s={18} /><span>{q.label}</span><Icon n="chev" s={16} /></button>;
+  return (<>
+    <div className="sect"><span className="h2">Аккаунт</span></div>
+    <div className="card setlist">
+      {p.role !== "moderator" && <Row ic="user" label="Имя и «о себе»" onClick={() => open("profile")} />}
+      <Row ic="lock" label="Сменить пароль" onClick={() => open("password")} />
+      <Row ic="shield" label="Правила и документы" onClick={() => go("/terms")} />
+      <Row ic="chat" label="Помощь и поддержка" onClick={() => go("/help")} />
+      {p.role !== "moderator" && <Row ic="x" label="Удалить аккаунт" onClick={() => open("delete")} />}
+    </div>
+    <Sheet open={sheet === "profile"} onClose={() => setSheet("")} label="Профиль">
+      <h2 className="h2">Имя и «о себе»</h2>
+      <label className="field"><span>Имя или ник</span><input className="input" maxLength={40} value={prof.name} onChange={(x) => setProf({ ...prof, name: x.target.value })} /></label>
+      <label className="field"><span>О себе (без контактов и ссылок)</span><textarea className="input" rows={3} maxLength={300} value={prof.about} onChange={(x) => setProf({ ...prof, about: x.target.value })} placeholder="Что умеешь, чем занимаешься" /></label>
+      {e && <div className="err">{e}</div>}
+      <button className="btn black wide" disabled={busy || prof.name.trim().length < 2} onClick={saveProf}>Сохранить</button>
+    </Sheet>
+    <Sheet open={sheet === "password"} onClose={() => setSheet("")} label="Пароль">
+      <h2 className="h2">Сменить пароль</h2>
+      <label className="field"><span>Текущий пароль</span><input className="input" type="password" autoComplete="current-password" value={pw.old} onChange={(x) => setPw({ ...pw, old: x.target.value })} /></label>
+      <label className="field"><span>Новый пароль (от 8 символов)</span><input className="input" type="password" autoComplete="new-password" value={pw.password} onChange={(x) => setPw({ ...pw, password: x.target.value })} /></label>
+      {e && <div className="err">{e}</div>}
+      <button className="btn black wide" disabled={busy || !pw.old || pw.password.length < 8} onClick={savePw}>Сменить пароль</button>
+    </Sheet>
+    <Sheet open={sheet === "delete"} onClose={() => setSheet("")} label="Удаление аккаунта">
+      <h2 className="h2">Удалить аккаунт?</h2>
+      <p style={{ margin: "0 0 10px", lineHeight: 1.5 }}>Имя, фото и «о себе» сотрутся, войти будет нельзя. Записи о сделках и платежах останутся обезличенными — так требует закон.</p>
+      <div className="note" style={{ marginBottom: 10 }}>Сначала заверши сделки и выведи деньги с баланса.</div>
+      {p.demo ? <div className="mut">Тестовый аккаунт удалить нельзя.</div> : (<>
+        <label className="field"><span>Пароль для подтверждения</span><input className="input" type="password" autoComplete="current-password" value={delPw} onChange={(x) => setDelPw(x.target.value)} /></label>
+        {e && <div className="err">{e}</div>}
+        <button className="btn black wide" disabled={busy || !delPw} onClick={del}>Удалить навсегда</button>
+      </>)}
+      <button className="btn ghost wide" style={{ marginTop: 8 }} onClick={() => setSheet("")}>Отмена</button>
+    </Sheet>
+  </>);
+}
+
+/* ---------------- фото до оплаты: скрыто, пока не нажмёшь ---------------- */
+export function GuardedImg(p: { id: number; pre: boolean }) {
+  const [show, setShow] = useState(!p.pre);
+  if (show) return <AuthImg id={p.id} alt="Фото в чате" className="msgimg" zoom />;
+  return <button type="button" className="preimg" onClick={() => setShow(true)}><Icon n="shield" s={20} /><b>Фото скрыто</b><span>Его прислали до оплаты сделки. Показать?</span><small>Если фото неприятное — нажми флажок в чате</small></button>;
+}
+
+/* ---------------- отчёты об ошибках сайта (без личных данных) ---------------- */
+export function installErrorReporter() {
+  let n = 0; const seen = new Set<string>();
+  const send = (msg: string) => { const k = msg.slice(0, 120); if (n >= 5 || seen.has(k)) return; n++; seen.add(k); call("/client-log", { msg: msg.slice(0, 800), where: location.hash.slice(0, 60) + " · " + (document.querySelector('meta[name="build"]')?.getAttribute("content") || "") }).catch(() => {}); };
+  window.addEventListener("error", (e) => send(String(e.message || e.error)));
+  window.addEventListener("unhandledrejection", (e) => { const r: any = e.reason; if (r && typeof r.status === "number") return; send("promise: " + String(r?.message || r)); });
+}
