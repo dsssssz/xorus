@@ -7,6 +7,7 @@ const seed = JSON.parse(await Bun.file(process.env.SEED_FILE!).text());
 const pw = (login: string) => seed.users.find((u: any) => u.login === login).password;
 let fails = 0; const ok = (cond: any, msg: string) => { console.log((cond ? "✓ " : "✗ ") + msg); if (!cond) fails++; };
 async function call(tok: string | null, path: string, body?: any) {
+  if (body && /^\/auth\/register/.test(path) && !("terms" in body)) body = { ...body, terms: true };
   const r = await fetch(API + path, { method: body ? "POST" : "GET", headers: { "Content-Type": "application/json", ...(tok ? { Authorization: "Bearer " + tok } : {}), ...(process.env.ADMIN_KEY_FILE ? { "X-Admin-Key": ADMIN_KEY } : {}) }, body: body ? JSON.stringify(body) : undefined });
   const j: any = await r.json().catch(() => ({})); j._status = r.status; return j;
 }
@@ -404,6 +405,48 @@ await call(cN, "/reports", { chatId: chN, reason: "Грубость или да�
 const qN = (await call(tN, "/questions")).questions?.find((q: any) => q.neutral);
 ok(qN && /ни в чём не обвиняют/.test(qN.intro) && qN.items[0].o.includes("Не хочу отвечать") && !qN.items.some((i: any) => /что произошло/i.test(i.q)), "после жалобы заказчика подростку — мягкие нейтральные вопросы");
 const qCN = (await call(cN, "/questions")).questions?.[0]; ok(qCN && !qCN.neutral, "заказчику — обычные вопросы");
+
+{
+// ---------- аудит 2: правила, пароль, профиль, восстановление, удаление, снятие задачи, Купол ----------
+ok((await call(null, "/auth/register", { invite: inv, login: "e2ent" + sfx, password: "test-" + sfx, name: "No Terms", role: "customer", adult: true, terms: false }))._status === 400, "без согласия с правилами и политикой регистрация не проходит");
+ok((await call(null, "/auth/register", { invite: inv, login: "e2esp" + sfx, password: "1234567", name: "Short Pw", role: "customer", adult: true }))._status === 400, "пароль короче 8 символов не принимается");
+const hh = await fetch(API + "/health"); const hj: any = await hh.json();
+ok(hh.headers.get("x-content-type-options") === "nosniff" && hj.ok && typeof hj.errors24h === "number", "health: база отвечает, счётчик ошибок, заголовок nosniff");
+ok((await call(null, "/client-log", { msg: "e2e test error", where: "#/e2e" })).ok, "сайт может отправить отчёт об ошибке");
+const pa = await mkUser("customer", "qa", "Профиль Тест");
+ok((await call(pa, "/me/profile", { name: "Студия Тест", about: "Делаю обложки и баннеры" })).user?.name === "Студия Тест", "можно поменять имя и «о себе»");
+ok((await call(pa, "/me/profile", { about: "пиши в тг @vasya_pro" }))._status === 400, "в «о себе» нельзя оставить контакты");
+ok((await call(pa, "/me/profile", { name: "Модератор" }))._status === 400, "служебное имя через смену профиля тоже нельзя");
+const pa2 = (await call(null, "/auth/login", { login: "e2eqa" + sfx + "", password: "test-" + sfx })).token;
+ok((await call(pa, "/me/password", { old: "wrong-pass", password: "newpass-" + sfx }))._status === 400, "смена пароля: неверный текущий пароль отклонён");
+ok((await call(pa, "/me/password", { old: "test-" + sfx, password: "newpass-" + sfx })).ok, "смена пароля работает");
+ok((await call(pa, "/me"))._status === 200 && (!pa2 || (await call(pa2, "/me"))._status === 401), "после смены пароля другие входы завершены, текущий остаётся");
+ok((await call(null, "/auth/login", { login: "e2eqa" + sfx, password: "test-" + sfx }))._status === 400 && !!(await call(null, "/auth/login", { login: "e2eqa" + sfx, password: "newpass-" + sfx })).token, "старый пароль больше не подходит, новый подходит");
+const rsA = await call(null, "/auth/reset/start", { login: "e2eqa" + sfx }); const rsN = await call(null, "/auth/reset/start", { login: "nouser" + sfx });
+ok(/^\d{6}$/.test(rsA.testCode || "") && rsA.text === rsN.text && !rsN.testCode, "восстановление пароля: код, одинаковый ответ для несуществующего логина");
+ok((await call(null, "/auth/reset/finish", { login: "e2eqa" + sfx, code: rsA.testCode === "000000" ? "111111" : "000000", password: "reset-" + sfx }))._status === 400, "неверный код восстановления отклонён");
+ok((await call(null, "/auth/reset/finish", { login: "e2eqa" + sfx, code: rsA.testCode, password: "reset-" + sfx })).ok && (await call(pa, "/me"))._status === 401, "новый пароль по коду, все входы завершены");
+ok(!(await call(null, "/auth/reset/start", { login: "moder" })).testCode, "модератор не может сбросить пароль сам (у него вход с кодом)");
+const paT = (await call(null, "/auth/login", { login: "e2eqa" + sfx, password: "reset-" + sfx })).token; ok(!!paT, "вход с паролем после восстановления");
+const tC = await call(paT, "/tasks", { title: "Обложка для трека аудит", desc: "Квадратная обложка 3000×3000, минимализм.", cat: "Дизайн", price: 900, days: 3 });
+const otherC = await mkUser("customer", "qb", "Другой Заказчик");
+ok((await call(otherC, "/tasks/" + tC.id + "/close", {}))._status === 404, "чужую задачу снять нельзя");
+ok((await call(paT, "/tasks/" + tC.id + "/close", {})).ok && !(await call(otherC, "/tasks")).tasks.some((t: any) => t.id === tC.id), "заказчик снимает свою задачу, её больше нет в ленте");
+ok((await call(paT, "/tasks/" + tC.id + "/close", {}))._status === 400, "повторно снять нельзя");
+const kT = await mkUser("teen", "qk", "Купол Тест"); await consentAll();
+const tK = await call(otherC, "/tasks", { title: "Баннер для канала аудит", desc: "Баннер 1280×720 для видео, яркий.", cat: "Дизайн", price: 1200, days: 2 });
+const chK = (await call(kT, "/tasks/" + tK.id + "/respond", { text: "Привет! Готов взяться." })).chatId;
+for (const t of ["８９１８１２３４５６７", "мой 𝐭𝐠 vasya_pro", "давай созвонимся", "не говори родителям", "у тебя есть вацап?"]) await call(otherC, "/chats/" + chK + "/messages", { text: t });
+const seen = ((await call(kT, "/chats/" + chK)).messages || []).map((x: any) => x.text).join(" | ");
+ok(!/9181234567|vasya|созвон|родител|вацап/i.test(seen), "Купол: полноширинные цифры, жирные буквы, созвоны, «не говори родителям», вопрос про мессенджер — подросток не видит");
+const bal = (await call(paT, "/wallet")).balance;
+ok((await call(paT, "/me/delete", { password: "reset-" + sfx }))._status === 409, "удалить аккаунт с деньгами на балансе нельзя — сначала вывод");
+await call(paT, "/wallet/withdraw", { amount: bal });
+ok((await call(paT, "/me/delete", { password: "wrong-pass" }))._status === 400, "удаление требует пароль");
+ok((await call(paT, "/me/delete", { password: "reset-" + sfx })).ok && (await call(paT, "/me"))._status === 401 && (await call(null, "/auth/login", { login: "e2eqa" + sfx, password: "reset-" + sfx }))._status === 400, "аккаунт удалён: вход невозможен, сессии завершены");
+const demoT = (await call(null, "/auth/demo", { role: "teen16" })).token; ok((await call(demoT, "/me/delete", { password: "x" }))._status === 403, "тестовый аккаунт удалить нельзя");
+}
+
 let rl429 = 0; for (let i = 0; i < 11; i++) if ((await call(null, "/auth/login", { login: "nobody" + sfx, password: "x" }))._status === 429) rl429++;
 ok(rl429 >= 1, "лимит входа срабатывает (хранится в базе, переживает перезапуск)");
 const bk = await call(null, "/admin/backup", {}); ok(/^backup-\d{4}-\d{2}-\d{2}$/.test(bk.key || "") && bk.bytes > 1000, "бэкап базы записан в KV");

@@ -26,8 +26,12 @@ export function loadRules(raw: string | undefined) {
 }
 
 const LAT: Record<string, string> = { a: "а", e: "е", o: "о", p: "р", c: "с", x: "х", y: "у", k: "к", m: "м", t: "т", b: "в", h: "н", "0": "о", "1": "и", "3": "з", "4": "ч", "6": "б" };
+/** NFKC: полноширинные цифры «８９１８», жирные 𝐭𝐠, буквы в кружках ⓣⓖ → обычные; убираем невидимые символы и «зачёркивания» */
+export function fold(s: string) {
+  return s.normalize("NFKC").replace(/[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u206a-\u206f\u3164\ufeff\uffa0]/g, "").replace(/\p{M}+/gu, "");
+}
 export function norm(s: string) {
-  return s.toLowerCase().replace(/ё/g, "е").replace(/[\u200b-\u200f\u2060\ufeff]/g, "").replace(/\s+/g, " ").trim();
+  return fold(s).toLowerCase().replace(/ё/g, "е").replace(/\s+/g, " ").trim();
 }
 /** «т е л е г р а м», «t.e.l.e» и латиница вместо кириллицы — сжимаем для второй проверки */
 export function squash(s: string) {
@@ -42,6 +46,7 @@ function hit(list: RegExp[], ...texts: string[]) {
 
 export function check(text: string, raw: string | undefined): Verdict {
   const c = loadRules(raw);
+  text = fold(text);
   const n = norm(text); const q = squash(text);
   const rules: string[] = [];
   let severity: Severity | null = null;
