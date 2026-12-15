@@ -1023,6 +1023,15 @@ export class XorusDB {
       if ((r = m(/^\/mod\/appeals\/(\d+)$/)) && M === "GET") { const a = this.one("SELECT * FROM appeals WHERE id=?", +r[1]); if (!a) throw new HttpError(404, "Апелляция не найдена"); return { appeal: this.appealMod(a, me, true) }; }
       if ((r = m(/^\/mod\/appeals\/(\d+)\/decide$/)) && M === "POST") return this.decideAppeal(me, +r[1], b);
       if (p === "/mod/log") return { log: this.q("SELECT l.*, u.name AS actor, u.role AS arole FROM case_log l LEFT JOIN users u ON u.id=l.actor_id ORDER BY l.id DESC LIMIT 100").map((l) => ({ id: l.id, caseId: l.case_id, actor: l.actor || "Система", actorRole: l.arole || null, action: l.action, detail: l.detail, at: l.created_at })) };
+      if ((r = m(/^\/mod\/users\/(\d+)\/case$/)) && M === "POST") {
+        // дело по аккаунту без жалобы: модератор сам заметил подделку возраста, мошенника, подозрительное поведение
+        const u = this.one("SELECT * FROM users WHERE id=? AND role IN ('teen','customer')", +r[1]); if (!u) throw new HttpError(404, "Аккаунт не найден");
+        const reason = String(b.reason || "").trim().slice(0, 300); if (reason.length < 5) throw bad("Напиши, что насторожило: минимум 5 символов");
+        if (this.one("SELECT id FROM cases WHERE type='manual' AND status='open' AND (teen_id=? OR adult_id=?)", u.id, u.id)) throw new HttpError(409, "По этому аккаунту дело уже открыто");
+        const now = Date.now();
+        const id = this.tx(() => { const id = this.run("INSERT INTO cases(level,type,status,teen_id,adult_id,reason,night,created_at,updated_at) VALUES('normal','manual','open',?,?,?,?,?,?)", u.role === "teen" ? u.id : null, u.role === "teen" ? null : u.id, reason, offShift(now) ? 1 : 0, now, now); this.caseLog(id, me.id, "opened", "Дело по аккаунту открыл модератор: " + reason); this.recomputeSuggestion(id); return id; });
+        return { ok: true, id };
+      }
       if (p === "/mod/users") return { users: this.q("SELECT * FROM users ORDER BY id").map((u) => ({ ...this.pub(u), falseReports: u.false_reports, reportsMade: u.reports_made, warnings: u.warnings })) };
       if ((r = m(/^\/mod\/users\/(\d+)\/consent$/)) && M === "POST" && this.env.DEMO_LOGIN === "1") { this.run("UPDATE users SET consent=1 WHERE id=? AND role='teen'", +r[1]); this.notify(+r[1], "Согласие родителя отмечено (тест). Теперь можно откликаться на задачи."); return { ok: true }; }
     }
@@ -1484,7 +1493,7 @@ export class XorusDB {
     const qs = this.q("SELECT * FROM case_questions WHERE case_id=? ORDER BY id", c.id).map((x) => ({ id: x.id, side: x.side, gentle: !!x.gentle, items: QSETS[x.qset].map((i) => i.q), answers: x.answers ? JSON.parse(x.answers) : null, ownWords: x.own_words, declined: !!x.declined, askedAt: x.asked_at, dueAt: x.due_at, answeredAt: x.answered_at }));
     const reporter = c.reporter_id ? this.one("SELECT role, false_reports, reports_made FROM users WHERE id=?", c.reporter_id) : null;
     const signals = c.chat_id ? this.q("SELECT severity, rules, created_at FROM signals WHERE chat_id=? ORDER BY id", c.chat_id) : [];
-    const what = (c.type === "dispute" ? "Спор по сделке" : c.type === "report" ? "Жалоба в чате" : c.type === "task_report" ? "Жалоба на задачу" : c.type === "spam" ? "Массовая рассылка" : c.type === "hold_ban" ? "Заказчик заблокирован, деньги на удержании" : c.type === "hold_ban_teen" ? "Исполнитель заблокирован, деньги на удержании" : c.type === "avatar" ? "Новое фото профиля" : c.type === "image" ? "Фото в чате до оплаты" : c.type === "selfharm" ? "Подростку может быть плохо" : c.type === "support" ? "Обращение в поддержку" : "Сигнал Купола") + (task ? " · «" + task.title + "»" : "");
+    const what = (c.type === "dispute" ? "Спор по сделке" : c.type === "report" ? "Жалоба в чате" : c.type === "task_report" ? "Жалоба на задачу" : c.type === "spam" ? "Массовая рассылка" : c.type === "hold_ban" ? "Заказчик заблокирован, деньги на удержании" : c.type === "hold_ban_teen" ? "Исполнитель заблокирован, деньги на удержании" : c.type === "avatar" ? "Новое фото профиля" : c.type === "manual" ? "Дело по аккаунту (открыл модератор)" : c.type === "image" ? "Фото в чате до оплаты" : c.type === "selfharm" ? "Подростку может быть плохо" : c.type === "support" ? "Обращение в поддержку" : "Сигнал Купола") + (task ? " · «" + task.title + "»" : "");
     return {
       ...this.caseBrief(c), what, suggestionWhy: c.suggestion_why, decisionReason: c.decision_reason,
       teenInfo: teen ? { name: teen.name, role: teen.role, age: teen.age_band, status: teen.status } : null,
@@ -1533,7 +1542,7 @@ export class XorusDB {
     }
     const decision = b.action === "approve" ? c.suggestion : String(b.decision || "");
     if (!DECISIONS[decision]) throw bad("Выбери решение");
-    const tgtTeen = b.target === "teen" && !!c.teen_id;
+    const tgtTeen = (b.target === "teen" || !c.adult_id) && !!c.teen_id;
     if (tgtTeen && !["warn", "hide_profile", "ban"].includes(decision)) throw bad("К подростку можно применить только предупреждение, скрытие профиля или бан");
     if (!tgtTeen && ["ban", "hide_profile", "warn"].includes(decision) && !c.adult_id) throw bad("В деле нет взрослого: мера применяется к подростку");
     const sid = tgtTeen ? c.teen_id : c.adult_id;

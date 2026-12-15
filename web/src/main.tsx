@@ -1017,7 +1017,8 @@ function ModUsers() {
         <div key={u.id} className="logi" style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <Avatar name={u.name} size={34} />
           <div style={{ flex: 1, minWidth: 0 }}><b><Nick name={u.name} role={u.role} /></b> <span className="mut">@{u.login} · {ROLE[u.role]}{u.ageBand ? " · " + AGE[u.ageBand] : ""} · {UST[u.status] || u.status}{u.falseReports ? " · ложных жалоб: " + u.falseReports : ""}</span></div>
-          {u.role === "teen" && !u.consent && <button className="btn sm black" onClick={async () => { await call("/mod/users/" + u.id + "/consent", {}); toast("Согласие отмечено (тест)"); load(); }}>Отметить согласие</button>}
+          {u.role === "teen" && !u.consent && <button className="btn sm black" onClick={async () => { try { await call("/mod/users/" + u.id + "/consent", {}); toast("Согласие отмечено (тест)"); load(); } catch (x) { toast(err(x)); } }}>Отметить согласие</button>}
+          {(u.role === "teen" || u.role === "customer") && <button className="btn sm line" onClick={async () => { const reason = window.prompt("Что насторожило? Это попадёт в журнал дела"); if (!reason) return; try { const r: any = await call("/mod/users/" + u.id + "/case", { reason }); go("/mod/case/" + r.id); } catch (x) { toast(err(x)); } }}>Открыть дело</button>}
         </div>
       ))}</div>
     </div>

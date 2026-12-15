@@ -470,6 +470,13 @@ const demoT = (await call(null, "/auth/demo", { role: "teen16" })).token; ok((aw
   ok((await call(mod2, "/mod/cases/" + aq2.id + "/decide", { action: "approve", reason: "QR на аватаре нельзя" })).ok && (await call(avT, "/me")).user.avatar === null, "отклонённое фото удалено, аватар сброшен");
   const upc = await call(avT, "/files", { kind: "chat", refId: chA, data: b64of(JPG), qr: true }); const seenQ = (await call(avC, "/chats/" + chA)).messages.find((m: any) => m.fileId === upc.id);
   ok(upc.flagged && seenQ?.pre === true, "фото с QR-кодом в чате: скрыто у получателя и отправлено модератору");
+  // дело по аккаунту без жалобы
+  const mU = (await call(mod, "/mod/users")).users.find((u: any) => u.login === "e2exb" + sfx);
+  ok((await call(mod, "/mod/users/" + mU.id + "/case", { reason: "ок" }))._status === 400, "дело по аккаунту: нужна причина");
+  const mc = await call(mod, "/mod/users/" + mU.id + "/case", { reason: "Подозрительное поведение: просит предоплату вне площадки" }); ok(mc.ok, "модератор сам открывает дело по аккаунту");
+  ok((await call(mod, "/mod/users/" + mU.id + "/case", { reason: "Ещё раз то же самое" }))._status === 409, "второе дело по тому же аккаунту не открывается");
+  ok((await call(avT, "/mod/users/" + mU.id + "/case", { reason: "Подозрительное поведение" }))._status === 403, "обычный пользователь дело по аккаунту открыть не может");
+  ok((await call(mod, "/mod/cases/" + mc.id + "/decide", { action: "change", decision: "warn", reason: "Предупреждение" })).ok, "дело по аккаунту решается как обычное");
   // меры к подростку
   const sT = await mkUser("teen", "xs", "Gray Wolf"); const sC = await mkUser("customer", "xc", "Rock Studio"); await consentAll();
   const tkS = await call(sC, "/tasks", { title: "Логотип для магазина", desc: "Простой логотип, два варианта цвета.", cat: "Дизайн", price: 2000, days: 3 });
