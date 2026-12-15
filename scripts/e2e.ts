@@ -150,6 +150,7 @@ ok((await call(cust, "/questions/" + qT.id, { answers: ["x"] }))._status === 404
 ok((await call(cust, "/deals/" + deal + "/pay", {}))._status === 400, "повторная оплата закрытой сделки не проходит");
 ok((await call(cust, "/wallet/topup", { amount: -5000 }))._status === 400, "отрицательное пополнение не проходит");
 ok((await call(teen, "/wallet/withdraw", { amount: 10000000 }))._status === 400, "вывод больше баланса не проходит");
+{ const balW = (await call(teen, "/wallet")).balance; const over = await call(teen, "/wallet/withdraw", { amount: balW + 1 }); ok(over._status === 400 && /больше баланса/.test(over.error || ""), "вывод на 1 ₽ больше баланса отклонён сервером"); ok((await call(teen, "/wallet/withdraw", { amount: "abc" }))._status === 400 && (await call(teen, "/wallet/withdraw", { amount: null }))._status === 400, "нечисловая сумма вывода отклонена"); ok((await call(teen, "/wallet")).balance === balW, "после отказов баланс не изменился"); }
 ok((await call(cust, "/chats/" + chat + "/offers", { amount: 1000, days: 2, doneText: "Ещё одна обложка" }))._status === 400, "оффер по закрытой задаче не проходит");
 const cust3 = (await call(null, "/auth/register", { invite: inv, login: "e2eg" + sfx, password: "test-" + sfx, name: "Заказчик-3 Е2Е", role: "customer", adult: true })).token;
 await call(cust3, "/wallet/topup", { amount: 10000 });

@@ -563,13 +563,15 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
       </>)}
       <Sheet open={wOpen} onClose={() => setWOpen(false)} label="Вывод">
         <h2 className="h2">Вывод денег</h2>
-        <label className="field"><span>Сколько вывести, ₽ (доступно {w ? rub(w.balance) : "—"})</span><input className="input num" inputMode="numeric" value={wAmt} onChange={(e) => setWAmt(e.target.value.replace(/\D/g, "").slice(0, 6))} /></label>
+        <label className="field"><span>Сколько вывести, ₽ (доступно {w ? rub(w.balance) : "—"})</span><input className="input num" inputMode="numeric" value={wAmt} onChange={(e) => { const d = e.target.value.replace(/\D/g, "").slice(0, 7); const n = Math.round(+d || 0); setWAmt(w && n > w.balance ? String(w.balance) : d.replace(/^0+(?=\d)/, "")); }} onBlur={() => { if (wAmt !== "" && wa < wMin) setWAmt(String(wMin)); }} aria-describedby="wnote" />
+          <div style={{ display: "flex", gap: 8, marginTop: 8 }}><button type="button" className="btn line sm" disabled={!w} onClick={() => w && setWAmt(String(w.balance))}>Весь баланс</button><button type="button" className="btn line sm" disabled={!w || w.balance < wMin} onClick={() => setWAmt(String(wMin))}>Минимум {rub(wMin)}</button></div>
+        </label>
         <div className="ledger note" style={{ background: "var(--card)", marginTop: 10 }}>
-          <div className="lr"><span>Выводишь</span><span className="dots" /><b className="num">{rub(wa)}</b></div>
-          {wRate > 0 && <div className="lr"><span>Комиссия за вывод 3%, не больше 50 ₽</span><span className="dots" /><b className="num">−{rub(wFee)}</b></div>}
-          <div className="lr total"><span>Придёт тебе</span><span className="dots" /><b className="num">{rub(Math.max(0, wa - wFee))}</b></div>
+          <div className="lr"><span>Выводишь</span><span className="dots" /><b className="num">{wOk ? rub(wa) : "—"}</b></div>
+          {wRate > 0 && <div className="lr"><span>Комиссия за вывод 3%, не больше 50 ₽</span><span className="dots" /><b className="num">{wOk ? "−" + rub(wFee) : "—"}</b></div>}
+          <div className="lr total"><span>Придёт тебе</span><span className="dots" /><b className="num">{wOk ? rub(wa - wFee) : "—"}</b></div>
         </div>
-        <div className="mut" style={{ margin: "8px 0 12px" }}>Минимум {rub(wMin)}. Тестовые деньги никуда не уходят — вывод только записывается.</div>
+        <div id="wnote" className="mut" style={{ margin: "8px 0 12px" }}>{w && wAmt !== "" && wa < wMin ? "Минимум " + rub(wMin) + ". " : w && wa > w.balance ? "Больше баланса вывести нельзя. " : ""}От {rub(wMin)} до {w ? rub(w.balance) : "—"}. Тестовые деньги никуда не уходят — вывод только записывается.</div>
         <button className="btn black wide" disabled={!wOk} onClick={withdraw}>Вывести {wOk ? rub(wa - wFee) : ""}</button>
       </Sheet>
       <TgBlock />

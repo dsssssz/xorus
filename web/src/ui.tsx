@@ -91,7 +91,7 @@ export function Sheet(p: { open: boolean; onClose: () => void; children: React.R
   const [mounted, setMounted] = useState(p.open);
   const [on, setOn] = useState(false);
   useEffect(() => {
-    if (p.open) { setMounted(true); requestAnimationFrame(() => requestAnimationFrame(() => setOn(true))); }
+    if (p.open) { setMounted(true); const t = setTimeout(() => setOn(true), 20); return () => clearTimeout(t); } // таймер, а не кадры анимации: в фоновой вкладке кадры не идут, и шторка не открывалась
     else { setOn(false); const t = setTimeout(() => setMounted(false), 380); return () => clearTimeout(t); }
   }, [p.open]);
   useEffect(() => { if (!p.open) return; const k = (e: KeyboardEvent) => { if (e.key === "Escape") p.onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [p.open]);

@@ -752,9 +752,10 @@ export class XorusDB {
       this.ledgerAdd(me.id, null, "topup", a, "Пополнение тестовыми деньгами"); return { balance: this.balance(me.id) };
     }
     if (p === "/wallet/withdraw" && M === "POST") {
-      const a = Math.round(+b.amount); const bal = this.balance(me.id);
-      if (!(a >= WITHDRAW_MIN)) throw bad("Минимальный вывод — " + WITHDRAW_MIN + " ₽");
-      if (a > bal) throw bad("Сумма больше баланса");
+      const raw = b.amount; const a = typeof raw === "number" || (typeof raw === "string" && /^\s*\d+\s*$/.test(raw)) ? Math.round(+raw) : NaN; const bal = this.balance(me.id);
+      if (!Number.isFinite(a)) throw bad("Укажи сумму в рублях");
+      if (a < WITHDRAW_MIN) throw bad("Минимальный вывод — " + WITHDRAW_MIN + " ₽");
+      if (a > bal) throw bad("Сумма больше баланса: доступно " + bal + " ₽");
       if (me.role === "teen" && !me.consent) throw new HttpError(403, "Вывод доступен после согласия родителя");
       const wf = me.role === "teen" ? withdrawFeeOf(a) : 0;
       this.tx(() => { this.ledgerAdd(me.id, null, "withdraw", -a, "Вывод " + a + " ₽" + (wf ? ": комиссия " + wf + " ₽, к получению " + (a - wf) + " ₽" : "") + " (тест, деньги никуда не уходят)"); if (wf) this.ledgerAdd(-1, null, "withdraw_fee", wf, "Комиссия за вывод 3% (не больше 50 ₽)"); });
