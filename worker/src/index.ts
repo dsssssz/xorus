@@ -156,6 +156,7 @@ export function reservedNick(s: string): string | null {
   return null;
 }
 function nextBackupAt() { const now = Date.now(); const d = new Date(now); d.setUTCHours(0, 0, 0, 0); let t = d.getTime(); if (t <= now + 60000) t += 86400000; return t; } // 00:00 UTC = 03:00 МСК
+const NO_RESPONSE_AFTER = 48 * 3600000; // «Заказчик не отвечает» — через 48 часов после сдачи работы
 async function sha256hex(t: string) { const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t))); return Array.from(d, (x) => x.toString(16).padStart(2, "0")).join(""); }
 function code6() { const a = new Uint32Array(1); crypto.getRandomValues(a); return String(a[0] % 1000000).padStart(6, "0"); }
 function safeEq(a: string, b: string) { if (a.length !== b.length) return false; let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0; }
@@ -262,7 +263,8 @@ export class XorusDB {
   migrate() {
     const add = (t: string, c: string, def: string) => { if (!this.one("SELECT 1 AS x FROM pragma_table_info('" + t + "') WHERE name=?", c)) { this.sql.exec("ALTER TABLE " + t + " ADD COLUMN " + c + " " + def); return true; } return false; };
     add("users", "demo", "INTEGER DEFAULT 0"); add("users", "avatar_id", "INTEGER"); add("case_evidence", "file_id", "INTEGER");
-    if (add("sessions", "mfa", "INTEGER DEFAULT 1")) this.sql.exec("UPDATE sessions SET mfa=0 WHERE user_id IN (SELECT id FROM users WHERE role='moderator')"); add("users", "tg_ever", "INTEGER DEFAULT 0"); add("users", "parent_contact", "TEXT"); add("files", "astatus", "TEXT"); add("cases", "target", "TEXT"); add("cases", "file_id", "INTEGER"); add("users", "terms_at", "INTEGER"); add("users", "deleted_at", "INTEGER"); // старые входы модераторов — заново с кодом
+    if (add("sessions", "mfa", "INTEGER DEFAULT 1")) this.sql.exec("UPDATE sessions SET mfa=0 WHERE user_id IN (SELECT id FROM users WHERE role='moderator')"); add("users", "tg_ever", "INTEGER DEFAULT 0"); add("users", "parent_contact", "TEXT"); add("deals", "delivered_at", "INTEGER");
+    this.sql.exec("UPDATE users SET age_band=NULL WHERE role='customer' AND age_band='18+'"); add("files", "astatus", "TEXT"); add("cases", "target", "TEXT"); add("cases", "file_id", "INTEGER"); add("users", "terms_at", "INTEGER"); add("users", "deleted_at", "INTEGER"); // старые входы модераторов — заново с кодом
   }
   q(sql: string, ...b: unknown[]): any[] { return this.sql.exec(sql, ...b).toArray(); }
   one(sql: string, ...b: unknown[]): any { return this.q(sql, ...b)[0] ?? null; }
@@ -396,6 +398,12 @@ export class XorusDB {
 
     if (p === "/health") return { ok: !!this.one("SELECT 1 AS x"), version: VERSION, errors24h: this.one("SELECT COUNT(*) AS n FROM errlog WHERE src='api' AND created_at>?", Date.now() - DAY).n, demoLogin: this.env.DEMO_LOGIN === "1", payments: this.pay.mode, kupolRules: rulesInfo(this.rules).contact.length > 0, tgAlerts: this.tgOn(), tg: this.tgOn() };
 
+    if ((r = p.match(/^\/admin\/deals\/(\d+)\/backdate-delivery$/)) && M === "POST") {
+      // только автотесты: «состарить» сдачу работы, чтобы проверить кнопку «Заказчик не отвечает»
+      if (!this.env.ADMIN_KEY || req.headers.get("X-Admin-Key") !== this.env.ADMIN_KEY) throw new HttpError(404, "Нет такого адреса");
+      this.run("UPDATE deals SET delivered_at=? WHERE id=?", Date.now() - Math.max(0, +b.hours || 0) * 3600000, +r[1]);
+      return { ok: true };
+    }
     if (p.startsWith("/admin/backup") || p === "/admin/restore") {
       if (!this.env.ADMIN_KEY || req.headers.get("X-Admin-Key") !== this.env.ADMIN_KEY) throw new HttpError(404, "Нет такого адреса");
       if (p === "/admin/backup" && M === "POST") return await this.backup();
@@ -491,9 +499,8 @@ export class XorusDB {
       if (!b.terms) throw bad("Нужно принять правила и политику конфиденциальности");
       if (reservedNick(login) || reservedNick(String(b.name || ""))) throw bad("Такой ник нельзя: он похож на служебное слово (модератор, админ, поддержка и т. п.). Выбери другой");
       const role = b.role === "customer" ? "customer" : "teen";
-      const age = role === "teen" ? (b.ageBand === "16-17" ? "16-17" : b.ageBand === "14-15" ? "14-15" : null) : "18+";
+      const age = role === "teen" ? (b.ageBand === "16-17" ? "16-17" : b.ageBand === "14-15" ? "14-15" : null) : null; // заказчиком может быть человек любого возраста
       if (role === "teen" && !age) throw bad("Выбери возраст: 14–15 или 16–17");
-      if (role === "customer" && !b.adult) throw bad("Заказчиком можно быть только с 18 лет");
       const name = String(b.name || "").trim().slice(0, 40);
       if (name.length < 2) throw bad("Напиши имя (можно выдуманное)");
       if (this.one("SELECT id FROM users WHERE login=?", login)) throw bad("Такой логин уже занят");
@@ -818,7 +825,7 @@ export class XorusDB {
       return { deals: rows.map((d) => this.dealOut(d, me)) };
     }
     if ((r = m(/^\/deals\/(\d+)$/)) && M === "GET") { const d = this.dealFor(me, +r[1]); return { deal: this.dealOut(d, me) }; }
-    if ((r = m(/^\/deals\/(\d+)\/(pay|deliver|accept|dispute|cancel)$/)) && M === "POST") {
+    if ((r = m(/^\/deals\/(\d+)\/(pay|deliver|accept|dispute|cancel|no-response)$/)) && M === "POST") {
       const d = this.dealFor(me, +r[1]); const act = r[2]; const now = Date.now();
       const c = this.one("SELECT * FROM chats WHERE id=?", d.chat_id);
       const ev = (type: string, note: string) => this.run("INSERT INTO deal_events(deal_id,actor_id,type,note,created_at) VALUES(?,?,?,?,?)", d.id, me.id, type, note, now);
@@ -840,13 +847,24 @@ export class XorusDB {
         const note = String(b.note || "").trim().slice(0, 600); if (note.length < 3) throw bad("Коротко опиши, что сдаёшь");
         const kv = check(note, this.rules);
         const shown = kv.rules.includes("contact") ? kv.masked : note;
-        this.tx(() => { this.run("UPDATE deals SET delivery_note=? WHERE id=?", shown, d.id); stage("delivered"); ev("delivered", shown); this.sys(d.chat_id, "Работа сдана. Заказчик проверяет её по условию «готово»."); });
+        this.tx(() => { this.run("UPDATE deals SET delivery_note=?, delivered_at=? WHERE id=?", shown, now, d.id); stage("delivered"); ev("delivered", shown); this.sys(d.chat_id, "Работа сдана. Заказчик проверяет её по условию «готово»."); });
         this.notify(d.customer_id, "Работа сдана — проверь и прими", "deal:" + d.id);
       } else if (act === "accept") {
         if (me.id !== d.customer_id) throw new HttpError(403, "Принимает заказчик");
-        if (d.stage !== "delivered") throw bad("Принять можно только сданную работу");
-        const res = this.tx(() => { const x = this.pay.release(d); stage("paid"); ev("paid", "Выплачено " + x.payout + " ₽ (комиссию сервиса " + x.fee + " ₽ оплатил заказчик)"); this.sys(d.chat_id, "Работа принята. Исполнителю выплачено " + x.payout + " ₽ (тест). Комиссию сервиса 5% (" + x.fee + " ₽) оплатил заказчик."); this.run("UPDATE tasks SET status='closed' WHERE id=?", d.task_id); return x; });
+        const nr = d.stage === "dispute" && d.case_id ? this.one("SELECT * FROM cases WHERE id=? AND type='no_response' AND status='open'", d.case_id) : null;
+        if (d.stage !== "delivered" && !nr) throw bad("Принять можно только сданную работу");
+        const res = this.tx(() => { const x = this.pay.release(d); stage("paid");
+          if (nr) { this.run("UPDATE cases SET status='decided', decision='pay_teen', decision_reason=?, decided_at=?, updated_at=? WHERE id=?", "Заказчик принял работу после жалобы «Заказчик не отвечает»", now, now, nr.id); this.caseLog(nr.id, me.id, "accepted_by_customer", "Заказчик принял работу — выплата исполнителю, дело закрыто"); } ev("paid", "Выплачено " + x.payout + " ₽ (комиссию сервиса " + x.fee + " ₽ оплатил заказчик)"); this.sys(d.chat_id, "Работа принята. Исполнителю выплачено " + x.payout + " ₽ (тест). Комиссию сервиса 5% (" + x.fee + " ₽) оплатил заказчик."); this.run("UPDATE tasks SET status='closed' WHERE id=?", d.task_id); return x; });
         this.notify(d.teen_id, "Выплачено " + res.payout + " ₽ (тестовые деньги)", "deal:" + d.id);
+      } else if (act === "no-response") {
+        if (me.id !== d.teen_id) throw new HttpError(403, "Сообщить может только исполнитель");
+        if (d.stage !== "delivered") throw bad(d.stage === "dispute" ? "По этой сделке уже идёт проверка" : "Кнопка доступна после сдачи работы");
+        const dl = this.deliveredAt(d); const ready = dl + NO_RESPONSE_AFTER;
+        if (now < ready) throw bad("Кнопка станет доступна через " + Math.ceil((ready - now) / 3600000) + " ч после сдачи работы");
+        const note = String(b.note || "").trim().slice(0, 300);
+        const caseId = this.openCase({ level: "normal", type: "no_response", chat: c, deal: d, reporter: me.id, reason: "Заказчик не отвечает после сдачи работы" + (note ? ": " + note : ""), freeze: false });
+        this.tx(() => { stage("dispute"); this.run("UPDATE deals SET case_id=? WHERE id=?", caseId, d.id); ev("no_response", "Исполнитель сообщил: заказчик не отвечает. Дело №" + caseId); this.sys(d.chat_id, "Исполнитель сообщил, что заказчик не отвечает после сдачи работы. Деньги остаются на удержании. Заказчик всё ещё может принять работу."); });
+        this.notify(d.customer_id, "Исполнитель сообщил, что ты не отвечаешь после сдачи работы. Ты всё ещё можешь принять работу в сделке — тогда оплата уйдёт исполнителю. Если не ответишь, решит модератор.", "deal:" + d.id);
       } else if (act === "dispute") {
         if (!["held", "delivered"].includes(d.stage)) throw bad("Спор можно открыть, когда деньги на удержании");
         if (d.stage === "held" && me.id === d.customer_id && Date.now() < d.due_at) throw bad("Спор до сдачи работы можно открыть, когда срок прошёл");
@@ -920,7 +938,7 @@ export class XorusDB {
     }
     if ((r = m(/^\/cases\/(\d+)\/evidence$/)) && M === "POST") {
       const cs = this.one("SELECT * FROM cases WHERE id=?", +r[1]);
-      if (!cs || cs.teen_id !== me.id || !cs.deal_id || !["hold_ban", "dispute"].includes(cs.type)) throw new HttpError(404, "Дело не найдено");
+      if (!cs || cs.teen_id !== me.id || !cs.deal_id || !["hold_ban", "dispute", "no_response"].includes(cs.type)) throw new HttpError(404, "Дело не найдено");
       if (cs.status !== "open") throw bad("Дело уже решено, доказательства больше не принимаются");
       this.limit("ev:" + me.id, 20, 3600000);
       const text = String(b.text || "").trim().slice(0, 1000); if (text.length < 3) throw bad("Опиши, что сделано, или приложи ссылку на работу");
@@ -1059,16 +1077,17 @@ export class XorusDB {
     const fee = feeOf(o.amount); const d = o.deal_id ? this.one("SELECT * FROM deals WHERE id=?", o.deal_id) : null;
     return { id: o.id, amount: o.amount, fee, total: o.amount + fee, payout: o.amount, days: o.days, doneText: o.done_text, status: o.status, createdAt: o.created_at, decidedAt: o.decided_at, dealId: o.deal_id, dealStage: d?.stage ?? null, dueAt: d?.due_at ?? null, deliveryNote: d?.delivery_note ?? null };
   }
+  deliveredAt(d: any): number { return d.delivered_at || this.one("SELECT created_at FROM deal_events WHERE deal_id=? AND type='delivered' ORDER BY id DESC", d.id)?.created_at || d.updated_at; }
   dealOut(d: any, me: any) {
     const other = this.one("SELECT name, role FROM users WHERE id=?", me.id === d.teen_id ? d.customer_id : d.teen_id);
     let hold: any = null;
     if (d.case_id) {
       const cs = this.one("SELECT * FROM cases WHERE id=?", d.case_id);
-      if (cs) { const teenSide = me.id === d.teen_id; hold = { caseId: cs.id, type: cs.type, status: cs.status, banned: cs.type === "hold_ban", canAdd: teenSide && cs.status === "open" && ["hold_ban", "dispute"].includes(cs.type), decisionLabel: cs.decision ? DECISIONS[cs.decision] : null, evidence: teenSide ? this.q("SELECT id, text, file_id, created_at FROM case_evidence WHERE case_id=? ORDER BY id", cs.id).map((e) => ({ id: e.id, text: e.text, fileId: e.file_id ?? null, at: e.created_at })) : [] }; }
+      if (cs) { const teenSide = me.id === d.teen_id; hold = { caseId: cs.id, type: cs.type, status: cs.status, banned: cs.type === "hold_ban", canAdd: teenSide && cs.status === "open" && ["hold_ban", "dispute", "no_response"].includes(cs.type), decisionLabel: cs.decision ? DECISIONS[cs.decision] : null, evidence: teenSide ? this.q("SELECT id, text, file_id, created_at FROM case_evidence WHERE case_id=? ORDER BY id", cs.id).map((e) => ({ id: e.id, text: e.text, fileId: e.file_id ?? null, at: e.created_at })) : [] }; }
     }
     const events = this.q("SELECT * FROM deal_events WHERE deal_id=? ORDER BY id", d.id).map((e) => ({ type: e.type, note: e.note, at: e.created_at }));
     const c = this.one("SELECT frozen FROM chats WHERE id=?", d.chat_id);
-    return { id: d.id, title: d.title, amount: d.amount, fee: d.fee, total: d.amount + d.fee, payout: d.payout, days: d.days, doneText: d.done_text, stage: d.stage, chatId: d.chat_id, offerId: d.offer_id, role: me.id === d.teen_id ? "teen" : "customer", other: other?.name, otherRole: other?.role, hold, photos: this.q("SELECT id, created_at FROM files WHERE kind='deal' AND ref_id=? ORDER BY id", d.id).map((f) => ({ id: f.id, at: f.created_at })), dueAt: d.due_at, deliveryNote: d.delivery_note, events, frozen: !!c?.frozen, test: true, createdAt: d.created_at, overdue: d.stage === "held" && Date.now() > d.due_at };
+    return { id: d.id, title: d.title, amount: d.amount, fee: d.fee, total: d.amount + d.fee, payout: d.payout, days: d.days, doneText: d.done_text, stage: d.stage, chatId: d.chat_id, offerId: d.offer_id, role: me.id === d.teen_id ? "teen" : "customer", other: other?.name, otherRole: other?.role, hold, photos: this.q("SELECT id, created_at FROM files WHERE kind='deal' AND ref_id=? ORDER BY id", d.id).map((f) => ({ id: f.id, at: f.created_at })), dueAt: d.due_at, deliveryNote: d.delivery_note, events, frozen: !!c?.frozen, test: true, createdAt: d.created_at, overdue: d.stage === "held" && Date.now() > d.due_at, deliveredAt: d.stage === "delivered" || d.stage === "dispute" ? this.deliveredAt(d) : null, noResponseAt: d.stage === "delivered" ? this.deliveredAt(d) + NO_RESPONSE_AFTER : null, noResponse: hold?.type === "no_response" };
   }
   chatOut(me: any, c: any, after: number) {
     const isTeen = me.id === c.teen_id;
@@ -1191,7 +1210,7 @@ export class XorusDB {
         const ask = (uid: number | null, side: string, qset: string, gentle = 0) => { if (uid) { this.run("INSERT INTO case_questions(case_id,user_id,side,qset,gentle,asked_at,due_at) VALUES(?,?,?,?,?,?,?)", caseId, uid, side, qset, gentle, now, due); this.notify(uid, qset === "neutral" ? "Модератор проверяет переписку. Тебя ни в чём не обвиняют — ответь на пару коротких вопросов, если хочешь." : gentle ? "Если хочешь, расскажи, что случилось. Можно не отвечать." : "Ответь на пару вопросов по проверке — у тебя 24 часа", "questions"); } };
         if (o.type === "selfharm") { this.caseLog(caseId, null, "help_shown", "Подростку показан экран помощи. Вопросов не задаём"); }
         else if (lvl === "critical") { ask(teenId, "teen", "gentle", 1); }
-        else if (o.type === "dispute") { ask(teenId, "teen", "dispute", 0); ask(adultId, "adult", "dispute"); }
+        else if (o.type === "dispute" || o.type === "no_response") { ask(teenId, "teen", "dispute", 0); ask(adultId, "adult", "dispute"); }
         else if (o.type === "spam" || o.type === "kupol") { ask(adultId, "adult", "talk"); }
         else if (o.type === "image") { /* только посмотреть фото, вопросов не задаём */ }
         else { const custRep = !!o.reporter && o.reporter === adultId; ask(teenId, "teen", custRep ? "neutral" : "talk", 0); ask(adultId, "adult", "talk"); }
@@ -1269,7 +1288,7 @@ export class XorusDB {
   }
   // ---------- фото: хранятся в SQLite этого объекта кусками по 256 КБ (R2 на аккаунте не включён) ----------
   // ---------- родитель ----------
-  parentWhat(c: any) { return c.type === "dispute" || c.type === "hold_ban" ? "Спор по сделке" : c.type === "selfharm" ? "Проверка безопасности" : c.type === "image" ? "Проверка фото в чате" : "Проверка переписки"; }
+  parentWhat(c: any) { return c.type === "dispute" || c.type === "no_response" ? "Спор по сделке" : c.type === "hold_ban" ? "Спор по сделке" : c.type === "selfharm" ? "Проверка безопасности" : c.type === "image" ? "Проверка фото в чате" : "Проверка переписки"; }
   notifyParent(teenId: number, text: string) { const pl = this.one("SELECT parent_id FROM parent_links WHERE teen_id=?", teenId); if (pl) this.notify(pl.parent_id, text, "parent"); }
   parentOverview(me: any) {
     const STAGE: Record<string, string> = { accepted: "Ждёт оплаты", held: "Деньги на удержании", delivered: "Работа сдана", paid: "Выплачено", dispute: "На проверке", refunded: "Возврат заказчику", split: "Разделено 50/50", cancelled: "Отменена" };
@@ -1385,7 +1404,7 @@ export class XorusDB {
     if (kind === "chat") { chat = this.chatFor(me, refId); this.assertOpen(me, chat); this.limit("msg:" + me.id, 30, 60000);
       const paid = this.one("SELECT 1 AS x FROM deals WHERE chat_id=? AND stage IN ('held','delivered','dispute','paid','split')", chat.id); flagged = paid ? 0 : 1; if (b.qr) flagged = 1; }
     else if (kind === "deal") { deal = this.dealFor(me, refId); if (me.id !== deal.teen_id) throw new HttpError(403, "Фото результата добавляет исполнитель"); if (!["held", "delivered", "dispute"].includes(deal.stage)) throw bad("Фото результата можно добавить, пока сделка идёт"); }
-    else if (kind === "evidence") { cs = this.one("SELECT * FROM cases WHERE id=?", refId); if (!cs || cs.teen_id !== me.id || !cs.deal_id || !["hold_ban", "dispute"].includes(cs.type)) throw new HttpError(404, "Дело не найдено"); if (cs.status !== "open") throw bad("Дело уже решено"); if (this.one("SELECT COUNT(*) AS n FROM case_evidence WHERE case_id=?", cs.id).n >= 15) throw bad("Можно добавить до 15 доказательств"); }
+    else if (kind === "evidence") { cs = this.one("SELECT * FROM cases WHERE id=?", refId); if (!cs || cs.teen_id !== me.id || !cs.deal_id || !["hold_ban", "dispute", "no_response"].includes(cs.type)) throw new HttpError(404, "Дело не найдено"); if (cs.status !== "open") throw bad("Дело уже решено"); if (this.one("SELECT COUNT(*) AS n FROM case_evidence WHERE case_id=?", cs.id).n >= 15) throw bad("Можно добавить до 15 доказательств"); }
     else if (kind === "appeal") { const ap = this.one("SELECT * FROM appeals WHERE id=? AND user_id=?", refId, me.id); if (!ap) throw new HttpError(404, "Апелляция не найдена"); if (ap.status !== "open") throw bad("Апелляция уже рассмотрена"); if (this.one("SELECT COUNT(*) AS n FROM files WHERE kind='appeal' AND ref_id=?", ap.id).n >= 5) throw bad("К апелляции можно приложить до 5 фото"); }
     else if (kind !== "avatar") throw bad("Не понятно, куда прикрепить фото");
     const now = Date.now();
@@ -1450,7 +1469,10 @@ export class XorusDB {
       if (prior > 0 || teensReporting >= 2) { s = "ban"; why = "Критический сигнал и " + (prior > 0 ? "уже были меры к этому взрослому" : "сигналы от разных подростков"); }
       else { s = "hide_profile"; why = "Критический сигнал, первое дело: скрыть профиль, по плану действий решить про полицию и родителей"; }
     } else if (c.type === "spam") { s = "hide_profile"; why = "Одна и та же заготовка ушла 5+ подросткам — массовая рассылка"; }
-    else if (c.type === "dispute") {
+    else if (c.type === "no_response") {
+      const dl = c.deal_id ? this.one("SELECT delivery_note, stage FROM deals WHERE id=?", c.deal_id) : null;
+      s = "pay_teen"; why = "Исполнитель сдал работу" + (dl?.delivery_note ? "" : " (описания сдачи нет)") + ", заказчик не принял её и не ответил за 48 часов. Если работа сделана — выплатить исполнителю; если сделана частично — 50/50; если не сделана — возврат заказчику";
+    } else if (c.type === "dispute") {
       const t = a("teen"); const cu = a("adult");
       if (t && cu && t[0] === "Да, полностью" && cu[0] === "Да, полностью") { s = "pay_teen"; why = "Обе стороны подтверждают, что работа сдана полностью"; }
       else if (t && cu && t[0] === "Нет" && cu[0] === "Нет") { s = "refund"; why = "Обе стороны подтверждают, что работа не сдана"; }
@@ -1493,7 +1515,7 @@ export class XorusDB {
     const qs = this.q("SELECT * FROM case_questions WHERE case_id=? ORDER BY id", c.id).map((x) => ({ id: x.id, side: x.side, gentle: !!x.gentle, items: QSETS[x.qset].map((i) => i.q), answers: x.answers ? JSON.parse(x.answers) : null, ownWords: x.own_words, declined: !!x.declined, askedAt: x.asked_at, dueAt: x.due_at, answeredAt: x.answered_at }));
     const reporter = c.reporter_id ? this.one("SELECT role, false_reports, reports_made FROM users WHERE id=?", c.reporter_id) : null;
     const signals = c.chat_id ? this.q("SELECT severity, rules, created_at FROM signals WHERE chat_id=? ORDER BY id", c.chat_id) : [];
-    const what = (c.type === "dispute" ? "Спор по сделке" : c.type === "report" ? "Жалоба в чате" : c.type === "task_report" ? "Жалоба на задачу" : c.type === "spam" ? "Массовая рассылка" : c.type === "hold_ban" ? "Заказчик заблокирован, деньги на удержании" : c.type === "hold_ban_teen" ? "Исполнитель заблокирован, деньги на удержании" : c.type === "avatar" ? "Новое фото профиля" : c.type === "manual" ? "Дело по аккаунту (открыл модератор)" : c.type === "image" ? "Фото в чате до оплаты" : c.type === "selfharm" ? "Подростку может быть плохо" : c.type === "support" ? "Обращение в поддержку" : "Сигнал Купола") + (task ? " · «" + task.title + "»" : "");
+    const what = (c.type === "dispute" ? "Спор по сделке" : c.type === "no_response" ? "Заказчик не отвечает после сдачи" : c.type === "report" ? "Жалоба в чате" : c.type === "task_report" ? "Жалоба на задачу" : c.type === "spam" ? "Массовая рассылка" : c.type === "hold_ban" ? "Заказчик заблокирован, деньги на удержании" : c.type === "hold_ban_teen" ? "Исполнитель заблокирован, деньги на удержании" : c.type === "avatar" ? "Новое фото профиля" : c.type === "manual" ? "Дело по аккаунту (открыл модератор)" : c.type === "image" ? "Фото в чате до оплаты" : c.type === "selfharm" ? "Подростку может быть плохо" : c.type === "support" ? "Обращение в поддержку" : "Сигнал Купола") + (task ? " · «" + task.title + "»" : "");
     return {
       ...this.caseBrief(c), what, suggestionWhy: c.suggestion_why, decisionReason: c.decision_reason,
       teenInfo: teen ? { name: teen.name, role: teen.role, age: teen.age_band, status: teen.status } : null,
@@ -1536,7 +1558,7 @@ export class XorusDB {
       const side = b.side === "teen" ? "teen" : "adult"; if (c.type === "hold_ban" && side === "adult") throw bad("Заказчик заблокирован, ему вопросы не задаём"); if (c.type === "hold_ban_teen" && side === "teen") throw bad("Исполнитель заблокирован, ему вопросы не задаём"); const uid = side === "teen" ? c.teen_id : c.adult_id;
       if (!uid) throw bad("Этой стороны в деле нет");
       if (c.level === "critical" && side === "adult") throw bad("В критическом деле взрослого о сути не спрашиваем");
-      const qset = c.type === "dispute" || c.type === "hold_ban" || c.type === "hold_ban_teen" ? "dispute" : c.level === "critical" ? "gentle" : side === "teen" && c.reporter_id && c.reporter_id === c.adult_id ? "neutral" : "talk";
+      const qset = c.type === "dispute" || c.type === "no_response" || c.type === "hold_ban" || c.type === "hold_ban_teen" ? "dispute" : c.level === "critical" ? "gentle" : side === "teen" && c.reporter_id && c.reporter_id === c.adult_id ? "neutral" : "talk";
       this.tx(() => { this.run("INSERT INTO case_questions(case_id,user_id,side,qset,gentle,asked_at,due_at) VALUES(?,?,?,?,?,?,?)", id, uid, side, qset, qset === "gentle" ? 1 : 0, now, now + DAY); this.caseLog(id, me.id, "more_info", "Нужен ещё ответ от стороны «" + (side === "teen" ? "подросток" : "взрослый") + "». Причина: " + reason); this.notify(uid, "Модератору нужен ещё один ответ по проверке", "questions"); });
       return { ok: true, case: this.caseFull(this.one("SELECT * FROM cases WHERE id=?", id)) };
     }
@@ -1546,7 +1568,7 @@ export class XorusDB {
     if (tgtTeen && !["warn", "hide_profile", "ban"].includes(decision)) throw bad("К подростку можно применить только предупреждение, скрытие профиля или бан");
     if (!tgtTeen && ["ban", "hide_profile", "warn"].includes(decision) && !c.adult_id) throw bad("В деле нет взрослого: мера применяется к подростку");
     const sid = tgtTeen ? c.teen_id : c.adult_id;
-    if ((c.type === "hold_ban" || c.type === "hold_ban_teen") && !["pay_teen", "split", "refund"].includes(decision)) throw bad("В этом деле решается только судьба денег: выплата исполнителю, 50/50 или возврат заказчику");
+    if ((c.type === "hold_ban" || c.type === "hold_ban_teen" || c.type === "no_response") && !["pay_teen", "split", "refund"].includes(decision)) throw bad("В этом деле решается только судьба денег: выплата исполнителю, 50/50 или возврат заказчику");
     const appeal = c.type === "hold_ban" || c.type === "hold_ban_teen" ? "" : " Можно обжаловать один раз.";
     if (["pay_teen", "refund", "split"].includes(decision) && !c.deal_id) throw bad("Решение по оплате — только в деле со сделкой");
     this.tx(() => {

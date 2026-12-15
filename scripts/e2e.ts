@@ -14,7 +14,7 @@ async function call(tok: string | null, path: string, body?: any) {
 const login = async (l: string, p: string) => (await call(null, "/auth/login", { login: l, password: p })).token as string;
 const sfx = Date.now().toString(36).slice(-5);
 // 2FA модератора: пароль → код из Telegram (в автотесте код отдаётся только по ключу админа)
-const mod = await login("moder", pw("moder")); ok(mod, "модератор ввёл пароль");
+let mod = await login("moder", pw("moder")); ok(mod, "модератор ввёл пароль");
 const meP = await call(mod, "/me"); ok(meP.mfa?.required && (await call(mod, "/mod/cases"))._status === 403, "без кода из Telegram в модерацию не пускает");
 ok((await call(mod, "/notifications"))._status === 403, "без кода закрыто всё, кроме ввода кода и подключения Telegram");
 const s1 = await call(mod, "/auth/mfa/send", {}); ok(/^\d{6}$/.test(s1.testCode || "") && s1.ttl === 300, "код из 6 цифр, действует 5 минут");
@@ -24,7 +24,7 @@ ok(lastTry._status === 429, "после 5 неверных попыток код
 ok((await call(mod, "/auth/mfa/verify", { code: s1.testCode }))._status === 400, "сгоревший код больше не подходит");
 const s2 = await call(mod, "/auth/mfa/send", {}); ok((await call(mod, "/auth/mfa/verify", { code: s2.testCode })).ok && (await call(mod, "/mod/cases"))._status === 200, "верный код открывает модерацию");
 ok((await call(mod, "/tg/unlink", {}))._status === 403, "модератор не может отвязать Telegram (это второй фактор)");
-const mod2 = await login("moder2", pw("moder2")); ok(mod2, "второй модератор ввёл пароль");
+let mod2 = await login("moder2", pw("moder2")); ok(mod2, "второй модератор ввёл пароль");
 const rawSend = await fetch(API + "/auth/mfa/send", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + mod2 }, body: "{}" });
 const rawJ: any = await rawSend.json(); ok(rawSend.status === 409 && !rawJ.testCode, "без привязанного Telegram код не выдаётся и не показывается");
 await call(mod2, "/auth/mfa/send", {}); const s4 = await call(mod2, "/auth/mfa/send", {});
@@ -43,7 +43,8 @@ const inv = seed.invites[0].code;
 const badInv = await call(null, "/auth/register", { invite: "WRONG", login: "x" + sfx, password: "123456", name: "Тест", role: "teen", ageBand: "14-15" });
 ok(badInv._status === 400, "без кода приглашения регистрация не проходит");
 const noAdult = await call(null, "/auth/register", { invite: inv, login: "c" + sfx, password: "test-" + sfx, name: "Заказчик Е2Е", role: "customer" });
-ok(noAdult._status === 400, "заказчик без отметки 18+ не регистрируется");
+ok(noAdult._status === 200 && noAdult.user?.role === "customer", "заказчик регистрируется без отметки 18+ (заказчиком может быть любой возраст)");
+ok((await call(noAdult.token, "/me")).user?.ageBand == null, "у заказчика не записывается возраст «18+»");
 const cust = (await call(null, "/auth/register", { invite: inv, login: "e2ec" + sfx, password: "test-" + sfx, name: "Заказчик Е2Е", role: "customer", adult: true })).token;
 const teen = (await call(null, "/auth/register", { invite: inv, login: "e2et" + sfx, password: "test-" + sfx, name: "Подросток Е2Е", role: "teen", ageBand: "16-17", parentContact: "+7 900 000-00-00" })).token;
 const teen2 = (await call(null, "/auth/register", { invite: inv, login: "e2ed" + sfx, password: "test-" + sfx, name: "Подросток-2 Е2Е", role: "teen", ageBand: "14-15", parentContact: "+7 900 000-00-00" })).token;
@@ -508,5 +509,39 @@ ok((await call(null, "/admin/backups")).backups?.some((x: any) => x.key === bk.k
 ok((await fetch(API + "/admin/backup", { method: "POST" })).status === 404, "без ключа админа бэкап недоступен");
 const rs = await call(null, "/admin/restore", { key: bk.key, confirm: "RESTORE" }); ok(rs.ok && rs.rows > 50, "восстановление из бэкапа работает");
 const cNagain = await login("e2ekn" + sfx, "test-" + sfx); ok(cNagain && (await call(cNagain, "/my/tasks")).tasks?.some((t: any) => t.id === tkN), "после восстановления данные на месте, вход заново");
+const relogMod = async (loginName: string) => { const t = await login(loginName, pw(loginName)); const s: any = await call(t, "/auth/mfa/send", {}); await call(t, "/auth/mfa/verify", { code: s.testCode }); return t; };
+mod = await relogMod("moder"); mod2 = await relogMod("moder2"); ok((await call(mod, "/mod/cases"))._status === 200 && (await call(mod2, "/mod/cases"))._status === 200, "после восстановления модераторы входят заново с кодом");
+
+
+// ---- «Заказчик не отвечает» ----
+const cR = await mkUser("customer", "kr", "Aspen Lab"); const tR = await mkUser("teen", "tr", "Soft Panda"); await consentAll();
+const dR = await mkDeal(cR, tR, "Баннер для стрима", 1400);
+ok((await call(tR, "/deals/" + dR.dealId + "/no-response", {}))._status === 400, "до сдачи работы кнопка «Заказчик не отвечает» недоступна");
+await call(tR, "/deals/" + dR.dealId + "/deliver", { note: "Баннер готов, файл в описании" });
+ok((await call(tR, "/deals/" + dR.dealId + "/no-response", {}))._status === 400, "раньше 48 часов после сдачи кнопка недоступна");
+ok((await call(cR, "/deals/" + dR.dealId + "/no-response", {}))._status === 403, "заказчик не может нажать «Заказчик не отвечает»");
+await call(null, "/admin/deals/" + dR.dealId + "/backdate-delivery", { hours: 49 });
+ok((await fetch(API + "/admin/deals/" + dR.dealId + "/backdate-delivery", { method: "POST" })).status === 404, "без ключа админа «состарить» сдачу нельзя");
+const ddR = (await call(tR, "/deals/" + dR.dealId)).deal; ok(ddR.noResponseAt && ddR.noResponseAt < Date.now(), "исполнителю приходит время, когда кнопка доступна");
+const nr = await call(tR, "/deals/" + dR.dealId + "/no-response", { note: "Пишу третий день, ответа нет" });
+ok(nr.deal?.stage === "dispute", "«Заказчик не отвечает» → сделка на проверке, деньги на удержании");
+const csR = (await call(mod, "/mod/cases?deal=" + dR.dealId)).cases.find((c: any) => c.dealId === dR.dealId && c.type === "no_response");
+ok(csR && csR.suggestion === "pay_teen", "у модератора дело «Заказчик не отвечает», подсказка — выплатить исполнителю");
+const fullR = (await call(mod, "/mod/cases/" + csR.id)).case; ok(fullR.deal && fullR.messages, "в деле есть сделка и переписка");
+ok((await call(mod, "/mod/cases/" + csR.id + "/decide", { action: "change", decision: "ban", reason: "тест" }))._status === 400, "в этом деле решаются только деньги");
+ok((await call(cR, "/notifications")).items?.some((n: any) => /не отвечаешь/.test(n.text) && /принять работу/.test(n.text)), "заказчик получил уведомление: жалоба подана, работу ещё можно принять");
+ok((await call(tR, "/deals/" + dR.dealId + "/no-response", {}))._status === 400, "повторно сообщить по той же сделке нельзя");
+const balR0 = (await call(tR, "/wallet")).balance;
+const accR = await call(cR, "/deals/" + dR.dealId + "/accept", {});
+ok(accR.deal?.stage === "paid" && (await call(tR, "/wallet")).balance - balR0 === 1400, "заказчик всё ещё может принять работу — выплата исполнителю");
+ok((await call(mod, "/mod/cases/" + csR.id)).case.status === "decided", "после принятия работы дело закрывается");
+const dR2 = await mkDeal(cR, tR, "Обложка для стрима", 1000); await call(tR, "/deals/" + dR2.dealId + "/deliver", { note: "Обложка готова" });
+await call(null, "/admin/deals/" + dR2.dealId + "/backdate-delivery", { hours: 50 });
+await call(tR, "/deals/" + dR2.dealId + "/no-response", {});
+const csR2 = (await call(mod, "/mod/cases?deal=" + dR2.dealId)).cases.find((c: any) => c.dealId === dR2.dealId && c.type === "no_response");
+const b0 = (await call(tR, "/wallet")).balance;
+const decR = await call(mod, "/mod/cases/" + csR2.id + "/decide", { action: "approve", reason: "Работа сдана, заказчик не отвечает двое суток" });
+ok(decR.case?.decision === "pay_teen" && (await call(tR, "/wallet")).balance - b0 === 1000 && (await call(tR, "/deals/" + dR2.dealId)).deal.stage === "paid", "модератор выплачивает исполнителю по жалобе «Заказчик не отвечает»");
+ok((await call(cR, "/deals/" + dR2.dealId + "/accept", {}))._status === 400, "после решения модератора принять работу уже нельзя");
 console.log(fails ? "\nПРОВАЛЕНО: " + fails : "\nВСЁ ЗЕЛЁНОЕ");
 process.exit(fails ? 1 : 0);

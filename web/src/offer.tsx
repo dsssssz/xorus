@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { XEmblem, Icon, rub, num, dateShort, dateTime, plural } from "./ui";
 
 export type Offer = { id: number; amount: number; fee: number; total: number; payout: number; days: number; doneText: string; status: string; createdAt: number; decidedAt: number | null; dealId: number | null; dealStage: string | null; dueAt: number | null; deliveryNote: string | null };
-export type Deal = { id: number; title: string; amount: number; fee: number; total: number; payout: number; days: number; doneText: string; stage: string; chatId: number; offerId: number; role: "teen" | "customer"; other: string; dueAt: number; deliveryNote: string | null; events: { type: string; note: string; at: number }[]; frozen: boolean; createdAt: number; overdue?: boolean; otherRole?: string; hold?: { caseId: number; type: string; status: string; banned: boolean; canAdd: boolean; decisionLabel: string | null; evidence: { id: number; text: string; fileId: number | null; at: number }[] } | null; photos?: { id: number; at: number }[] };
+export type Deal = { id: number; title: string; amount: number; fee: number; total: number; payout: number; days: number; doneText: string; stage: string; chatId: number; offerId: number; role: "teen" | "customer"; other: string; dueAt: number; deliveryNote: string | null; events: { type: string; note: string; at: number }[]; frozen: boolean; createdAt: number; overdue?: boolean; otherRole?: string; hold?: { caseId: number; type: string; status: string; banned: boolean; canAdd: boolean; decisionLabel: string | null; evidence: { id: number; text: string; fileId: number | null; at: number }[] } | null; photos?: { id: number; at: number }[]; deliveredAt?: number | null; noResponseAt?: number | null; noResponse?: boolean };
 
 const STEPS = ["Принят", "На удержании", "Сдано", "Принято", "Выплачено"];
 function stepOf(stage: string | null) {
@@ -61,7 +61,7 @@ const NOW_TEXT: Record<string, { teen: [string, string]; customer: [string, stri
 
 export type OfferHandlers = {
   onAccept?: () => void; onDecline?: () => void; onDiscuss?: () => void; onWithdraw?: () => void;
-  onPay?: () => void; onCancel?: () => void; onDeliver?: (note: string) => void; onAcceptWork?: () => void; onDispute?: (reason: string) => void;
+  onPay?: () => void; onCancel?: () => void; onDeliver?: (note: string) => void; onAcceptWork?: () => void; onDispute?: (reason: string) => void; onNoResponse?: () => void;
 };
 
 /** Карточка оффера — предложение сделки в виде «договора-билета». После принятия превращается в трекер сделки */
@@ -72,7 +72,12 @@ export function OfferCard(p: { offer: Offer; deal?: Deal | null; role: "teen" | 
   const [mode, setMode] = useState<"" | "deliver" | "dispute">("");
   const [txt, setTxt] = useState("");
   const heldBan = stage === "dispute" && p.deal?.hold?.banned && p.deal.hold.status === "open";
-  const now = heldBan
+  const noResp = stage === "dispute" && !!p.deal?.noResponse && p.deal.hold?.status === "open";
+  const nrReady = !!p.deal?.noResponseAt && Date.now() >= p.deal.noResponseAt;
+  const nrLeft = p.deal?.noResponseAt ? Math.max(1, Math.ceil((p.deal.noResponseAt - Date.now()) / 3600000)) : 0;
+  const now = noResp
+    ? (p.role === "teen" ? ["Заказчик не отвечает", "Жалоба «Заказчик не отвечает» отправлена. Деньги на удержании, модератор разберётся. Если заказчик примет работу раньше — выплата придёт сразу."] : ["Исполнитель сообщил, что ты не отвечаешь", "Ты всё ещё можешь принять работу — тогда оплата сразу уйдёт исполнителю. Если не ответишь, решит модератор."])
+    : heldBan
     ? (p.role === "teen" ? ["Заказчик заблокирован", "Деньги остаются на удержании. Модератор решит: выплатить тебе, разделить 50/50 или вернуть заказчику. Добавь доказательства работы."] : ["Сделка на проверке", "Деньги остаются на удержании, пока модератор не решит."])
     : stage ? NOW_TEXT[stage]?.[p.role] : null;
   const live = !p.frozen && !p.busy;
@@ -135,7 +140,13 @@ export function OfferCard(p: { offer: Offer; deal?: Deal | null; role: "teen" | 
         )}
         {signed && live && stage === "held" && p.role === "customer" && p.deal?.overdue && mode === "" && <div className="o-act" style={{ gridTemplateColumns: "1fr" }}><div className="mut">Срок сдачи прошёл, работы нет.</div><button className="btn line" onClick={() => setMode("dispute")}>Открыть спор</button></div>}
         {signed && live && stage === "held" && p.role === "teen" && mode !== "deliver" && <div className="o-act"><button className="btn black" onClick={() => setMode("deliver")}>Сдать работу</button><button className="btn line" onClick={() => setMode("dispute")}>Спор</button></div>}
-        {signed && live && stage === "delivered" && p.role === "customer" && mode === "" && <div className="o-act"><button className="btn black" onClick={p.onAcceptWork}>Принять работу</button><button className="btn line" onClick={() => setMode("dispute")}>Открыть спор</button></div>}
+        {signed && live && stage === "delivered" && p.role === "customer" && mode === "" && <div className="o-act" style={{ gridTemplateColumns: "1fr" }}><button className="btn black" onClick={p.onAcceptWork}>Принять работу</button></div>}
+        {signed && live && stage === "delivered" && p.role === "teen" && mode === "" && (
+          nrReady
+            ? <div className="o-act" style={{ gridTemplateColumns: "1fr" }}><button className="btn line" onClick={() => p.onNoResponse?.()}>Заказчик не отвечает</button><div className="mut" style={{ fontSize: 13 }}>Прошло 48 часов после сдачи, а работа не принята. Модератор посмотрит сделку и переписку и решит, что с деньгами.</div></div>
+            : p.deal?.noResponseAt ? <div className="mut" style={{ marginTop: 10, fontSize: 13 }}>Если заказчик не примет работу и не ответит, через {nrLeft} ч можно будет нажать «Заказчик не отвечает».</div> : null
+        )}
+        {signed && live && noResp && p.role === "customer" && mode === "" && <div className="o-act"><button className="btn black" onClick={p.onAcceptWork}>Принять работу</button><button className="btn line" onClick={() => setMode("dispute")}>Открыть спор</button></div>}
         {mode && live && (
           <div style={{ marginTop: 12 }}>
             <textarea className="input" rows={3} maxLength={mode === "deliver" ? 600 : 300} value={txt} onChange={(e) => setTxt(e.target.value)} placeholder={mode === "deliver" ? "Что сдаёшь: коротко, по условию «готово». Вложений в тесте нет" : "Что не так? Деньги останутся на удержании, модератор спросит обе стороны"} />
