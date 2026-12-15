@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { XEmblem, Icon, rub, num, dateShort, dateTime, plural } from "./ui";
 
 export type Offer = { id: number; amount: number; fee: number; payout: number; days: number; doneText: string; status: string; createdAt: number; decidedAt: number | null; dealId: number | null; dealStage: string | null; dueAt: number | null; deliveryNote: string | null };
-export type Deal = { id: number; title: string; amount: number; fee: number; payout: number; days: number; doneText: string; stage: string; chatId: number; offerId: number; role: "teen" | "customer"; other: string; dueAt: number; deliveryNote: string | null; events: { type: string; note: string; at: number }[]; frozen: boolean; createdAt: number; overdue?: boolean };
+export type Deal = { id: number; title: string; amount: number; fee: number; payout: number; days: number; doneText: string; stage: string; chatId: number; offerId: number; role: "teen" | "customer"; other: string; dueAt: number; deliveryNote: string | null; events: { type: string; note: string; at: number }[]; frozen: boolean; createdAt: number; overdue?: boolean; otherRole?: string; hold?: { caseId: number; type: string; status: string; banned: boolean; canAdd: boolean; decisionLabel: string | null; evidence: { id: number; text: string; at: number }[] } | null };
 
 const STEPS = ["Принят", "На удержании", "Сдано", "Принято", "Выплачено"];
 function stepOf(stage: string | null) {
@@ -71,7 +71,10 @@ export function OfferCard(p: { offer: Offer; deal?: Deal | null; role: "teen" | 
   const due = o.dueAt ?? (p.deal?.dueAt ?? null);
   const [mode, setMode] = useState<"" | "deliver" | "dispute">("");
   const [txt, setTxt] = useState("");
-  const now = stage ? NOW_TEXT[stage]?.[p.role] : null;
+  const heldBan = stage === "dispute" && p.deal?.hold?.banned && p.deal.hold.status === "open";
+  const now = heldBan
+    ? (p.role === "teen" ? ["Заказчик заблокирован", "Деньги остаются на удержании. Модератор решит: выплатить тебе, разделить 50/50 или вернуть заказчику. Добавь доказательства работы."] : ["Сделка на проверке", "Деньги остаются на удержании, пока модератор не решит."])
+    : stage ? NOW_TEXT[stage]?.[p.role] : null;
   const live = !p.frozen && !p.busy;
   return (
     <article className={"offer" + (dead ? " dead" : "") + (signed ? " signed" : "") + (p.role === "customer" ? " mine" : "")} style={{ ["--perf-bg" as any]: p.perfBg ?? "#fff" }} aria-label={"Оффер на " + rub(o.amount)}>

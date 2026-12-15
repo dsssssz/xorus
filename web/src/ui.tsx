@@ -100,3 +100,8 @@ export function usePoll(fn: () => void, ms: number, deps: unknown[]) {
     return () => clearInterval(id);
   }, deps);
 }
+
+/** Ник и отдельная плашка «Модератор» (по роли, не часть имени) */
+export function Nick(p: { name: string; role?: string | null }) {
+  return <span className="nick">{p.name}{p.role === "moderator" && <span className="mbadge">Модератор</span>}</span>;
+}

@@ -11,7 +11,7 @@ export interface PaymentProvider {
   /** Выплата исполнителю за вычетом комиссии */
   release(deal: { id: number; teen_id: number; amount: number }, part?: number): { payout: number; fee: number };
   /** Возврат заказчику */
-  refund(deal: { id: number; customer_id: number; amount: number }, part?: number): number;
+  refund(deal: { id: number; customer_id: number; amount: number }, part?: number, exact?: number): number;
 }
 export const FEE_RATE = 0.05;
 export function feeOf(amount: number) { return Math.round(amount * FEE_RATE); }
@@ -34,8 +34,8 @@ export class TestMoneyProvider implements PaymentProvider {
     this.ledger.add(-1, deal.id, "fee", fee, "Комиссия XORUS 5%");
     return { payout, fee };
   }
-  refund(deal: { id: number; customer_id: number; amount: number }, part = 1) {
-    const sum = Math.round(deal.amount * part);
+  refund(deal: { id: number; customer_id: number; amount: number }, part = 1, exact?: number) {
+    const sum = exact ?? Math.round(deal.amount * part);
     this.ledger.add(0, deal.id, "escrow_out", -sum, "Снято с удержания");
     this.ledger.add(deal.customer_id, deal.id, "refund", sum, "Возврат заказчику");
     return sum;
