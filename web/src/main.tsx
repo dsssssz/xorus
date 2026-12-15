@@ -169,7 +169,6 @@ function Feed(p: { me: Me; wide: boolean; desk: boolean; onQuestions: () => void
   const u = p.me.user; const first = u.name.split(" ")[0];
   const banner = (<>
     {p.me.questions > 0 && <button className="qbanner" onClick={p.onQuestions}><Icon n="shield" s={22} /><span style={{ flex: 1 }}><b>Есть вопросы по проверке</b><br /><span style={{ fontSize: 13, opacity: .8 }}>Ответь, когда будет удобно. Можно отказаться.</span></span><Icon n="chev" s={18} /></button>}
-    {u.role === "teen" && !u.consent && <div className="note" style={{ margin: "8px 0" }}><b style={{ color: "#111" }}>Нужно согласие родителя.</b> Пока его нет, можно смотреть задачи, но не откликаться. В закрытом тесте согласие отмечает модератор.</div>}
   </>);
   const grid = (
     <div className="grid tgrid">
@@ -814,7 +813,7 @@ function ParentHome() {
             {t.consent ? <button className="btn line" disabled={busy} onClick={() => act("/parent/consent", { teenId: t.id, consent: false }, "Согласие отозвано", "Отозвать согласие? Новые отклики и вывод денег станут недоступны. Начатые сделки можно завершить.")}>Отозвать согласие</button>
               : <button className="btn black" disabled={busy} onClick={() => act("/parent/consent", { teenId: t.id, consent: true }, "Согласие дано")}>Дать согласие</button>}
             {t.blockedUntil ? <button className="btn line" disabled={busy} onClick={() => act("/parent/block", { teenId: t.id, days: 0 }, "Приостановка снята")}>Снять приостановку</button>
-              : <select className="input" disabled={busy} value="" onChange={(x) => { const v = +x.target.value; if (v) act("/parent/block", { teenId: t.id, days: v }, "Аккаунт приостановлен", "Приостановить аккаунт на " + v + " дн.? Подростка разлогинит, работать он не сможет до конца срока."); }} aria-label="Приостановить аккаунт"><option value="">Приостановить…</option><option value="1">на 1 день</option><option value="3">на 3 дня</option><option value="7">на 7 дней</option></select>}
+              : <select className="input" disabled={busy} value="" onChange={(x) => { const v = +x.target.value; if (v) act("/parent/block", { teenId: t.id, days: v }, "Аккаунт приостановлен", "Приостановить аккаунт на " + v + " дн.? Подростка разлогинит, работать он не сможет до конца срока."); }} aria-label="Приостановить аккаунт"><option value="">Пауза…</option><option value="1">Пауза на 1 день</option><option value="3">Пауза на 3 дня</option><option value="7">Пауза на 7 дней</option></select>}
           </div>
           <div className="eyebrow" style={{ margin: "16px 0 8px" }}>Сделки</div>
           <div className="card">{t.deals.length ? t.deals.map((x: any) => <div key={x.id} className="logi" style={{ display: "flex", gap: 10 }}><div style={{ flex: 1, minWidth: 0 }}><b>{x.title}</b><div className="mut" style={{ fontSize: 13.5 }}>Заказчик: <Nick name={x.customer} role="customer" /> · {dateShort(x.at)}</div></div><div style={{ textAlign: "right" }}><b>{rub(x.amount)}</b><div className="mut" style={{ fontSize: 13 }}>{x.status}</div></div></div>) : <div className="mut">Сделок пока нет</div>}</div>
@@ -1055,8 +1054,8 @@ function App() {
   return (
     <div className="app">
       {me.user.status === "review" && <div className="statusbar">Аккаунт на проверке</div>}
-      {role === "teen" && me.parent && !me.parent.consent && (seg.length === 0 || seg[0] === "profile") && <ConsentBar linked={me.parent.linked} />}
       {wide ? <TopNav me={me} route={route} chats={0} onBell={() => setBell(true)} /> : chrome && !(tid) && <MobileHead me={me} onBell={() => setBell(true)} />}
+      {role === "teen" && me.parent && !me.parent.consent && (seg.length === 0 || seg[0] === "profile") && <ConsentBar linked={me.parent.linked} />}
       <div key={route.split("/")[1] || "feed"}>{screen}</div>
       {wide && role !== "moderator" && (<>
         <div className={"scrim" + (tid ? " on" : "")} style={{ top: 64, zIndex: 39 }} onClick={() => go("/")} />
