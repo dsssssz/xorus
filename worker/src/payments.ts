@@ -5,7 +5,7 @@
 // Модель денег (решение Маги, 15.12.2026):
 //  • заказчик платит цену + комиссию сервиса 5% сверху (fee = round(price × 0.05));
 //  • исполнитель получает цену целиком;
-//  • при выводе исполнитель платит 3%, но не больше 50 ₽; минимальный вывод 100 ₽.
+//  • при выводе исполнитель платит ровно 3% от суммы вывода (без потолка); минимальный вывод 100 ₽.
 export interface LedgerWriter {
   add(userId: number, dealId: number | null, type: string, amount: number, note: string): void;
 }
@@ -20,10 +20,10 @@ export interface PaymentProvider {
   refund(deal: D, sum?: number): number;
 }
 export const FEE_RATE = 0.05;
-export const WITHDRAW_RATE = 0.03; export const WITHDRAW_CAP = 50; export const WITHDRAW_MIN = 100;
+export const WITHDRAW_RATE = 0.03; export const WITHDRAW_MIN = 100;
 export function feeOf(amount: number) { return Math.round(amount * FEE_RATE); }
 export function totalOf(amount: number) { return amount + feeOf(amount); }
-export function withdrawFeeOf(amount: number) { return Math.min(WITHDRAW_CAP, Math.round(amount * WITHDRAW_RATE)); }
+export function withdrawFeeOf(amount: number) { return Math.round(amount * WITHDRAW_RATE); }
 
 export class TestMoneyProvider implements PaymentProvider {
   readonly mode = "test" as const;

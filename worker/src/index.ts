@@ -1,5 +1,5 @@
 import { check, checkTask, templateKey, rulesInfo } from "./kupol";
-import { TestMoneyProvider, feeOf, withdrawFeeOf, WITHDRAW_MIN, WITHDRAW_RATE, WITHDRAW_CAP, type PaymentProvider } from "./payments";
+import { TestMoneyProvider, feeOf, withdrawFeeOf, WITHDRAW_MIN, WITHDRAW_RATE, type PaymentProvider } from "./payments";
 import { SEED_TASKS } from "./seed-tasks";
 
 export interface Env {
@@ -744,7 +744,7 @@ export class XorusDB {
       const rows = this.q("SELECT l.*, t.title FROM ledger l LEFT JOIN deals d ON d.id=l.deal_id LEFT JOIN tasks t ON t.id=d.task_id WHERE l.user_id=? ORDER BY l.id DESC LIMIT 50", me.id);
       const heldIn = me.role === "teen" ? this.one("SELECT COALESCE(SUM(payout),0) AS s FROM deals WHERE teen_id=? AND stage IN ('held','delivered','dispute')", me.id).s : 0;
       const heldOut = me.role === "customer" ? this.one("SELECT COALESCE(SUM(amount+fee),0) AS s FROM deals WHERE customer_id=? AND stage IN ('held','delivered','dispute')", me.id).s : 0;
-      return { balance: this.balance(me.id), heldIn, heldOut, test: true, withdraw: { rate: me.role === "teen" ? WITHDRAW_RATE : 0, cap: me.role === "teen" ? WITHDRAW_CAP : 0, min: WITHDRAW_MIN }, items: rows.map((l) => ({ id: l.id, type: l.type, amount: l.amount, note: l.note, title: l.title, at: l.created_at, test: !!l.test })) };
+      return { balance: this.balance(me.id), heldIn, heldOut, test: true, withdraw: { rate: me.role === "teen" ? WITHDRAW_RATE : 0, min: WITHDRAW_MIN }, items: rows.map((l) => ({ id: l.id, type: l.type, amount: l.amount, note: l.note, title: l.title, at: l.created_at, test: !!l.test })) };
     }
     if (p === "/wallet/topup" && M === "POST") {
       if (me.role !== "customer") throw new HttpError(403, "Пополнять может заказчик");
@@ -758,7 +758,7 @@ export class XorusDB {
       if (a > bal) throw bad("Сумма больше баланса: доступно " + bal + " ₽");
       if (me.role === "teen" && !me.consent) throw new HttpError(403, "Вывод доступен после согласия родителя");
       const wf = me.role === "teen" ? withdrawFeeOf(a) : 0;
-      this.tx(() => { this.ledgerAdd(me.id, null, "withdraw", -a, "Вывод " + a + " ₽" + (wf ? ": комиссия " + wf + " ₽, к получению " + (a - wf) + " ₽" : "") + " (тест, деньги никуда не уходят)"); if (wf) this.ledgerAdd(-1, null, "withdraw_fee", wf, "Комиссия за вывод 3% (не больше 50 ₽)"); });
+      this.tx(() => { this.ledgerAdd(me.id, null, "withdraw", -a, "Вывод " + a + " ₽" + (wf ? ": комиссия " + wf + " ₽, к получению " + (a - wf) + " ₽" : "") + " (тест, деньги никуда не уходят)"); if (wf) this.ledgerAdd(-1, null, "withdraw_fee", wf, "Комиссия за вывод 3%"); });
       return { balance: this.balance(me.id), fee: wf, net: a - wf };
     }
 

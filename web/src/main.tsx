@@ -531,8 +531,8 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
   const u = p.me.user;
   const topup = async () => { try { await call("/wallet/topup", { amount: 5000 }); toast("+5 000 тестовых ₽"); load(); p.refreshMe(); } catch (x) { toast(err(x)); } };
   const [wOpen, setWOpen] = useState(false); const [wAmt, setWAmt] = useState("");
-  const wa = Math.round(+wAmt || 0); const wRate = w?.withdraw?.rate ?? 0; const wCap = w?.withdraw?.cap ?? 0; const wMin = w?.withdraw?.min ?? 100;
-  const wFee = wRate ? Math.min(wCap, Math.round(wa * wRate)) : 0;
+  const wa = Math.round(+wAmt || 0); const wRate = w?.withdraw?.rate ?? 0; const wMin = w?.withdraw?.min ?? 100;
+  const wFee = wRate ? Math.round(wa * wRate) : 0;
   const wOk = w && wa >= wMin && wa <= w.balance;
   const withdraw = async () => { try { const r: any = await call("/wallet/withdraw", { amount: wa }); toast("Вывод записан: к получению " + rub(r.net) + " (тест)"); setWOpen(false); setWAmt(""); load(); p.refreshMe(); } catch (x) { toast(err(x)); } };
   return (
@@ -568,7 +568,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
         </label>
         <div className="ledger note" style={{ background: "var(--card)", marginTop: 10 }}>
           <div className="lr"><span>Выводишь</span><span className="dots" /><b className="num">{wOk ? rub(wa) : "—"}</b></div>
-          {wRate > 0 && <div className="lr"><span>Комиссия за вывод 3%, не больше 50 ₽</span><span className="dots" /><b className="num">{wOk ? "−" + rub(wFee) : "—"}</b></div>}
+          {wRate > 0 && <div className="lr"><span>Комиссия за вывод 3%</span><span className="dots" /><b className="num">{wOk ? "−" + rub(wFee) : "—"}</b></div>}
           <div className="lr total"><span>Придёт тебе</span><span className="dots" /><b className="num">{wOk ? rub(wa - wFee) : "—"}</b></div>
         </div>
         <div id="wnote" className="mut" style={{ margin: "8px 0 12px" }}>{w && wAmt !== "" && wa < wMin ? "Минимум " + rub(wMin) + ". " : w && wa > w.balance ? "Больше баланса вывести нельзя. " : ""}От {rub(wMin)} до {w ? rub(w.balance) : "—"}. Тестовые деньги никуда не уходят — вывод только записывается.</div>

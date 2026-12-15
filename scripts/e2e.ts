@@ -86,11 +86,11 @@ const del = await call(teen, "/deals/" + deal + "/deliver", { note: "Сдал д
 const accp = await call(cust, "/deals/" + deal + "/accept", {}); ok(accp.deal?.stage === "paid", "заказчик принял работу");
 const tBal1 = (await call(teen, "/wallet")).balance;
 ok(tBal1 - tBal0 === 3450, "подростку выплачена вся цена: " + (tBal1 - tBal0) + " ₽ (комиссию оплатил заказчик)");
-// вывод: 3%, не больше 50 ₽, минимум 100 ₽
+// вывод: ровно 3% от суммы, без потолка; минимум 100 ₽
 ok((await call(teen, "/wallet/withdraw", { amount: 50 }))._status === 400, "вывод меньше 100 ₽ не проходит");
 const w1 = await call(teen, "/wallet/withdraw", { amount: 300 }); ok(w1.fee === 9 && w1.net === 291, "вывод 300 ₽: комиссия 3% = 9 ₽, придёт 291 ₽");
-const w2 = await call(teen, "/wallet/withdraw", { amount: 2500 }); ok(w2.fee === 50 && w2.net === 2450, "вывод 2500 ₽: комиссия не больше 50 ₽");
-ok((await call(teen, "/wallet")).withdraw?.cap === 50, "условия вывода приходят в кошелёк (для экрана)");
+const w2 = await call(teen, "/wallet/withdraw", { amount: 2500 }); ok(w2.fee === 75 && w2.net === 2425, "вывод 2500 ₽: комиссия ровно 3% = 75 ₽, потолка нет");
+ok((await call(teen, "/wallet")).withdraw?.rate === 0.03, "условия вывода приходят в кошелёк (для экрана)");
 const w3 = await call(cust, "/wallet/withdraw", { amount: 100 }); ok(w3.fee === 0, "у заказчика комиссии за вывод нет");
 // спор по второй сделке
 const t2 = await call(cust, "/tasks", { title: "Субтитры к ролику " + sfx, desc: "Ролик на 2 минуты, аккуратные субтитры по примеру.", cat: "Монтаж", price: 2000, days: 2 });
