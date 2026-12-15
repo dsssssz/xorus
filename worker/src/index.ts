@@ -73,6 +73,7 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS case_log(id INTEGER PRIMARY KEY, case_id INTEGER, actor_id INTEGER, action TEXT, detail TEXT, created_at INTEGER)",
   "CREATE TABLE IF NOT EXISTS demo_logins(ip TEXT PRIMARY KEY, n INTEGER, start INTEGER)",
   "CREATE TABLE IF NOT EXISTS tg_links(user_id INTEGER PRIMARY KEY, chat_id TEXT UNIQUE, linked_at INTEGER)",
+  "CREATE TABLE IF NOT EXISTS rl(k TEXT PRIMARY KEY, n INTEGER, start INTEGER, win INTEGER)",
   "CREATE TABLE IF NOT EXISTS parent_invites(token TEXT PRIMARY KEY, teen_id INTEGER, created_at INTEGER, expires_at INTEGER, used_at INTEGER)",
   "CREATE TABLE IF NOT EXISTS parent_links(id INTEGER PRIMARY KEY, parent_id INTEGER, teen_id INTEGER UNIQUE, consent INTEGER DEFAULT 0, consent_at INTEGER, blocked_until INTEGER DEFAULT 0, created_at INTEGER)",
   "CREATE TABLE IF NOT EXISTS case_shares(case_id INTEGER PRIMARY KEY, shared_by INTEGER, created_at INTEGER)",
@@ -101,6 +102,10 @@ const QSETS: Record<string, { q: string; o: string[] }[]> = {
   ],
   talk: [
     { q: "Что произошло?", o: ["Просили личные данные", "Звали в другой мессенджер", "Грубость или давление", "Обман с оплатой", "Всё было нормально", "Другое"] },
+    { q: "Хочешь продолжать работу с этим человеком?", o: ["Да", "Нет", "Не знаю"] },
+  ],
+  neutral: [
+    { q: "Как прошло общение с заказчиком?", o: ["Всё было нормально", "Были разногласия по работе", "Было неприятно", "Не хочу отвечать"] },
     { q: "Хочешь продолжать работу с этим человеком?", o: ["Да", "Нет", "Не знаю"] },
   ],
   gentle: [
@@ -146,6 +151,7 @@ export function reservedNick(s: string): string | null {
   for (const t of s.toLowerCase().split(/[^a-zа-яё@$!|]+/).filter(Boolean)) for (const f of nickForms(t)) if (f === "mod") return "mod";
   return null;
 }
+function nextBackupAt() { const now = Date.now(); const d = new Date(now); d.setUTCHours(0, 0, 0, 0); let t = d.getTime(); if (t <= now + 60000) t += 86400000; return t; } // 00:00 UTC = 03:00 МСК
 async function sha256hex(t: string) { const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t))); return Array.from(d, (x) => x.toString(16).padStart(2, "0")).join(""); }
 function code6() { const a = new Uint32Array(1); crypto.getRandomValues(a); return String(a[0] % 1000000).padStart(6, "0"); }
 function safeEq(a: string, b: string) { if (a.length !== b.length) return false; let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0; }
@@ -191,11 +197,12 @@ function tokenStr() { const u = crypto.getRandomValues(new Uint8Array(24)); retu
 export class XorusDB {
   hits = new Map<string, number[]>();
   /** простой лимит частоты в памяти объекта: kind + кто, max за окно */
+  /** лимит частоты в SQLite объекта (переживает перезапуск): фиксированное окно на ключ */
   limit(key: string, max: number, windowMs: number) {
-    const now = Date.now(); const arr = (this.hits.get(key) || []).filter((t) => now - t < windowMs);
-    if (arr.length >= max) throw new HttpError(429, "Слишком часто. Подожди немного и попробуй снова.");
-    arr.push(now); this.hits.set(key, arr);
-    if (this.hits.size > 5000) this.hits.clear();
+    const now = Date.now(); const row = this.one("SELECT n, start, win FROM rl WHERE k=?", key);
+    if (!row || now - row.start >= windowMs) { this.run("INSERT OR REPLACE INTO rl(k,n,start,win) VALUES(?,1,?,?)", key, now, windowMs); }
+    else { if (row.n >= max) throw new HttpError(429, "Слишком часто. Подожди немного и попробуй снова."); this.run("UPDATE rl SET n=n+1 WHERE k=?", key); }
+    if (Math.random() < 0.01) this.run("DELETE FROM rl WHERE start + win < ?", now);
   }
   sql: any; storage: any; env: Env; rules = ""; rulesAt = 0; seeded = false; pay: PaymentProvider; ready: Promise<void>;
   constructor(state: DurableObjectState, env: Env) {
@@ -206,7 +213,46 @@ export class XorusDB {
       // демо-аккаунты: только засеянные, аккаунты по приглашению никогда
       this.migrate();
       await this.seed();
+      if (!(await this.storage.getAlarm())) await this.storage.setAlarm(nextBackupAt());
     });
+  }
+  /** ежедневный бэкап в KV (03:00 МСК), хранится 7 дней */
+  async alarm() {
+    try { await this.backup(); } catch (e) { console.log("backup failed", String(e)); }
+    await this.storage.setAlarm(nextBackupAt());
+  }
+  async backup(): Promise<{ key: string; bytes: number; withFiles: boolean }> {
+    const SKIP = new Set(["sessions", "mfa_codes", "rl", "tg_tokens", "demo_logins", "file_chunks"]);
+    const tables = this.q("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'").map((t) => t.name as string);
+    const out: Record<string, any[]> = {};
+    for (const t of tables) if (!SKIP.has(t)) out[t] = this.q("SELECT * FROM " + t);
+    const fileBytes = Number(this.one("SELECT COALESCE(SUM(LENGTH(data)),0) AS n FROM file_chunks").n);
+    const withFiles = fileBytes < 12_000_000;
+    if (withFiles) out.file_chunks = this.q("SELECT file_id, idx, data FROM file_chunks").map((c) => { const u = new Uint8Array(c.data); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return { file_id: c.file_id, idx: c.idx, data_b64: btoa(s) }; });
+    const body = JSON.stringify({ v: 1, at: Date.now(), withFiles, tables: out });
+    const key = "backup-" + new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);
+    await this.env.PRIV.put(key, body, { expirationTtl: 8 * DAY / 1000, metadata: { at: Date.now(), bytes: body.length, withFiles } });
+    return { key, bytes: body.length, withFiles };
+  }
+  async restore(key: string) {
+    const raw = await this.env.PRIV.get(key); if (!raw) throw new HttpError(404, "Бэкап не найден");
+    const dump = JSON.parse(raw); if (dump.v !== 1) throw bad("Неизвестный формат бэкапа");
+    const tables = this.q("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'").map((t) => t.name);
+    for (const t of tables) this.sql.exec("DROP TABLE IF EXISTS " + t);
+    for (const st of SCHEMA) this.sql.exec(st);
+    this.migrate();
+    let rows = 0;
+    for (const [t, list] of Object.entries(dump.tables as Record<string, any[]>)) {
+      if (!/^[a-z_]+$/.test(t)) continue;
+      for (const row of list) {
+        if (t === "file_chunks") { const bin = atob(row.data_b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); this.sql.exec("INSERT INTO file_chunks(file_id,idx,data) VALUES(?,?,?)", row.file_id, row.idx, u.buffer); rows++; continue; }
+        const cols = Object.keys(row).filter((c) => /^[a-z_0-9]+$/.test(c));
+        this.sql.exec("INSERT INTO " + t + "(" + cols.join(",") + ") VALUES(" + cols.map(() => "?").join(",") + ")", ...cols.map((c) => row[c]));
+        rows++;
+      }
+    }
+    this.hits.clear();
+    return { ok: true, key, rows, withFiles: !!dump.withFiles };
   }
   /** Новые колонки в уже существующих таблицах (ALTER — не UPDATE, журналы только на добавление не страдают) */
   migrate() {
@@ -345,6 +391,12 @@ export class XorusDB {
 
     if (p === "/health") return { ok: true, version: VERSION, demoLogin: this.env.DEMO_LOGIN === "1", payments: this.pay.mode, kupolRules: rulesInfo(this.rules).contact.length > 0, tgAlerts: this.tgOn(), tg: this.tgOn() };
 
+    if (p.startsWith("/admin/backup") || p === "/admin/restore") {
+      if (!this.env.ADMIN_KEY || req.headers.get("X-Admin-Key") !== this.env.ADMIN_KEY) throw new HttpError(404, "Нет такого адреса");
+      if (p === "/admin/backup" && M === "POST") return await this.backup();
+      if (p === "/admin/backups") { const l = await this.env.PRIV.list({ prefix: "backup-" }); return { backups: l.keys.map((k: any) => ({ key: k.name, ...(k.metadata || {}), expires: k.expiration ? k.expiration * 1000 : null })) }; }
+      if (p === "/admin/restore" && M === "POST") { if (b.confirm !== "RESTORE") throw bad("Нужно подтверждение"); return await this.restore(String(b.key || "")); }
+    }
     if (p === "/admin/reset" && M === "POST") {
       // сброс закрытого теста: только с секретным ключом, никогда для настоящих данных
       if (!this.env.ADMIN_KEY || req.headers.get("X-Admin-Key") !== this.env.ADMIN_KEY) throw new HttpError(404, "Нет такого адреса");
@@ -728,7 +780,7 @@ export class XorusDB {
     }
     if (p === "/questions" && M === "GET") {
       const rows = this.q("SELECT q.*, c.type, c.level FROM case_questions q JOIN cases c ON c.id=q.case_id WHERE q.user_id=? AND q.answered_at IS NULL AND q.declined=0 AND c.status='open' ORDER BY q.id DESC", me.id);
-      return { questions: rows.map((x) => ({ id: x.id, caseId: x.case_id, gentle: !!x.gentle, dueAt: x.due_at, items: QSETS[x.qset], intro: x.gentle ? "Если хочешь, расскажи, что случилось. Можно не отвечать — защита уже включена." : "Модератор разбирается в ситуации. Ответь на пару коротких вопросов — у тебя 24 часа. Второй стороне задают такие же вопросы." })) };
+      return { questions: rows.map((x) => ({ id: x.id, caseId: x.case_id, gentle: !!x.gentle, dueAt: x.due_at, items: QSETS[x.qset], neutral: x.qset === "neutral", intro: x.qset === "neutral" ? "Это обычная проверка переписки: тебя ни в чём не обвиняют. Ответь, как было, — или выбери «Не хочу отвечать»." : x.gentle ? "Если хочешь, расскажи, что случилось. Можно не отвечать — защита уже включена." : "Модератор разбирается в ситуации. Ответь на пару коротких вопросов — у тебя 24 часа. Второй стороне задают такие же вопросы." })) };
     }
     if ((r = m(/^\/questions\/(\d+)$/)) && M === "POST") {
       const x = this.one("SELECT * FROM case_questions WHERE id=? AND user_id=?", +r[1], me.id); if (!x) throw new HttpError(404, "Нет такого вопроса");
@@ -1005,13 +1057,13 @@ export class XorusDB {
         if (c) this.run("UPDATE chats SET case_id=? WHERE id=?", caseId, c.id);
         // вопросы сторонам
         const lvl = o.level; const due = now + DAY;
-        const ask = (uid: number | null, side: string, qset: string, gentle = 0) => { if (uid) { this.run("INSERT INTO case_questions(case_id,user_id,side,qset,gentle,asked_at,due_at) VALUES(?,?,?,?,?,?,?)", caseId, uid, side, qset, gentle, now, due); this.notify(uid, gentle ? "Если хочешь, расскажи, что случилось. Можно не отвечать." : "Ответь на пару вопросов по проверке — у тебя 24 часа", "questions"); } };
+        const ask = (uid: number | null, side: string, qset: string, gentle = 0) => { if (uid) { this.run("INSERT INTO case_questions(case_id,user_id,side,qset,gentle,asked_at,due_at) VALUES(?,?,?,?,?,?,?)", caseId, uid, side, qset, gentle, now, due); this.notify(uid, qset === "neutral" ? "Модератор проверяет переписку. Тебя ни в чём не обвиняют — ответь на пару коротких вопросов, если хочешь." : gentle ? "Если хочешь, расскажи, что случилось. Можно не отвечать." : "Ответь на пару вопросов по проверке — у тебя 24 часа", "questions"); } };
         if (o.type === "selfharm") { this.caseLog(caseId, null, "help_shown", "Подростку показан экран помощи. Вопросов не задаём"); }
         else if (lvl === "critical") { ask(teenId, "teen", "gentle", 1); }
         else if (o.type === "dispute") { ask(teenId, "teen", "dispute", 0); ask(adultId, "adult", "dispute"); }
         else if (o.type === "spam" || o.type === "kupol") { ask(adultId, "adult", "talk"); }
         else if (o.type === "image") { /* только посмотреть фото, вопросов не задаём */ }
-        else { ask(teenId, "teen", "talk", 0); ask(adultId, "adult", "talk"); }
+        else { const custRep = !!o.reporter && o.reporter === adultId; ask(teenId, "teen", custRep ? "neutral" : "talk", 0); ask(adultId, "adult", "talk"); }
         if (lvl === "critical" && adultId && o.type !== "selfharm" && o.reporter !== adultId) { this.run("UPDATE users SET status='review' WHERE id=? AND status='active'", adultId); this.notify(adultId, "Аккаунт на проверке"); }
         if (o.reporter) this.notify(o.reporter, "Жалоба принята. Мы разберёмся. Другой человек не узнает, что это ты.");
         this.alert(caseId, lvl);
@@ -1295,7 +1347,7 @@ export class XorusDB {
       const side = b.side === "teen" ? "teen" : "adult"; if (c.type === "hold_ban" && side === "adult") throw bad("Заказчик заблокирован, ему вопросы не задаём"); const uid = side === "teen" ? c.teen_id : c.adult_id;
       if (!uid) throw bad("Этой стороны в деле нет");
       if (c.level === "critical" && side === "adult") throw bad("В критическом деле взрослого о сути не спрашиваем");
-      const qset = c.type === "dispute" || c.type === "hold_ban" ? "dispute" : c.level === "critical" ? "gentle" : "talk";
+      const qset = c.type === "dispute" || c.type === "hold_ban" ? "dispute" : c.level === "critical" ? "gentle" : side === "teen" && c.reporter_id && c.reporter_id === c.adult_id ? "neutral" : "talk";
       this.tx(() => { this.run("INSERT INTO case_questions(case_id,user_id,side,qset,gentle,asked_at,due_at) VALUES(?,?,?,?,?,?,?)", id, uid, side, qset, qset === "gentle" ? 1 : 0, now, now + DAY); this.caseLog(id, me.id, "more_info", "Нужен ещё ответ от стороны «" + (side === "teen" ? "подросток" : "взрослый") + "». Причина: " + reason); this.notify(uid, "Модератору нужен ещё один ответ по проверке", "questions"); });
       return { ok: true, case: this.caseFull(this.one("SELECT * FROM cases WHERE id=?", id)) };
     }

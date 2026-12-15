@@ -605,7 +605,7 @@ function Questions(p: { open: boolean; onClose: () => void; onDone: () => void }
   return (
     <Sheet open={p.open} onClose={p.onClose} label="Вопросы">
       {!q ? <div className="empty">Вопросов нет</div> : (<>
-        <div className="eyebrow">{q.gentle ? "Только если хочешь" : "Проверка · ответь до " + dateTime(q.dueAt)}</div>
+        <div className="eyebrow">{q.gentle ? "Только если хочешь" : q.neutral ? "Обычная проверка · можно пропустить" : "Проверка · ответь до " + dateTime(q.dueAt)}</div>
         <p style={{ fontSize: 15.5, lineHeight: 1.5 }}>{q.intro}</p>
         {q.items.map((it: any, i: number) => (
           <div key={i} className="field"><span style={{ color: "#111", fontSize: 15 }}>{it.q}</span><div className="chips" style={{ flexWrap: "wrap" }}>{it.o.map((o: string) => <button key={o} className={"chip" + (ans[i] === o ? " on" : "")} onClick={() => setAns({ ...ans, [i]: o })}>{o}</button>)}</div></div>

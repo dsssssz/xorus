@@ -395,5 +395,20 @@ ok((await call(cP, "/parent/overview"))._status === 403, "заказчик не 
 const tQ = await mkUser("teen", "tq", "Brave Owl"); ok((await call(par, "/parent/consent", { teenId: (await call(tQ, "/me")).user.id, consent: true }))._status === 404, "чужим ребёнком родитель управлять не может");
 const demoPar = (await call(null, "/auth/demo", { role: "parent" })).token; const dov = await call(demoPar, "/parent/overview");
 ok(dov.teens?.length === 1 && dov.teens[0].consent, "тестовый родитель привязан к тестовому подростку");
+
+// ---- мелочи: мягкие вопросы, лимиты в базе, бэкап ----
+const cN = await mkUser("customer", "kn", "Elm Media"); const tN = await mkUser("teen", "tn", "Kind Deer"); await consentAll();
+const tkN = await newTask(cN, "Монтаж клипа"); const chN = (await call(tN, "/tasks/" + tkN + "/respond", { text: "Привет! Могу смонтировать" })).chatId;
+await call(cN, "/reports", { chatId: chN, reason: "Грубость или давление", note: "" });
+const qN = (await call(tN, "/questions")).questions?.find((q: any) => q.neutral);
+ok(qN && /ни в чём не обвиняют/.test(qN.intro) && qN.items[0].o.includes("Не хочу отвечать") && !qN.items.some((i: any) => /что произошло/i.test(i.q)), "после жалобы заказчика подростку — мягкие нейтральные вопросы");
+const qCN = (await call(cN, "/questions")).questions?.[0]; ok(qCN && !qCN.neutral, "заказчику — обычные вопросы");
+let rl429 = 0; for (let i = 0; i < 11; i++) if ((await call(null, "/auth/login", { login: "nobody" + sfx, password: "x" }))._status === 429) rl429++;
+ok(rl429 >= 1, "лимит входа срабатывает (хранится в базе, переживает перезапуск)");
+const bk = await call(null, "/admin/backup", {}); ok(/^backup-\d{4}-\d{2}-\d{2}$/.test(bk.key || "") && bk.bytes > 1000, "бэкап базы записан в KV");
+ok((await call(null, "/admin/backups")).backups?.some((x: any) => x.key === bk.key && x.expires), "бэкап в списке, со сроком хранения");
+ok((await fetch(API + "/admin/backup", { method: "POST" })).status === 404, "без ключа админа бэкап недоступен");
+const rs = await call(null, "/admin/restore", { key: bk.key, confirm: "RESTORE" }); ok(rs.ok && rs.rows > 50, "восстановление из бэкапа работает");
+const cNagain = await login("e2ekn" + sfx, "test-" + sfx); ok(cNagain && (await call(cNagain, "/my/tasks")).tasks?.some((t: any) => t.id === tkN), "после восстановления данные на месте, вход заново");
 console.log(fails ? "\nПРОВАЛЕНО: " + fails : "\nВСЁ ЗЕЛЁНОЕ");
 process.exit(fails ? 1 : 0);
