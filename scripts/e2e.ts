@@ -12,8 +12,24 @@ async function call(tok: string | null, path: string, body?: any) {
 }
 const login = async (l: string, p: string) => (await call(null, "/auth/login", { login: l, password: p })).token as string;
 const sfx = Date.now().toString(36).slice(-5);
-const mod = await login("moder", pw("moder")); ok(mod, "модератор вошёл");
-const mod2 = await login("moder2", pw("moder2")); ok(mod2, "второй модератор вошёл");
+// 2FA модератора: пароль → код из Telegram (в автотесте код отдаётся только по ключу админа)
+const mod = await login("moder", pw("moder")); ok(mod, "модератор ввёл пароль");
+const meP = await call(mod, "/me"); ok(meP.mfa?.required && (await call(mod, "/mod/cases"))._status === 403, "без кода из Telegram в модерацию не пускает");
+ok((await call(mod, "/notifications"))._status === 403, "без кода закрыто всё, кроме ввода кода и подключения Telegram");
+const s1 = await call(mod, "/auth/mfa/send", {}); ok(/^\d{6}$/.test(s1.testCode || "") && s1.ttl === 300, "код из 6 цифр, действует 5 минут");
+const wrong = s1.testCode === "000000" ? "111111" : "000000"; let lastTry: any;
+for (let i = 0; i < 5; i++) lastTry = await call(mod, "/auth/mfa/verify", { code: wrong });
+ok(lastTry._status === 429, "после 5 неверных попыток код сгорает");
+ok((await call(mod, "/auth/mfa/verify", { code: s1.testCode }))._status === 400, "сгоревший код больше не подходит");
+const s2 = await call(mod, "/auth/mfa/send", {}); ok((await call(mod, "/auth/mfa/verify", { code: s2.testCode })).ok && (await call(mod, "/mod/cases"))._status === 200, "верный код открывает модерацию");
+ok((await call(mod, "/tg/unlink", {}))._status === 403, "модератор не может отвязать Telegram (это второй фактор)");
+const mod2 = await login("moder2", pw("moder2")); ok(mod2, "второй модератор ввёл пароль");
+const rawSend = await fetch(API + "/auth/mfa/send", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + mod2 }, body: "{}" });
+const rawJ: any = await rawSend.json(); ok(rawSend.status === 409 && !rawJ.testCode, "без привязанного Telegram код не выдаётся и не показывается");
+await call(mod2, "/auth/mfa/send", {}); const s4 = await call(mod2, "/auth/mfa/send", {});
+ok((await call(mod2, "/auth/mfa/send", {}))._status === 429, "запрос кода ограничен: 3 за 10 минут");
+ok((await call(mod2, "/auth/mfa/verify", { code: s4.testCode })).ok, "второй модератор вошёл с кодом");
+const demoMod = (await call(null, "/auth/demo", { role: "moderator" })).token; ok(demoMod && (await call(demoMod, "/mod/cases"))._status === 200, "тестовая кнопка модератора без кода (только при DEMO_LOGIN=1)");
 const JPG = Uint8Array.from(atob("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAQABgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDyyR4Psl1LNdTyadJKftt/kifVZwQ5ijLDIjBKsSw4yHcFjFELH+lR6h/ywttXt4vdbfQ4AfxIlBb3ZWb+Kd/kP9Kj1D/lhbavbxe62+hwA/iRKC3uys38U7/JXjSD7JaxQ2s8mnSSj7FYYIn1WcEoJZApyIwSygKeMlEJYyygAI0g+yWsUNrPJp0ko+xWGCJ9VnBKCWQKciMEsoCnjJRCWMsoKkZmZ715L1PN2iPUtUjVWSBCu0WtsFwrEqpT5cAhSqlYVd3KAP/Z"), (c) => c.charCodeAt(0));
 const gpsTxt = new TextEncoder().encode("Exif\0\0GPSLatitude 45.0355 N GPSLongitude 38.9753 E");
 const app1 = new Uint8Array([0xff, 0xe1, ((gpsTxt.length + 2) >> 8) & 255, (gpsTxt.length + 2) & 255, ...gpsTxt]);

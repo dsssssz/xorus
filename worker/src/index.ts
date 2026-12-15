@@ -73,6 +73,7 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS case_log(id INTEGER PRIMARY KEY, case_id INTEGER, actor_id INTEGER, action TEXT, detail TEXT, created_at INTEGER)",
   "CREATE TABLE IF NOT EXISTS demo_logins(ip TEXT PRIMARY KEY, n INTEGER, start INTEGER)",
   "CREATE TABLE IF NOT EXISTS tg_links(user_id INTEGER PRIMARY KEY, chat_id TEXT UNIQUE, linked_at INTEGER)",
+  "CREATE TABLE IF NOT EXISTS mfa_codes(token TEXT PRIMARY KEY, user_id INTEGER, code_hash TEXT, expires_at INTEGER, attempts INTEGER DEFAULT 0, created_at INTEGER)",
   "CREATE TABLE IF NOT EXISTS tg_tokens(token TEXT PRIMARY KEY, user_id INTEGER, expires_at INTEGER)",
   "CREATE TABLE IF NOT EXISTS case_evidence(id INTEGER PRIMARY KEY, case_id INTEGER, user_id INTEGER, text TEXT, created_at INTEGER)",
   "CREATE TABLE IF NOT EXISTS appeals(id INTEGER PRIMARY KEY, user_id INTEGER, case_id INTEGER UNIQUE, text TEXT, status TEXT DEFAULT 'open', outcome TEXT, reduce_to TEXT, reason TEXT, decided_by INTEGER, decided_at INTEGER, created_at INTEGER)",
@@ -142,6 +143,8 @@ export function reservedNick(s: string): string | null {
   for (const t of s.toLowerCase().split(/[^a-zа-яё@$!|]+/).filter(Boolean)) for (const f of nickForms(t)) if (f === "mod") return "mod";
   return null;
 }
+async function sha256hex(t: string) { const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t))); return Array.from(d, (x) => x.toString(16).padStart(2, "0")).join(""); }
+function code6() { const a = new Uint32Array(1); crypto.getRandomValues(a); return String(a[0] % 1000000).padStart(6, "0"); }
 function safeEq(a: string, b: string) { if (a.length !== b.length) return false; let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0; }
 
 /** Проверяет, что это JPEG, и вырезает метаданные (EXIF с GPS, XMP, комментарии). Возвращает чистые байты и размер */
@@ -204,8 +207,9 @@ export class XorusDB {
   }
   /** Новые колонки в уже существующих таблицах (ALTER — не UPDATE, журналы только на добавление не страдают) */
   migrate() {
-    const add = (t: string, c: string, def: string) => { if (!this.one("SELECT 1 AS x FROM pragma_table_info('" + t + "') WHERE name=?", c)) this.sql.exec("ALTER TABLE " + t + " ADD COLUMN " + c + " " + def); };
+    const add = (t: string, c: string, def: string) => { if (!this.one("SELECT 1 AS x FROM pragma_table_info('" + t + "') WHERE name=?", c)) { this.sql.exec("ALTER TABLE " + t + " ADD COLUMN " + c + " " + def); return true; } return false; };
     add("users", "demo", "INTEGER DEFAULT 0"); add("users", "avatar_id", "INTEGER"); add("case_evidence", "file_id", "INTEGER");
+    if (add("sessions", "mfa", "INTEGER DEFAULT 1")) this.sql.exec("UPDATE sessions SET mfa=0 WHERE user_id IN (SELECT id FROM users WHERE role='moderator')"); add("users", "tg_ever", "INTEGER DEFAULT 0"); // старые входы модераторов — заново с кодом
   }
   q(sql: string, ...b: unknown[]): any[] { return this.sql.exec(sql, ...b).toArray(); }
   one(sql: string, ...b: unknown[]): any { return this.q(sql, ...b)[0] ?? null; }
@@ -262,8 +266,13 @@ export class XorusDB {
   // ---------- auth ----------
   auth(req: Request, need = true): any {
     const t = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/, "");
-    const s = t ? this.one("SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires_at>?", t, Date.now()) : null;
+    const s = t ? this.one("SELECT u.*, s.mfa AS s_mfa, s.token AS s_token FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires_at>?", t, Date.now()) : null;
     if (!s && need) throw new HttpError(401, "Войди в аккаунт");
+    if (s && s.role === "moderator" && !s.s_mfa) {
+      // модератор без подтверждения кодом: только подключить Telegram и ввести код
+      const path = new URL(req.url).pathname.replace(/^\/api/, "");
+      if (!/^\/(me|auth\/mfa\/(send|verify)|tg\/(status|link)|auth\/logout)$/.test(path)) throw new HttpError(403, "Подтверди вход кодом из Telegram");
+    }
     if (s && s.status === "banned") {
       // заблокированный может только посмотреть решение и подать апелляцию
       const path = new URL(req.url).pathname.replace(/^\/api/, "");
@@ -305,10 +314,12 @@ export class XorusDB {
       const t = this.one("SELECT * FROM tg_tokens WHERE token=?", m[1]); this.run("DELETE FROM tg_tokens WHERE token=?", m[1]);
       const usr = t && t.expires_at > Date.now() ? this.one("SELECT * FROM users WHERE id=? AND status<>'banned'", t.user_id) : null;
       if (!usr) { await this.tgRaw(chatId, "Ссылка устарела. Открой профиль в XORUS и нажми «Подключить Telegram» ещё раз."); return; }
-      this.tx(() => { this.run("DELETE FROM tg_links WHERE chat_id=? OR user_id=?", chatId, usr.id); this.run("INSERT INTO tg_links(user_id,chat_id,linked_at) VALUES(?,?,?)", usr.id, chatId, Date.now()); });
+      this.tx(() => { this.run("DELETE FROM tg_links WHERE chat_id=? OR user_id=?", chatId, usr.id); this.run("INSERT INTO tg_links(user_id,chat_id,linked_at) VALUES(?,?,?)", usr.id, chatId, Date.now()); this.run("UPDATE users SET tg_ever=1 WHERE id=?", usr.id); });
       await this.tgRaw(chatId, "Готово! Telegram подключён к аккаунту «" + usr.name + "». Буду писать о сообщениях, предложениях, оплате и проверках. Отключить: /stop или в профиле XORUS.");
     } else if (/^\/stop(@\w+)?$/.test(text)) {
-      const had = this.one("SELECT user_id FROM tg_links WHERE chat_id=?", chatId); this.run("DELETE FROM tg_links WHERE chat_id=?", chatId);
+      const had = this.one("SELECT l.user_id, u.role FROM tg_links l JOIN users u ON u.id=l.user_id WHERE l.chat_id=?", chatId);
+      if (had?.role === "moderator") { await this.tgRaw(chatId, "Для модератора этот чат — второй фактор входа, отключить его командой нельзя. Уведомления о делах можно просто заглушить в Telegram."); return; }
+      this.run("DELETE FROM tg_links WHERE chat_id=?", chatId);
       await this.tgRaw(chatId, had ? "Отключено. Уведомления в Telegram больше не придут. Подключить снова можно в профиле XORUS." : "Этот чат и так не подключён.");
     } else {
       await this.tgRaw(chatId, "Это бот уведомлений XORUS. Чтобы подключить: открой профиль в XORUS и нажми «Подключить Telegram». Отключить: /stop");
@@ -359,7 +370,8 @@ export class XorusDB {
       const h = await hashPw(String(b.password || ""), u.pw_salt);
       if (h.hash !== u.pw_hash) throw bad("Неверный логин или пароль");
       const token = tokenStr();
-      this.run("INSERT INTO sessions(token,user_id,created_at,expires_at) VALUES(?,?,?,?)", token, u.id, Date.now(), Date.now() + (u.status === "banned" ? DAY : 30 * DAY));
+      const isModU = u.role === "moderator";
+      this.run("INSERT INTO sessions(token,user_id,created_at,expires_at,mfa) VALUES(?,?,?,?,?)", token, u.id, Date.now(), Date.now() + (u.status === "banned" ? DAY : isModU ? 12 * 3600000 : 30 * DAY), isModU ? 0 : 1);
       return { token, user: this.pub(u) };
     }
     if (p === "/auth/register" && M === "POST") {
@@ -401,22 +413,51 @@ export class XorusDB {
     const me = this.auth(req);
     const isMod = me.role === "moderator";
 
+    if (p === "/auth/mfa/send" && M === "POST") {
+      if (me.role !== "moderator" || me.s_mfa) return { ok: true, already: true };
+      const adminTest = !!(this.env.ADMIN_KEY && req.headers.get("X-Admin-Key") === this.env.ADMIN_KEY); // только автотесты: код в ответе, без Telegram
+      this.limit("mfasend:" + me.id, 3, 600000); this.limit("mfasendday:" + me.id, 15, DAY);
+      const l = this.one("SELECT chat_id FROM tg_links WHERE user_id=?", me.id);
+      if (!l && !adminTest) throw new HttpError(409, "Сначала подключи Telegram — код придёт туда");
+      const code = code6(); const now = Date.now();
+      this.run("INSERT OR REPLACE INTO mfa_codes(token,user_id,code_hash,expires_at,attempts,created_at) VALUES(?,?,?,?,0,?)", me.s_token, me.id, await sha256hex(me.s_token + ":" + code), now + 5 * 60000, now);
+      if (!adminTest) { const st = await this.tgRaw(l.chat_id, "XORUS · Код входа модератора: " + code + "\nДействует 5 минут. Никому его не сообщай. Если это не ты — смени пароль."); if (st !== 200) throw new HttpError(502, "Telegram не принял сообщение. Проверь, что бот не заблокирован, и попробуй ещё раз"); }
+      return { ok: true, ttl: 300, ...(adminTest ? { testCode: code } : {}) };
+    }
+    if (p === "/auth/mfa/verify" && M === "POST") {
+      if (me.role !== "moderator" || me.s_mfa) return { ok: true, already: true };
+      this.limit("mfaverify:" + me.id, 20, 3600000);
+      const row = this.one("SELECT * FROM mfa_codes WHERE token=?", me.s_token);
+      if (!row || row.expires_at < Date.now()) { this.run("DELETE FROM mfa_codes WHERE token=?", me.s_token); throw bad("Код устарел. Запроси новый"); }
+      if (row.attempts >= 5) { this.run("DELETE FROM mfa_codes WHERE token=?", me.s_token); throw new HttpError(429, "Слишком много попыток. Запроси новый код"); }
+      const code = String(b.code || "").replace(/\D/g, "");
+      if (!safeEq(await sha256hex(me.s_token + ":" + code), row.code_hash)) {
+        this.run("UPDATE mfa_codes SET attempts=attempts+1 WHERE token=?", me.s_token); const left = 4 - row.attempts;
+        if (left <= 0) { this.run("DELETE FROM mfa_codes WHERE token=?", me.s_token); throw new HttpError(429, "Слишком много попыток. Запроси новый код"); }
+        throw bad("Неверный код. Осталось попыток: " + left);
+      }
+      this.tx(() => { this.run("DELETE FROM mfa_codes WHERE token=?", me.s_token); this.run("UPDATE sessions SET mfa=1 WHERE token=?", me.s_token); });
+      return { ok: true };
+    }
     if (p === "/me") {
       const unread = this.one("SELECT COUNT(*) AS n FROM notifications WHERE user_id=? AND read=0", me.id).n;
       const qs = this.one("SELECT COUNT(*) AS n FROM case_questions WHERE user_id=? AND answered_at IS NULL AND declined=0", me.id).n;
       const openCases = isMod ? this.one("SELECT COUNT(*) AS n FROM cases WHERE status='open'").n : 0;
-      return { user: this.pub(me), balance: this.balance(me.id), unread, questions: qs, openCases, testMoney: this.pay.mode === "test" };
+      const mfa = isMod && !me.s_mfa ? { required: true, tgLinked: !!this.one("SELECT 1 AS x FROM tg_links WHERE user_id=?", me.id), canLink: !me.tg_ever, bot: this.tgOn() ? this.env.XORUS_TG_USERNAME : null } : null;
+      return { user: this.pub(me), balance: this.balance(me.id), unread, questions: qs, openCases, testMoney: this.pay.mode === "test", mfa };
     }
 
     // ---------- Telegram: подключение ----------
     if (p === "/tg/status") { const l = this.one("SELECT linked_at FROM tg_links WHERE user_id=?", me.id); return { enabled: this.tgOn(), linked: !!l, linkedAt: l?.linked_at ?? null, bot: this.tgOn() ? this.env.XORUS_TG_USERNAME : null }; }
     if (p === "/tg/link" && M === "POST") {
       if (!this.tgOn()) throw new HttpError(404, "Уведомления в Telegram скоро появятся");
+      if (isMod && !me.s_mfa && me.tg_ever) throw new HttpError(403, "Telegram уже привязан к этому модератору. Сменить его можно только после входа с кодом");
       this.limit("tglink:" + me.id, 10, 3600000);
       this.run("DELETE FROM tg_tokens WHERE user_id=? OR expires_at<?", me.id, Date.now());
       const token = tokenStr().slice(0, 32); this.run("INSERT INTO tg_tokens(token,user_id,expires_at) VALUES(?,?,?)", token, me.id, Date.now() + 15 * 60000);
       return { url: "https://t.me/" + this.env.XORUS_TG_USERNAME + "?start=" + token, expiresIn: 900 };
     }
+    if (p === "/tg/unlink" && M === "POST" && isMod) throw new HttpError(403, "Для модератора Telegram обязателен: туда приходит код входа. Привязать другой аккаунт можно кнопкой «Подключить Telegram»");
     if (p === "/tg/unlink" && M === "POST") { this.run("DELETE FROM tg_links WHERE user_id=?", me.id); this.run("DELETE FROM tg_tokens WHERE user_id=?", me.id); return { ok: true }; }
 
     // ---------- tasks ----------

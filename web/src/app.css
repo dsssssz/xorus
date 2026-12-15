@@ -284,3 +284,4 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 .avbtn::after{content:"";position:absolute;inset:-6px}
 
 .linkbtn{background:none;border:0;padding:0 4px;color:#111;text-decoration:underline;font:inherit;cursor:pointer;min-height:32px}
+.mfacode{font-size:28px;letter-spacing:.4em;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}

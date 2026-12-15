@@ -6,7 +6,7 @@ import { OfferCard, OfferComposer, Tracker, EscrowRail, Lock, type Offer, type D
 import "./app.css";
 
 declare const BUILD: string;
-type Me = { user: { id: number; login: string; name: string; role: "teen" | "customer" | "moderator"; ageBand: string | null; consent: boolean; status: string; avatar?: number | null }; balance: number; unread: number; questions: number; openCases: number; testMoney: boolean };
+type Me = { user: { id: number; login: string; name: string; role: "teen" | "customer" | "moderator"; ageBand: string | null; consent: boolean; status: string; avatar?: number | null }; balance: number; unread: number; questions: number; openCases: number; testMoney: boolean; mfa?: { required: boolean; tgLinked: boolean; canLink: boolean; bot: string | null } | null };
 
 const go = (p: string) => { if (location.hash !== "#" + p) location.hash = p; };
 function useRoute() {
@@ -741,6 +741,44 @@ function ModCases(p: { id?: number; wide: boolean; refreshMe: () => void }) {
   if (!p.wide) return <div className="page view">{p.id ? <CaseCard id={p.id} wide={false} onChanged={() => { load(); p.refreshMe(); }} /> : listEl}</div>;
   return <div className="page"><div className="modpane">{listEl}<div>{p.id ? <CaseCard id={p.id} wide onChanged={() => { load(); p.refreshMe(); }} /> : <div className="empty" style={{ marginTop: 80 }}>Выбери дело слева. Критические и ночные — сверху.</div>}</div></div></div>;
 }
+/* ---------------- вход модератора: код из Telegram ---------------- */
+function MfaScreen(p: { me: Me; onLogout: () => void; onDone: () => void }) {
+  const f = p.me.mfa!; const [code, setCode] = useState(""); const [sent, setSent] = useState(0); const [busy, setBusy] = useState(false); const [e, setE] = useState(""); const [now, setNow] = useState(Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  useEffect(() => { if (f.tgLinked) return; const t = setInterval(p.onDone, 3000); return () => clearInterval(t); }, [f.tgLinked]);
+  const link = async () => { setBusy(true); setE(""); try { const r: any = await call("/tg/link", {}); window.open(r.url, "_blank", "noopener"); } catch (x) { setE(err(x)); } finally { setBusy(false); } };
+  const send = async () => { setBusy(true); setE(""); try { await call("/auth/mfa/send", {}); setSent(Date.now()); setCode(""); toast("Код отправлен в Telegram"); } catch (x) { setE(err(x)); } finally { setBusy(false); } };
+  const verify = async () => { setBusy(true); setE(""); try { await call("/auth/mfa/verify", { code }); toast("Вход подтверждён"); go("/mod"); p.onDone(); } catch (x) { setE(err(x)); } finally { setBusy(false); } };
+  const wait = sent ? Math.max(0, 60 - Math.floor((now - sent) / 1000)) : 0; const left = sent ? Math.max(0, 300 - Math.floor((now - sent) / 1000)) : 0;
+  return (
+    <div className="view" style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: "24px 18px" }}>
+      <div style={{ width: "100%", maxWidth: 420 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><Wordmark size={26} /><button className="btn ghost sm" onClick={p.onLogout}><Icon n="logout" s={18} /> Выйти</button></div>
+        <h1 className="h1" style={{ marginTop: 22 }}>Подтверди вход</h1>
+        <div className="sub" style={{ marginBottom: 16 }}>Ты модератор <b style={{ color: "#111" }}>{p.me.user.name}</b>. Кроме пароля нужен код из Telegram — так дела подростков не откроет тот, кто узнал пароль.</div>
+        {!f.tgLinked ? (f.canLink ? (
+          <div className="card">
+            <div className="eyebrow">Шаг 1 из 2</div>
+            <b style={{ fontSize: 17, display: "block", margin: "4px 0 6px" }}>Подключи Telegram</b>
+            <div className="mut" style={{ fontSize: 14.5, lineHeight: 1.5 }}>Откроется бот @{f.bot || "xoruswork_bot"}. Нажми «Старт» и вернись сюда — экран обновится сам. Привязать Telegram без кода можно только один раз, при первом входе.</div>
+            <button className="btn black wide" style={{ marginTop: 12 }} disabled={busy} onClick={link}>Подключить Telegram</button>
+          </div>
+        ) : <div className="holdbox">Telegram этого модератора отвязан. Без него войти нельзя — обратись к администратору теста.</div>) : (
+          <div className="card">
+            <div className="eyebrow">{sent ? "Код отправлен" : "Telegram подключён"}</div>
+            {!sent ? <button className="btn black wide" style={{ marginTop: 10 }} disabled={busy} onClick={send}>Получить код в Telegram</button> : (<>
+              <label className="field" style={{ marginTop: 8 }}><span>Код из 6 цифр</span><input className="input mfacode" value={code} inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus onChange={(x) => setCode(x.target.value.replace(/\D/g, "").slice(0, 6))} onKeyDown={(x) => { if (x.key === "Enter" && code.length === 6) verify(); }} placeholder="000000" /></label>
+              <button className="btn black wide" disabled={busy || code.length !== 6} onClick={verify}>Войти</button>
+              <div className="mut" style={{ marginTop: 8, fontSize: 13.5 }}>{left ? "Код действует ещё " + Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0") + " · 5 попыток" : "Код истёк — запроси новый"}</div>
+              <button className="btn ghost wide" style={{ marginTop: 6 }} disabled={busy || wait > 0} onClick={send}>{wait ? "Новый код через " + wait + " с" : "Отправить новый код"}</button>
+            </>)}
+          </div>
+        )}
+        {e && <div className="err" style={{ marginTop: 10 }}>{e}</div>}
+      </div>
+    </div>
+  );
+}
 /* ---------------- апелляции ---------------- */
 function BannedScreen(p: { me: Me; onLogout: () => void; onChanged: () => void }) {
   return (
@@ -882,6 +920,7 @@ function App() {
   if (!me) return <><AuthScreen onIn={refreshMe} /><Toaster /><PhotoViewer /></>;
   const role = me.user.role; const seg = route.split("/").filter(Boolean);
   const logout = async () => { try { await call("/auth/logout", {}); } catch {} auth.set(""); setMe(null); go("/"); };
+  if (me.mfa?.required) return <><MfaScreen me={me} onLogout={logout} onDone={refreshMe} /><Toaster /></>;
   if (me.user.status === "banned") return <><BannedScreen me={me} onLogout={logout} onChanged={refreshMe} /><Toaster /><PhotoViewer /></>;
   const onReportDone = (r: any) => { setReport(null); toast(r.frozen ? "Жалоба отправлена. Чат закрыт на проверку." : "Жалоба отправлена"); refreshMe(); };
   let screen: React.ReactNode = null; let chrome = true; let full = false;
