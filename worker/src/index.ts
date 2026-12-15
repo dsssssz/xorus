@@ -75,6 +75,8 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS tg_links(user_id INTEGER PRIMARY KEY, chat_id TEXT UNIQUE, linked_at INTEGER)",
   "CREATE TABLE IF NOT EXISTS tg_tokens(token TEXT PRIMARY KEY, user_id INTEGER, expires_at INTEGER)",
   "CREATE TABLE IF NOT EXISTS case_evidence(id INTEGER PRIMARY KEY, case_id INTEGER, user_id INTEGER, text TEXT, created_at INTEGER)",
+  "CREATE TABLE IF NOT EXISTS files(id INTEGER PRIMARY KEY, owner_id INTEGER, kind TEXT, ref_id INTEGER, mime TEXT, size INTEGER, w INTEGER, h INTEGER, flagged INTEGER DEFAULT 0, created_at INTEGER)",
+  "CREATE TABLE IF NOT EXISTS file_chunks(file_id INTEGER, idx INTEGER, data BLOB, PRIMARY KEY(file_id, idx))",
   "CREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY, user_id INTEGER, text TEXT, link TEXT, read INTEGER DEFAULT 0, created_at INTEGER)",
   // журнал только на добавление: правка и удаление запрещены на уровне базы
   "CREATE TRIGGER IF NOT EXISTS case_log_no_update BEFORE UPDATE ON case_log BEGIN SELECT RAISE(ABORT, 'case_log is append-only'); END",
@@ -138,6 +140,30 @@ export function reservedNick(s: string): string | null {
 }
 function safeEq(a: string, b: string) { if (a.length !== b.length) return false; let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0; }
 
+/** Проверяет, что это JPEG, и вырезает метаданные (EXIF с GPS, XMP, комментарии). Возвращает чистые байты и размер */
+export function jpegClean(src: Uint8Array): { bytes: Uint8Array; w: number; h: number } | null {
+  if (src[0] !== 0xff || src[1] !== 0xd8 || src[2] !== 0xff) return null;
+  const out: number[] = [0xff, 0xd8]; let i = 2; let w = 0, h = 0; const parts: Uint8Array[] = [];
+  const keep: Uint8Array[] = [new Uint8Array([0xff, 0xd8])];
+  while (i < src.length) {
+    if (src[i] !== 0xff) return null;
+    let mk = src[i + 1]; while (mk === 0xff) { i++; mk = src[i + 1]; }
+    if (mk === 0xd9) { keep.push(new Uint8Array([0xff, 0xd9])); break; }
+    if (mk >= 0xd0 && mk <= 0xd7 || mk === 0x01) { keep.push(src.subarray(i, i + 2)); i += 2; continue; }
+    const len = (src[i + 2] << 8) | src[i + 3]; if (len < 2 || i + 2 + len > src.length) return null;
+    const seg = src.subarray(i, i + 2 + len);
+    if ((mk >= 0xc0 && mk <= 0xcf) && mk !== 0xc4 && mk !== 0xc8 && mk !== 0xcc) { h = (src[i + 5] << 8) | src[i + 6]; w = (src[i + 7] << 8) | src[i + 8]; }
+    const drop = (mk >= 0xe1 && mk <= 0xef && mk !== 0xee) || mk === 0xfe; // APP1–APP15 (кроме Adobe APP14), комментарии
+    if (!drop) keep.push(seg);
+    i += 2 + len;
+    if (mk === 0xda) { keep.push(src.subarray(i)); break; } // дальше — сами данные картинки
+  }
+  void out; void parts;
+  if (!w || !h) return null;
+  const total = keep.reduce((a, x) => a + x.length, 0); const bytes = new Uint8Array(total); let o = 0; for (const x of keep) { bytes.set(x, o); o += x.length; }
+  return { bytes, w, h };
+}
+
 function mskHour(t: number) { return new Date(t + 3 * 3600000).getUTCHours(); }
 function mskDow(t: number) { return new Date(t + 3 * 3600000).getUTCDay(); }
 /** Смена модератора по умолчанию: будни 17–21, выходные 12–20 (Москва). Вне смены — «ночное» дело */
@@ -168,9 +194,14 @@ export class XorusDB {
     this.ready = state.blockConcurrencyWhile(async () => {
       for (const s of SCHEMA) this.sql.exec(s);
       // демо-аккаунты: только засеянные, аккаунты по приглашению никогда
-      if (!this.one("SELECT 1 AS x FROM pragma_table_info('users') WHERE name='demo'")) this.sql.exec("ALTER TABLE users ADD COLUMN demo INTEGER DEFAULT 0");
+      this.migrate();
       await this.seed();
     });
+  }
+  /** Новые колонки в уже существующих таблицах (ALTER — не UPDATE, журналы только на добавление не страдают) */
+  migrate() {
+    const add = (t: string, c: string, def: string) => { if (!this.one("SELECT 1 AS x FROM pragma_table_info('" + t + "') WHERE name=?", c)) this.sql.exec("ALTER TABLE " + t + " ADD COLUMN " + c + " " + def); };
+    add("users", "demo", "INTEGER DEFAULT 0"); add("users", "avatar_id", "INTEGER"); add("case_evidence", "file_id", "INTEGER");
   }
   q(sql: string, ...b: unknown[]): any[] { return this.sql.exec(sql, ...b).toArray(); }
   one(sql: string, ...b: unknown[]): any { return this.q(sql, ...b)[0] ?? null; }
@@ -216,7 +247,8 @@ export class XorusDB {
     try {
       const url = new URL(req.url);
       const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
-      return json(await this.route(req, url, body as any));
+      const out = await this.route(req, url, body as any);
+      return out instanceof Response ? out : json(out);
     } catch (e: any) {
       if (e instanceof HttpError) return json({ error: e.message }, e.status);
       return json({ error: "Что-то пошло не так. Попробуй ещё раз.", detail: String(e?.message || e) }, 500);
@@ -233,7 +265,7 @@ export class XorusDB {
   }
   pub(u: any) {
     if (!u) return null;
-    return { id: u.id, login: u.login, name: u.name, role: u.role, ageBand: u.age_band, consent: !!u.consent, status: u.status };
+    return { id: u.id, login: u.login, name: u.name, role: u.role, ageBand: u.age_band, consent: !!u.consent, status: u.status, avatar: u.avatar_id ?? null };
   }
   notify(user: number, text: string, link = "") { this.run("INSERT INTO notifications(user_id,text,link,created_at) VALUES(?,?,?,?)", user, text, link, Date.now()); this.tgSend(user, text, link); }
 
@@ -291,6 +323,7 @@ export class XorusDB {
       const tables = this.q("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'").map((t) => t.name);
       for (const t of tables) this.sql.exec("DROP TABLE IF EXISTS " + t);
       for (const s of SCHEMA) this.sql.exec(s);
+      this.migrate();
       this.seeded = false; await this.seed();
       return { ok: true, users: this.one("SELECT COUNT(*) AS n FROM users").n, tasks: this.one("SELECT COUNT(*) AS n FROM tasks").n };
     }
@@ -439,9 +472,9 @@ export class XorusDB {
     if (p === "/chats" && M === "GET") {
       const rows = isMod ? [] : this.q("SELECT c.*, t.title FROM chats c JOIN tasks t ON t.id=c.task_id WHERE c.teen_id=? OR c.customer_id=? ORDER BY c.last_at DESC", me.id, me.id);
       return { chats: rows.map((c) => {
-        const otherId = c.teen_id === me.id ? c.customer_id : c.teen_id; const o = this.one("SELECT name, role FROM users WHERE id=?", otherId);
+        const otherId = c.teen_id === me.id ? c.customer_id : c.teen_id; const o = this.one("SELECT name, role, avatar_id FROM users WHERE id=?", otherId);
         const last = this.one("SELECT * FROM messages WHERE chat_id=? AND deleted=0 AND (held=0 OR sender_id=?) ORDER BY id DESC LIMIT 1", c.id, me.id);
-        return { id: c.id, title: c.title, other: o?.name, otherRole: o?.role, frozen: !!c.frozen, last: last ? (last.kind === "offer" ? "Предложение сделки" : last.sender_id === me.id ? last.body : last.shown) : "", lastAt: c.last_at };
+        return { id: c.id, title: c.title, other: o?.name, otherRole: o?.role, otherAvatar: o?.avatar_id ?? null, frozen: !!c.frozen, last: last ? (last.kind === "offer" ? "Предложение сделки" : last.kind === "image" ? "Фото" : last.sender_id === me.id ? last.body : last.shown) : "", lastAt: c.last_at };
       }) };
     }
     if ((r = m(/^\/chats\/(\d+)$/)) && M === "GET") {
@@ -629,7 +662,16 @@ export class XorusDB {
       const n = this.one("SELECT COUNT(*) AS n FROM case_evidence WHERE case_id=?", cs.id).n; if (n >= 15) throw bad("Достаточно: можно добавить до 15 доказательств");
       this.tx(() => { this.run("INSERT INTO case_evidence(case_id,user_id,text,created_at) VALUES(?,?,?,?)", cs.id, me.id, text, Date.now()); this.caseLog(cs.id, me.id, "evidence", "Исполнитель добавил доказательство № " + (n + 1)); this.recomputeSuggestion(cs.id); });
       this.tgMods("Дело №" + cs.id + ": исполнитель добавил доказательство", "mod:" + cs.id);
-      return { ok: true, evidence: this.q("SELECT id, text, created_at FROM case_evidence WHERE case_id=? ORDER BY id", cs.id).map((e) => ({ id: e.id, text: e.text, at: e.created_at })) };
+      return { ok: true, evidence: this.q("SELECT id, text, file_id, created_at FROM case_evidence WHERE case_id=? ORDER BY id", cs.id).map((e) => ({ id: e.id, text: e.text, fileId: e.file_id ?? null, at: e.created_at })) };
+    }
+    // ---------- фото ----------
+    if (p === "/files" && M === "POST") return this.upload(me, b);
+    if ((r = m(/^\/files\/(\d+)$/)) && M === "GET") {
+      const f = this.one("SELECT * FROM files WHERE id=?", +r[1]);
+      if (!f || !this.canSee(me, f)) throw new HttpError(404, "Файл не найден");
+      const parts = this.q("SELECT data FROM file_chunks WHERE file_id=? ORDER BY idx", f.id).map((x) => new Uint8Array(x.data));
+      const out = new Uint8Array(parts.reduce((a, x) => a + x.length, 0)); let o = 0; for (const x of parts) { out.set(x, o); o += x.length; }
+      return new Response(out, { headers: { "Content-Type": f.mime, "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline" } });
     }
     if (p === "/notifications") {
       const rows = this.q("SELECT * FROM notifications WHERE user_id=? ORDER BY id DESC LIMIT 40", me.id);
@@ -642,7 +684,8 @@ export class XorusDB {
       if (!isMod) throw new HttpError(403, "Только для модератора");
       if (p === "/mod/cases") {
         const st = url.searchParams.get("status") === "decided" ? "decided" : "open";
-        const rows = this.q("SELECT * FROM cases WHERE status=? ORDER BY CASE level WHEN 'critical' THEN 0 WHEN 'high' THEN 1 ELSE 2 END, night DESC, created_at ASC LIMIT 100", st);
+        const fc = Number(url.searchParams.get("chat") || 0), fd = Number(url.searchParams.get("deal") || 0);
+        const rows = this.q("SELECT * FROM cases WHERE status=?" + (fc ? " AND chat_id=" + Math.floor(fc) : "") + (fd ? " AND deal_id=" + Math.floor(fd) : "") + " ORDER BY CASE level WHEN 'critical' THEN 0 WHEN 'high' THEN 1 ELSE 2 END, night DESC, created_at ASC LIMIT 100", st);
         if (st === "decided") rows.sort((a, b) => b.decided_at - a.decided_at);
         return { cases: rows.map((c) => this.caseBrief(c)) };
       }
@@ -685,20 +728,20 @@ export class XorusDB {
     let hold: any = null;
     if (d.case_id) {
       const cs = this.one("SELECT * FROM cases WHERE id=?", d.case_id);
-      if (cs) { const teenSide = me.id === d.teen_id; hold = { caseId: cs.id, type: cs.type, status: cs.status, banned: cs.type === "hold_ban", canAdd: teenSide && cs.status === "open" && ["hold_ban", "dispute"].includes(cs.type), decisionLabel: cs.decision ? DECISIONS[cs.decision] : null, evidence: teenSide ? this.q("SELECT id, text, created_at FROM case_evidence WHERE case_id=? ORDER BY id", cs.id).map((e) => ({ id: e.id, text: e.text, at: e.created_at })) : [] }; }
+      if (cs) { const teenSide = me.id === d.teen_id; hold = { caseId: cs.id, type: cs.type, status: cs.status, banned: cs.type === "hold_ban", canAdd: teenSide && cs.status === "open" && ["hold_ban", "dispute"].includes(cs.type), decisionLabel: cs.decision ? DECISIONS[cs.decision] : null, evidence: teenSide ? this.q("SELECT id, text, file_id, created_at FROM case_evidence WHERE case_id=? ORDER BY id", cs.id).map((e) => ({ id: e.id, text: e.text, fileId: e.file_id ?? null, at: e.created_at })) : [] }; }
     }
     const events = this.q("SELECT * FROM deal_events WHERE deal_id=? ORDER BY id", d.id).map((e) => ({ type: e.type, note: e.note, at: e.created_at }));
     const c = this.one("SELECT frozen FROM chats WHERE id=?", d.chat_id);
-    return { id: d.id, title: d.title, amount: d.amount, fee: d.fee, total: d.amount + d.fee, payout: d.payout, days: d.days, doneText: d.done_text, stage: d.stage, chatId: d.chat_id, offerId: d.offer_id, role: me.id === d.teen_id ? "teen" : "customer", other: other?.name, otherRole: other?.role, hold, dueAt: d.due_at, deliveryNote: d.delivery_note, events, frozen: !!c?.frozen, test: true, createdAt: d.created_at, overdue: d.stage === "held" && Date.now() > d.due_at };
+    return { id: d.id, title: d.title, amount: d.amount, fee: d.fee, total: d.amount + d.fee, payout: d.payout, days: d.days, doneText: d.done_text, stage: d.stage, chatId: d.chat_id, offerId: d.offer_id, role: me.id === d.teen_id ? "teen" : "customer", other: other?.name, otherRole: other?.role, hold, photos: this.q("SELECT id, created_at FROM files WHERE kind='deal' AND ref_id=? ORDER BY id", d.id).map((f) => ({ id: f.id, at: f.created_at })), dueAt: d.due_at, deliveryNote: d.delivery_note, events, frozen: !!c?.frozen, test: true, createdAt: d.created_at, overdue: d.stage === "held" && Date.now() > d.due_at };
   }
   chatOut(me: any, c: any, after: number) {
     const isTeen = me.id === c.teen_id;
     const t = this.one("SELECT * FROM tasks WHERE id=?", c.task_id);
-    const other = this.one("SELECT id, name, status, role, age_band FROM users WHERE id=?", isTeen ? c.customer_id : c.teen_id);
+    const other = this.one("SELECT id, name, status, role, age_band, avatar_id FROM users WHERE id=?", isTeen ? c.customer_id : c.teen_id);
     const reporterIsCustomer = !!this.one("SELECT id FROM cases WHERE chat_id=? AND reporter_id=?", c.id, c.customer_id);
     const msgs = this.q("SELECT * FROM messages WHERE chat_id=? AND id>? AND deleted=0 ORDER BY id LIMIT 300", c.id, after)
       .filter((x) => !x.held || x.sender_id === me.id)
-      .map((x) => ({ id: x.id, mine: x.sender_id === me.id, kind: x.kind, text: x.sender_id === me.id ? (x.shown || x.body) : x.shown, hint: !!x.hint && x.sender_id !== me.id, offerId: x.offer_id, at: x.created_at }));
+      .map((x) => ({ id: x.id, mine: x.sender_id === me.id, kind: x.kind, fileId: x.kind === "image" ? +x.body : null, text: x.kind === "image" ? "Фото" : x.sender_id === me.id ? (x.shown || x.body) : x.shown, hint: !!x.hint && x.sender_id !== me.id, offerId: x.offer_id, at: x.created_at }));
     const offers = this.q("SELECT * FROM offers WHERE chat_id=? ORDER BY id", c.id).map((o) => this.offerOut(o));
     const deal = this.one("SELECT d.*, t.title FROM deals d JOIN tasks t ON t.id=d.task_id WHERE d.chat_id=? ORDER BY d.id DESC LIMIT 1", c.id);
     // Подозреваемый взрослый видит только «Аккаунт на проверке»; подросток — экран помощи
@@ -710,7 +753,7 @@ export class XorusDB {
     const paused = view === "paused" ? { title: "Чат на проверке", text: isTeen ? "Переписка в этом чате ненадолго приостановлена: модератор смотрит, всё ли в порядке. Сообщения никуда не пропадут. Мы напишем, когда проверка закончится." : "Жалоба принята, переписка приостановлена. Мы разберёмся и напишем тебе. Другой стороне не показывается, кто пожаловался." } : null;
     return {
       id: c.id, task: { id: t.id, title: t.title, price: t.price, days: t.days, cat: t.cat }, role: isTeen ? "teen" : "customer",
-      other: { name: other.name, role: other.role, status: other.status === "review" && !isTeen ? "active" : other.status },
+      other: { name: other.name, role: other.role, avatar: other.avatar_id ?? null, status: other.status === "review" && !isTeen ? "active" : other.status },
       frozen, view, paused, restricted: !!c.restricted, messages: msgs, offers, deal: deal ? this.dealOut(deal, me) : null,
       help: needsHelp ? { title: "Чат на проверке", text: "Ты в безопасности: этот человек больше не может тебе писать, пока мы проверяем. Ты ни в чём не виноват(а).", phones: [{ n: "112", d: "Экстренные службы — если есть угроза жизни" }, { n: "124", d: "Детский телефон доверия, короткий номер" }, { n: "8-800-2000-122", d: "Телефон доверия для детей и подростков, бесплатно, анонимно" }] } : null,
     };
@@ -813,6 +856,7 @@ export class XorusDB {
         else if (lvl === "critical") { ask(teenId, "teen", "gentle", 1); }
         else if (o.type === "dispute") { ask(teenId, "teen", "dispute", 0); ask(adultId, "adult", "dispute"); }
         else if (o.type === "spam" || o.type === "kupol") { ask(adultId, "adult", "talk"); }
+        else if (o.type === "image") { /* только посмотреть фото, вопросов не задаём */ }
         else { ask(teenId, "teen", "talk", 0); ask(adultId, "adult", "talk"); }
         if (lvl === "critical" && adultId && o.type !== "selfharm" && o.reporter !== adultId) { this.run("UPDATE users SET status='review' WHERE id=? AND status='active'", adultId); this.notify(adultId, "Аккаунт на проверке"); }
         if (o.reporter) this.notify(o.reporter, "Жалоба принята. Мы разберёмся. Другой человек не узнает, что это ты.");
@@ -856,6 +900,61 @@ export class XorusDB {
       this.alert(caseId, "normal", "заказчик заблокирован, на удержании " + d.amount + " ₽");
     }
   }
+  // ---------- фото: хранятся в SQLite этого объекта кусками по 256 КБ (R2 на аккаунте не включён) ----------
+  canSee(me: any, f: any): boolean {
+    if (me.role === "moderator" || f.owner_id === me.id) return true;
+    if (f.kind === "chat") { const c = this.one("SELECT teen_id, customer_id FROM chats WHERE id=?", f.ref_id); return !!c && (c.teen_id === me.id || c.customer_id === me.id); }
+    if (f.kind === "deal") { const d = this.one("SELECT teen_id, customer_id FROM deals WHERE id=?", f.ref_id); return !!d && (d.teen_id === me.id || d.customer_id === me.id); }
+    if (f.kind === "avatar") {
+      const owner = this.one("SELECT role FROM users WHERE id=?", f.owner_id);
+      if (owner?.role === "customer" || owner?.role === "moderator") return true;
+      if (this.one("SELECT 1 AS x FROM chats WHERE (teen_id=? AND customer_id=?) OR (teen_id=? AND customer_id=?)", f.owner_id, me.id, me.id, f.owner_id)) return true;
+      return this.isParentOf(me.id, f.owner_id);
+    }
+    return false; // evidence, appeal — только владелец и модераторы
+  }
+  isParentOf(parentId: number, teenId: number): boolean { try { return !!this.one("SELECT 1 AS x FROM parent_links WHERE parent_id=? AND teen_id=?", parentId, teenId); } catch { return false; } }
+  upload(me: any, b: any) {
+    this.limit("upload:" + me.id, 40, 3600000);
+    const kind = String(b.kind || ""); const refId = +b.refId || 0;
+    let bytes: Uint8Array;
+    try { const bin = atob(String(b.data || "").replace(/^data:[^,]*,/, "")); bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); } catch { throw bad("Файл повреждён"); }
+    if (bytes.length < 100) throw bad("Это не картинка");
+    if (bytes.length > 1200000) throw bad("Фото слишком большое: максимум 1 МБ после сжатия");
+    const img = jpegClean(bytes); if (!img) throw bad("Это не картинка. Поддерживаются фото (JPG, PNG, HEIC — приложение само переводит в JPG)");
+    // проверка, куда можно прикрепить
+    let chat: any = null; let deal: any = null; let cs: any = null; let flagged = 0;
+    if (kind === "chat") { chat = this.chatFor(me, refId); this.assertOpen(me, chat); this.limit("msg:" + me.id, 30, 60000);
+      const paid = this.one("SELECT 1 AS x FROM deals WHERE chat_id=? AND stage IN ('held','delivered','dispute','paid','split')", chat.id); flagged = paid ? 0 : 1; }
+    else if (kind === "deal") { deal = this.dealFor(me, refId); if (me.id !== deal.teen_id) throw new HttpError(403, "Фото результата добавляет исполнитель"); if (!["held", "delivered", "dispute"].includes(deal.stage)) throw bad("Фото результата можно добавить, пока сделка идёт"); }
+    else if (kind === "evidence") { cs = this.one("SELECT * FROM cases WHERE id=?", refId); if (!cs || cs.teen_id !== me.id || !cs.deal_id || !["hold_ban", "dispute"].includes(cs.type)) throw new HttpError(404, "Дело не найдено"); if (cs.status !== "open") throw bad("Дело уже решено"); if (this.one("SELECT COUNT(*) AS n FROM case_evidence WHERE case_id=?", cs.id).n >= 15) throw bad("Можно добавить до 15 доказательств"); }
+    else if (kind === "appeal") { const ap = this.one("SELECT * FROM appeals WHERE id=? AND user_id=?", refId, me.id); if (!ap) throw new HttpError(404, "Апелляция не найдена"); if (ap.status !== "open") throw bad("Апелляция уже рассмотрена"); if (this.one("SELECT COUNT(*) AS n FROM files WHERE kind='appeal' AND ref_id=?", ap.id).n >= 5) throw bad("К апелляции можно приложить до 5 фото"); }
+    else if (kind !== "avatar") throw bad("Не понятно, куда прикрепить фото");
+    const now = Date.now();
+    const id = this.tx(() => {
+      const id = this.run("INSERT INTO files(owner_id,kind,ref_id,mime,size,w,h,flagged,created_at) VALUES(?,?,?,?,?,?,?,?,?)", me.id, kind, kind === "avatar" ? me.id : refId, "image/jpeg", img.bytes.length, img.w, img.h, flagged, now);
+      const CH = 262144; for (let i = 0, k = 0; i < img.bytes.length; i += CH, k++) this.sql.exec("INSERT INTO file_chunks(file_id,idx,data) VALUES(?,?,?)", id, k, img.bytes.slice(i, i + CH).buffer);
+      if (kind === "avatar") this.run("UPDATE users SET avatar_id=? WHERE id=?", id, me.id);
+      if (kind === "chat") {
+        const msg = this.run("INSERT INTO messages(chat_id,sender_id,kind,body,shown,rules,created_at) VALUES(?,?,?,?,?,?,?)", chat.id, me.id, "image", String(id), "Фото", flagged ? "image_prepay" : "", now);
+        this.run("UPDATE chats SET last_at=? WHERE id=?", now, chat.id);
+        if (flagged) {
+          // не блокируем: показываем модератору фото, которое ушло между подростком и взрослым до оплаты сделки
+          this.run("INSERT INTO signals(chat_id,sender_id,message_id,severity,rules,created_at) VALUES(?,?,?,?,?,?)", chat.id, me.id, msg, "low", "image_prepay", now);
+          if (!this.one("SELECT id FROM cases WHERE chat_id=? AND status='open'", chat.id)) this.openCase({ level: "normal", type: "image", chat, reason: "Фото в чате до оплаты сделки — посмотри, всё ли в порядке", freeze: false, triggerMsg: msg });
+          else this.caseLog(this.one("SELECT id FROM cases WHERE chat_id=? AND status='open'", chat.id).id, null, "image", "В чате отправлено фото до оплаты сделки");
+        }
+      }
+      if (kind === "deal") { this.run("INSERT INTO deal_events(deal_id,actor_id,type,note,created_at) VALUES(?,?,?,?,?)", deal.id, me.id, "photo", "Исполнитель приложил фото результата", now); this.sys(deal.chat_id, "Исполнитель приложил фото результата к сделке."); }
+      if (kind === "evidence") { const txt = String(b.text || "").trim().slice(0, 1000) || "Фото"; this.run("INSERT INTO case_evidence(case_id,user_id,text,file_id,created_at) VALUES(?,?,?,?,?)", cs.id, me.id, txt, id, now); this.caseLog(cs.id, me.id, "evidence", "Исполнитель добавил фото-доказательство"); this.recomputeSuggestion(cs.id); }
+      if (kind === "appeal") this.caseLog(this.one("SELECT case_id FROM appeals WHERE id=?", refId).case_id, me.id, "appeal_photo", "К апелляции приложено фото");
+      return id;
+    });
+    if (kind === "chat") this.tgMsg(me.id === chat.teen_id ? chat.customer_id : chat.teen_id, chat, this.one("SELECT title FROM tasks WHERE id=?", chat.task_id)?.title ?? "");
+    if (kind === "deal") this.notify(deal.customer_id, "Исполнитель приложил фото результата", "deal:" + deal.id);
+    if (kind === "evidence") this.tgMods("Дело №" + cs.id + ": исполнитель добавил фото-доказательство", "mod:" + cs.id);
+    return { ok: true, id, w: img.w, h: img.h, flagged: !!flagged };
+  }
   caseLog(caseId: number, actor: number | null, action: string, detail: string) { this.run("INSERT INTO case_log(case_id,actor_id,action,detail,created_at) VALUES(?,?,?,?,?)", caseId, actor, action, detail, Date.now()); }
 
   /** Оповещение модераторам в Telegram (у кого подключён бот): только номер дела и уровень */
@@ -888,6 +987,7 @@ export class XorusDB {
       else if (t && !cu) { s = t[0] === "Да, полностью" ? "pay_teen" : "split"; why = "Заказчик не ответил; решение по доказательствам и ответу исполнителя"; }
       else if (!t && cu) { s = cu[0] === "Нет" ? "refund" : "split"; why = "Исполнитель не ответил; решение по доказательствам и ответу заказчика"; }
       else { s = "split"; why = "Ответов пока нет. Посмотри сданную работу и переписку"; }
+    } else if (c.type === "image") { s = "close"; why = "Посмотри фото в переписке: если всё в порядке — закрой без мер";
     } else if (c.type === "hold_ban") {
       const dl = c.deal_id ? this.one("SELECT delivery_note FROM deals WHERE id=?", c.deal_id) : null;
       const ev = this.one("SELECT COUNT(*) AS n FROM case_evidence WHERE case_id=?", caseId).n;
@@ -912,19 +1012,20 @@ export class XorusDB {
     const u = (id: number | null) => (id ? this.one("SELECT * FROM users WHERE id=?", id) : null);
     const teen = u(c.teen_id); const adult = u(c.adult_id);
     const signal = c.chat_id ? this.one("SELECT * FROM signals WHERE chat_id=? ORDER BY id LIMIT 1", c.chat_id) : null;
-    const msgs = c.chat_id ? this.q("SELECT * FROM messages WHERE chat_id=? AND locked=1 ORDER BY id", c.chat_id).map((m) => ({ id: m.id, from: m.sender_id === 0 ? "Система" : m.sender_id === c.teen_id ? "Подросток" : "Взрослый", kind: m.kind, text: m.body, held: !!m.held, flagged: !!m.rules, rules: m.rules, at: m.created_at, deleted: !!m.deleted })) : [];
+    const msgs = c.chat_id ? this.q("SELECT * FROM messages WHERE chat_id=? AND locked=1 ORDER BY id", c.chat_id).map((m) => ({ id: m.id, from: m.sender_id === 0 ? "Система" : m.sender_id === c.teen_id ? "Подросток" : "Взрослый", kind: m.kind, fileId: m.kind === "image" ? +m.body : null, text: m.kind === "image" ? "Фото" : m.body, held: !!m.held, flagged: !!m.rules, rules: m.rules, at: m.created_at, deleted: !!m.deleted })) : [];
     const deal = c.deal_id ? this.one("SELECT d.*, t.title FROM deals d JOIN tasks t ON t.id=d.task_id WHERE d.id=?", c.deal_id) : null;
     const task = c.task_id ? this.one("SELECT * FROM tasks WHERE id=?", c.task_id) : c.chat_id ? this.one("SELECT t.* FROM tasks t JOIN chats ch ON ch.task_id=t.id WHERE ch.id=?", c.chat_id) : null;
     const pastCases = (id: number | null) => (id ? this.q("SELECT id, type, decision FROM cases WHERE (adult_id=? OR teen_id=?) AND id<>? ORDER BY id DESC LIMIT 10", id, id, c.id).map((x) => ({ id: x.id, type: x.type, decision: x.decision ? DECISIONS[x.decision] : "открыто" })) : []);
     const qs = this.q("SELECT * FROM case_questions WHERE case_id=? ORDER BY id", c.id).map((x) => ({ id: x.id, side: x.side, gentle: !!x.gentle, items: QSETS[x.qset].map((i) => i.q), answers: x.answers ? JSON.parse(x.answers) : null, ownWords: x.own_words, declined: !!x.declined, askedAt: x.asked_at, dueAt: x.due_at, answeredAt: x.answered_at }));
     const reporter = c.reporter_id ? this.one("SELECT role, false_reports, reports_made FROM users WHERE id=?", c.reporter_id) : null;
     const signals = c.chat_id ? this.q("SELECT severity, rules, created_at FROM signals WHERE chat_id=? ORDER BY id", c.chat_id) : [];
-    const what = (c.type === "dispute" ? "Спор по сделке" : c.type === "report" ? "Жалоба в чате" : c.type === "task_report" ? "Жалоба на задачу" : c.type === "spam" ? "Массовая рассылка" : c.type === "hold_ban" ? "Заказчик заблокирован, деньги на удержании" : c.type === "selfharm" ? "Подростку может быть плохо" : "Сигнал Купола") + (task ? " · «" + task.title + "»" : "");
+    const what = (c.type === "dispute" ? "Спор по сделке" : c.type === "report" ? "Жалоба в чате" : c.type === "task_report" ? "Жалоба на задачу" : c.type === "spam" ? "Массовая рассылка" : c.type === "hold_ban" ? "Заказчик заблокирован, деньги на удержании" : c.type === "image" ? "Фото в чате до оплаты" : c.type === "selfharm" ? "Подростку может быть плохо" : "Сигнал Купола") + (task ? " · «" + task.title + "»" : "");
     return {
       ...this.caseBrief(c), what, suggestionWhy: c.suggestion_why, decisionReason: c.decision_reason,
       teenInfo: teen ? { name: teen.name, role: teen.role, age: teen.age_band, status: teen.status } : null,
       adultInfo: adult ? { name: adult.name, role: adult.role, status: adult.status } : null,
-      evidenceFiles: this.q("SELECT e.id, e.text, e.created_at FROM case_evidence e WHERE e.case_id=? ORDER BY e.id", c.id).map((e) => ({ id: e.id, text: e.text, at: e.created_at })),
+      evidenceFiles: this.q("SELECT e.id, e.text, e.file_id, e.created_at FROM case_evidence e WHERE e.case_id=? ORDER BY e.id", c.id).map((e) => ({ id: e.id, text: e.text, fileId: e.file_id ?? null, at: e.created_at })),
+      dealPhotos: c.deal_id ? this.q("SELECT id FROM files WHERE kind='deal' AND ref_id=? ORDER BY id", c.deal_id).map((f) => f.id) : [],
       reporterSide: reporter ? (c.reporter_id === c.teen_id ? "подросток" : "взрослый") : null,
       reporterFalse: reporter?.false_reports ?? 0, reporterTotal: reporter?.reports_made ?? 0,
       firstSignal: signal ? { severity: signal.severity, rules: signal.rules, at: signal.created_at } : null,

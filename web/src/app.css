@@ -266,3 +266,19 @@ input,textarea,select{font-size:16px}
 .evi small{display:block;color:var(--sub);font-size:11.5px;margin-bottom:2px}
 .tgbox .tgrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+
+/* фото */
+.bub.pic{padding:4px;max-width:min(72%,280px)}
+.bub.pic .tm{padding:2px 8px 2px}
+.msgimg{display:block;width:100%;max-height:320px;object-fit:cover;border-radius:16px;background:var(--card)}
+.imgbtn{display:block;padding:0;border:0;background:none;cursor:zoom-in;width:100%;border-radius:16px}
+.imgph{display:flex;align-items:center;justify-content:center;min-height:120px;width:100%;border-radius:16px;background:var(--card);color:#8E8E93;font-size:13px}
+.pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.pimg{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:12px;background:var(--card)}
+.evi .imgbtn,.ev .imgbtn{max-width:220px;margin:6px 0}
+.photoview{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;padding:calc(16px + var(--safe-t,0px)) 12px calc(16px + var(--safe-b,0px))}
+.photoview img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px}
+.photoview .iconbtn{position:absolute;top:calc(10px + var(--safe-t,0px));right:10px;background:#fff;color:#111}
+.composer .attach{flex-shrink:0;width:44px;height:44px}
+.avbtn{position:absolute;right:-4px;bottom:-4px;width:32px;height:32px;min-width:32px;border-radius:50%;border:2px solid #fff;background:#fff;color:#111;box-shadow:0 0 0 1px #E5E5EA;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+.avbtn::after{content:"";position:absolute;inset:-6px}

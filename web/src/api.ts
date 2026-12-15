@@ -15,3 +15,38 @@ export async function call<T = any>(path: string, body?: unknown): Promise<T> {
   if (!r.ok) { if (r.status === 401) { auth.set(""); window.dispatchEvent(new Event("xorus-logout")); } throw new ApiError(r.status, j.error || "Ошибка " + r.status); }
   return j as T;
 }
+
+const urlCache = new Map<number, Promise<string>>();
+export function fileUrl(id: number): Promise<string> {
+  let p = urlCache.get(id);
+  if (!p) {
+    p = fetch(API + "/files/" + id, { headers: auth.token ? { Authorization: "Bearer " + auth.token } : {} })
+      .then((r) => { if (!r.ok) throw new ApiError(r.status, "Фото недоступно"); return r.blob(); })
+      .then((b) => URL.createObjectURL(b));
+    p.catch(() => urlCache.delete(id));
+    urlCache.set(id, p);
+  }
+  return p;
+}
+// Сжатие на телефоне: любое фото (jpeg/png/webp/heic) перерисовывается в canvas → JPEG до 1 МБ. Перерисовка убирает EXIF и GPS; сервер вычищает ещё раз.
+export async function compressImage(f: File): Promise<string> {
+  if (!/^image\//.test(f.type) && !/\.(heic|heif|jpe?g|png|webp)$/i.test(f.name)) throw new ApiError(400, "Можно загрузить только фото");
+  let src: any;
+  try { src = await createImageBitmap(f, { imageOrientation: "from-image" } as any); }
+  catch {
+    src = await new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new ApiError(400, "Не получилось открыть фото. Попробуй JPEG или PNG")); i.src = URL.createObjectURL(f); });
+  }
+  const w0 = src.width || src.naturalWidth, h0 = src.height || src.naturalHeight;
+  for (const [max, q] of [[1600, 0.82], [1280, 0.75], [1024, 0.7], [800, 0.62]]) {
+    const k = Math.min(1, max / Math.max(w0, h0)); const cv = document.createElement("canvas");
+    cv.width = Math.max(1, Math.round(w0 * k)); cv.height = Math.max(1, Math.round(h0 * k));
+    const ctx = cv.getContext("2d")!; ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height); ctx.drawImage(src, 0, 0, cv.width, cv.height);
+    const blob: Blob = await new Promise((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new ApiError(400, "Не получилось сжать фото"))), "image/jpeg", q));
+    if (blob.size <= 1_000_000) { const u = new Uint8Array(await blob.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); }
+  }
+  throw new ApiError(400, "Фото слишком большое");
+}
+export async function uploadPhoto(f: File, kind: "chat" | "deal" | "evidence" | "appeal" | "avatar", refId?: number, text?: string) {
+  const data = await compressImage(f);
+  return call<any>("/files", { kind, refId, data, text });
+}

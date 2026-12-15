@@ -99,8 +99,8 @@ const gq = (await call(teen2, "/questions")).questions?.[0]; ok(gq?.gentle, "п�
 await call(teen2, "/questions/" + gq.id, { declined: true });
 const cq = await call(cust, "/questions"); ok(!(cq.questions || []).some((q: any) => q.caseId === gq.caseId), "взрослого в критическом деле о сути не спрашивают");
 // модератор
-const list = await call(mod, "/mod/cases"); const cs = list.cases.find((c: any) => c.chatId === ch3);
-const ds = list.cases.find((c: any) => c.dealId === d2);
+const list = await call(mod, "/mod/cases?chat=" + ch3); const cs = list.cases.find((c: any) => c.chatId === ch3);
+const ds = (await call(mod, "/mod/cases?deal=" + d2)).cases.find((c: any) => c.dealId === d2);
 ok(cs && cs.level === "critical", "дело по жалобе — критическое, в списке первым уровнем");
 const full = await call(mod, "/mod/cases/" + cs.id);
 ok(full.case.messages.length >= 2 && full.case.evidenceLocked, "доказательства прикреплены и заблокированы");
@@ -199,14 +199,14 @@ const dB = await mkDeal(cB, tD, "Афиша на стену", 1001); const dB2 =
 const dC = await mkDeal(cC, tD, "Иконки для сайта", 1001); const dD = await mkDeal(cD, tD, "Шапка для канала", 1001);
 await call(tD, "/deals/" + dD.dealId + "/deliver", { note: "Сдал файл, ссылка в облаке" });
 const bal0 = (await call(tD, "/wallet")).balance;
-const banFor = async (chatId: number, who: string) => { await call(tD, "/reports", { chatId, reason: "Грубость или давление", note: "" }); const cs = (await call(mod, "/mod/cases")).cases.find((c: any) => c.chatId === chatId); const r = await call(mod, "/mod/cases/" + cs.id + "/decide", { action: "change", decision: "ban", reason: "Тест: бан заказчика " + who }); return r.case?.decision === "ban"; };
+const banFor = async (chatId: number, who: string) => { await call(tD, "/reports", { chatId, reason: "Грубость или давление", note: "" }); const cs = (await call(mod, "/mod/cases?chat=" + chatId)).cases.find((c: any) => c.chatId === chatId); const r = await call(mod, "/mod/cases/" + cs.id + "/decide", { action: "change", decision: "ban", reason: "Тест: бан заказчика " + who }); return r.case?.decision === "ban"; };
 ok(await banFor(dB.chatId, "B"), "модератор заблокировал заказчика B"); ok(await banFor(dC.chatId, "C"), "модератор заблокировал заказчика C"); ok(await banFor(dD.chatId, "D"), "модератор заблокировал заказчика D");
 ok((await call(null, "/auth/login", { login: "e2ekb" + sfx, password: "test-" + sfx }))._status === 403, "заблокированный заказчик не входит");
 ok((await call(tD, "/wallet")).balance === bal0, "деньги при бане сами никому не ушли");
 const dl = (await call(tD, "/deals")).deals; const gb = dl.find((x: any) => x.id === dB.dealId); const gb2 = dl.find((x: any) => x.id === dB2.dealId);
 ok(gb.stage === "dispute" && gb.hold?.banned && gb.hold.canAdd && gb.hold.status === "open", "сделка с деньгами → «на проверке», исполнитель видит статус дела");
 ok(gb2.stage === "cancelled", "неоплаченная сделка заблокированного заказчика отменена");
-const holdCases = (await call(mod, "/mod/cases")).cases.filter((c: any) => c.type === "hold_ban");
+const holdCases = [dB, dC, dD].flatMap((x) => [x]).length ? (await Promise.all([dB, dC, dD].map((x) => call(mod, "/mod/cases?deal=" + x.dealId)))).flatMap((r: any) => r.cases).filter((c: any) => c.type === "hold_ban") : [];
 const hB = holdCases.find((c: any) => c.dealId === dB.dealId), hC = holdCases.find((c: any) => c.dealId === dC.dealId), hD = holdCases.find((c: any) => c.dealId === dD.dealId);
 ok(hB && hC && hD, "на каждую сделку с деньгами открыто дело для модератора");
 ok(hC.suggestion === "refund" && hD.suggestion === "pay_teen", "подсказка: ничего нет → возврат; работа сдана → выплата");
@@ -235,13 +235,13 @@ ok((await call(tD, "/chats/" + dB.chatId)).frozen === true, "чат заблок
 const cE = await mkUser("customer", "ke", "Cedar Home"); const tE = await mkUser("teen", "te", "Gray Wolf"); await consentAll();
 const dE = await mkDeal(cE, tE, "Плакат", 1001); await call(tE, "/deals/" + dE.dealId + "/deliver", { note: "Плакат готов" }); await call(cE, "/deals/" + dE.dealId + "/dispute", { reason: "Не всё по описанию" });
 const cE0 = (await call(cE, "/wallet")).balance; const tE0 = (await call(tE, "/wallet")).balance;
-const csE = (await call(mod, "/mod/cases")).cases.find((c: any) => c.dealId === dE.dealId); await call(mod, "/mod/cases/" + csE.id + "/decide", { action: "change", decision: "split", reason: "Тест округления" });
+const csE = (await call(mod, "/mod/cases?deal=" + dE.dealId)).cases.find((c: any) => c.dealId === dE.dealId); await call(mod, "/mod/cases/" + csE.id + "/decide", { action: "change", decision: "split", reason: "Тест округления" });
 const cE1 = (await call(cE, "/wallet")).balance; const tE1 = (await call(tE, "/wallet")).balance;
 ok(cE1 - cE0 === 525 && tE1 - tE0 === 501, "50/50 на цене 1001 (заказчик внёс 1051): исполнителю 501, заказчику 525, сервису 25 — ровно 1051");
 const cF0 = (await call(cE, "/wallet")).balance; const dF = await mkDeal(cE, tE, "Буклет", 1000);
 ok((await call(cE, "/wallet")).balance === cF0 - 1050, "оплата 1000 + 5% = 1050");
 await call(tE, "/deals/" + dF.dealId + "/deliver", { note: "Буклет" }); await call(cE, "/deals/" + dF.dealId + "/dispute", { reason: "Не то" });
-const csF = (await call(mod, "/mod/cases")).cases.find((c: any) => c.dealId === dF.dealId); await call(mod, "/mod/cases/" + csF.id + "/decide", { action: "change", decision: "refund", reason: "Тест возврата" });
+const csF = (await call(mod, "/mod/cases?deal=" + dF.dealId)).cases.find((c: any) => c.dealId === dF.dealId); await call(mod, "/mod/cases/" + csF.id + "/decide", { action: "change", decision: "refund", reason: "Тест возврата" });
 ok((await call(cE, "/wallet")).balance === cF0, "возврат: заказчику вернулось всё, что он внёс, вместе с комиссией (1050)");
 // Telegram
 const tg0 = await call(cA, "/tg/status"); ok(typeof tg0.enabled === "boolean" && tg0.linked === false, "статус Telegram доступен (подключён: нет)");
@@ -267,5 +267,39 @@ else {
     await call(cA, "/tg/unlink", {}); ok((await call(cA, "/tg/status")).linked === false, "кнопка «Отключить» в профиле отвязывает");
   } else console.log("• TG_SECRET_FILE не задан: проверки вебхука пропущены");
 }
+
+// ---- фото: сжатие на телефоне, здесь — проверка сервера (только картинки, вырезание EXIF/GPS, доступ) ----
+const JPG = Uint8Array.from(atob("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAQABgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDyyR4Psl1LNdTyadJKftt/kifVZwQ5ijLDIjBKsSw4yHcFjFELH+lR6h/ywttXt4vdbfQ4AfxIlBb3ZWb+Kd/kP9Kj1D/lhbavbxe62+hwA/iRKC3uys38U7/JXjSD7JaxQ2s8mnSSj7FYYIn1WcEoJZApyIwSygKeMlEJYyygAI0g+yWsUNrPJp0ko+xWGCJ9VnBKCWQKciMEsoCnjJRCWMsoKkZmZ715L1PN2iPUtUjVWSBCu0WtsFwrEqpT5cAhSqlYVd3KAP/Z"), (c) => c.charCodeAt(0));
+const gpsTxt = new TextEncoder().encode("Exif\0\0GPSLatitude 45.0355 N GPSLongitude 38.9753 E");
+const app1 = new Uint8Array([0xff, 0xe1, ((gpsTxt.length + 2) >> 8) & 255, (gpsTxt.length + 2) & 255, ...gpsTxt]);
+const withGps = new Uint8Array([...JPG.subarray(0, 2), ...app1, ...JPG.subarray(2)]);
+const b64of = (u: Uint8Array) => { let s = ""; for (const x of u) s += String.fromCharCode(x); return btoa(s); };
+const getFile = async (tok: string, id: number) => { const r = await fetch(API + "/files/" + id, { headers: { Authorization: "Bearer " + tok } }); return { status: r.status, bytes: new Uint8Array(await r.arrayBuffer()) }; };
+const cG = await mkUser("customer", "kg", "Oak Studio"); const tG = await mkUser("teen", "tg", "Swift Lynx"); const tH = await mkUser("teen", "th", "Calm Bear"); await consentAll();
+const tkG = await newTask(cG, "Обложка для трека"); const chG = (await call(tG, "/tasks/" + tkG + "/respond", { text: "Привет!" })).chatId;
+ok((await call(tG, "/files", { kind: "chat", refId: chG, data: Buffer.from("это не картинка, а просто текст ".repeat(10)).toString("base64") }))._status === 400, "не картинка не принимается");
+const big = new Uint8Array(1300000); big.set(JPG.subarray(0, 4)); ok((await call(tG, "/files", { kind: "chat", refId: chG, data: b64of(big) }))._status === 400, "файл больше 1 МБ не принимается");
+const up = await call(tG, "/files", { kind: "chat", refId: chG, data: b64of(withGps) }); ok(up.ok && up.flagged === true, "фото в чате до оплаты принято, но помечено для модератора");
+const gotC = await getFile(cG, up.id); const txt = new TextDecoder("latin1" as any).decode(gotC.bytes);
+ok(gotC.status === 200 && gotC.bytes[0] === 0xff && gotC.bytes[1] === 0xd8, "собеседник видит фото");
+ok(!txt.includes("GPS") && !txt.includes("Exif"), "EXIF и координаты GPS вырезаны на сервере");
+ok((await getFile(tH, up.id)).status === 404, "посторонний подросток фото не получит");
+ok((await getFile(mod, up.id)).status === 200, "модератор видит фото");
+ok((await call(mod, "/mod/cases?chat=" + chG)).cases.some((c: any) => c.chatId === chG && c.type === "image"), "модератору пришло дело «фото до оплаты» (без блокировки)");
+ok((await call(tG, "/chats/" + chG)).messages.some((m: any) => m.kind === "image" && m.fileId === up.id), "фото видно в переписке");
+const av = await call(tG, "/files", { kind: "avatar", data: b64of(JPG) }); ok(av.ok && (await call(tG, "/me")).user.avatar === av.id, "аватар подростка загружен");
+ok((await getFile(cG, av.id)).status === 200, "аватар подростка видит заказчик, с которым есть чат");
+ok((await getFile(tH, av.id)).status === 404, "аватар подростка не видят посторонние");
+const dG = await mkDeal(cG, tG, "Обложка EP", 1200);
+const chG2 = (await call(tG, "/deals/" + dG.dealId)).deal.chatId;
+ok((await call(tG, "/files", { kind: "chat", refId: chG2, data: b64of(JPG) })).flagged === false, "после оплаты фото в чате не помечается");
+ok((await call(cG, "/files", { kind: "deal", refId: dG.dealId, data: b64of(JPG) }))._status === 403, "фото результата добавляет только исполнитель");
+const dp = await call(tG, "/files", { kind: "deal", refId: dG.dealId, data: b64of(JPG) }); ok(dp.ok && (await call(cG, "/deals/" + dG.dealId)).deal.photos.some((p: any) => p.id === dp.id), "фото результата видно в сделке у заказчика");
+ok((await getFile(tH, dp.id)).status === 404, "фото сделки не видят посторонние");
+await call(tG, "/deals/" + dG.dealId + "/deliver", { note: "Обложка готова" }); await call(cG, "/deals/" + dG.dealId + "/dispute", { reason: "Не тот цвет" });
+const csG = (await call(mod, "/mod/cases?deal=" + dG.dealId)).cases.find((c: any) => c.dealId === dG.dealId);
+const evp = await call(tG, "/files", { kind: "evidence", refId: csG.id, data: b64of(JPG), text: "Скрин переписки о цвете" }); ok(evp.ok, "фото-доказательство добавлено в дело");
+ok((await call(mod, "/mod/cases/" + csG.id)).case.evidenceFiles.some((x: any) => x.fileId === evp.id), "модератор видит фото-доказательство");
+ok((await getFile(cG, evp.id)).status === 404, "доказательство не видит вторая сторона");
 console.log(fails ? "\nПРОВАЛЕНО: " + fails : "\nВСЁ ЗЕЛЁНОЕ");
 process.exit(fails ? 1 : 0);

@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { call, auth, ApiError } from "./api";
-import { Wordmark, XEmblem, Icon, Avatar, Nick, Sheet, Toaster, toast, useWide, usePoll, rub, num, ago, time, dateTime, dateShort, plural } from "./ui";
+import { call, auth, ApiError, uploadPhoto } from "./api";
+import { Wordmark, XEmblem, Icon, Avatar, AuthImg, PhotoViewer, PhotoButton, Nick, Sheet, Toaster, toast, useWide, usePoll, rub, num, ago, time, dateTime, dateShort, plural } from "./ui";
 import { OfferCard, OfferComposer, Tracker, EscrowRail, Lock, type Offer, type Deal } from "./offer";
 import "./app.css";
 
 declare const BUILD: string;
-type Me = { user: { id: number; login: string; name: string; role: "teen" | "customer" | "moderator"; ageBand: string | null; consent: boolean; status: string }; balance: number; unread: number; questions: number; openCases: number; testMoney: boolean };
+type Me = { user: { id: number; login: string; name: string; role: "teen" | "customer" | "moderator"; ageBand: string | null; consent: boolean; status: string; avatar?: number | null }; balance: number; unread: number; questions: number; openCases: number; testMoney: boolean };
 
 const go = (p: string) => { if (location.hash !== "#" + p) location.hash = p; };
 function useRoute() {
@@ -104,7 +104,7 @@ function TopNav(p: { me: Me; route: string; chats: number; onBell: () => void })
       {role !== "moderator" && <div className="search" style={{ maxWidth: 300, height: 40 }}><Icon n="search" s={18} /><input placeholder="Поиск задач" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { go("/"); window.dispatchEvent(new CustomEvent("xorus-search", { detail: q })); } }} /><span className="kbd">/</span></div>}
       <button className="iconbtn" style={{ width: 40, height: 40 }} aria-label="Уведомления" onClick={p.onBell}><Icon n="bell" s={19} />{p.me.unread ? <span className="badge">{p.me.unread}</span> : null}</button>
       {role === "customer" && <button className="btn black sm" onClick={() => go("/new")}><Icon n="plus" s={18} /> Создать задачу</button>}
-      <a href="#/profile" aria-label="Профиль"><Avatar name={p.me.user.name} size={38} /></a>
+      <a href="#/profile" aria-label="Профиль"><Avatar name={p.me.user.name} size={38} img={p.me.user.avatar} /></a>
     </header>
   );
 }
@@ -114,7 +114,7 @@ function MobileHead(p: { me: Me; onBell: () => void }) {
       <Wordmark size={24} />
       <div style={{ display: "flex", gap: 10 }}>
         <button className="iconbtn" aria-label="Уведомления" onClick={p.onBell}><Icon n="bell" s={20} />{p.me.unread ? <span className="badge">{p.me.unread}</span> : null}</button>
-        <a href="#/profile" aria-label="Профиль"><Avatar name={p.me.user.name} size={44} /></a>
+        <a href="#/profile" aria-label="Профиль"><Avatar name={p.me.user.name} size={44} img={p.me.user.avatar} /></a>
       </div>
     </header>
   );
@@ -303,7 +303,7 @@ function ChatList(p: { chats: any[]; active?: number }) {
     <div className="chatlist">
       {p.chats.map((c) => (
         <a key={c.id} className={"ci" + (p.active === c.id ? " on" : "")} href={"#/chats/" + c.id}>
-          <Avatar name={c.other} size={46} />
+          <Avatar name={c.other} size={46} img={c.otherAvatar} />
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><span className="t"><Nick name={c.other} role={c.otherRole} /></span><span className="mut" style={{ fontSize: 12 }}>{ago(c.lastAt)}</span></div>
             <div className="l" style={{ fontWeight: 600, color: "#111", fontSize: 12.5 }}>{c.title}</div>
@@ -326,6 +326,7 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
     try { const r: any = await call("/chats/" + p.id + "/messages", { text: t }); setC(r.chat); if (r.kupol === "masked") toast("Контакты и ссылки скрыты: общайтесь в XORUS"); if (r.kupol === "help") toast("Мы рядом. Номера помощи — в профиле, раздел «Безопасность»"); }
     catch (x) { toast(err(x)); load(); } finally { setBusy(false); }
   };
+  const sendPhoto = async (f: File) => { setBusy(true); try { await uploadPhoto(f, "chat", p.id); load(); } catch (x) { toast(err(x)); } finally { setBusy(false); } };
   if (!c) return <div className="empty">{e || "Загружаем чат…"}</div>;
   const isTeen = c.role === "teen";
   const names = { customer: isTeen ? c.other.name : p.me.user.name, teen: isTeen ? p.me.user.name : c.other.name };
@@ -343,7 +344,7 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
     <div className="convo" style={p.wide ? undefined : { height: "100dvh" }}>
       <div className="chead" style={p.wide ? undefined : { padding: "calc(8px + var(--safe-t)) 14px 8px" }}>
         {!p.wide && <button className="iconbtn" aria-label="Назад" onClick={() => go("/chats")}><Icon n="back" /></button>}
-        <Avatar name={c.other.name} size={42} />
+        <Avatar name={c.other.name} size={42} img={c.other.avatar} />
         <div style={{ flex: 1, minWidth: 0 }}><b style={{ display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}><Nick name={c.other.name} role={c.other.role} /></b><a className="mut" href={"#/task/" + c.task.id} style={{ textDecoration: "none" }}>{c.task.title} · {rub(c.task.price)}</a></div>
         {canOffer && <button className="btn black sm" onClick={() => setCompose(true)}>Оффер</button>}
         {c.view === "open" && <button className="iconbtn" aria-label="Пожаловаться" onClick={() => p.onReport({ chatId: c.id })}><Icon n="flag" s={19} /></button>}
@@ -352,7 +353,8 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
         {c.messages.map((m: any) => m.kind === "system" ? <div key={m.id} className="sysmsg">{m.text}</div>
           : m.kind === "offer" ? (offersById[m.offerId] ? card(offersById[m.offerId], "#fff") : null)
           : (<React.Fragment key={m.id}>
-              <div className={"bub " + (m.mine ? "me" : "them")}>{m.text}<div className="tm">{time(m.at)}</div></div>
+              {m.kind === "image" && m.fileId ? <div className={"bub pic " + (m.mine ? "me" : "them")}><AuthImg id={m.fileId} alt="Фото в чате" className="msgimg" zoom /><div className="tm">{time(m.at)}</div></div>
+                : <div className={"bub " + (m.mine ? "me" : "them")}>{m.text}<div className="tm">{time(m.at)}</div></div>}
               {m.hint && <div className="hint"><Icon n="shield" s={14} /> Не переходи в другие мессенджеры и не делись контактами — защита работает только в XORUS</div>}
             </React.Fragment>))}
         {c.view === "help" && c.help && <HelpScreen help={c.help} hasQuestions={p.me.questions > 0} onQuestions={p.onQuestions} />}
@@ -362,6 +364,7 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
       </div>
       {c.view === "open" ? (
         <div className="composer" style={p.wide ? undefined : { padding: "10px 14px calc(10px + var(--safe-b))" }}>
+          <PhotoButton className="iconbtn attach" label="Отправить фото" disabled={busy} onPick={sendPhoto} />
           <input ref={input} className="input" value={text} placeholder="Сообщение" maxLength={2000} onChange={(x) => setText(x.target.value)} onKeyDown={(x) => { if (x.key === "Enter") send(); }} />
           <button className="send" aria-label="Отправить" disabled={!text.trim() || busy} onClick={send}><Icon n="send" s={20} sw={2.2} /></button>
         </div>
@@ -439,6 +442,14 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
         </div>
         <div>
           {d.hold && d.hold.status !== "open" && <HoldPanel d={d} onChanged={load} />}
+          {(d.photos?.length || (isTeen && ["held", "delivered", "dispute"].includes(d.stage))) ? (
+            <div className="card" style={{ marginBottom: 12 }}>
+              <div className="eyebrow" style={{ marginBottom: 8 }}>Фото результата</div>
+              {d.photos?.length ? <div className="pgrid">{d.photos.map((ph) => <AuthImg key={ph.id} id={ph.id} alt="Фото результата" className="pimg" zoom />)}</div> : <div className="mut" style={{ fontSize: 14 }}>Пока нет фото. Покажи заказчику, что получилось.</div>}
+              {isTeen && ["held", "delivered", "dispute"].includes(d.stage) && <PhotoButton className="btn line wide" style={{ marginTop: 10 }} label="Добавить фото результата" disabled={busy} onPick={async (f) => { setBusy(true); try { await uploadPhoto(f, "deal", d.id); toast("Фото добавлено"); load(); } catch (x) { toast(err(x)); } finally { setBusy(false); } }}><Icon n="camera" s={18} /> Добавить фото</PhotoButton>}
+              <div className="mut" style={{ marginTop: 8, fontSize: 12.5 }}>Видят только участники сделки и модератор. Геометка и данные камеры удаляются.</div>
+            </div>
+          ) : null}
           <div className="card">
             <div className="eyebrow" style={{ marginBottom: 8 }}>История сделки</div>
             {d.events.map((e, i) => <div key={i} className="logi"><b>{dateTime(e.at)}</b> · {e.note}</div>)}
@@ -455,6 +466,7 @@ function HoldPanel(p: { d: Deal; onChanged: () => void }) {
   const h = p.d.hold!; const [txt, setTxt] = useState(""); const [busy, setBusy] = useState(false);
   const isTeen = p.d.role === "teen";
   const add = async () => { setBusy(true); try { await call("/cases/" + h.caseId + "/evidence", { text: txt.trim() }); setTxt(""); toast("Доказательство добавлено"); p.onChanged(); } catch (x) { toast(err(x)); } finally { setBusy(false); } };
+  const addPhoto = async (f: File) => { setBusy(true); try { await uploadPhoto(f, "evidence", h.caseId, txt.trim() || "Фото"); setTxt(""); toast("Фото добавлено"); p.onChanged(); } catch (x) { toast(err(x)); } finally { setBusy(false); } };
   const title = h.status === "open" ? (h.banned ? "Заказчик заблокирован: деньги на проверке" : "Идёт спор: решает модератор") : "Проверка завершена";
   const text = h.status === "open"
     ? (isTeen ? (h.banned ? "Деньги остаются на удержании и никуда не уходят сами. Модератор решит: выплатить тебе полностью, разделить 50/50 (если сделана часть работы) или вернуть заказчику (если ничего не сделано). Покажи, что ты сделал: опиши работу или добавь ссылку на файл." : "Модератор смотрит переписку и сданную работу. Можно добавить доказательства.") : "Деньги на удержании, решение примет модератор.")
@@ -463,12 +475,15 @@ function HoldPanel(p: { d: Deal; onChanged: () => void }) {
     <div className="holdbox" role="region" aria-label="Проверка сделки">
       <div style={{ display: "flex", gap: 10, alignItems: "center" }}><span className="iconbtn" style={{ background: "#111", color: "#fff" }}><Lock s={18} /></span><div><div className="eyebrow">Дело № {h.caseId} · {h.status === "open" ? "открыто" : "закрыто"}</div><b style={{ fontSize: 17 }}>{title}</b></div></div>
       <p style={{ margin: "10px 0 0", fontSize: 14.5, lineHeight: 1.5 }}>{text}</p>
-      {isTeen && h.evidence.map((e, i) => <div key={e.id} className="evi"><small>Доказательство {i + 1} · {dateTime(e.at)}</small>{e.text}</div>)}
+      {isTeen && h.evidence.map((e, i) => <div key={e.id} className="evi"><small>Доказательство {i + 1} · {dateTime(e.at)}</small>{e.fileId ? <AuthImg id={e.fileId} alt="Фото-доказательство" className="pimg" zoom /> : null}{e.text && e.text !== "Фото" ? <div>{e.text}</div> : null}</div>)}
       {isTeen && h.canAdd && (
         <div style={{ marginTop: 12 }}>
           <textarea className="input" rows={3} maxLength={1000} value={txt} onChange={(x) => setTxt(x.target.value)} placeholder="Что сделано, или ссылка на файл в облаке" />
-          <button className="btn black wide" style={{ marginTop: 8 }} disabled={txt.trim().length < 3 || busy} onClick={add}>Добавить доказательство</button>
-          <div className="mut" style={{ marginTop: 6, fontSize: 12.5 }}>Увидит только модератор. Добавленное нельзя изменить или удалить. Файлы в тесте не загружаются — вставь ссылку.</div>
+          <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+            <button className="btn black" style={{ flex: 1 }} disabled={txt.trim().length < 3 || busy} onClick={add}>Добавить текст</button>
+            <PhotoButton className="btn line" label="Добавить фото-доказательство" disabled={busy} onPick={addPhoto}><Icon n="camera" s={18} /> Фото</PhotoButton>
+          </div>
+          <div className="mut" style={{ marginTop: 6, fontSize: 12.5 }}>Увидит только модератор. Добавленное нельзя изменить или удалить. К фото можно приложить подпись: напиши её в поле выше.</div>
         </div>
       )}
     </div>
@@ -521,7 +536,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
   return (
     <div className="page view" style={{ maxWidth: 760 }}>
       <div style={{ display: "flex", gap: 16, alignItems: "center", margin: "18px 0" }}>
-        <Avatar name={u.name} size={72} dark />
+        <div style={{ position: "relative" }}><Avatar name={u.name} size={72} dark img={u.avatar} /><PhotoButton className="avbtn" label="Сменить фото профиля" onPick={async (f) => { try { await uploadPhoto(f, "avatar"); toast(u.role === "teen" ? "Фото обновлено. Его видят только те, с кем у тебя чат, и модераторы" : "Фото обновлено"); p.refreshMe(); } catch (x) { toast(err(x)); } }}><Icon n="camera" s={16} /></PhotoButton></div>
         <div><h1 className="h1" style={{ margin: 0 }}><Nick name={u.name} role={u.role} /></h1><div className="tmeta" style={{ margin: "6px 0 0" }}>{u.role !== "moderator" && <span className="tag ink">{ROLE[u.role]}</span>}{u.ageBand && <span className="tag">{AGE[u.ageBand]}</span>}{u.role === "teen" && <span className="tag out">{u.consent ? "Согласие родителя есть" : "Нет согласия родителя"}</span>}{u.status !== "active" && <span className="tag ink">На проверке</span>}</div></div>
       </div>
       {u.role !== "moderator" && (
@@ -673,11 +688,12 @@ function CaseCard(p: { id: number; onChanged: () => void; wide: boolean }) {
       <div className="cols">{QA("teen", "Подросток", c.teenInfo)}{QA("adult", "Взрослый", c.adultInfo)}</div>
       <div className="eyebrow" style={{ margin: "16px 0 8px", display: "flex", gap: 6, alignItems: "center" }}><Lock s={12} /> Доказательства · заблокированы от удаления</div>
       <div className="card">
-        {c.messages.length ? c.messages.map((m: any) => <div key={m.id} className={"ev" + (m.flagged ? " flag" : "")}><small>{m.from} · {dateTime(m.at)}{m.held ? " · задержано Куполом" : ""}{m.flagged ? " · сигнал" : ""}{m.deleted ? " · попытка удалить" : ""}</small>{m.kind === "offer" ? "Оффер (карточка сделки)" : m.text}</div>) : <div className="mut">Переписки нет</div>}
+        {c.messages.length ? c.messages.map((m: any) => <div key={m.id} className={"ev" + (m.flagged ? " flag" : "")}><small>{m.from} · {dateTime(m.at)}{m.held ? " · задержано Куполом" : ""}{m.flagged ? " · сигнал" : ""}{m.deleted ? " · попытка удалить" : ""}</small>{m.kind === "offer" ? "Оффер (карточка сделки)" : m.kind === "image" && m.fileId ? <AuthImg id={m.fileId} alt="Фото из чата" className="pimg" zoom /> : m.text}</div>) : <div className="mut">Переписки нет</div>}
         {c.deal && <div style={{ marginTop: 10 }}><div className="eyebrow">Сделка № {c.deal.id} · {rub(c.deal.amount)} · {STAGE[c.deal.stage]}</div><div className="qa"><i>Готово, когда</i>{c.deal.doneText}</div>{c.deal.deliveryNote && <div className="qa"><i>Что сдано</i>{c.deal.deliveryNote}</div>}{c.deal.events.map((e: any, i: number) => <div key={i} className="mut">{dateTime(e.created_at)} · {e.note}</div>)}</div>}
         <div className="mut" style={{ marginTop: 10 }}>Прошлые дела: подросток — {c.pastTeen.length || "нет"}{c.pastTeen.length ? " (" + c.pastTeen.map((x: any) => x.decision).join(", ") + ")" : ""}; взрослый — {c.pastAdult.length || "нет"}{c.pastAdult.length ? " (" + c.pastAdult.map((x: any) => x.decision).join(", ") + ")" : ""}</div>
       </div>
-      {(c.type === "hold_ban" || c.type === "dispute") && <><div className="eyebrow" style={{ margin: "16px 0 8px" }}>Доказательства исполнителя · нельзя править</div><div className="card">{c.evidenceFiles.length ? c.evidenceFiles.map((e: any, i: number) => <div key={e.id} className="evi"><small>№ {i + 1} · {dateTime(e.at)}</small>{e.text.split(/(https?:\/\/[^\s]+)/g).map((part: string, j: number) => /^https?:\/\//.test(part) ? <a key={j} href={part} target="_blank" rel="noopener noreferrer nofollow">{part}</a> : part)}</div>) : <div className="mut">Исполнитель пока ничего не добавил. Можно спросить кнопкой «Нужен ещё ответ».</div>}</div></>}
+      {(c.type === "hold_ban" || c.type === "dispute") && <><div className="eyebrow" style={{ margin: "16px 0 8px" }}>Доказательства исполнителя · нельзя править</div><div className="card">{c.evidenceFiles.length ? c.evidenceFiles.map((e: any, i: number) => <div key={e.id} className="evi"><small>№ {i + 1} · {dateTime(e.at)}</small>{e.fileId ? <AuthImg id={e.fileId} alt="Фото-доказательство" className="pimg" zoom /> : null}{e.text.split(/(https?:\/\/[^\s]+)/g).map((part: string, j: number) => /^https?:\/\//.test(part) ? <a key={j} href={part} target="_blank" rel="noopener noreferrer nofollow">{part}</a> : part)}</div>) : <div className="mut">Исполнитель пока ничего не добавил. Можно спросить кнопкой «Нужен ещё ответ».</div>}</div></>}
+      {c.dealPhotos?.length > 0 && <><div className="eyebrow" style={{ margin: "16px 0 8px" }}>Фото результата в сделке</div><div className="card"><div className="pgrid">{c.dealPhotos.map((id: number) => <AuthImg key={id} id={id} alt="Фото результата" className="pimg" zoom />)}</div></div></>}
       <div className="sugg" style={{ marginTop: 16 }}>
         <div className="eyebrow">{open ? "Система предлагает" : "Решение"}</div>
         <div style={{ fontSize: 22, fontWeight: 800, margin: "4px 0" }}>{open ? c.suggestionLabel : c.decisionLabel}</div>
@@ -756,7 +772,7 @@ function App() {
   useEffect(() => { const f = () => setMe(null); window.addEventListener("xorus-logout", f); const g = () => setQOpen(true); window.addEventListener("xorus-questions", g); return () => { window.removeEventListener("xorus-logout", f); window.removeEventListener("xorus-questions", g); }; }, []);
   useEffect(() => { window.scrollTo({ top: 0 }); }, [route.split("/")[1]]);
   if (!ready) return <div style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center" }}><XEmblem h={28} color="#111" /></div>;
-  if (!me) return <><AuthScreen onIn={refreshMe} /><Toaster /></>;
+  if (!me) return <><AuthScreen onIn={refreshMe} /><Toaster /><PhotoViewer /></>;
   const role = me.user.role; const seg = route.split("/").filter(Boolean);
   const logout = async () => { try { await call("/auth/logout", {}); } catch {} auth.set(""); setMe(null); go("/"); };
   const onReportDone = (r: any) => { setReport(null); toast(r.frozen ? "Жалоба отправлена. Чат закрыт на проверку." : "Жалоба отправлена"); refreshMe(); };
@@ -787,7 +803,7 @@ function App() {
       <Notifications open={bell} onClose={() => setBell(false)} onRead={refreshMe} />
       <Questions open={qOpen} onClose={() => setQOpen(false)} onDone={refreshMe} />
       <Report target={report} onClose={() => setReport(null)} onDone={onReportDone} />
-      <Toaster />
+      <Toaster /><PhotoViewer />
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { fileUrl } from "./api";
 
 export const rub = (n: number) => Math.round(n).toLocaleString("ru-RU").replace(/,/g, " ") + " ₽";
 export const num = (n: number) => Math.round(n).toLocaleString("ru-RU").replace(/,/g, " ");
@@ -58,13 +59,33 @@ const IC: Record<string, string> = {
   moon: "M20 14A8 8 0 1 1 10 4a6.5 6.5 0 0 0 10 10Z",
   logout: "M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10",
   edit: "M4 20h4L19 9l-4-4L4 16v4Z",
+  camera: "M4 8h3.5l1.8-2.5h5.4L16.5 8H20v11H4zM12 16.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",
 };
 export function Icon(p: { n: string; s?: number; sw?: number; style?: React.CSSProperties }) {
   return <svg width={p.s ?? 22} height={p.s ?? 22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={p.sw ?? 1.9} strokeLinecap="round" strokeLinejoin="round" style={p.style} aria-hidden="true"><path d={IC[p.n] || ""} /></svg>;
 }
-export function Avatar(p: { name: string; size?: number; dark?: boolean }) {
+export function Avatar(p: { name: string; size?: number; dark?: boolean; img?: number | null }) {
   const s = p.size ?? 36;
-  return <span className="avatar" style={{ width: s, height: s, fontSize: Math.round(s * 0.36), background: p.dark ? "#111" : undefined, color: p.dark ? "#fff" : undefined }}>{initials(p.name)}</span>;
+  return <span className="avatar" style={{ width: s, height: s, fontSize: Math.round(s * 0.36), background: p.dark ? "#111" : undefined, color: p.dark ? "#fff" : undefined, overflow: "hidden" }}>{p.img ? <AuthImg id={p.img} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} fallback={initials(p.name)} /> : initials(p.name)}</span>;
+}
+export function AuthImg(p: { id: number; alt: string; className?: string; style?: React.CSSProperties; zoom?: boolean; fallback?: React.ReactNode }) {
+  const [src, setSrc] = useState(""); const [bad, setBad] = useState(false);
+  useEffect(() => { let on = true; setSrc(""); setBad(false); fileUrl(p.id).then((u) => on && setSrc(u)).catch(() => on && setBad(true)); return () => { on = false; }; }, [p.id]);
+  if (bad) return p.fallback !== undefined ? <>{p.fallback}</> : <span className={"imgph " + (p.className || "")} style={p.style}>Фото недоступно</span>;
+  if (!src) return p.fallback !== undefined ? <>{p.fallback}</> : <span className={"imgph " + (p.className || "")} style={p.style} aria-label="Загружаем фото" />;
+  const img = <img src={src} alt={p.alt} className={p.className} style={p.style} />;
+  return p.zoom ? <button type="button" className="imgbtn" aria-label="Открыть фото" onClick={() => window.dispatchEvent(new CustomEvent("xorus-photo", { detail: src }))}>{img}</button> : img;
+}
+export function PhotoViewer() {
+  const [src, setSrc] = useState("");
+  useEffect(() => { const h = (e: Event) => setSrc((e as CustomEvent).detail); window.addEventListener("xorus-photo", h); return () => window.removeEventListener("xorus-photo", h); }, []);
+  useEffect(() => { if (!src) return; const k = (e: KeyboardEvent) => { if (e.key === "Escape") setSrc(""); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [src]);
+  if (!src) return null;
+  return <div className="photoview" role="dialog" aria-label="Фото" onClick={() => setSrc("")}><img src={src} alt="Фото" /><button className="iconbtn" aria-label="Закрыть" onClick={() => setSrc("")}><Icon n="x" /></button></div>;
+}
+export function PhotoButton(p: { onPick: (f: File) => void; disabled?: boolean; label?: string; className?: string; children?: React.ReactNode; style?: React.CSSProperties }) {
+  const r = useRef<HTMLInputElement>(null);
+  return <><button type="button" className={p.className || "iconbtn"} style={p.style} aria-label={p.label || "Добавить фото"} disabled={p.disabled} onClick={() => r.current?.click()}>{p.children || <Icon n="camera" s={21} />}</button><input ref={r} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) p.onPick(f); }} /></>;
 }
 export function Sheet(p: { open: boolean; onClose: () => void; children: React.ReactNode; label?: string }) {
   const [mounted, setMounted] = useState(p.open);
