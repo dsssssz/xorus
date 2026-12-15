@@ -466,9 +466,9 @@ function HoldPanel(p: { d: Deal; onChanged: () => void }) {
       {isTeen && h.evidence.map((e, i) => <div key={e.id} className="evi"><small>Доказательство {i + 1} · {dateTime(e.at)}</small>{e.text}</div>)}
       {isTeen && h.canAdd && (
         <div style={{ marginTop: 12 }}>
-          <textarea className="input" rows={3} maxLength={1000} value={txt} onChange={(x) => setTxt(x.target.value)} placeholder="Что сделано: коротко и по делу. Можно вставить ссылку на файл (облако). Файлы в тесте не загружаются" />
+          <textarea className="input" rows={3} maxLength={1000} value={txt} onChange={(x) => setTxt(x.target.value)} placeholder="Что сделано, или ссылка на файл в облаке" />
           <button className="btn black wide" style={{ marginTop: 8 }} disabled={txt.trim().length < 3 || busy} onClick={add}>Добавить доказательство</button>
-          <div className="mut" style={{ marginTop: 6, fontSize: 12.5 }}>Увидит только модератор. Добавленное нельзя изменить или удалить.</div>
+          <div className="mut" style={{ marginTop: 6, fontSize: 12.5 }}>Увидит только модератор. Добавленное нельзя изменить или удалить. Файлы в тесте не загружаются — вставь ссылку.</div>
         </div>
       )}
     </div>
@@ -518,7 +518,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
     <div className="page view" style={{ maxWidth: 760 }}>
       <div style={{ display: "flex", gap: 16, alignItems: "center", margin: "18px 0" }}>
         <Avatar name={u.name} size={72} dark />
-        <div><h1 className="h1" style={{ margin: 0 }}><Nick name={u.name} role={u.role} /></h1><div className="tmeta" style={{ margin: "6px 0 0" }}><span className="tag ink">{ROLE[u.role]}</span>{u.ageBand && <span className="tag">{AGE[u.ageBand]}</span>}{u.role === "teen" && <span className="tag out">{u.consent ? "Согласие родителя есть" : "Нет согласия родителя"}</span>}{u.status !== "active" && <span className="tag ink">На проверке</span>}</div></div>
+        <div><h1 className="h1" style={{ margin: 0 }}><Nick name={u.name} role={u.role} /></h1><div className="tmeta" style={{ margin: "6px 0 0" }}>{u.role !== "moderator" && <span className="tag ink">{ROLE[u.role]}</span>}{u.ageBand && <span className="tag">{AGE[u.ageBand]}</span>}{u.role === "teen" && <span className="tag out">{u.consent ? "Согласие родителя есть" : "Нет согласия родителя"}</span>}{u.status !== "active" && <span className="tag ink">На проверке</span>}</div></div>
       </div>
       {u.role !== "moderator" && (
         <div style={{ background: "#111", color: "#fff", borderRadius: 24, padding: 20, position: "relative", overflow: "hidden" }}>
