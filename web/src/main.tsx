@@ -430,6 +430,7 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
   return (
     <div className="page view" style={{ maxWidth: 980 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "14px 0" }}><button className="iconbtn" aria-label="Назад" onClick={() => go("/deals")}><Icon n="back" /></button><div><div className="eyebrow">Сделка № {String(d.id).padStart(4, "0")}</div><h1 className="h2">{d.title}</h1></div></div>
+      {d.hold && d.hold.status === "open" && <HoldPanel d={d} onChanged={load} />}
       <div style={{ display: "grid", gap: 20, gridTemplateColumns: "repeat(auto-fit,minmax(300px,1fr))", alignItems: "start" }}>
         <div style={{ display: "flex", justifyContent: "center" }}>
           <OfferCard offer={o} deal={d} role={d.role} title={d.title} customer={isTeen ? d.other : p.me.user.name} teen={isTeen ? p.me.user.name : d.other} frozen={d.frozen} busy={busy}
@@ -437,7 +438,7 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
             onAcceptWork={() => act("/deals/" + d.id + "/accept", {}, "Работа принята")} onDispute={(reason) => act("/deals/" + d.id + "/dispute", { reason }, "Спор открыт")} />
         </div>
         <div>
-          {d.hold && <HoldPanel d={d} onChanged={load} />}
+          {d.hold && d.hold.status !== "open" && <HoldPanel d={d} onChanged={load} />}
           <div className="card">
             <div className="eyebrow" style={{ marginBottom: 8 }}>История сделки</div>
             {d.events.map((e, i) => <div key={i} className="logi"><b>{dateTime(e.at)}</b> · {e.note}</div>)}
