@@ -188,6 +188,8 @@ export function jpegClean(src: Uint8Array): { bytes: Uint8Array; w: number; h: n
 function mskHour(t: number) { return new Date(t + 3 * 3600000).getUTCHours(); }
 function mskDow(t: number) { return new Date(t + 3 * 3600000).getUTCDay(); }
 /** Смена модератора по умолчанию: будни 17–21, выходные 12–20 (Москва). Вне смены — «ночное» дело */
+// настоящая ночь по Москве: 22:00–06:59 (метка «пришло ночью»); остальное время вне смены — «пришло вне смены»
+function nightHours(t: number) { const h = mskHour(t); return h >= 22 || h < 7; }
 function offShift(t: number) { const h = mskHour(t); const d = mskDow(t); const we = d === 0 || d === 6; return we ? h < 12 || h >= 20 : h < 17 || h >= 21; }
 
 async function hashPw(pw: string, saltB64?: string) {
@@ -1502,7 +1504,7 @@ export class XorusDB {
   caseBrief(c: any) {
     const name = (id: number | null) => (id ? this.one("SELECT name FROM users WHERE id=?", id)?.name : null);
     const qs = this.q("SELECT answered_at, declined FROM case_questions WHERE case_id=?", c.id);
-    return { id: c.id, chatId: c.chat_id, dealId: c.deal_id, level: c.level, type: c.type, status: c.status, reason: c.reason, teen: name(c.teen_id), adult: name(c.adult_id), night: !!c.night, createdAt: c.created_at, suggestion: c.suggestion, suggestionLabel: DECISIONS[c.suggestion] || c.suggestion, decision: c.decision, decisionLabel: c.decision ? DECISIONS[c.decision] : null, decidedAt: c.decided_at, answers: qs.filter((x) => x.answered_at).length, asked: qs.length, frozen: c.chat_id ? !!this.one("SELECT frozen FROM chats WHERE id=?", c.chat_id)?.frozen : false };
+    return { id: c.id, chatId: c.chat_id, dealId: c.deal_id, level: c.level, type: c.type, status: c.status, reason: c.reason, teen: name(c.teen_id), adult: name(c.adult_id), night: !!c.night, nightHours: !!c.night && nightHours(c.created_at), createdAt: c.created_at, suggestion: c.suggestion, suggestionLabel: DECISIONS[c.suggestion] || c.suggestion, decision: c.decision, decisionLabel: c.decision ? DECISIONS[c.decision] : null, decidedAt: c.decided_at, answers: qs.filter((x) => x.answered_at).length, asked: qs.length, frozen: c.chat_id ? !!this.one("SELECT frozen FROM chats WHERE id=?", c.chat_id)?.frozen : false };
   }
   caseFull(c: any) {
     const u = (id: number | null) => (id ? this.one("SELECT * FROM users WHERE id=?", id) : null);

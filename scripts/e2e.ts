@@ -543,5 +543,20 @@ const b0 = (await call(tR, "/wallet")).balance;
 const decR = await call(mod, "/mod/cases/" + csR2.id + "/decide", { action: "approve", reason: "Работа сдана, заказчик не отвечает двое суток" });
 ok(decR.case?.decision === "pay_teen" && (await call(tR, "/wallet")).balance - b0 === 1000 && (await call(tR, "/deals/" + dR2.dealId)).deal.stage === "paid", "модератор выплачивает исполнителю по жалобе «Заказчик не отвечает»");
 ok((await call(cR, "/deals/" + dR2.dealId + "/accept", {}))._status === 400, "после решения модератора принять работу уже нельзя");
+
+// ---- метка «пришло ночью» только для настоящей ночи ----
+{
+  const allC = [...((await call(mod, "/mod/cases?status=open")).cases || []), ...((await call(mod, "/mod/cases?status=decided")).cases || [])];
+  const mskH = (t: number) => new Date(t + 3 * 3600000).getUTCHours();
+  const mskD = (t: number) => new Date(t + 3 * 3600000).getUTCDay();
+  const off = (t: number) => { const h = mskH(t), we = [0, 6].includes(mskD(t)); return we ? h < 12 || h >= 20 : h < 17 || h >= 21; };
+  const isNight = (t: number) => { const h = mskH(t); return h >= 22 || h < 7; };
+  ok(allC.length > 0 && allC.every((c: any) => typeof c.nightHours === "boolean"), "у дел есть признак настоящей ночи (" + allC.length + ")");
+  ok(allC.every((c: any) => c.type === "support" ? c.night === false : c.night === off(c.createdAt)), "приоритет «вне смены» не изменился (обращения в поддержку, как и раньше, без приоритета)");
+  ok(allC.every((c: any) => c.nightHours === (c.night && isNight(c.createdAt))), "«ночью» только для 22:00–06:59 МСК");
+  const dayOff = allC.filter((c: any) => c.night && !isNight(c.createdAt));
+  ok(dayOff.every((c: any) => c.nightHours === false), "дневные дела вне смены не помечены «ночью» (" + dayOff.length + ")");
+  if (csR2) ok((await call(mod, "/mod/cases/" + csR2.id)).case.nightHours === (csR2.night && isNight(csR2.createdAt)), "в карточке дела тот же признак ночи");
+}
 console.log(fails ? "\nПРОВАЛЕНО: " + fails : "\nВСЁ ЗЕЛЁНОЕ");
 process.exit(fails ? 1 : 0);

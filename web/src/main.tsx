@@ -650,7 +650,7 @@ function CaseItem(p: { c: any; on: boolean }) {
   const c = p.c;
   return (
     <a className={"casei" + (p.on ? " on" : "")} href={"#/mod/case/" + c.id} style={{ textDecoration: "none" }}>
-      <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}><span className={"lvl " + c.level}>{LVL[c.level]}</span>{c.night && c.status === "open" && <span className="tag out"><Icon n="moon" s={12} /> ночное</span>}{c.frozen && <span className="tag out"><Lock s={11} /> заморожен</span>}<span className="mut" style={{ marginLeft: "auto" }}>№ {c.id} · {ago(c.createdAt)}</span></div>
+      <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}><span className={"lvl " + c.level}>{LVL[c.level]}</span>{c.night && c.status === "open" && <span className="tag out">{c.nightHours ? <><Icon n="moon" s={12} /> ночное</> : <><Icon n="clock" s={12} /> вне смены</>}</span>}{c.frozen && <span className="tag out"><Lock s={11} /> заморожен</span>}<span className="mut" style={{ marginLeft: "auto" }}>№ {c.id} · {ago(c.createdAt)}</span></div>
       <div style={{ fontWeight: 700, marginTop: 8 }}>{TYPE[c.type] || c.type}</div>
       <div className="mut" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{c.reason}</div>
       <div className="mut" style={{ marginTop: 4 }}>{c.status === "open" ? "Предложено: " + c.suggestionLabel + " · ответов " + c.answers + "/" + c.asked : "Решено: " + c.decisionLabel}</div>
@@ -686,7 +686,7 @@ function CaseCard(p: { id: number; onChanged: () => void; wide: boolean }) {
   return (
     <div className="view" style={{ paddingTop: p.wide ? 16 : 0 }}>
       {!p.wide && <button className="iconbtn" aria-label="Назад" onClick={() => go("/mod")} style={{ marginBottom: 10 }}><Icon n="back" /></button>}
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}><span className={"lvl " + c.level}>{LVL[c.level]}</span><span className="tag">{TYPE[c.type]}</span>{c.night && <span className="tag out"><Icon n="moon" s={12} /> пришло ночью — разобрать первым</span>}{c.frozen && <span className="tag ink"><Lock s={11} /> чат пары заморожен</span>}</div>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}><span className={"lvl " + c.level}>{LVL[c.level]}</span><span className="tag">{TYPE[c.type]}</span>{c.night && <span className="tag out">{c.nightHours ? <><Icon n="moon" s={12} /> пришло ночью — разобрать первым</> : <><Icon n="clock" s={12} /> пришло вне смены — разобрать первым</>}</span>}{c.frozen && <span className="tag ink"><Lock s={11} /> чат пары заморожен</span>}</div>
       <h1 className="h2" style={{ margin: "10px 0 2px" }}>Дело № {c.id}</h1>
       <div className="mut">{dateTime(c.createdAt)}{open ? (left > 0 ? " · утвердить в течение " + (left >= 120 ? Math.round(left / 60) + " ч" : left + " мин") : " · срок утверждения прошёл — уходит запасному") : " · решено " + dateTime(c.decidedAt)}</div>
       <div className="card" style={{ marginTop: 14 }}>
@@ -743,7 +743,7 @@ function ModCases(p: { id?: number; wide: boolean; refreshMe: () => void }) {
       <h1 className="h1" style={{ margin: "6px 0 12px" }}>Дела</h1>
       <div className="seg" style={{ marginBottom: 12 }}><button className={tab === "open" ? "on" : ""} onClick={() => setTab("open")}>Открытые</button><button className={tab === "decided" ? "on" : ""} onClick={() => setTab("decided")}>Решённые</button></div>
       {!list ? <div className="empty">Загружаем…</div> : !list.length ? <div className="empty">Дел нет</div> : (<>
-        {night.length > 0 && <div className="eyebrow" style={{ margin: "6px 0 8px" }}>Ночные — первыми</div>}
+        {night.length > 0 && <div className="eyebrow" style={{ margin: "6px 0 8px" }}>Вне смены — первыми</div>}
         {night.map((c) => <CaseItem key={c.id} c={c} on={p.id === c.id} />)}
         {night.length > 0 && day.length > 0 && <div className="eyebrow" style={{ margin: "14px 0 8px" }}>Остальные</div>}
         {day.map((c) => <CaseItem key={c.id} c={c} on={p.id === c.id} />)}
