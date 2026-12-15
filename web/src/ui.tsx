@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { fileUrl } from "./api";
 
 export const rub = (n: number) => Math.round(n).toLocaleString("ru-RU").replace(/,/g, " ") + " ₽";
@@ -96,10 +97,11 @@ export function Sheet(p: { open: boolean; onClose: () => void; children: React.R
   }, [p.open]);
   useEffect(() => { if (!p.open) return; const k = (e: KeyboardEvent) => { if (e.key === "Escape") p.onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [p.open]);
   if (!mounted) return null;
-  return (<>
+  // в body: анимация .view оставляет transform-матрицу, из-за неё position:fixed считался от страницы, и шторка уезжала вниз за экран
+  return createPortal(<>
     <div className={"scrim" + (on ? " on" : "")} onClick={p.onClose} />
     <div className={"sheet" + (on ? " on" : "")} role="dialog" aria-modal="true" aria-label={p.label}><div className="grab" />{p.children}</div>
-  </>);
+  </>, document.body);
 }
 let toastFn: (t: string) => void = () => {};
 export function toast(t: string) { toastFn(t); }

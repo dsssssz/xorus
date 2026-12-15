@@ -563,7 +563,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
       </>)}
       <Sheet open={wOpen} onClose={() => setWOpen(false)} label="Вывод">
         <h2 className="h2">Вывод денег</h2>
-        <label className="field"><span>Сколько вывести, ₽ (доступно {w ? rub(w.balance) : "—"})</span><input className="input num" inputMode="numeric" value={wAmt} onChange={(e) => { const d = e.target.value.replace(/\D/g, "").slice(0, 7); const n = Math.round(+d || 0); setWAmt(w && n > w.balance ? String(w.balance) : d.replace(/^0+(?=\d)/, "")); }} onBlur={() => { if (wAmt !== "" && wa < wMin) setWAmt(String(wMin)); }} aria-describedby="wnote" />
+        <label className="field"><span>Сколько вывести, ₽ (доступно {w ? rub(w.balance) : "—"})</span><input className="input num" inputMode="numeric" value={wAmt} onChange={(e) => { const d = e.target.value.replace(/\D/g, "").slice(0, 7); const n = Math.round(+d || 0); setWAmt(w && n > w.balance ? String(w.balance) : d.replace(/^0+(?=\d)/, "")); }} onBlur={(e) => { const v = e.currentTarget.value.replace(/\D/g, ""); if (v !== "" && Math.round(+v) < wMin) setWAmt(String(wMin)); }} aria-describedby="wnote" />
           <div style={{ display: "flex", gap: 8, marginTop: 8 }}><button type="button" className="btn line sm" disabled={!w} onClick={() => w && setWAmt(String(w.balance))}>Весь баланс</button><button type="button" className="btn line sm" disabled={!w || w.balance < wMin} onClick={() => setWAmt(String(wMin))}>Минимум {rub(wMin)}</button></div>
         </label>
         <div className="ledger note" style={{ background: "var(--card)", marginTop: 10 }}>
