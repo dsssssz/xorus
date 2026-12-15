@@ -931,7 +931,7 @@ export class XorusDB {
         const own = String(b.ownWords || "").slice(0, 600);
         const kv = check(own, this.rules);
         this.run("UPDATE case_questions SET answers=?, own_words=?, answered_at=? WHERE id=?", JSON.stringify(ans), kv.rules.includes("contact") ? kv.masked : own, now, x.id);
-        this.caseLog(x.case_id, me.id, "answered", (x.side === "teen" ? "Подросток" : "Взрослый") + " ответил на вопросы");
+        this.caseLog(x.case_id, me.id, "answered", (x.side === "teen" ? "Подросток" : "Заказчик") + ": ответ на вопросы получен");
       }
       this.recomputeSuggestion(x.case_id);
       return { ok: true };
@@ -1110,7 +1110,7 @@ export class XorusDB {
       id: c.id, task: { id: t.id, title: t.title, price: t.price, days: t.days, cat: t.cat }, role: isTeen ? "teen" : "customer",
       other: { name: other.name, role: other.role, avatar: other.avatar_id ?? null, status: other.status === "review" && !isTeen ? "active" : other.status },
       frozen, view, paused, restricted: !!c.restricted, messages: msgs, offers, deal: deal ? this.dealOut(deal, me) : null,
-      help: needsHelp ? { title: "Чат на проверке", text: "Ты в безопасности: этот человек больше не может тебе писать, пока мы проверяем. Ты ни в чём не виноват(а).", phones: [{ n: "112", d: "Экстренные службы — если есть угроза жизни" }, { n: "124", d: "Детский телефон доверия, короткий номер" }, { n: "8-800-2000-122", d: "Телефон доверия для детей и подростков, бесплатно, анонимно" }] } : null,
+      help: needsHelp ? { title: "Чат на проверке", text: "Ты в безопасности: этот человек больше не может тебе писать, пока мы проверяем. Твоей вины здесь нет.", phones: [{ n: "112", d: "Экстренные службы — если есть угроза жизни" }, { n: "124", d: "Детский телефон доверия, короткий номер" }, { n: "8-800-2000-122", d: "Телефон доверия для детей и подростков, бесплатно, анонимно" }] } : null,
     };
   }
 
@@ -1508,7 +1508,7 @@ export class XorusDB {
     const u = (id: number | null) => (id ? this.one("SELECT * FROM users WHERE id=?", id) : null);
     const teen = u(c.teen_id); const adult = u(c.adult_id);
     const signal = c.chat_id ? this.one("SELECT * FROM signals WHERE chat_id=? ORDER BY id LIMIT 1", c.chat_id) : null;
-    const msgs = c.chat_id ? this.q("SELECT * FROM messages WHERE chat_id=? AND locked=1 ORDER BY id", c.chat_id).map((m) => ({ id: m.id, from: m.sender_id === 0 ? "Система" : m.sender_id === c.teen_id ? "Подросток" : "Взрослый", kind: m.kind, fileId: m.kind === "image" ? +m.body : null, text: m.kind === "image" ? "Фото" : m.body, held: !!m.held, flagged: !!m.rules, rules: m.rules, at: m.created_at, deleted: !!m.deleted })) : [];
+    const msgs = c.chat_id ? this.q("SELECT * FROM messages WHERE chat_id=? AND locked=1 ORDER BY id", c.chat_id).map((m) => ({ id: m.id, from: m.sender_id === 0 ? "Система" : m.sender_id === c.teen_id ? "Подросток" : "Заказчик", kind: m.kind, fileId: m.kind === "image" ? +m.body : null, text: m.kind === "image" ? "Фото" : m.body, held: !!m.held, flagged: !!m.rules, rules: m.rules, at: m.created_at, deleted: !!m.deleted })) : [];
     const deal = c.deal_id ? this.one("SELECT d.*, t.title FROM deals d JOIN tasks t ON t.id=d.task_id WHERE d.id=?", c.deal_id) : null;
     const task = c.task_id ? this.one("SELECT * FROM tasks WHERE id=?", c.task_id) : c.chat_id ? this.one("SELECT t.* FROM tasks t JOIN chats ch ON ch.task_id=t.id WHERE ch.id=?", c.chat_id) : null;
     const pastCases = (id: number | null) => (id ? this.q("SELECT id, type, decision FROM cases WHERE (adult_id=? OR teen_id=?) AND id<>? ORDER BY id DESC LIMIT 10", id, id, c.id).map((x) => ({ id: x.id, type: x.type, decision: x.decision ? DECISIONS[x.decision] : "открыто" })) : []);
@@ -1525,7 +1525,7 @@ export class XorusDB {
       parentShared: !!this.one("SELECT 1 AS x FROM case_shares WHERE case_id=?", c.id),
       appeal: (() => { const a = this.one("SELECT * FROM appeals WHERE case_id=?", c.id); return a ? this.appealOut(a) : null; })(),
       dealPhotos: c.deal_id ? this.q("SELECT id FROM files WHERE kind='deal' AND ref_id=? ORDER BY id", c.deal_id).map((f) => f.id) : [],
-      reporterSide: reporter ? (c.reporter_id === c.teen_id ? "подросток" : "взрослый") : null,
+      reporterSide: reporter ? (c.reporter_id === c.teen_id ? "подросток" : "заказчик") : null,
       reporterFalse: reporter?.false_reports ?? 0, reporterTotal: reporter?.reports_made ?? 0,
       firstSignal: signal ? { severity: signal.severity, rules: signal.rules, at: signal.created_at } : null,
       fileId: c.file_id ?? null, target: c.target || null, signals, messages: msgs, evidenceLocked: true,
@@ -1557,16 +1557,16 @@ export class XorusDB {
     if (b.action === "more") {
       const side = b.side === "teen" ? "teen" : "adult"; if (c.type === "hold_ban" && side === "adult") throw bad("Заказчик заблокирован, ему вопросы не задаём"); if (c.type === "hold_ban_teen" && side === "teen") throw bad("Исполнитель заблокирован, ему вопросы не задаём"); const uid = side === "teen" ? c.teen_id : c.adult_id;
       if (!uid) throw bad("Этой стороны в деле нет");
-      if (c.level === "critical" && side === "adult") throw bad("В критическом деле взрослого о сути не спрашиваем");
+      if (c.level === "critical" && side === "adult") throw bad("В критическом деле заказчика о сути не спрашиваем");
       const qset = c.type === "dispute" || c.type === "no_response" || c.type === "hold_ban" || c.type === "hold_ban_teen" ? "dispute" : c.level === "critical" ? "gentle" : side === "teen" && c.reporter_id && c.reporter_id === c.adult_id ? "neutral" : "talk";
-      this.tx(() => { this.run("INSERT INTO case_questions(case_id,user_id,side,qset,gentle,asked_at,due_at) VALUES(?,?,?,?,?,?,?)", id, uid, side, qset, qset === "gentle" ? 1 : 0, now, now + DAY); this.caseLog(id, me.id, "more_info", "Нужен ещё ответ от стороны «" + (side === "teen" ? "подросток" : "взрослый") + "». Причина: " + reason); this.notify(uid, "Модератору нужен ещё один ответ по проверке", "questions"); });
+      this.tx(() => { this.run("INSERT INTO case_questions(case_id,user_id,side,qset,gentle,asked_at,due_at) VALUES(?,?,?,?,?,?,?)", id, uid, side, qset, qset === "gentle" ? 1 : 0, now, now + DAY); this.caseLog(id, me.id, "more_info", "Нужен ещё ответ от стороны «" + (side === "teen" ? "подросток" : "заказчик") + "». Причина: " + reason); this.notify(uid, "Модератору нужен ещё один ответ по проверке", "questions"); });
       return { ok: true, case: this.caseFull(this.one("SELECT * FROM cases WHERE id=?", id)) };
     }
     const decision = b.action === "approve" ? c.suggestion : String(b.decision || "");
     if (!DECISIONS[decision]) throw bad("Выбери решение");
     const tgtTeen = (b.target === "teen" || !c.adult_id) && !!c.teen_id;
     if (tgtTeen && !["warn", "hide_profile", "ban"].includes(decision)) throw bad("К подростку можно применить только предупреждение, скрытие профиля или бан");
-    if (!tgtTeen && ["ban", "hide_profile", "warn"].includes(decision) && !c.adult_id) throw bad("В деле нет взрослого: мера применяется к подростку");
+    if (!tgtTeen && ["ban", "hide_profile", "warn"].includes(decision) && !c.adult_id) throw bad("В деле нет заказчика: мера применяется к подростку");
     const sid = tgtTeen ? c.teen_id : c.adult_id;
     if ((c.type === "hold_ban" || c.type === "hold_ban_teen" || c.type === "no_response") && !["pay_teen", "split", "refund"].includes(decision)) throw bad("В этом деле решается только судьба денег: выплата исполнителю, 50/50 или возврат заказчику");
     const appeal = c.type === "hold_ban" || c.type === "hold_ban_teen" ? "" : " Можно обжаловать один раз.";
@@ -1597,7 +1597,7 @@ export class XorusDB {
         if (c.type !== "hold_ban") unfreeze();
       }
       this.run("UPDATE messages SET locked=0 WHERE chat_id=? AND ? NOT IN ('restrict_pair','hide_profile','ban','police')", c.chat_id, decision);
-      if (c.reporter_id) this.notify(c.reporter_id, c.type === "support" ? "Ответ поддержки по обращению № " + c.id + ": " + reason : c.type === "dispute" ? "Спор разобран: " + DECISIONS[decision] + "." : "Мы проверили твою жалобу. Проверка завершена — спасибо, что сообщил(а).");
+      if (c.reporter_id) this.notify(c.reporter_id, c.type === "support" ? "Ответ поддержки по обращению № " + c.id + ": " + reason : c.type === "dispute" ? "Спор разобран: " + DECISIONS[decision] + "." : "Мы проверили твою жалобу. Проверка завершена — спасибо за сигнал.");
       const other = [c.teen_id, c.adult_id].filter((x) => x && x !== c.reporter_id);
       for (const o of other) if (decision !== "ban" && decision !== "hide_profile" && decision !== "police") this.notify(o, "По проверке принято решение: " + DECISIONS[decision] + "." + appeal, c.deal_id ? "deal:" + c.deal_id : "");
     });
