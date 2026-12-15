@@ -44,8 +44,8 @@ ok(badInv._status === 400, "без кода приглашения регист�
 const noAdult = await call(null, "/auth/register", { invite: inv, login: "c" + sfx, password: "test-" + sfx, name: "Заказчик Е2Е", role: "customer" });
 ok(noAdult._status === 400, "заказчик без отметки 18+ не регистрируется");
 const cust = (await call(null, "/auth/register", { invite: inv, login: "e2ec" + sfx, password: "test-" + sfx, name: "Заказчик Е2Е", role: "customer", adult: true })).token;
-const teen = (await call(null, "/auth/register", { invite: inv, login: "e2et" + sfx, password: "test-" + sfx, name: "Подросток Е2Е", role: "teen", ageBand: "16-17" })).token;
-const teen2 = (await call(null, "/auth/register", { invite: inv, login: "e2ed" + sfx, password: "test-" + sfx, name: "Подросток-2 Е2Е", role: "teen", ageBand: "14-15" })).token;
+const teen = (await call(null, "/auth/register", { invite: inv, login: "e2et" + sfx, password: "test-" + sfx, name: "Подросток Е2Е", role: "teen", ageBand: "16-17", parentContact: "+7 900 000-00-00" })).token;
+const teen2 = (await call(null, "/auth/register", { invite: inv, login: "e2ed" + sfx, password: "test-" + sfx, name: "Подросток-2 Е2Е", role: "teen", ageBand: "14-15", parentContact: "+7 900 000-00-00" })).token;
 ok(cust && teen && teen2, "заказчик и два подростка зарегистрированы по инвайту");
 // задача + автофильтр
 const blocked = await call(cust, "/tasks", { title: "Раздать листовки у ТЦ", desc: "Одна смена у торгового центра, 4 часа", cat: "Тексты", price: 1200, days: 1 });
@@ -184,7 +184,7 @@ let ml = 0; for (let i = 0; i < 35; i++) { const x = await call(teen, "/chats/" 
 ok(ml > 0, "сообщения упираются в лимит (после " + ml + " в минуту)");
 
 // ---- решения Маги: ники, закрытие задачи, «Чат на проверке», деньги при бане, Telegram ----
-const mkUser = async (role: "teen" | "customer", tag: string, name: string) => (await call(null, "/auth/register", { invite: inv, login: "e2e" + tag + sfx, password: "test-" + sfx, name, role, ...(role === "teen" ? { ageBand: "16-17" } : { adult: true }) })).token as string;
+const mkUser = async (role: "teen" | "customer", tag: string, name: string) => (await call(null, "/auth/register", { invite: inv, login: "e2e" + tag + sfx, password: "test-" + sfx, name, role, ...(role === "teen" ? { ageBand: "16-17", parentContact: "+7 900 000-00-00" } : { adult: true }) })).token as string;
 const consentAll = async () => { const us = await call(mod, "/mod/users"); for (const u of us.users.filter((u: any) => u.login.endsWith(sfx) && u.role === "teen" && !u.consent)) await call(mod, "/mod/users/" + u.id + "/consent", {}); };
 const newTask = async (c: string, title: string, price = 1500) => (await call(c, "/tasks", { title: title + " " + sfx, desc: "Нужно аккуратно сделать, детали обсудим в чате XORUS.", cat: "Дизайн", price, days: 2 })).id as number;
 const mkDeal = async (c: string, t: string, title: string, amount: number, payIt = true) => { const task = await newTask(c, title, amount); const chatId = (await call(t, "/tasks/" + task + "/respond", { text: "Привет! Могу взяться" })).chatId; const of = await call(c, "/chats/" + chatId + "/offers", { amount, days: 2, doneText: "Результат в файле по описанию" }); const dealId = (await call(t, "/offers/" + of.offerId + "/accept", {})).dealId; if (payIt) await call(c, "/deals/" + dealId + "/pay", {}); return { task, chatId, dealId, offerId: of.offerId }; };
@@ -349,5 +349,51 @@ const csG = (await call(mod, "/mod/cases?deal=" + dG.dealId)).cases.find((c: any
 const evp = await call(tG, "/files", { kind: "evidence", refId: csG.id, data: b64of(JPG), text: "Скрин переписки о цвете" }); ok(evp.ok, "фото-доказательство добавлено в дело");
 ok((await call(mod, "/mod/cases/" + csG.id)).case.evidenceFiles.some((x: any) => x.fileId === evp.id), "модератор видит фото-доказательство");
 ok((await getFile(cG, evp.id)).status === 404, "доказательство не видит вторая сторона");
+
+// ---- родительский кабинет ----
+ok((await call(null, "/auth/register", { invite: inv, login: "e2enp" + sfx, password: "test-" + sfx, name: "No Parent", role: "teen", ageBand: "14-15" }))._status === 400, "без контакта родителя подростка не зарегистрировать");
+const cP = await mkUser("customer", "kp", "Birch Club"); const tP = await mkUser("teen", "tp", "Quiet Fox");
+const meTP = await call(tP, "/me"); const tPid = meTP.user.id;
+ok(meTP.parent && !meTP.parent.consent && !meTP.parent.linked, "подросток видит: согласия родителя пока нет");
+const tkP = await newTask(cP, "Афиша секции");
+ok((await call(tP, "/tasks/" + tkP + "/respond", { text: "Привет" }))._status === 403, "без согласия родителя откликнуться нельзя (смотреть можно)");
+ok((await call(tP, "/tasks"))._status === 200, "без согласия лента открыта");
+const invP = await call(tP, "/parent/my-invite", {}); ok(/#\/parent\/[A-Za-z0-9_-]{16,}/.test(invP.url || ""), "у подростка есть ссылка-приглашение для родителя");
+const ptok = invP.url.split("#/parent/")[1];
+ok((await call(null, "/parent/invite/" + ptok)).teen === "Quiet Fox", "по ссылке видно, к чьему аккаунту подключение");
+ok((await call(null, "/auth/register-parent", { token: ptok, login: "e2epa" + sfx, password: "parent-" + sfx, name: "Parent A" }))._status === 400, "родителю нужно подтвердить 18+");
+const pr = await call(null, "/auth/register-parent", { token: ptok, login: "e2epa" + sfx, password: "parent-" + sfx, name: "Parent A", adult: true, consent: false }); const par = pr.token;
+ok(par && pr.user?.role === "parent", "родитель зарегистрировался по ссылке с ролью «Родитель»");
+ok((await call(null, "/auth/register-parent", { token: ptok, login: "e2epb" + sfx, password: "parent-" + sfx, name: "Parent B", adult: true }))._status === 404, "ссылка одноразовая");
+ok((await call(tP, "/me")).parent.linked && !(await call(tP, "/me")).parent.consent, "родитель подключён, но без согласия — работать нельзя");
+await call(par, "/parent/consent", { teenId: tPid, consent: true });
+ok((await call(tP, "/me")).parent.consent, "родитель дал согласие");
+const chP = (await call(tP, "/tasks/" + tkP + "/respond", { text: "Привет! Возьмусь" })).chatId; ok(chP, "после согласия отклик работает");
+await call(cP, "/chats/" + chP + "/messages", { text: "Секретный текст переписки" });
+const dP = await mkDeal(cP, tP, "Логотип секции", 900);
+const ov = await call(par, "/parent/overview"); const kid = ov.teens?.[0];
+ok(kid && kid.deals.some((d: any) => d.id === dP.dealId && d.customer === "Birch Club" && d.amount === 900 && d.status), "родитель видит сделки: задача, ник заказчика, сумма, статус");
+ok(!JSON.stringify(ov).includes("Секретный текст"), "тексты переписки родителю не видны");
+ok((await call(par, "/chats/" + chP))._status !== 200 && (await call(par, "/tasks/" + tkP + "/respond", { text: "x" }))._status !== 200, "чаты и отклики родителю недоступны");
+await call(tP, "/deals/" + dP.dealId + "/deliver", { note: "Готово, файл в описании" }); await call(cP, "/deals/" + dP.dealId + "/accept", {});
+ok((await call(par, "/parent/overview")).teens[0].payouts.some((x: any) => x.type === "release" && x.amount === 900), "родитель видит выплаты");
+await call(tP, "/reports", { chatId: chP, reason: "Грубость или давление", note: "" });
+const csP = (await call(mod, "/mod/cases?chat=" + chP)).cases.find((c: any) => c.chatId === chP);
+ok((await call(par, "/parent/overview")).teens[0].cases.some((c: any) => c.id === csP.id), "родитель видит активные проверки");
+ok((await call(par, "/parent/cases/" + csP.id))._status === 404, "переписку родитель не видит, пока модератор не откроет");
+ok((await call(mod, "/mod/cases/" + csP.id)).case.teenHasParent, "модератор видит, что родитель подключён");
+ok((await call(mod, "/mod/cases/" + csP.id + "/share-parent", { reason: "Нужна помощь родителя" })).ok, "модератор открыл переписку родителю");
+ok((await call(par, "/parent/cases/" + csP.id)).messages?.some((x: any) => x.text.includes("Секретный текст")), "после этого родитель видит переписку по проверке");
+ok((await call(par, "/parent/block", { teenId: tPid, days: 1 })).teens[0].blockedUntil > Date.now(), "родитель временно приостановил аккаунт");
+ok((await call(tP, "/me"))._status === 401, "при приостановке подростка разлогинивает");
+const tP2 = await login("e2etp" + sfx, "test-" + sfx);
+ok((await call(tP2, "/me")).parent?.blockedUntil && (await call(tP2, "/tasks"))._status === 403, "во время приостановки работать нельзя");
+await call(par, "/parent/block", { teenId: tPid, days: 0 }); ok((await call(tP2, "/tasks"))._status === 200, "приостановку можно снять");
+await call(par, "/parent/consent", { teenId: tPid, consent: false });
+ok(!(await call(tP2, "/me")).parent.consent && (await call(tP2, "/wallet/withdraw", { amount: 100 }))._status === 403, "после отзыва согласия вывод недоступен");
+ok((await call(cP, "/parent/overview"))._status === 403, "заказчик не попадает в родительский кабинет");
+const tQ = await mkUser("teen", "tq", "Brave Owl"); ok((await call(par, "/parent/consent", { teenId: (await call(tQ, "/me")).user.id, consent: true }))._status === 404, "чужим ребёнком родитель управлять не может");
+const demoPar = (await call(null, "/auth/demo", { role: "parent" })).token; const dov = await call(demoPar, "/parent/overview");
+ok(dov.teens?.length === 1 && dov.teens[0].consent, "тестовый родитель привязан к тестовому подростку");
 console.log(fails ? "\nПРОВАЛЕНО: " + fails : "\nВСЁ ЗЕЛЁНОЕ");
 process.exit(fails ? 1 : 0);

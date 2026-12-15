@@ -6,7 +6,7 @@ import { OfferCard, OfferComposer, Tracker, EscrowRail, Lock, type Offer, type D
 import "./app.css";
 
 declare const BUILD: string;
-type Me = { user: { id: number; login: string; name: string; role: "teen" | "customer" | "moderator"; ageBand: string | null; consent: boolean; status: string; avatar?: number | null }; balance: number; unread: number; questions: number; openCases: number; testMoney: boolean; mfa?: { required: boolean; tgLinked: boolean; canLink: boolean; bot: string | null } | null };
+type Me = { user: { id: number; login: string; name: string; role: "teen" | "customer" | "moderator" | "parent"; ageBand: string | null; consent: boolean; status: string; avatar?: number | null }; balance: number; unread: number; questions: number; openCases: number; testMoney: boolean; parent?: { linked: boolean; consent: boolean; blockedUntil: number | null } | null; mfa?: { required: boolean; tgLinked: boolean; canLink: boolean; bot: string | null } | null };
 
 const go = (p: string) => { if (location.hash !== "#" + p) location.hash = p; };
 function useRoute() {
@@ -15,7 +15,7 @@ function useRoute() {
   return h;
 }
 const err = (e: unknown) => (e instanceof ApiError ? e.message : "Что-то пошло не так");
-const ROLE: Record<string, string> = { teen: "Исполнитель", customer: "Заказчик", moderator: "Модератор" };
+const ROLE: Record<string, string> = { teen: "Исполнитель", customer: "Заказчик", moderator: "Модератор", parent: "Родитель" };
 const UST: Record<string, string> = { active: "активен", review: "на проверке", hidden: "профиль скрыт", banned: "заблокирован" };
 const AGE: Record<string, string> = { "14-15": "14–15 лет", "16-17": "16–17 лет", "18+": "18+" };
 const STAGE: Record<string, string> = { accepted: "Ждёт оплаты", held: "На удержании", delivered: "Сдано, на проверке", dispute: "Спор", paid: "Выплачено", split: "Решено 50/50", refunded: "Возврат", cancelled: "Отменена" };
@@ -25,7 +25,7 @@ const CAT_IC: Record<string, string> = { Дизайн: "edit", Монтаж: "se
 /* ---------------- auth ---------------- */
 function AuthScreen(p: { onIn: () => void }) {
   const [mode, setMode] = useState<"in" | "up">("in");
-  const [f, setF] = useState<any>({ login: "", password: "", invite: "", name: "", role: "teen", ageBand: "16-17", adult: false });
+  const [f, setF] = useState<any>({ login: "", password: "", invite: "", name: "", role: "teen", ageBand: "16-17", adult: false, parentContact: "" });
   const [e, setE] = useState(""); const [busy, setBusy] = useState(false);
   const [demo, setDemo] = useState(false);
   useEffect(() => { call<{ demoLogin?: boolean }>("/health").then((h) => setDemo(!!h.demoLogin)).catch(() => {}); }, []);
@@ -53,7 +53,8 @@ function AuthScreen(p: { onIn: () => void }) {
           <label className="field"><span>Код приглашения</span><input className="input" value={f.invite} autoCapitalize="characters" onChange={(x) => set("invite", x.target.value)} placeholder="XORUS-0000" /></label>
           <div className="seg" style={{ marginTop: 6 }}><button className={f.role === "teen" ? "on" : ""} onClick={() => set("role", "teen")}>Я исполнитель 14–17</button><button className={f.role === "customer" ? "on" : ""} onClick={() => set("role", "customer")}>Я заказчик 18+</button></div>
           {f.role === "teen" ? (
-            <div className="field"><span>Возраст</span><div className="seg"><button className={f.ageBand === "14-15" ? "on" : ""} onClick={() => set("ageBand", "14-15")}>14–15</button><button className={f.ageBand === "16-17" ? "on" : ""} onClick={() => set("ageBand", "16-17")}>16–17</button></div></div>
+            <><div className="field"><span>Возраст</span><div className="seg"><button className={f.ageBand === "14-15" ? "on" : ""} onClick={() => set("ageBand", "14-15")}>14–15</button><button className={f.ageBand === "16-17" ? "on" : ""} onClick={() => set("ageBand", "16-17")}>16–17</button></div></div>
+            <label className="field"><span>Контакт родителя</span><input className="input" value={f.parentContact} onChange={(x) => set("parentContact", x.target.value)} maxLength={80} placeholder="Телефон, почта или Telegram" /><small className="mut" style={{ display: "block", marginTop: 4, fontSize: 12.5 }}>Видит только модератор. После регистрации появится ссылка — перешли её родителю, чтобы он дал согласие.</small></label></>
           ) : (
             <label className="field" style={{ display: "flex", gap: 10, alignItems: "center" }}><input type="checkbox" checked={f.adult} onChange={(x) => set("adult", x.target.checked)} style={{ width: 20, height: 20 }} /><span style={{ margin: 0 }}>Мне есть 18 лет</span></label>
           )}
@@ -69,7 +70,7 @@ function AuthScreen(p: { onIn: () => void }) {
             <div className="demo-head"><span className="eyebrow" style={{ color: "#111" }}>Тестовый вход</span><span className="tag test">ТЕСТ</span></div>
             <div className="mut" style={{ margin: "2px 0 10px" }}>Войти одной кнопкой, без логина и пароля. Аккаунты выдуманные.</div>
             <div className="demo-grid">
-              {([["teen14", "Подросток 14–15", "Даша"], ["teen16", "Подросток 16–17", "Кирилл"], ["customer", "Заказчик", "Школа №14"], ["moderator", "Модератор", "Nord · дела"], ["moderator2", "Модератор 2", "Vega · апелляции"]] as const).map(([r, a, b]) => (
+              {([["teen14", "Подросток 14–15", "Даша"], ["teen16", "Подросток 16–17", "Кирилл"], ["customer", "Заказчик", "Школа №14"], ["moderator", "Модератор", "Nord · дела"], ["moderator2", "Модератор 2", "Vega · апелляции"], ["parent", "Родитель", "Ирина · мама Даши"]] as const).map(([r, a, b]) => (
                 <button key={r} className="demo-btn" disabled={busy} onClick={() => demoIn(r)} data-demo={r}><b>{a}</b><span>{b}</span></button>
               ))}
             </div>
@@ -89,7 +90,7 @@ function TopNav(p: { me: Me; route: string; chats: number; onBell: () => void })
     <header className="topnav">
       <Wordmark size={22} />
       <nav style={{ display: "flex", gap: 18, marginLeft: 12 }}>
-        {role === "moderator" ? (<>
+        {role === "parent" ? (<>{L("/", "Ребёнок", r === "/")}{L("/profile", "Профиль", r === "/profile")}</>) : role === "moderator" ? (<>
           {L("/mod", "Дела", r === "/" || r.startsWith("/mod/case") || r === "/mod", p.me.openCases)}
           {L("/mod/appeals", "Апелляции", r.startsWith("/mod/appeals"))}
           {L("/mod/log", "Журнал", r === "/mod/log")}
@@ -102,7 +103,7 @@ function TopNav(p: { me: Me; route: string; chats: number; onBell: () => void })
         </>)}
       </nav>
       <div style={{ flex: 1 }} />
-      {role !== "moderator" && <div className="search" style={{ maxWidth: 300, height: 40 }}><Icon n="search" s={18} /><input placeholder="Поиск задач" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { go("/"); window.dispatchEvent(new CustomEvent("xorus-search", { detail: q })); } }} /><span className="kbd">/</span></div>}
+      {role !== "moderator" && role !== "parent" && <div className="search" style={{ maxWidth: 300, height: 40 }}><Icon n="search" s={18} /><input placeholder="Поиск задач" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { go("/"); window.dispatchEvent(new CustomEvent("xorus-search", { detail: q })); } }} /><span className="kbd">/</span></div>}
       <button className="iconbtn" style={{ width: 40, height: 40 }} aria-label="Уведомления" onClick={p.onBell}><Icon n="bell" s={19} />{p.me.unread ? <span className="badge">{p.me.unread}</span> : null}</button>
       {role === "customer" && <button className="btn black sm" onClick={() => go("/new")}><Icon n="plus" s={18} /> Создать задачу</button>}
       <a href="#/profile" aria-label="Профиль"><Avatar name={p.me.user.name} size={38} img={p.me.user.avatar} /></a>
@@ -123,6 +124,7 @@ function MobileHead(p: { me: Me; onBell: () => void }) {
 function TabBar(p: { me: Me; route: string; chats: number }) {
   const r = p.route; const role = p.me.user.role;
   const T = (path: string, ic: string, label: string, on: boolean, count?: number) => <a className={"tab" + (on ? " on" : "")} href={"#" + path} aria-label={label}><span className="ti"><Icon n={ic} s={21} /></span>{label}{count ? <span className="badge">{count}</span> : null}</a>;
+  if (role === "parent") return <nav className="tabbar">{T("/", "people", "Ребёнок", r === "/")}{T("/profile", "user", "Профиль", r === "/profile")}</nav>;
   if (role === "moderator") return <nav className="tabbar">{T("/mod", "case", "Дела", r === "/" || r.startsWith("/mod/case") || r === "/mod", p.me.openCases)}{T("/mod/appeals", "shield", "Апелляции", r.startsWith("/mod/appeals"))}{T("/mod/log", "log", "Журнал", r === "/mod/log")}{T("/mod/users", "people", "Аккаунты", r === "/mod/users")}{T("/profile", "user", "Профиль", r === "/profile")}</nav>;
   return (
     <nav className="tabbar">
@@ -695,6 +697,7 @@ function CaseCard(p: { id: number; onChanged: () => void; wide: boolean }) {
         <div className="mut" style={{ marginTop: 10 }}>Прошлые дела: подросток — {c.pastTeen.length || "нет"}{c.pastTeen.length ? " (" + c.pastTeen.map((x: any) => x.decision).join(", ") + ")" : ""}; взрослый — {c.pastAdult.length || "нет"}{c.pastAdult.length ? " (" + c.pastAdult.map((x: any) => x.decision).join(", ") + ")" : ""}</div>
       </div>
       {(c.type === "hold_ban" || c.type === "dispute") && <><div className="eyebrow" style={{ margin: "16px 0 8px" }}>Доказательства исполнителя · нельзя править</div><div className="card">{c.evidenceFiles.length ? c.evidenceFiles.map((e: any, i: number) => <div key={e.id} className="evi"><small>№ {i + 1} · {dateTime(e.at)}</small>{e.fileId ? <AuthImg id={e.fileId} alt="Фото-доказательство" className="pimg" zoom /> : null}{e.text.split(/(https?:\/\/[^\s]+)/g).map((part: string, j: number) => /^https?:\/\//.test(part) ? <a key={j} href={part} target="_blank" rel="noopener noreferrer nofollow">{part}</a> : part)}</div>) : <div className="mut">Исполнитель пока ничего не добавил. Можно спросить кнопкой «Нужен ещё ответ».</div>}</div></>}
+      {c.teenHasParent && <ShareParent c={c} onDone={load} />}
       {c.dealPhotos?.length > 0 && <><div className="eyebrow" style={{ margin: "16px 0 8px" }}>Фото результата в сделке</div><div className="card"><div className="pgrid">{c.dealPhotos.map((id: number) => <AuthImg key={id} id={id} alt="Фото результата" className="pimg" zoom />)}</div></div></>}
       <div className="sugg" style={{ marginTop: 16 }}>
         <div className="eyebrow">{open ? "Система предлагает" : "Решение"}</div>
@@ -740,6 +743,110 @@ function ModCases(p: { id?: number; wide: boolean; refreshMe: () => void }) {
   );
   if (!p.wide) return <div className="page view">{p.id ? <CaseCard id={p.id} wide={false} onChanged={() => { load(); p.refreshMe(); }} /> : listEl}</div>;
   return <div className="page"><div className="modpane">{listEl}<div>{p.id ? <CaseCard id={p.id} wide onChanged={() => { load(); p.refreshMe(); }} /> : <div className="empty" style={{ marginTop: 80 }}>Выбери дело слева. Критические и ночные — сверху.</div>}</div></div></div>;
+}
+/* ---------------- родитель ---------------- */
+function ConsentBar(p: { linked: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const share = async () => {
+    setBusy(true);
+    try {
+      const r: any = await call("/parent/my-invite", {});
+      if (r.linked) { toast("Родитель уже подключён — ждём согласия"); return; }
+      const text = "Подтверди, пожалуйста, мой аккаунт в XORUS (закрытый тест): " + r.url;
+      if ((navigator as any).share) { try { await (navigator as any).share({ title: "XORUS", text }); return; } catch {} }
+      await navigator.clipboard.writeText(r.url); toast("Ссылка скопирована — отправь её родителю");
+    } catch (x) { toast(err(x)); } finally { setBusy(false); }
+  };
+  return (
+    <div className="consentbar" role="status">
+      <div style={{ flex: 1, minWidth: 0 }}><b>{p.linked ? "Родитель подключён, но согласия пока нет" : "Нужно согласие родителя"}</b><div style={{ fontSize: 13.5, marginTop: 2 }}>Смотреть задачи можно. Откликаться, принимать предложения и получать выплаты — после согласия.</div></div>
+      {!p.linked && <button className="btn black sm" disabled={busy} onClick={share}>Ссылка для родителя</button>}
+    </div>
+  );
+}
+function ParentJoin(p: { token: string; me: Me | null; onIn: () => void }) {
+  const [info, setInfo] = useState<any>(null); const [e, setE] = useState(""); const [busy, setBusy] = useState(false);
+  const [f, setF] = useState<any>({ name: "", login: "", password: "", adult: false, consent: true });
+  const set = (k: string, v: any) => setF((x: any) => ({ ...x, [k]: v }));
+  useEffect(() => { call("/parent/invite/" + p.token).then(setInfo).catch((x) => setE(err(x))); }, [p.token]);
+  const submit = async () => { setBusy(true); setE(""); try { if (p.me) await call("/parent/link", { token: p.token, consent: f.consent }); else { const r: any = await call("/auth/register-parent", { token: p.token, ...f }); auth.set(r.token); } go("/"); p.onIn(); } catch (x) { setE(err(x)); } finally { setBusy(false); } };
+  return (
+    <div className="view" style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: "24px 18px" }}>
+      <div style={{ width: "100%", maxWidth: 440 }}>
+        <Wordmark size={30} />
+        <h1 className="h1" style={{ marginTop: 20 }}>Кабинет родителя</h1>
+        {!info ? <div className="sub">{e || "Проверяем ссылку…"}</div> : (<>
+          <div className="sub" style={{ marginBottom: 14 }}>Тебя приглашает <b style={{ color: "#111" }}>{info.teen}</b>. XORUS — площадка, где подростки 14–17 берут небольшие оплачиваемые задачи. Сейчас закрытый тест, деньги ненастоящие.</div>
+          <div className="note" style={{ marginBottom: 12 }}>Ты увидишь сделки (задача, ник заказчика, сумма, статус), выплаты и идущие проверки. Тексты переписки не показываются — только если модератор решит, что это нужно. Можно временно приостановить аккаунт или отозвать согласие.</div>
+          {!p.me && (<>
+            <label className="field"><span>Как к тебе обращаться</span><input className="input" value={f.name} onChange={(x) => set("name", x.target.value)} maxLength={40} /></label>
+            <label className="field"><span>Логин</span><input className="input" value={f.login} autoCapitalize="none" autoCorrect="off" onChange={(x) => set("login", x.target.value)} /></label>
+            <label className="field"><span>Пароль (от 8 символов)</span><input className="input" type="password" value={f.password} onChange={(x) => set("password", x.target.value)} /></label>
+            <label className="field chk"><input type="checkbox" checked={f.adult} onChange={(x) => set("adult", x.target.checked)} /><span>Мне есть 18 лет, я родитель или законный представитель</span></label>
+          </>)}
+          <label className="field chk"><input type="checkbox" checked={f.consent} onChange={(x) => set("consent", x.target.checked)} /><span>Даю согласие: {info.teen} может откликаться на задачи, заключать сделки и получать выплаты. Согласие можно отозвать в кабинете в любой момент.</span></label>
+          {e && <div className="err">{e}</div>}
+          <button className="btn black wide" style={{ marginTop: 8 }} disabled={busy || (!p.me && (!f.adult || f.password.length < 8 || f.login.length < 3 || f.name.trim().length < 2))} onClick={submit}>{p.me ? "Подключить к моему кабинету" : "Создать кабинет родителя"}</button>
+        </>)}
+      </div>
+    </div>
+  );
+}
+function ParentHome() {
+  const [d, setD] = useState<any>(null); const [busy, setBusy] = useState(false); const [chat, setChat] = useState<any>(null);
+  const load = useCallback(() => { call("/parent/overview").then(setD).catch((x) => toast(err(x))); }, []);
+  usePoll(load, 20000, []);
+  const act = async (path: string, body: any, ok: string, confirmText?: string) => { if (confirmText && !confirm(confirmText)) return; setBusy(true); try { setD(await call(path, body)); toast(ok); } catch (x) { toast(err(x)); } finally { setBusy(false); } };
+  const openChat = async (id: number) => { try { setChat(await call("/parent/cases/" + id)); } catch (x) { toast(err(x)); } };
+  if (!d) return <div className="empty">Загружаем…</div>;
+  if (!d.teens.length) return <div className="page view"><div className="empty">Пока нет подключённых аккаунтов. Попроси подростка прислать ссылку из профиля XORUS.</div></div>;
+  return (
+    <div className="page view" style={{ maxWidth: 760 }}>
+      <h1 className="h1" style={{ margin: "14px 0 4px" }}>Кабинет родителя</h1>
+      <div className="mut" style={{ marginBottom: 14 }}>Только просмотр. Тексты переписки не показываются, пока модератор не откроет их по проверке.</div>
+      {d.teens.map((t: any) => (
+        <div key={t.id} style={{ marginBottom: 22 }}>
+          <div className="card" style={{ display: "flex", gap: 12, alignItems: "center" }}>
+            <Avatar name={t.name} size={48} />
+            <div style={{ flex: 1, minWidth: 0 }}><b style={{ fontSize: 18 }}>{t.name}</b><div className="mut">{AGE[t.ageBand] || ""} · {t.blockedUntil ? "приостановлен до " + dateTime(t.blockedUntil) : t.consent ? "согласие дано" : "согласия нет"}</div></div>
+          </div>
+          <div className="pgrid2">
+            {t.consent ? <button className="btn line" disabled={busy} onClick={() => act("/parent/consent", { teenId: t.id, consent: false }, "Согласие отозвано", "Отозвать согласие? Новые отклики и вывод денег станут недоступны. Начатые сделки можно завершить.")}>Отозвать согласие</button>
+              : <button className="btn black" disabled={busy} onClick={() => act("/parent/consent", { teenId: t.id, consent: true }, "Согласие дано")}>Дать согласие</button>}
+            {t.blockedUntil ? <button className="btn line" disabled={busy} onClick={() => act("/parent/block", { teenId: t.id, days: 0 }, "Приостановка снята")}>Снять приостановку</button>
+              : <select className="input" disabled={busy} value="" onChange={(x) => { const v = +x.target.value; if (v) act("/parent/block", { teenId: t.id, days: v }, "Аккаунт приостановлен", "Приостановить аккаунт на " + v + " дн.? Подростка разлогинит, работать он не сможет до конца срока."); }} aria-label="Приостановить аккаунт"><option value="">Приостановить…</option><option value="1">на 1 день</option><option value="3">на 3 дня</option><option value="7">на 7 дней</option></select>}
+          </div>
+          <div className="eyebrow" style={{ margin: "16px 0 8px" }}>Сделки</div>
+          <div className="card">{t.deals.length ? t.deals.map((x: any) => <div key={x.id} className="logi" style={{ display: "flex", gap: 10 }}><div style={{ flex: 1, minWidth: 0 }}><b>{x.title}</b><div className="mut" style={{ fontSize: 13.5 }}>Заказчик: <Nick name={x.customer} role="customer" /> · {dateShort(x.at)}</div></div><div style={{ textAlign: "right" }}><b>{rub(x.amount)}</b><div className="mut" style={{ fontSize: 13 }}>{x.status}</div></div></div>) : <div className="mut">Сделок пока нет</div>}</div>
+          <div className="eyebrow" style={{ margin: "16px 0 8px" }}>Выплаты и выводы</div>
+          <div className="card">{t.payouts.length ? t.payouts.map((x: any, i: number) => <div key={i} className="logi" style={{ display: "flex", justifyContent: "space-between" }}><span>{x.label} · <span className="mut">{dateShort(x.at)}</span></span><b>{x.amount > 0 ? "+" : ""}{rub(x.amount)}</b></div>) : <div className="mut">Выплат пока нет</div>}</div>
+          <div className="eyebrow" style={{ margin: "16px 0 8px" }}>Проверки</div>
+          <div className="card">{t.cases.length || t.sharedCases.length ? (<>
+            {t.cases.map((c: any) => <div key={c.id} className="logi"><b>№ {c.id} · {c.what}</b> <span className="mut">· идёт с {dateShort(c.at)}</span>{!c.shared && <div className="mut" style={{ fontSize: 13 }}>Переписка закрыта. Модератор откроет её тебе, если это понадобится.</div>}</div>)}
+            {t.sharedCases.map((c: any) => <div key={"s" + c.id} className="logi" style={{ display: "flex", alignItems: "center", gap: 8 }}><div style={{ flex: 1 }}><b>№ {c.id} · {c.what}</b><div className="mut" style={{ fontSize: 13 }}>Модератор открыл переписку{c.status === "decided" ? " · проверка завершена" : ""}</div></div><button className="btn line sm" onClick={() => openChat(c.id)}>Читать</button></div>)}
+          </>) : <div className="mut">Активных проверок нет</div>}</div>
+        </div>
+      ))}
+      <Sheet open={!!chat} onClose={() => setChat(null)} label="Переписка по проверке">
+        {chat && <div><div className="eyebrow">Проверка № {chat.caseId} · открыто модератором</div><h2 className="h2" style={{ margin: "4px 0 12px" }}>{chat.what}</h2>{chat.messages.map((x: any, i: number) => <div key={i} className="ev"><small>{x.from} · {dateTime(x.at)}</small>{x.text}</div>)}</div>}
+      </Sheet>
+    </div>
+  );
+}
+function ShareParent(p: { c: any; onDone: () => void }) {
+  const [open, setOpen] = useState(false); const [reason, setReason] = useState(""); const [busy, setBusy] = useState(false);
+  if (p.c.parentShared) return <div className="note" style={{ marginTop: 12 }}><b style={{ color: "#111" }}>Переписка открыта родителю.</b> Записано в журнал.</div>;
+  const go2 = async () => { setBusy(true); try { await call("/mod/cases/" + p.c.id + "/share-parent", { reason: reason.trim() }); toast("Переписка открыта родителю"); setOpen(false); p.onDone(); } catch (x) { toast(err(x)); } finally { setBusy(false); } };
+  return (
+    <div style={{ marginTop: 12 }}>
+      {!open ? <button className="btn line wide" onClick={() => setOpen(true)}><Icon n="people" s={18} /> Показать переписку родителю</button> : (
+        <div className="card"><div className="mut" style={{ fontSize: 14 }}>Родитель увидит тексты этого чата. Делай это, только если без родителя не обойтись (угрозы, риск для подростка).</div>
+          <textarea className="input" rows={2} style={{ marginTop: 8 }} value={reason} onChange={(x) => setReason(x.target.value)} placeholder="Зачем родителю переписка (в журнал)" />
+          <div style={{ display: "flex", gap: 8, marginTop: 8 }}><button className="btn ghost" onClick={() => setOpen(false)}>Отмена</button><button className="btn black" style={{ flex: 1 }} disabled={busy || reason.trim().length < 5} onClick={go2}>Открыть родителю</button></div>
+        </div>
+      )}
+    </div>
+  );
 }
 /* ---------------- вход модератора: код из Telegram ---------------- */
 function MfaScreen(p: { me: Me; onLogout: () => void; onDone: () => void }) {
@@ -917,15 +1024,21 @@ function App() {
   useEffect(() => { const f = () => setMe(null); window.addEventListener("xorus-logout", f); const g = () => setQOpen(true); window.addEventListener("xorus-questions", g); return () => { window.removeEventListener("xorus-logout", f); window.removeEventListener("xorus-questions", g); }; }, []);
   useEffect(() => { window.scrollTo({ top: 0 }); }, [route.split("/")[1]]);
   if (!ready) return <div style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center" }}><XEmblem h={28} color="#111" /></div>;
+  if (!me && route.startsWith("/parent/")) return <><ParentJoin token={route.slice(8)} me={null} onIn={refreshMe} /><Toaster /></>;
   if (!me) return <><AuthScreen onIn={refreshMe} /><Toaster /><PhotoViewer /></>;
   const role = me.user.role; const seg = route.split("/").filter(Boolean);
   const logout = async () => { try { await call("/auth/logout", {}); } catch {} auth.set(""); setMe(null); go("/"); };
   if (me.mfa?.required) return <><MfaScreen me={me} onLogout={logout} onDone={refreshMe} /><Toaster /></>;
+  if (role === "teen" && me.parent?.blockedUntil) return <><div className="view" style={{ minHeight: "100dvh", padding: "calc(20px + var(--safe-t)) 18px" }}><div style={{ maxWidth: 520, margin: "0 auto" }}><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><Wordmark size={24} /><button className="btn ghost sm" onClick={logout}><Icon n="logout" s={18} /> Выйти</button></div><div className="paused" style={{ marginTop: 22, textAlign: "left" }}><Lock s={22} /><div style={{ fontWeight: 800, fontSize: 22, marginTop: 8 }}>Аккаунт приостановлен родителем</div><div className="mut" style={{ marginTop: 6, lineHeight: 1.5 }}>До {dateTime(me.parent.blockedUntil)}. Деньги на удержании никуда не денутся. Если что-то случилось — поговори с родителем; помощь всегда можно найти в профиле, раздел «Безопасность».</div></div></div></div><Toaster /></>;
   if (me.user.status === "banned") return <><BannedScreen me={me} onLogout={logout} onChanged={refreshMe} /><Toaster /><PhotoViewer /></>;
   const onReportDone = (r: any) => { setReport(null); toast(r.frozen ? "Жалоба отправлена. Чат закрыт на проверку." : "Жалоба отправлена"); refreshMe(); };
   let screen: React.ReactNode = null; let chrome = true; let full = false;
   const tid = seg[0] === "task" ? +seg[1] : 0;
-  if (role === "moderator") {
+  if (role === "parent") {
+    if (seg[0] === "parent" && seg[1]) screen = <ParentJoin token={seg[1]} me={me} onIn={refreshMe} />;
+    else if (seg[0] === "profile") screen = <Profile me={me} refreshMe={refreshMe} onLogout={logout} />;
+    else screen = <ParentHome />;
+  } else if (role === "moderator") {
     if (seg[0] === "mod" && seg[1] === "log") screen = <ModLog />;
     else if (seg[0] === "mod" && seg[1] === "appeals") screen = <ModAppeals id={seg[2] ? +seg[2] : undefined} wide={wide} />;
     else if (seg[0] === "mod" && seg[1] === "users") screen = <ModUsers />;
@@ -942,6 +1055,7 @@ function App() {
   return (
     <div className="app">
       {me.user.status === "review" && <div className="statusbar">Аккаунт на проверке</div>}
+      {role === "teen" && me.parent && !me.parent.consent && (seg.length === 0 || seg[0] === "profile") && <ConsentBar linked={me.parent.linked} />}
       {wide ? <TopNav me={me} route={route} chats={0} onBell={() => setBell(true)} /> : chrome && !(tid) && <MobileHead me={me} onBell={() => setBell(true)} />}
       <div key={route.split("/")[1] || "feed"}>{screen}</div>
       {wide && role !== "moderator" && (<>

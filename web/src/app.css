@@ -285,3 +285,10 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 
 .linkbtn{background:none;border:0;padding:0 4px;color:#111;text-decoration:underline;font:inherit;cursor:pointer;min-height:32px}
 .mfacode{font-size:28px;letter-spacing:.4em;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+.consentbar{display:flex;gap:12px;align-items:center;margin:10px 14px 0;padding:14px 16px;border-radius:18px;background:#F2F2F7;color:#111}
+@media(min-width:900px){.consentbar{max-width:1100px;margin:14px auto 0}}
+.pgrid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.pgrid2 .btn,.pgrid2 select{min-height:44px;width:100%}
+.field.chk{display:flex;gap:10px;align-items:flex-start}
+.field.chk input{width:22px;height:22px;flex-shrink:0;margin-top:1px}
+.field.chk span{margin:0;font-size:14.5px;line-height:1.4;color:#111;text-transform:none;letter-spacing:0;font-weight:500}
