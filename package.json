@@ -1,0 +1,21 @@
+{
+  "name": "xorus",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun run scripts/build-web.ts",
+    "deploy:api": "bun run scripts/deploy-worker.ts",
+    "e2e": "bun run scripts/e2e.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "typescript": "^5.8.0",
+    "@cloudflare/workers-types": "^4.20250101.0"
+  }
+}
