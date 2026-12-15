@@ -12,6 +12,7 @@ const meta: any = {
     { type: "durable_object_namespace", name: "DB", class_name: "XorusDB" },
     { type: "plain_text", name: "ALLOWED_ORIGINS", text: "https://dsssssz.github.io,http://localhost:8080,http://127.0.0.1:8080" },
     { type: "plain_text", name: "TG_ALERTS_ENABLED", text: "0" },
+    { type: "plain_text", name: "DEMO_LOGIN", text: "1" },
     { type: "kv_namespace", name: "PRIV", namespace_id: "87aebfc0c8c34af1bdd7bbf7deb09ed5" },
   ],
   keep_bindings: ["secret_text"],

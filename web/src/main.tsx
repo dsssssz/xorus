@@ -27,6 +27,13 @@ function AuthScreen(p: { onIn: () => void }) {
   const [mode, setMode] = useState<"in" | "up">("in");
   const [f, setF] = useState<any>({ login: "", password: "", invite: "", name: "", role: "teen", ageBand: "16-17", adult: false });
   const [e, setE] = useState(""); const [busy, setBusy] = useState(false);
+  const [demo, setDemo] = useState(false);
+  useEffect(() => { call<{ demoLogin?: boolean }>("/health").then((h) => setDemo(!!h.demoLogin)).catch(() => {}); }, []);
+  const demoIn = async (role: string) => {
+    setBusy(true); setE("");
+    try { const r: any = await call("/auth/demo", { role }); auth.set(r.token); go(r.user.role === "moderator" ? "/mod" : "/"); p.onIn(); }
+    catch (x) { setE(err(x)); } finally { setBusy(false); }
+  };
   const set = (k: string, v: any) => setF((x: any) => ({ ...x, [k]: v }));
   const submit = async () => {
     setBusy(true); setE("");
@@ -57,6 +64,17 @@ function AuthScreen(p: { onIn: () => void }) {
         {e && <div className="err">{e}</div>}
         <button className="btn black wide" style={{ marginTop: 8 }} disabled={busy} onClick={submit}>{mode === "in" ? "Войти" : "Создать аккаунт"}</button>
         {mode === "up" && <div className="note" style={{ marginTop: 12 }}>Не указывай настоящие фамилию, телефон, школу и адрес. Это тест: настоящих личных данных здесь быть не должно.</div>}
+        {demo && (
+          <section className="demo" aria-label="Тестовый вход">
+            <div className="demo-head"><span className="eyebrow" style={{ color: "#111" }}>Тестовый вход</span><span className="tag test">ТЕСТ</span></div>
+            <div className="mut" style={{ margin: "2px 0 10px" }}>Войти одной кнопкой, без логина и пароля. Аккаунты выдуманные.</div>
+            <div className="demo-grid">
+              {([["teen14", "Подросток 14–15", "Даша"], ["teen16", "Подросток 16–17", "Кирилл"], ["customer", "Заказчик", "Школа №14"], ["moderator", "Модератор", "проверка дел"]] as const).map(([r, a, b]) => (
+                <button key={r} className="demo-btn" disabled={busy} onClick={() => demoIn(r)} data-demo={r}><b>{a}</b><span>{b}</span></button>
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </div>
   );

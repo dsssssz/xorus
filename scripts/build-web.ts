@@ -25,10 +25,14 @@ const html = `<!doctype html>
 <div id="root"></div>
 <noscript>Для XORUS нужен JavaScript.</noscript>
 <script type="module" src="assets/${js}"></script>
+<script>if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});</script>
 </body>
 </html>
 `;
 if (!html.includes(BUILD)) process.exit(1);
+const sw = (await Bun.file(root + "/web/sw.js").text()).replaceAll("__BUILD__", BUILD).replace("__JS__", "./assets/" + js).replace("__CSS__", "./assets/" + css);
+if (!sw.includes('const BUILD = "' + BUILD + '"')) { console.error("нет версии в sw"); process.exit(1); }
+writeFileSync(root + "/docs/sw.js", sw);
 writeFileSync(root + "/docs/index.html", html);
 writeFileSync(root + "/docs/version.json", JSON.stringify({ build: BUILD }));
 writeFileSync(root + "/docs/.nojekyll", "");

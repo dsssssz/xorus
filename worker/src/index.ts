@@ -7,6 +7,7 @@ export interface Env {
   PRIV: any;                 // KV: фразы и пороги Купола (ключ kupol-rules), не в репозитории
   SEED_JSON?: string;        // секрет: тестовые аккаунты и инвайт-коды
   ALLOWED_ORIGINS?: string;
+  DEMO_LOGIN?: string;        // "1" — кнопки «Тестовый вход» работают
   ADMIN_KEY?: string;         // секрет: только для сброса тестовой базы
   TG_ALERTS_ENABLED?: string; // "1" — включить оповещения (сейчас выключено)
   TG_ALERT_BOT_TOKEN?: string;
@@ -51,7 +52,7 @@ const bad = (m: string) => new HttpError(400, m);
 const json = (d: unknown, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { "Content-Type": "application/json; charset=utf-8" } });
 
 const SCHEMA = [
-  "CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, login TEXT UNIQUE, name TEXT, role TEXT, age_band TEXT, pw_hash TEXT, pw_salt TEXT, consent INTEGER DEFAULT 0, status TEXT DEFAULT 'active', false_reports INTEGER DEFAULT 0, reports_made INTEGER DEFAULT 0, warnings INTEGER DEFAULT 0, about TEXT, created_at INTEGER)",
+  "CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, login TEXT UNIQUE, name TEXT, role TEXT, age_band TEXT, pw_hash TEXT, pw_salt TEXT, consent INTEGER DEFAULT 0, status TEXT DEFAULT 'active', demo INTEGER DEFAULT 0, false_reports INTEGER DEFAULT 0, reports_made INTEGER DEFAULT 0, warnings INTEGER DEFAULT 0, about TEXT, created_at INTEGER)",
   "CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user_id INTEGER, created_at INTEGER, expires_at INTEGER)",
   "CREATE TABLE IF NOT EXISTS invites(code TEXT PRIMARY KEY, uses_left INTEGER)",
   "CREATE TABLE IF NOT EXISTS tasks(id INTEGER PRIMARY KEY, customer_id INTEGER, title TEXT, descr TEXT, cat TEXT, price INTEGER, days INTEGER, status TEXT DEFAULT 'open', responses INTEGER DEFAULT 0, created_at INTEGER)",
@@ -67,6 +68,7 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS cases(id INTEGER PRIMARY KEY, level TEXT, type TEXT, status TEXT DEFAULT 'open', chat_id INTEGER, deal_id INTEGER, task_id INTEGER, teen_id INTEGER, adult_id INTEGER, reporter_id INTEGER, reason TEXT, summary TEXT, suggestion TEXT, suggestion_why TEXT, decision TEXT, decision_reason TEXT, decided_by INTEGER, decided_at INTEGER, night INTEGER DEFAULT 0, evidence TEXT, created_at INTEGER, updated_at INTEGER)",
   "CREATE TABLE IF NOT EXISTS case_questions(id INTEGER PRIMARY KEY, case_id INTEGER, user_id INTEGER, side TEXT, qset TEXT, gentle INTEGER DEFAULT 0, answers TEXT, own_words TEXT, declined INTEGER DEFAULT 0, asked_at INTEGER, due_at INTEGER, answered_at INTEGER)",
   "CREATE TABLE IF NOT EXISTS case_log(id INTEGER PRIMARY KEY, case_id INTEGER, actor_id INTEGER, action TEXT, detail TEXT, created_at INTEGER)",
+  "CREATE TABLE IF NOT EXISTS demo_logins(ip TEXT PRIMARY KEY, n INTEGER, start INTEGER)",
   "CREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY, user_id INTEGER, text TEXT, link TEXT, read INTEGER DEFAULT 0, created_at INTEGER)",
   // журнал только на добавление: правка и удаление запрещены на уровне базы
   "CREATE TRIGGER IF NOT EXISTS case_log_no_update BEFORE UPDATE ON case_log BEGIN SELECT RAISE(ABORT, 'case_log is append-only'); END",
@@ -123,7 +125,12 @@ export class XorusDB {
   constructor(state: DurableObjectState, env: Env) {
     this.storage = state.storage; this.sql = state.storage.sql; this.env = env;
     this.pay = new TestMoneyProvider({ add: (u, d, t, a, n) => this.ledgerAdd(u, d, t, a, n) }, (u) => this.balance(u));
-    this.ready = state.blockConcurrencyWhile(async () => { for (const s of SCHEMA) this.sql.exec(s); await this.seed(); });
+    this.ready = state.blockConcurrencyWhile(async () => {
+      for (const s of SCHEMA) this.sql.exec(s);
+      // демо-аккаунты: только засеянные, аккаунты по приглашению никогда
+      if (!this.one("SELECT 1 AS x FROM pragma_table_info('users') WHERE name='demo'")) this.sql.exec("ALTER TABLE users ADD COLUMN demo INTEGER DEFAULT 0");
+      await this.seed();
+    });
   }
   q(sql: string, ...b: unknown[]): any[] { return this.sql.exec(sql, ...b).toArray(); }
   one(sql: string, ...b: unknown[]): any { return this.q(sql, ...b)[0] ?? null; }
@@ -136,7 +143,11 @@ export class XorusDB {
   balance(user: number) { return Number(this.one("SELECT COALESCE(SUM(amount),0) AS s FROM ledger WHERE user_id=?", user).s); }
 
   async seed() {
-    if (this.one("SELECT COUNT(*) AS n FROM users").n > 0) { this.seeded = true; return; }
+    if (this.one("SELECT COUNT(*) AS n FROM users").n > 0) {
+      this.seeded = true;
+      try { const cfg = JSON.parse(this.env.SEED_JSON || "null"); for (const u of cfg?.users || []) this.run("UPDATE users SET demo=1 WHERE login=?", u.login); } catch {}
+      return;
+    }
     let cfg: any = null;
     try { cfg = JSON.parse(this.env.SEED_JSON || "null"); } catch { cfg = null; }
     if (!cfg) return;
@@ -147,6 +158,7 @@ export class XorusDB {
     for (const u of cfg.users || []) {
       const h = await hashPw(u.password);
       ids[u.key] = this.run("INSERT INTO users(login,name,role,age_band,pw_hash,pw_salt,consent,about,created_at) VALUES(?,?,?,?,?,?,?,?,?)", u.login, u.name, u.role, u.age || null, h.hash, h.salt, u.role === "teen" ? 1 : 0, u.about || null, now);
+      this.run("UPDATE users SET demo=1 WHERE id=?", ids[u.key]);
       if (u.role === "customer") this.ledgerAdd(ids[u.key], null, "topup", 30000, "Стартовый тестовый баланс");
     }
     const byName: Record<string, number> = {};
@@ -192,7 +204,7 @@ export class XorusDB {
     const m = (re: RegExp) => p.match(re);
     let r: RegExpMatchArray | null;
 
-    if (p === "/health") return { ok: true, version: VERSION, payments: this.pay.mode, kupolRules: rulesInfo(this.rules).contact.length > 0, tgAlerts: this.env.TG_ALERTS_ENABLED === "1" };
+    if (p === "/health") return { ok: true, version: VERSION, demoLogin: this.env.DEMO_LOGIN === "1", payments: this.pay.mode, kupolRules: rulesInfo(this.rules).contact.length > 0, tgAlerts: this.env.TG_ALERTS_ENABLED === "1" };
 
     if (p === "/admin/reset" && M === "POST") {
       // сброс закрытого теста: только с секретным ключом, никогда для настоящих данных
@@ -202,6 +214,22 @@ export class XorusDB {
       for (const s of SCHEMA) this.sql.exec(s);
       this.seeded = false; await this.seed();
       return { ok: true, users: this.one("SELECT COUNT(*) AS n FROM users").n, tasks: this.one("SELECT COUNT(*) AS n FROM tasks").n };
+    }
+    if (p === "/auth/demo" && M === "POST") {
+      if (this.env.DEMO_LOGIN !== "1") throw new HttpError(404, "Нет такого адреса");
+      const LOGIN: Record<string, string> = { teen14: "dasha", teen16: "kirill", customer: "school", moderator: "moder" };
+      const loginName = LOGIN[String(b.role || "")];
+      if (!loginName) throw bad("Выбери, кем войти");
+      // лимит: 30 входов в час с одного адреса
+      const ip = req.headers.get("CF-Connecting-IP") || "?"; const now = Date.now();
+      const rl = this.one("SELECT * FROM demo_logins WHERE ip=?", ip);
+      if (rl && now - rl.start < 3600000) { if (rl.n >= 30) throw new HttpError(429, "Слишком много входов. Попробуй позже."); this.run("UPDATE demo_logins SET n=n+1 WHERE ip=?", ip); }
+      else this.run("INSERT OR REPLACE INTO demo_logins(ip,n,start) VALUES(?,1,?)", ip, now);
+      const u = this.one("SELECT * FROM users WHERE login=? AND demo=1", loginName);
+      if (!u) throw new HttpError(404, "Тестовый аккаунт не найден");
+      const token = tokenStr();
+      this.run("INSERT INTO sessions(token,user_id,created_at,expires_at) VALUES(?,?,?,?)", token, u.id, now, now + 7 * DAY);
+      return { token, user: this.pub(u) };
     }
     if (p === "/auth/login" && M === "POST") {
       const u = this.one("SELECT * FROM users WHERE login=?", String(b.login || "").trim().toLowerCase());
