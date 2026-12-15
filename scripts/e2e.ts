@@ -338,7 +338,8 @@ ok((await getFile(mod, up.id)).status === 200, "модератор видит ф
 ok((await call(mod, "/mod/cases?chat=" + chG)).cases.some((c: any) => c.chatId === chG && c.type === "image"), "модератору пришло дело «фото до оплаты» (без блокировки)");
 ok((await call(tG, "/chats/" + chG)).messages.some((m: any) => m.kind === "image" && m.fileId === up.id), "фото видно в переписке");
 const av = await call(tG, "/files", { kind: "avatar", data: b64of(JPG) }); ok(av.ok && (await call(tG, "/me")).user.avatar === av.id, "аватар подростка загружен");
-ok((await getFile(cG, av.id)).status === 200, "аватар подростка видит заказчик, с которым есть чат");
+const avq = (await call(mod, "/mod/cases?type=avatar")).cases.find((c: any) => c.teen === "Swift Lynx" && c.status === "open"); await call(mod, "/mod/cases/" + avq.id + "/decide", { action: "approve", reason: "Нормальное фото" });
+ok((await getFile(cG, av.id)).status === 200, "аватар подростка видит заказчик, с которым есть чат (после одобрения)");
 ok((await getFile(tH, av.id)).status === 404, "аватар подростка не видят посторонние");
 const dG = await mkDeal(cG, tG, "Обложка EP", 1200);
 const chG2 = (await call(tG, "/deals/" + dG.dealId)).deal.chatId;
@@ -447,6 +448,50 @@ ok((await call(paT, "/me/delete", { password: "reset-" + sfx })).ok && (await ca
 const sup = await call(otherC, "/support", { topic: "Деньги", text: "Не пришла выплата за сделку, проверьте пожалуйста" }); ok(sup.ok && sup.id, "обращение в поддержку создаётся");
 ok((await call(otherC, "/support", { text: "коротко" }))._status === 400, "пустое обращение не принимается");
 const demoT = (await call(null, "/auth/demo", { role: "teen16" })).token; ok((await call(demoT, "/me/delete", { password: "x" }))._status === 403, "тестовый аккаунт удалить нельзя");
+}
+
+
+// ---------- аудит 3: модерация аватаров, меры к подростку ----------
+{
+  const avT = await mkUser("teen", "xa", "Teal Fox"); const avC = await mkUser("customer", "xb", "Pine Works"); await consentAll();
+  const tkA = await call(avC, "/tasks", { title: "Иллюстрация для обложки", desc: "Нужна иллюстрация 2000×2000 в мягких тонах.", cat: "Дизайн", price: 1500, days: 3 });
+  const chA = (await call(avT, "/tasks/" + tkA.id + "/respond", { text: "Привет! Могу взяться за иллюстрацию." })).chatId;
+  const fileGet = async (tok: string, id: number) => (await fetch(API + "/files/" + id, { headers: { Authorization: "Bearer " + tok } })).status;
+  const up1 = await call(avT, "/files", { kind: "avatar", data: b64of(JPG) });
+  ok(up1.ok && (await call(avT, "/me")).avatarPending === true, "новое фото профиля уходит на проверку");
+  ok((await fileGet(avT, up1.id)) === 200 && (await fileGet(mod, up1.id)) === 200, "своё фото владелец и модератор видят");
+  ok((await fileGet(avC, up1.id)) === 404, "пока фото не одобрено, собеседник его не видит");
+  const aq = (await call(mod, "/mod/cases?type=avatar")).cases.find((c: any) => c.teen === "Teal Fox"); ok(aq && aq.suggestion === "avatar_ok", "фото в очереди модератора");
+  ok((await call(mod, "/mod/cases/" + aq.id + "/decide", { action: "change", decision: "ban", reason: "тест" }))._status === 400, "для фото профиля доступно только одобрить или отклонить");
+  ok((await call(mod, "/mod/cases/" + aq.id + "/decide", { action: "approve", reason: "Нормальное фото" })).ok && (await fileGet(avC, up1.id)) === 200 && (await call(avT, "/me")).avatarPending === false, "после одобрения фото видят все");
+  const up2 = await call(avT, "/files", { kind: "avatar", data: b64of(JPG), qr: true });
+  const aq2 = (await call(mod2, "/mod/cases?type=avatar")).cases.find((c: any) => c.teen === "Teal Fox" && c.status === "open"); ok(aq2 && aq2.suggestion === "avatar_no", "фото с QR-кодом: модератору предлагается отклонить");
+  ok((await fileGet(avC, up1.id)) === 404, "старое фото стёрто при загрузке нового");
+  ok((await call(mod2, "/mod/cases/" + aq2.id + "/decide", { action: "approve", reason: "QR на аватаре нельзя" })).ok && (await call(avT, "/me")).user.avatar === null, "отклонённое фото удалено, аватар сброшен");
+  const upc = await call(avT, "/files", { kind: "chat", refId: chA, data: b64of(JPG), qr: true }); const seenQ = (await call(avC, "/chats/" + chA)).messages.find((m: any) => m.fileId === upc.id);
+  ok(upc.flagged && seenQ?.pre === true, "фото с QR-кодом в чате: скрыто у получателя и отправлено модератору");
+  // меры к подростку
+  const sT = await mkUser("teen", "xs", "Gray Wolf"); const sC = await mkUser("customer", "xc", "Rock Studio"); await consentAll();
+  const tkS = await call(sC, "/tasks", { title: "Логотип для магазина", desc: "Простой логотип, два варианта цвета.", cat: "Дизайн", price: 2000, days: 3 });
+  const chS = (await call(sT, "/tasks/" + tkS.id + "/respond", { text: "Привет! Готов сделать логотип." })).chatId;
+  const ofS = await call(sC, "/chats/" + chS + "/offers", { amount: 2000, days: 3, doneText: "Логотип в PNG, два цвета" }); const dS = (await call(sT, "/offers/" + ofS.offerId + "/accept", {})).dealId;
+  const balBefore = (await call(sC, "/wallet")).balance; await call(sC, "/deals/" + dS + "/pay", {});
+  ok((await call(sC, "/wallet")).balance === balBefore - 2100, "деньги заказчика на удержании: цена + 5%");
+  const rep = await call(sC, "/reports", { chatId: chS, reason: "Другое", note: "Подозреваю, что это взрослый под видом подростка" });
+  ok((await call(mod, "/mod/cases/" + rep.caseId + "/decide", { action: "change", decision: "refund", target: "teen", reason: "тест" }))._status === 400, "к подростку нельзя применить решение о деньгах как меру");
+  ok((await call(mod, "/mod/cases/" + rep.caseId + "/decide", { action: "change", decision: "police", target: "teen", reason: "тест" }))._status === 400, "к подростку доступны только предупреждение, скрытие и бан");
+  ok((await call(mod, "/mod/cases/" + rep.caseId + "/decide", { action: "change", decision: "ban", target: "teen", reason: "Под видом подростка — взрослый, проверка не пройдена" })).ok, "модератор банит аккаунт подростка");
+  const sT2 = (await call(null, "/auth/login", { login: "e2exs" + sfx, password: "test-" + sfx })).token;
+  ok((await call(sT2, "/me")).user.status === "banned" && (await call(sT2, "/tasks"))._status === 403, "забаненный подросток закрыт везде, кроме апелляции");
+  const holdC = (await call(mod, "/mod/cases?deal=" + dS)).cases.find((c: any) => c.type === "hold_ban_teen");
+  ok(holdC && holdC.suggestion === "refund", "по удержанным деньгам открыто дело: по умолчанию возврат заказчику");
+  ok((await call(sC, "/wallet")).balance === balBefore - 2100, "деньги сами никуда не ушли, ждут решения модератора");
+  ok((await call(sC, "/chats/" + chS)).frozen === true, "чат с забаненным закрыт");
+  ok((await call(mod, "/mod/cases/" + holdC.id + "/decide", { action: "approve", reason: "Работа не сдана, возврат" })).ok && (await call(sC, "/wallet")).balance === balBefore, "возврат заказчику: цена и комиссия вернулись полностью");
+  const banT = (await call(sT2, "/appeals")).items.find((x: any) => x.decision === "ban"); ok(banT && banT.canAppeal, "забаненный подросток видит решение и может подать апелляцию");
+  const apT = await call(sT2, "/appeals", { caseId: banT.caseId, text: "Мне действительно 16 лет, готов подтвердить это через родителя." }); ok(apT.ok, "апелляция подростка подана");
+  ok((await call(mod, "/mod/appeals/" + apT.appeal.id + "/decide", { outcome: "lift", reason: "тест" }))._status === 403, "апелляцию подростка не разбирает тот же модератор");
+  ok((await call(mod2, "/mod/appeals/" + apT.appeal.id + "/decide", { outcome: "lift", reason: "Возраст подтверждён родителем" })).ok && (await call(sT2, "/me")).user.status === "active", "апелляция снимает бан подростка");
 }
 
 let rl429 = 0; for (let i = 0; i < 11; i++) if ((await call(null, "/auth/login", { login: "nobody" + sfx, password: "x" }))._status === 429) rl429++;

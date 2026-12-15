@@ -48,7 +48,18 @@ export async function compressImage(f: File): Promise<string> {
   }
   throw new ApiError(400, "Фото слишком большое");
 }
+/** QR-код на фото: проверка на телефоне перед отправкой (jsQR). Сервер ей не доверяет вслепую, но по ней фото уходит модератору */
+async function hasQr(data: string): Promise<boolean> {
+  try {
+    const img = await new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = data.startsWith("data:") ? data : "data:image/jpeg;base64," + data; });
+    const k = Math.min(1, 900 / Math.max(img.naturalWidth, img.naturalHeight)); const w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
+    const cv = document.createElement("canvas"); cv.width = w; cv.height = h; const ctx = cv.getContext("2d")!; ctx.drawImage(img, 0, 0, w, h);
+    const { default: jsQR } = await import("jsqr");
+    return !!jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: "attemptBoth" });
+  } catch { return false; }
+}
 export async function uploadPhoto(f: File, kind: "chat" | "deal" | "evidence" | "appeal" | "avatar", refId?: number, text?: string) {
   const data = await compressImage(f);
-  return call<any>("/files", { kind, refId, data, text });
+  const qr = kind === "evidence" || kind === "appeal" ? false : await hasQr(data);
+  return call<any>("/files", { kind, refId, data, text, ...(qr ? { qr: true } : {}) });
 }

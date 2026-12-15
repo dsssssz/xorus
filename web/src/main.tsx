@@ -543,8 +543,8 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
   return (
     <div className="page view" style={{ maxWidth: 760 }}>
       <div style={{ display: "flex", gap: 16, alignItems: "center", margin: "18px 0" }}>
-        <div style={{ position: "relative" }}><Avatar name={u.name} size={72} dark img={u.avatar} /><PhotoButton className="avbtn" label="Сменить фото профиля" onPick={async (f) => { try { await uploadPhoto(f, "avatar"); toast(u.role === "teen" ? "Фото обновлено. Его видят только те, с кем у тебя чат, и модераторы" : "Фото обновлено"); p.refreshMe(); } catch (x) { toast(err(x)); } }}><Icon n="camera" s={16} /></PhotoButton></div>
-        <div><h1 className="h1" style={{ margin: 0 }}><Nick name={u.name} role={u.role} /></h1><div className="tmeta" style={{ margin: "6px 0 0" }}>{u.role !== "moderator" && <span className="tag ink">{ROLE[u.role]}</span>}{u.ageBand && <span className="tag">{AGE[u.ageBand]}</span>}{u.role === "teen" && <span className="tag out">{u.consent ? "Согласие родителя есть" : "Нет согласия родителя"}</span>}{u.status !== "active" && <span className="tag ink">На проверке</span>}</div></div>
+        <div style={{ position: "relative" }}><Avatar name={u.name} size={72} dark img={u.avatar} /><PhotoButton className="avbtn" label="Сменить фото профиля" onPick={async (f) => { try { await uploadPhoto(f, "avatar"); toast(u.role === "moderator" ? "Фото обновлено" : "Фото отправлено на проверку. Пока модератор не одобрит, другие видят только инициалы"); p.refreshMe(); } catch (x) { toast(err(x)); } }}><Icon n="camera" s={16} /></PhotoButton></div>
+        <div><h1 className="h1" style={{ margin: 0 }}><Nick name={u.name} role={u.role} /></h1><div className="tmeta" style={{ margin: "6px 0 0" }}>{u.role !== "moderator" && <span className="tag ink">{ROLE[u.role]}</span>}{u.ageBand && <span className="tag">{AGE[u.ageBand]}</span>}{u.role === "teen" && <span className="tag out">{u.consent ? "Согласие родителя есть" : "Нет согласия родителя"}</span>}{u.status !== "active" && <span className="tag ink">На проверке</span>}{(p.me as any).avatarPending && <span className="tag out">Фото на проверке</span>}</div></div>
       </div>
       {u.status === "hidden" && <a className="holdbox" href="#/appeal" style={{ display: "block", textDecoration: "none", color: "inherit", marginBottom: 16 }}><b style={{ fontSize: 17 }}>Профиль скрыт после проверки</b><p style={{ margin: "6px 0 0", fontSize: 14.5 }}>Твои задачи не видны исполнителям. Если считаешь решение ошибкой — подай апелляцию.</p><span className="btn line sm" style={{ marginTop: 10 }}>Обжаловать</span></a>}
       {u.role !== "moderator" && (
@@ -658,12 +658,12 @@ function CaseItem(p: { c: any; on: boolean }) {
   );
 }
 function CaseCard(p: { id: number; onChanged: () => void; wide: boolean }) {
-  const [d, setD] = useState<any>(null); const [mode, setMode] = useState<"" | "approve" | "change" | "more">(""); const [reason, setReason] = useState(""); const [dec, setDec] = useState(""); const [side, setSide] = useState<"teen" | "adult">("teen"); const [busy, setBusy] = useState(false);
+  const [d, setD] = useState<any>(null); const [mode, setMode] = useState<"" | "approve" | "change" | "more">(""); const [reason, setReason] = useState(""); const [dec, setDec] = useState(""); const [side, setSide] = useState<"teen" | "adult">("teen"); const [target, setTarget] = useState<"adult" | "teen">("adult"); const [busy, setBusy] = useState(false);
   const load = useCallback(() => { call("/mod/cases/" + p.id).then(setD).catch((x) => toast(err(x))); }, [p.id]);
   useEffect(() => { setD(null); load(); }, [p.id]);
   const submit = async () => {
     setBusy(true);
-    try { const r: any = await call("/mod/cases/" + p.id + "/decide", { action: mode, reason, decision: dec, side }); toast(mode === "more" ? "Вопрос отправлен" : "Решение записано в журнал"); setMode(""); setReason(""); setD({ ...d, case: r.case }); p.onChanged(); }
+    try { const r: any = await call("/mod/cases/" + p.id + "/decide", { action: mode, reason, decision: dec, side, target: mode === "change" && target === "teen" ? "teen" : undefined }); toast(mode === "more" ? "Вопрос отправлен" : "Решение записано в журнал"); setMode(""); setReason(""); setD({ ...d, case: r.case }); p.onChanged(); }
     catch (x) { toast(err(x)); } finally { setBusy(false); }
   };
   if (!d) return <div className="empty">Загружаем дело…</div>;
@@ -719,11 +719,13 @@ function CaseCard(p: { id: number; onChanged: () => void; wide: boolean }) {
           <button className="btn ghost" onClick={() => setMode("more")}>Нужен ещё ответ</button>
         </div>
       )}
+      {c.type === "avatar" && c.fileId && <><div className="eyebrow" style={{ margin: "16px 0 8px" }}>Новое фото профиля</div><div className="card"><AuthImg id={c.fileId} alt="Новое фото профиля" className="pimg" zoom /></div></>}
       <div className="eyebrow" style={{ margin: "18px 0 6px" }}>Журнал дела · без права правки</div>
       <div className="card">{c.log.map((l: any, i: number) => <div key={i} className="logi"><b>{dateTime(l.at)}</b> · <Nick name={l.actor} role={l.actorRole} /> · {l.detail}</div>)}</div>
       <Sheet open={!!mode} onClose={() => setMode("")} label="Решение">
         <h2 className="h2">{mode === "approve" ? "Утвердить: " + c.suggestionLabel : mode === "change" ? "Изменить решение" : "Нужен ещё ответ"}</h2>
-        {mode === "change" && <div className="chips" style={{ flexWrap: "wrap", margin: "12px 0" }}>{Object.entries(d.decisions).filter(([k]) => c.type === "hold_ban" ? ["pay_teen", "split", "refund"].includes(k) : (c.deal || !["pay_teen", "refund", "split"].includes(k))).map(([k, v]: any) => <button key={k} className={"chip" + (dec === k ? " on" : "")} onClick={() => setDec(k)}>{v}</button>)}</div>}
+        {mode === "change" && <div className="chips" style={{ flexWrap: "wrap", margin: "12px 0" }}>{Object.entries(d.decisions).filter(([k]) => c.type === "avatar" ? k.startsWith("avatar_") : k.startsWith("avatar_") ? false : (c.type === "hold_ban" || c.type === "hold_ban_teen") ? ["pay_teen", "split", "refund"].includes(k) : (c.deal || !["pay_teen", "refund", "split"].includes(k))).map(([k, v]: any) => <button key={k} className={"chip" + (dec === k ? " on" : "")} onClick={() => setDec(k)}>{v}</button>)}</div>}
+        {mode === "change" && c.teenInfo && c.adultInfo && ["warn", "hide_profile", "ban"].includes(dec) && <div style={{ margin: "0 0 12px" }}><div className="mut" style={{ marginBottom: 6 }}>К кому применить меру</div><div className="seg"><button className={target === "adult" ? "on" : ""} onClick={() => setTarget("adult")}>Взрослый</button><button className={target === "teen" ? "on" : ""} onClick={() => setTarget("teen")}>Подросток</button></div>{target === "teen" && <div className="note" style={{ marginTop: 8 }}>Подросток сможет обжаловать решение. Сделки с ним уйдут на проверку денег: по умолчанию заказчику вернут всё.</div>}</div>}
         {mode === "more" && <div className="seg" style={{ margin: "12px 0" }}><button className={side === "teen" ? "on" : ""} onClick={() => setSide("teen")}>Подросток</button><button className={side === "adult" ? "on" : ""} onClick={() => setSide("adult")} disabled={c.level === "critical" || c.type === "hold_ban"}>Взрослый</button></div>}
         <label className="field"><span>Причина (обязательно, попадёт в журнал)</span><textarea className="input" rows={3} maxLength={400} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
         <button className="btn black wide" disabled={reason.trim().length < 3 || busy} onClick={submit}>Записать</button>
