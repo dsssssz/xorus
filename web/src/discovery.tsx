@@ -1,5 +1,5 @@
-import React, { useEffect, useState, useSyncExternalStore } from "react";
-import { toast } from "./ui";
+import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { toast, num, rub } from "./ui";
 
 // Keep search in memory while navigating between the header, feed and drawer.
 let query = "";
@@ -86,4 +86,35 @@ type MatchTask = {id:number;cat:string;responded?:boolean};
 export function recommendations(tasks: MatchTask[], interests: string[], saved: number[]) {
   const affinity = new Set(tasks.filter(t => saved.includes(t.id) || t.responded).map(t => t.cat));
   return new Set(tasks.filter(t => !t.responded && (interests.length ? interests.includes(t.cat) : affinity.has(t.cat))).map(t => t.id));
+}
+
+// Keep the final number in the layout and accessibility tree throughout the count.
+export function FeedNumber({value, money=false}:{value:number | undefined; money?:boolean}) {
+  const meter=useRef<HTMLElement>(null);
+  const previous=useRef(0);
+  const format=money ? rub : num;
+  useLayoutEffect(()=>{
+    const live=meter.current!;
+    const start=previous.current;
+    if(value===undefined || value===start) return;
+    previous.current=value;
+    const reduced=matchMedia("(prefers-reduced-motion: reduce)");
+    if(reduced.matches || document.hidden) return;
+    let frame=0;
+    const begin=performance.now();
+    function tick(now:number){
+      const progress=Math.min(1,Math.max(0,now-begin)/620);
+      if(progress>=1 || reduced.matches){
+        live.textContent="";
+        return;
+      }
+      live.textContent=format(Math.round(start+(value!-start)*(1-(1-progress)**3)));
+      frame=requestAnimationFrame(tick);
+    }
+    tick(begin);
+    return ()=>{cancelAnimationFrame(frame);live.textContent="";};
+  },[value,format]);
+  return <div className="feed-number num">
+    <i ref={meter} aria-hidden="true"/><b>{value===undefined ? "—" : format(value)}</b>
+  </div>;
 }

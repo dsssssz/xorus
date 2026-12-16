@@ -8,7 +8,7 @@ import "./app.css";
 import "./discovery.css";
 import { History, DealFeedback } from "./reputation";
 import type { Reputation } from "../../shared/reviews";
-import { Bookmark, ThemeSwitch, beginner, beginnerPrefix, recommendations, useFavorites, useList, useSearch } from "./discovery";
+import { FeedNumber, Bookmark, ThemeSwitch, beginner, beginnerPrefix, recommendations, useFavorites, useList, useSearch } from "./discovery";
 import { NotFound, TermsCheck, LegalPage, HelpPage, ResetPassword, AccountBlock, GuardedImg, installErrorReporter, DocLinks } from "./account";
 
 declare const BUILD: string;
@@ -399,9 +399,9 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
             </div>
             <div className="sub">{!u ? "Онлайн-задачи для подростков. Смотри без входа, откликайся после регистрации." : "Привет, " + first + ". " + (u.role === "customer" ? "Опубликуй задачу — подростки откликнутся в чате." : "Выбирай задачу и откликайся.")}</div>
             <div className="stats">
-              <div className="stat"><b className="num">{data ? all.length : "—"}</b><span>открытых задач</span></div>
-              <div className="stat"><b className="num">{data ? rub(data.stats.paid) : "—"}</b><span>выплачено (тест)</span></div>
-              <div className="stat"><b className="num">{data ? rub(Math.round(all.reduce((sum,t) => sum + t.price, 0) / (all.length || 1))) : "—"}</b><span>средний бюджет</span></div>
+              <div className="stat"><FeedNumber value={data ? all.length : undefined}/><span>открытых задач</span></div>
+              <div className="stat"><FeedNumber money value={data?.stats.paid}/><span>выплачено (тест)</span></div>
+              <div className="stat"><FeedNumber money value={data ? Math.round(all.reduce((sum,t) => sum + t.price, 0) / (all.length || 1)) : undefined}/><span>средний бюджет</span></div>
             </div>
           </section>
           {banner}
@@ -1287,6 +1287,12 @@ function App() {
   const route = useRoute(); const { wide, desk } = useWide();
   const [me, setMe] = useState<Me | null>(null); const [ready, setReady] = useState(false);
   const filters = useFeedFilters();
+  useEffect(() => {
+    const sync = () => document.documentElement.classList.toggle("scrolled", window.scrollY > 8);
+    sync();
+    window.addEventListener("scroll", sync, {passive:true});
+    return () => window.removeEventListener("scroll", sync);
+  }, []);
   const [, clearSearch] = useSearch();
   useEffect(() => {
     filters.reset(); filters.change("Все"); filters.showOptions(false); clearSearch("");

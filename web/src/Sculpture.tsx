@@ -58,6 +58,7 @@ void main(){
 }`;
 const fragment = `
 precision highp float;
+uniform float sweep;
 varying vec3 n,p;
 float band(float x, float center,float w) {
   float v=(x-center)/w;
@@ -73,6 +74,9 @@ void main(){
   l+=.55*band(t,.08,.044)+.52*band(R.x+.24*R.y,.81,.1);
   l*=.74+.26*smoothstep(-.8,.3,p.y);
   l+=.38*pow(1.-abs(dot(N,V)),3.);
+  // The travelling softbox reflects off the bevels as well as the front face.
+  float strip = p.x-.38*p.y+.11*R.x-sweep;
+  l+=(.3*band(strip,0.,.11)+.13*band(strip,0.,.28))*(.45+.55*abs(N.z));
   gl_FragColor=vec4(vec3(.985,.993,1.)*l,1.);
 }`;
 
@@ -102,22 +106,51 @@ function renderMark(canvas:HTMLCanvasElement) {
   }
   gl.enable(gl.DEPTH_TEST);
   const angle=gl.getUniformLocation(program,"angle");
+  const sweep=gl.getUniformLocation(program,"sweep");
   return {
-    draw(x:number,y:number,z:number){
+    draw(x:number,y:number,z:number,light=-2){
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       gl.uniform3f(angle,x,y,z);
+      gl.uniform1f(sweep,light);
       gl.drawArrays(gl.TRIANGLES,0,mesh.length/6);
     },
     dispose(){ gl.deleteBuffer(buffer);gl.deleteProgram(program); }
   };
 }
 
+// Project a dot field around the mark. Redraw only while the pointer is moving.
+function dotField(canvas:HTMLCanvasElement) {
+  const ctx=canvas.getContext("2d");
+  if(!ctx) return;
+  const w=canvas.width/2,h=canvas.height/2;
+  ctx.scale(2,2);
+  return (mx:number,my:number,weight:number)=>{
+    ctx.clearRect(0,0,w,h);
+    ctx.beginPath();
+    for(let i=-16;i<=16;i++) for(let j=-9;j<=9;j++){
+      const x=i*15,y=j*15;
+      const bend=.34*Math.exp(-(x*x+y*y)/19000);
+      const dx=x-mx,dy=y-my;
+      const push=weight*.32*Math.exp(-(dx*dx+dy*dy)/4500);
+      const u=w/2+x*(1+bend)+dx*push,v=h/2+y*(1+bend)+dy*push;
+      const r=1.05+push;
+      ctx.moveTo(u+r,v);
+      ctx.arc(u,v,r,0,Math.PI*2);
+    }
+    ctx.fill();
+  };
+}
+
 export function Sculpture(){
   const ref=useRef<HTMLCanvasElement>(null);
+  const field=useRef<HTMLCanvasElement>(null);
   useEffect(()=>{
     const canvas=ref.current!;
     const hero=canvas.closest("section")!;
     const reduced=matchMedia("(prefers-reduced-motion: reduce)");
+    const dots=dotField(field.current!);
+    dots?.(0,0,0);
+    let mx=0,my=0,px=0,py=0,strength=0,target=0;
     let model=renderMark(canvas);
     if(!model) return;
     let visible=false,frame=0,last=0,elapsed=0,x=0,y=0,tx=0,ty=0;
@@ -127,7 +160,13 @@ export function Sculpture(){
         last=now;
         elapsed+=dt*.001;
         x+=(tx-x)*.12; y+=(ty-y)*.12;
-        model?.draw(-.28+.07*Math.sin(elapsed*.67)+y,-.46+.16*Math.sin(elapsed*.87)+x,.12+.04*Math.sin(elapsed*.57));
+        if(Math.abs(strength-target)>.005 || Math.hypot(mx-px,my-py)>.2){
+          px+=(mx-px)*.21; py+=(my-py)*.21;
+          strength+=(target-strength)*.18;
+          dots?.(px,py,strength);
+        }
+        const sweep=Math.min(2,(elapsed%9-1.6)*2.1);
+        model?.draw(-.28+.07*Math.sin(elapsed*.67)+y,-.46+.16*Math.sin(elapsed*.87)+x,.12+.04*Math.sin(elapsed*.57),sweep);
       }
       frame=requestAnimationFrame(tick);
     }
@@ -135,16 +174,24 @@ export function Sculpture(){
       cancelAnimationFrame(frame);
       canvas.hidden=!model;
       if(!model) return;
+      if(reduced.matches){
+        tx=ty=x=y=target=strength=0;
+        dots?.(0,0,0);
+      }
       model.draw(-.28,-.46,.12);
       if(visible && !document.hidden && !reduced.matches) frame=requestAnimationFrame(tick);
     }
     function move(e:PointerEvent){
       if(reduced.matches || e.pointerType!=="mouse") return;
+      const grid=field.current!.getBoundingClientRect();
+      mx=((e.clientX-grid.left)/grid.width-.5)*480;
+      my=((e.clientY-grid.top)/grid.height-.5)*270;
+      target=Math.abs(mx)<260 && Math.abs(my)<150 ? 1 : 0;
       const rect=canvas.getBoundingClientRect();
       tx=Math.max(-.24,Math.min(.34,(e.clientX-rect.left-rect.width/2)*.002));
       ty=(e.clientY-rect.top-rect.height/2)*.0015;
     }
-    function leave(){tx=ty=0;}
+    function leave(){tx=ty=target=0;}
     function lost(e:Event){e.preventDefault();model=undefined;sync();}
     function restored(){model=renderMark(canvas);sync();}
     const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync();});
@@ -169,6 +216,7 @@ export function Sculpture(){
     };
   },[]);
   return <div aria-hidden="true" className="sculpture">
+    <canvas className="dot-field" width={960} height={540} ref={field}/>
     <canvas hidden width={720} height={590} ref={ref}/>
     <XEmblem h={144}/>
   </div>;

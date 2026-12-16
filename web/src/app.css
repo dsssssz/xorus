@@ -60,7 +60,6 @@ a{color:inherit;text-decoration:none}
 .card{background:var(--bg);border-radius:var(--r);box-shadow:inset 0 0 0 1px var(--line);padding:16px;transition:box-shadow .2s,transform .2s var(--ease)}
 .card.fill{background:var(--card);box-shadow:none}
 .tcard{display:block;text-align:left;width:100%}
-.tcard:hover{box-shadow:inset 0 0 0 1.5px var(--text)}
 .tcard:active{transform:scale(.99)}
 .trow{display:flex;justify-content:space-between;gap:12px}
 .ttitle{font-weight:700;font-size:16.5px;line-height:1.3;letter-spacing:-.01em}
