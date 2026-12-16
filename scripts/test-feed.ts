@@ -38,6 +38,15 @@ export async function fixture() {
 
 if (import.meta.main) {
   const api=await fixture();
+  // Simulate an existing v1 database with users and tasks.
+  for (const stmt of [
+    "ALTER TABLE schema_v2 RENAME TO schema_v1", "DROP TABLE reviews", "DROP TABLE showcase",
+    "ALTER TABLE users DROP COLUMN verified_by", "ALTER TABLE chats DROP COLUMN inquiry",
+  ]) api.sql.exec(stmt);
+  api.initSchema();
+  api.initSchema();
+  assert(api.one("SELECT 1 FROM sqlite_master WHERE name='recipient_reviews'"));
+  assert(api.one("SELECT 1 FROM sqlite_master WHERE name='schema_v2'"));
   const route=async (path:string, token="", body?:unknown, expected=200) => {
     const res=await api.fetch(new Request("http://localhost/api"+path, {
       method: body ? "POST":"GET",headers:{Authorization:"Bearer "+token},
@@ -58,10 +67,19 @@ if (import.meta.main) {
   const task=guest.tasks[0].id, url="/tasks/"+task;
   await route("/mod/users/2/verify",teen,{verified:true},403);
   await route("/mod/users/2/verify",mod,{verified:true});
+  await route("/mod/users/2/verify",mod,{verified:true});
+  assert.equal(api.one("SELECT COUNT(*) AS n FROM case_log WHERE action='verify_customer'").n,1);
   assert.equal((await route(url,teen)).task.reputation.verified,true);
+  for (const text of ["\u200b","а".repeat(501),{}])
+    await route(url+"/respond",teen,{question:true,text},400);
+  assert.equal(api.one("SELECT COUNT(*) AS n FROM chats").n,0);
   const {chatId}=await route(url+"/respond",teen,{question:true,text:"В каком формате нужен результат?"});
   assert.equal((await route(url,teen)).task.responses,0);
   assert.equal((await route(url,teen)).inquiry,true);
+  api.run("UPDATE tasks SET status='closed' WHERE id=?",task);
+  assert.equal((await route(url,teen)).chatId,chatId);
+  await route(url,other,undefined,404);
+  api.run("UPDATE tasks SET status='open' WHERE id=?",task);
   for(let i=0;i<2;++i)assert.equal((await route(url+"/respond",teen,{text:"Сделаю к пятнице"})).chatId,chatId);
   assert.equal((await route(url,teen)).task.responses,1);
   api.run("INSERT INTO deals(id,chat_id,task_id,customer_id,teen_id,stage,delivery_note) VALUES(1,?,?,2,1,'held','private')",chatId,task);
@@ -81,7 +99,21 @@ if (import.meta.main) {
   await route("/deals/1/portfolio",teen,{visible:true});
   const profile=async ()=>(await route("/chats/"+chatId,school)).other.reputation;
   assert.deepEqual((await profile()).portfolio,[{title:guest.tasks[0].title,cat:guest.tasks[0].cat}]);
+  await route("/deals/1/portfolio",other,{visible:false},404);
+  api.run("UPDATE chats SET restricted=1 WHERE id=?",chatId);
+  const restricted=await route("/chats/"+chatId,school);
+  assert(restricted.restricted && !("status" in restricted.other) && !("reputation" in restricted.other));
+  await route("/deals/1/portfolio",teen,{visible:true},423);
+  await route("/deals/1/review",school,review,423);
   await route("/deals/1/portfolio",teen,{visible:false});
+  api.run("UPDATE chats SET restricted=0 WHERE id=?",chatId);
+  for (const status of ["review","banned"]) {
+    api.run("UPDATE users SET status=? WHERE id=1",status);
+    const participant=(await route("/chats/"+chatId,school)).other;
+    assert.equal(participant.status,"active");
+    assert(!("reputation" in participant));
+  }
+  api.run("UPDATE users SET status='active' WHERE id=1");
   assert.deepEqual((await profile()).portfolio,[]);
   const pub=(await route("/public"+url)).task;
   for(const key of ["customerAvatar","customerId","reputation","verified","rating"]) assert(!(key in pub));

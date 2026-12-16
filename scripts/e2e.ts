@@ -15,6 +15,13 @@ const login = async (l: string, p: string) => (await call(null, "/auth/login", {
 const sfx = Date.now().toString(36).slice(-5);
 // 2FA модератора: пароль → код из Telegram (в автотесте код отдаётся только по ключу админа)
 let mod = await login("moder", pw("moder")); ok(mod, "модератор ввёл пароль");
+async function checkModRoutes(tok: string) {
+  for (const path of ["cases", "cases/1", "cases/1/decide", "cases/1/share-parent", "appeals", "appeals/1", "appeals/1/decide", "log", "users", "users/1/case", "users/1/consent"]) {
+    const body = /\/(decide|share-parent|case|consent)$/.test(path) ? {} : undefined;
+    ok((await call(tok, "/mod/" + path, body))._status === 403, "Проверка роли и второго фактора " + path);
+  }
+}
+await checkModRoutes(mod);
 const meP = await call(mod, "/me"); ok(meP.mfa?.required && (await call(mod, "/mod/cases"))._status === 403, "без кода из Telegram в модерацию не пускает");
 ok((await call(mod, "/notifications"))._status === 403, "без кода закрыто всё, кроме ввода кода и подключения Telegram");
 const s1 = await call(mod, "/auth/mfa/send", {}); ok(/^\d{6}$/.test(s1.testCode || "") && s1.ttl === 300, "код из 6 цифр, действует 5 минут");
@@ -31,6 +38,17 @@ await call(mod2, "/auth/mfa/send", {}); const s4 = await call(mod2, "/auth/mfa/s
 ok((await call(mod2, "/auth/mfa/send", {}))._status === 429, "запрос кода ограничен: 3 за 10 минут");
 ok((await call(mod2, "/auth/mfa/verify", { code: s4.testCode })).ok, "второй модератор вошёл с кодом");
 const demoMod = (await call(null, "/auth/demo", { role: "moderator" })).token; ok(demoMod && (await call(demoMod, "/mod/cases"))._status === 200, "тестовая кнопка модератора без кода (только при DEMO_LOGIN=1)");
+{
+  const preflight = await fetch(API + "/health", { method: "OPTIONS", headers: { Origin: "null" } });
+  ok(!preflight.headers.has("access-control-allow-origin"), "Для неизвестного источника нет разрешения CORS");
+  ok((await fetch(API + "/me", { headers: { Authorization: mod } })).status === 401, "Сессия требует схему Bearer");
+  ok((await call(null, "/health", { text: "я".repeat(32768) }))._status === 413, "Размер JSON ограничен в байтах");
+  ok((await call(null, "/files", { data: "a".repeat(2 * 1024 * 1024) }))._status === 413, "Отдельный лимит JSON для фотографий");
+  ok((await call(null, "/health", []))._status === 400, "Тело запроса должно быть объектом");
+  ok((await fetch(API + "/health", { method: "POST", body: "{" })).status === 400, "Некорректный JSON отклонён");
+  ok((await call(null, "/auth/demo", { role: ["customer"] }))._status === 400, "Для демо нужна строка с ролью");
+  ok((await call(null, "/auth/reset/start", { login: "a".repeat(1025) }))._status === 400, "Ограничение длины логина");
+}
 const JPG = Uint8Array.from(atob("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAQABgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDyyR4Psl1LNdTyadJKftt/kifVZwQ5ijLDIjBKsSw4yHcFjFELH+lR6h/ywttXt4vdbfQ4AfxIlBb3ZWb+Kd/kP9Kj1D/lhbavbxe62+hwA/iRKC3uys38U7/JXjSD7JaxQ2s8mnSSj7FYYIn1WcEoJZApyIwSygKeMlEJYyygAI0g+yWsUNrPJp0ko+xWGCJ9VnBKCWQKciMEsoCnjJRCWMsoKkZmZ715L1PN2iPUtUjVWSBCu0WtsFwrEqpT5cAhSqlYVd3KAP/Z"), (c) => c.charCodeAt(0));
 const gpsTxt = new TextEncoder().encode("Exif\0\0GPSLatitude 45.0355 N GPSLongitude 38.9753 E");
 const app1 = new Uint8Array([0xff, 0xe1, ((gpsTxt.length + 2) >> 8) & 255, (gpsTxt.length + 2) & 255, ...gpsTxt]);
@@ -56,9 +74,21 @@ const night = await call(cust, "/tasks", { title: "Монтаж ролика", d
 ok(night.blocked, "автофильтр не пускает ночную работу");
 const offline = await call(cust, "/tasks", { title: "Тест офлайн", desc: "Офлайн задача через API", cat: "Тексты", price: 1200, days: 1, online: false });
 ok(offline._status === 400, "офлайн-задачу нельзя создать даже через API");
+{
+  const task = { title: "Обложка для книги", desc: "Подготовить обложку книги в PNG", cat: "Дизайн", price: 1200, days: 2 };
+  ok((await call(cust, "/tasks", { ...task, price: 1200.5 }))._status === 400, "Бюджет указывается в целых рублях");
+  ok((await call(cust, "/tasks", { ...task, days: 1.5 }))._status === 400, "Срок указывается в целых днях");
+  ok((await call(cust, "/wallet/topup", { amount: 100.5 }))._status === 400, "Пополнение без округления");
+}
 const t1 = await call(cust, "/tasks", { title: "Обложка для подкаста " + sfx, desc: "Квадратная обложка 3000×3000, строгий стиль, два варианта на выбор.", cat: "Дизайн", price: 3450, days: 3 });
 ok(t1.ok && t1.id, "заказчик опубликовал задачу #" + t1.id);
 const feed = await call(teen, "/tasks"); ok(feed.tasks?.some((t: any) => t.id === t1.id), "задача видна в ленте подростка");
+ok(feed.tasks?.find((t: any) => t.id === t1.id)?.online === true, "задача в ленте отмечена как онлайн");
+const profile = await call(teen, "/me");
+ok(profile.user?.id && (await call(teen, "/me")).user?.id === profile.user.id, "повторный запрос профиля сохраняет сессию");
+const notices = await call(teen, "/notifications", {});
+const reread = await call(teen, "/notifications", {});
+ok(notices.items?.length > 0 && reread.items?.length === notices.items.length && reread.items.every((n: any) => n.read), "повторное чтение сохраняет уведомления прочитанными");
 // без согласия родителя
 const noCons = await call(teen, "/tasks/" + t1.id + "/respond", { text: "Готов сделать" });
 ok(noCons._status === 403, "подросток без согласия родителя не может откликнуться");
@@ -75,6 +105,8 @@ ok(seen && seen.text.includes("•••") && !seen.text.includes("918"), "но�
 ok(seen?.hint === true, "мягкое предупреждение видит адресат");
 const cv = await call(cust, "/chats/" + chat); ok(cv.messages.find((m: any) => m.id === m1.id)?.hint === false, "отправитель предупреждение не видит");
 // оффер → сделка → удержание (цена + 5% сверху) → сдача → приём → исполнителю вся цена
+ok((await call(cust, "/chats/" + chat + "/offers", { amount: 0, days: 3, doneText: "Обложка PNG" }))._status === 400, "Нулевая сумма предложения отклонена");
+ok((await call(cust, "/chats/" + chat + "/offers", { amount: 3450, days: 1.5, doneText: "Обложка PNG" }))._status === 400, "Дробный срок предложения отклонён");
 const of = await call(cust, "/chats/" + chat + "/offers", { amount: 3450, days: 3, doneText: "Два варианта обложки в PNG 3000×3000, одна правка" });
 ok(of.ok, "заказчик отправил предложение (оффер)");
 const tBal0 = (await call(teen, "/wallet")).balance; const cBal0 = (await call(cust, "/wallet")).balance;
@@ -90,6 +122,7 @@ const tBal1 = (await call(teen, "/wallet")).balance;
 ok(tBal1 - tBal0 === 3450, "подростку выплачена вся цена: " + (tBal1 - tBal0) + " ₽ (комиссию оплатил заказчик)");
 // вывод: ровно 3% от суммы, без потолка; минимум 100 ₽
 ok((await call(teen, "/wallet/withdraw", { amount: 50 }))._status === 400, "вывод меньше 100 ₽ не проходит");
+ok((await call(teen, "/wallet/withdraw", { amount: 100.5 }))._status === 400, "Вывод без округления");
 const w1 = await call(teen, "/wallet/withdraw", { amount: 300 }); ok(w1.fee === 9 && w1.net === 291, "вывод 300 ₽: комиссия 3% = 9 ₽, придёт 291 ₽");
 const w2 = await call(teen, "/wallet/withdraw", { amount: 2500 }); ok(w2.fee === 75 && w2.net === 2425, "вывод 2500 ₽: комиссия ровно 3% = 75 ₽, потолка нет");
 ok((await call(teen, "/wallet")).withdraw?.rate === 0.03, "условия вывода приходят в кошелёк (для экрана)");
@@ -189,7 +222,7 @@ ok(ml > 0, "сообщения упираются в лимит (после " + 
 // ---- решения Маги: ники, закрытие задачи, «Чат на проверке», деньги при бане, Telegram ----
 const mkUser = async (role: "teen" | "customer", tag: string, name: string) => (await call(null, "/auth/register", { invite: inv, login: "e2e" + tag + sfx, password: "test-" + sfx, name, role, ...(role === "teen" ? { ageBand: "16-17", parentContact: "+7 900 000-00-00" } : { adult: true }) })).token as string;
 const consentAll = async () => { const us = await call(mod, "/mod/users"); for (const u of us.users.filter((u: any) => u.login.endsWith(sfx) && u.role === "teen" && !u.consent)) await call(mod, "/mod/users/" + u.id + "/consent", {}); };
-const newTask = async (c: string, title: string, price = 1500) => (await call(c, "/tasks", { title: title + " " + sfx, desc: "Нужно аккуратно сделать, детали обсудим в чате XORUS.", cat: "Дизайн", price, days: 2 })).id as number;
+const newTask = async (c: string, title: string, price = 1500) => (await call(c, "/tasks", { title, desc: "Нужно аккуратно сделать, детали обсудим в чате XORUS.", cat: "Дизайн", price, days: 2 })).id as number;
 const mkDeal = async (c: string, t: string, title: string, amount: number, payIt = true) => { const task = await newTask(c, title, amount); const chatId = (await call(t, "/tasks/" + task + "/respond", { text: "Привет! Могу взяться" })).chatId; const of = await call(c, "/chats/" + chatId + "/offers", { amount, days: 2, doneText: "Результат в файле по описанию" }); const dealId = (await call(t, "/offers/" + of.offerId + "/accept", {})).dealId; if (payIt) await call(c, "/deals/" + dealId + "/pay", {}); return { task, chatId, dealId, offerId: of.offerId }; };
 // ники
 for (const nm of ["Модератор", "M0d3rator", "Admin", "xorus support", "Поддержка", "Купол", "Official", "mod", "А д м и н"]) ok((await call(null, "/auth/register", { invite: inv, login: "nk" + Math.random().toString(36).replace(/[^a-z]/g, "").slice(0, 6), password: "test-" + sfx, name: nm, role: "teen", ageBand: "16-17" }))._status === 400, "ник «" + nm + "» запрещён");
@@ -245,6 +278,9 @@ ok((await call(mod, "/mod/appeals/" + ap1.appeal.id + "/decide", { outcome: "lif
 const apM2 = (await call(mod2, "/mod/appeals/" + ap1.appeal.id)).appeal; ok(apM2?.canDecide && apM2.photos.length === 1, "второй модератор видит апелляцию с фото");
 ok((await call(mod2, "/mod/appeals")).appeals.some((a: any) => a.id === ap1.appeal.id), "апелляция в очереди модераторов");
 ok((await call(mod2, "/mod/appeals/" + ap1.appeal.id + "/decide", { outcome: "reduce", reduceTo: "ban", reason: "тест" }))._status === 400, "смягчить можно только до меры мягче");
+ok((await call(mod2, "/mod/appeals/" + ap1.appeal.id + "/decide", { outcome: "constructor", reason: "Проверено" }))._status === 400, "Неизвестный исход апелляции отклонён");
+ok((await getFile(tA, apPh.id)).status === 404 && (await call(tA, "/files", { kind: "appeal", refId: ap1.appeal.id, data: b64of(JPG) }))._status === 404, "Фото чужой апелляции недоступно");
+ok(!(await call(tA, "/appeals")).items.some((x: any) => x.caseId === banItem.caseId) && (await call(tA, "/appeals", { caseId: banItem.caseId, text: "Прошу пересмотреть решение" }))._status === 404, "Чужое решение обжаловать нельзя");
 const rB = await call(mod2, "/mod/appeals/" + ap1.appeal.id + "/decide", { outcome: "reduce", reduceTo: "hide_profile", reason: "Грубость подтверждена, но без угроз: бан заменён скрытием профиля" });
 ok(rB.ok && (await call(bTok, "/me")).user.status === "hidden", "смягчение: бан → скрытый профиль");
 ok((await call(bTok, "/appeals")).items.find((x: any) => x.caseId === banItem.caseId).appeal.outcome === "reduce", "автор видит итог апелляции");
@@ -318,7 +354,9 @@ else {
     ok(await hook({ "X-Telegram-Bot-Api-Secret-Token": sec }, "/start BADTOKEN12345678") === 200 && (await call(cA, "/tg/status")).linked === false, "чужой/неверный токен ничего не привязывает");
     ok(await hook({ "X-Telegram-Bot-Api-Secret-Token": sec }, "/start " + tok(lk.url)) === 200 && (await call(cA, "/tg/status")).linked === true, "/start <токен> привязывает чат к аккаунту");
     ok(await hook({ "X-Telegram-Bot-Api-Secret-Token": sec }, "/start " + tok(lk.url), "700100201") === 200 && (await call(tA, "/tg/status")).linked === false, "токен одноразовый: повтор ничего не привязывает");
+    const oldLinkReset = await call(null, "/auth/reset/start", { login: "e2eka" + sfx });
     ok(await hook({ "X-Telegram-Bot-Api-Secret-Token": sec }, "/stop") === 200 && (await call(cA, "/tg/status")).linked === false, "/stop отвязывает");
+    ok(oldLinkReset.testCode && (await call(null, "/auth/reset/finish", { login: "e2eka" + sfx, code: oldLinkReset.testCode, password: "reset-" + sfx }))._status === 400, "После отключения Telegram старый код недействителен");
     const lk2 = await call(cA, "/tg/link", {}); await hook({ "X-Telegram-Bot-Api-Secret-Token": sec }, "/start " + tok(lk2.url));
     ok((await call(cA, "/tg/status")).linked === true, "повторное подключение работает");
     await call(cA, "/tg/unlink", {}); ok((await call(cA, "/tg/status")).linked === false, "кнопка «Отключить» в профиле отвязывает");
@@ -352,6 +390,9 @@ await call(tG, "/deals/" + dG.dealId + "/deliver", { note: "Обложка го�
 const csG = (await call(mod, "/mod/cases?deal=" + dG.dealId)).cases.find((c: any) => c.dealId === dG.dealId);
 const evp = await call(tG, "/files", { kind: "evidence", refId: csG.id, data: b64of(JPG), text: "Скрин переписки о цвете" }); ok(evp.ok, "фото-доказательство добавлено в дело");
 ok((await call(mod, "/mod/cases/" + csG.id)).case.evidenceFiles.some((x: any) => x.fileId === evp.id), "модератор видит фото-доказательство");
+ok((await getFile(tH, evp.id)).status === 404 && (await call(tH, "/cases/" + csG.id + "/evidence", { text: "Чужая работа" }))._status === 404 && (await call(tH, "/files", { kind: "evidence", refId: csG.id, data: b64of(JPG) }))._status === 404, "Чужие доказательства закрыты для чтения и записи");
+const questionG = (await call(tG, "/questions")).questions.find((q: any) => q.caseId === csG.id);
+ok(questionG && (await call(tH, "/questions/" + questionG.id, { declined: true }))._status === 404, "Нельзя ответить за другого");
 ok((await getFile(cG, evp.id)).status === 404, "доказательство не видит вторая сторона");
 
 // ---- родительский кабинет ----
@@ -366,6 +407,12 @@ const invP = await call(tP, "/parent/my-invite", {}); ok(/#\/parent\/[A-Za-z0-9_
 const ptok = invP.url.split("#/parent/")[1];
 ok((await call(null, "/parent/invite/" + ptok)).teen === "Quiet Fox", "по ссылке видно, к чьему аккаунту подключение");
 ok((await call(null, "/auth/register-parent", { token: ptok, login: "e2epa" + sfx, password: "parent-" + sfx, name: "Parent A" }))._status === 400, "родителю нужно подтвердить 18+");
+{
+  const parent = { token: ptok, login: "e2epa" + sfx, password: "parent-" + sfx, name: "Parent A", adult: true };
+  for (const field of ["adult", "terms", "consent"]) {
+    ok((await call(null, "/auth/register-parent", { ...parent, [field]: "false" }))._status === 400, "Нужно логическое значение для " + field);
+  }
+}
 const pr = await call(null, "/auth/register-parent", { token: ptok, login: "e2epa" + sfx, password: "parent-" + sfx, name: "Parent A", adult: true, consent: false }); const par = pr.token;
 ok(par && pr.user?.role === "parent", "родитель зарегистрировался по ссылке с ролью «Родитель»");
 ok((await call(null, "/auth/register-parent", { token: ptok, login: "e2epb" + sfx, password: "parent-" + sfx, name: "Parent B", adult: true }))._status === 404, "ссылка одноразовая");
@@ -421,12 +468,19 @@ ok((await call(pa, "/me/profile", { about: "пиши в тг @vasya_pro" }))._st
 ok((await call(pa, "/me/profile", { name: "Модератор" }))._status === 400, "служебное имя через смену профиля тоже нельзя");
 const pa2 = (await call(null, "/auth/login", { login: "e2eqa" + sfx + "", password: "test-" + sfx })).token;
 ok((await call(pa, "/me/password", { old: "wrong-pass", password: "newpass-" + sfx }))._status === 400, "смена пароля: неверный текущий пароль отклонён");
+const oldReset = await call(null, "/auth/reset/start", { login: "e2eqa" + sfx });
 ok((await call(pa, "/me/password", { old: "test-" + sfx, password: "newpass-" + sfx })).ok, "смена пароля работает");
 ok((await call(pa, "/me"))._status === 200 && (!pa2 || (await call(pa2, "/me"))._status === 401), "после смены пароля другие входы завершены, текущий остаётся");
 ok((await call(null, "/auth/login", { login: "e2eqa" + sfx, password: "test-" + sfx }))._status === 400 && !!(await call(null, "/auth/login", { login: "e2eqa" + sfx, password: "newpass-" + sfx })).token, "старый пароль больше не подходит, новый подходит");
+ok(oldReset.testCode && (await call(null, "/auth/reset/finish", { login: "e2eqa" + sfx, code: oldReset.testCode, password: "stale-" + sfx }))._status === 400, "Смена пароля отменяет старый код");
 const rsA = await call(null, "/auth/reset/start", { login: "e2eqa" + sfx }); const rsN = await call(null, "/auth/reset/start", { login: "nouser" + sfx });
 ok(/^\d{6}$/.test(rsA.testCode || "") && rsA.text === rsN.text && !rsN.testCode, "восстановление пароля: код, одинаковый ответ для несуществующего логина");
 ok((await call(null, "/auth/reset/finish", { login: "e2eqa" + sfx, code: rsA.testCode === "000000" ? "111111" : "000000", password: "reset-" + sfx }))._status === 400, "неверный код восстановления отклонён");
+{
+  const wrongCode = rsA.testCode === "000000" ? "111111" : "000000";
+  const resetError = async (login: string) => (await call(null, "/auth/reset/finish", { login, code: wrongCode })).error;
+  ok(await resetError("e2eqa" + sfx) === await resetError("nouser" + sfx), "Одинаковая ошибка восстановления с кодом и без него");
+}
 ok((await call(null, "/auth/reset/finish", { login: "e2eqa" + sfx, code: rsA.testCode, password: "reset-" + sfx })).ok && (await call(pa, "/me"))._status === 401, "новый пароль по коду, все входы завершены");
 ok(!(await call(null, "/auth/reset/start", { login: "moder" })).testCode, "модератор не может сбросить пароль сам (у него вход с кодом)");
 const paT = (await call(null, "/auth/login", { login: "e2eqa" + sfx, password: "reset-" + sfx })).token; ok(!!paT, "вход с паролем после восстановления");
@@ -555,12 +609,14 @@ ok((await call(cR, "/deals/" + dR2.dealId + "/accept", {}))._status === 400, "п
   const av = await call(gC, "/files", { kind: "avatar", data: b64of(JPG) });
   const avCase = (await call(mod, "/mod/cases?type=avatar")).cases.find((c: any) => c.adult === "Guest Studio" && c.status === "open");
   if (avCase) await call(mod, "/mod/cases/" + avCase.id + "/decide", { action: "approve", reason: "Нормальное фото" });
+  ok(avCase && (await getFile(gTeen, av.id)).status === 404, "Аватар заказчика недоступен без чата");
   const respG = await call(gTeen, "/tasks/" + gTask + "/respond", { text: "Привет! Мой телефон +7 911 222-33-44, пиши" });
   const guestGet = async (path: string) => { const r = await fetch(API + path); const t = await r.text(); let j: any = null; try { j = JSON.parse(t); } catch {} return { status: r.status, j, text: t }; };
 
   const lst = await guestGet("/public/tasks");
   ok(lst.status === 200 && Array.isArray(lst.j?.tasks) && lst.j.tasks.length > 0, "гость без входа видит ленту задач (" + (lst.j?.tasks?.length ?? 0) + ")");
   ok(lst.j?.stats && typeof lst.j.stats.open === "number" && Array.isArray(lst.j.cats), "гостю доступна общая сводка: сколько задач, средний бюджет");
+  ok(lst.j.tasks.every((x: any) => !("online" in x || "guest" in x)), "Гостю не передаются служебные флаги");
   const mine = lst.j.tasks.find((t: any) => t.id === gTask);
   ok(mine && mine.title.startsWith("Гостевая задача Альфа") && mine.price === 1234 && mine.cat === "Дизайн" && mine.customer === "Guest Studio" && mine.desc.length > 10, "в карточке есть заголовок, описание, цена, категория и ник заказчика");
   const ALLOWED = ["id", "title", "desc", "cat", "price", "days", "customer", "customerDeals", "responses", "createdAt", "online", "guest"];
@@ -613,5 +669,124 @@ ok((await call(cR, "/deals/" + dR2.dealId + "/accept", {}))._status === 400, "п
   ok(dayOff.every((c: any) => c.nightHours === false), "дневные дела вне смены не помечены «ночью» (" + dayOff.length + ")");
   if (csR2) ok((await call(mod, "/mod/cases/" + csR2.id)).case.nightHours === (csR2.night && isNight(csR2.createdAt)), "в карточке дела тот же признак ночи");
 }
+// Проверяем границы доступа на действующих объектах, пока действия разрешены владельцу.
+{
+  const c = await mkUser("customer", "zc", "Amber Studio");
+  const t = await mkUser("teen", "zt", "Lime Bear");
+  const stranger = await mkUser("customer", "zx", "Amber Design");
+  const kid = await mkUser("teen", "zy", "Lake Cat");
+  await consentAll();
+  await checkModRoutes(stranger);
+  const id = (await call(t, "/me")).user.id;
+  const task = await newTask(c, "Нарисовать обложку", 20000);
+  const path = "/tasks/" + task;
+  ok((await call(c, path + "/respond", {}))._status === 403 && (await call(t, "/tasks", {}))._status === 403, "Роли создания и отклика разделены");
+  ok((await call(stranger, path + "/close", {}))._status === 404 && !(await call(stranger, "/my/tasks")).tasks.length, "Управлять задачей может только автор");
+  const chatId = (await call(t, path + "/respond", { text: "Могу помочь" })).chatId;
+  const chat = "/chats/" + chatId;
+  const detail = await call(c, chat);
+  const msg = detail.messages.find((m: any) => m.kind === "text");
+  ok(Object.keys(detail.other).sort().join() === "avatar,name,reputation,role,status" && detail.other.status === "active" && detail.restricted === false && !("verified_by" in detail.other.reputation), "В чате нет внутренних признаков модерации");
+  ok((await call(kid, chat))._status === 404 && !(await call(kid, "/chats")).chats.length, "Чужая переписка закрыта");
+  ok((await call(kid, chat + "/messages", { text: "Привет" }))._status === 404 && (await call(stranger, "/messages/" + msg.id + "/delete", {}))._status === 404, "Нельзя писать и удалять в чужом чате");
+  ok((await call(kid, "/reports", { chatId }))._status === 404, "Нельзя заморозить чужой чат");
+  const terms = { doneText: "Обложка по описанию" };
+  ok((await call(stranger, chat + "/offers", terms))._status === 404 && (await call(t, chat + "/offers", terms))._status === 403, "Оффер отправляет только свой заказчик");
+  for (const amount of [-100, 0, 300.5, 100001, [500]]) {
+    ok((await call(c, "/wallet/topup", { amount }))._status === 400 && (await call(c, chat + "/offers", { ...terms, amount }))._status === 400 &&
+      (await call(c, "/tasks", { title: "Новая обложка", desc: "Обложка по описанию", days: 2, cat: "Дизайн", price: amount }))._status === 400, "Проверка суммы " + JSON.stringify(amount));
+  }
+  const offer = "/offers/" + (await call(c, chat + "/offers", terms)).offerId;
+  for (const act of ["accept", "decline", "withdraw"]) ok((await call(act === "withdraw" ? stranger : kid, offer + "/" + act, {}))._status === 404, "Чужой оффер " + act);
+  ok((await call(c, offer + "/accept", {}))._status === 403 && (await call(t, offer + "/withdraw", {}))._status === 403, "Нельзя принять свой оффер или отозвать чужой");
+  const dealId = (await call(t, offer + "/accept", {})).dealId;
+  const deal = "/deals/" + dealId;
+  ok((await call(kid, path))._status === 404 && (await call(kid, "/reports", { taskId: task }))._status === 400, "Закрытая чужая задача недоступна и для жалоб");
+  ok((await call(stranger, deal))._status === 404 && !(await call(stranger, "/deals")).deals.length, "Чужая сделка закрыта");
+  for (const act of ["pay", "cancel", "deliver", "accept", "dispute", "no-response"]) ok((await call(kid, deal + "/" + act, { note: "Готово" }))._status === 404, "Чужая сделка " + act);
+  ok((await call(t, deal + "/pay", {}))._status === 403 && (await call(t, "/wallet/topup", { amount: 500 }))._status === 403, "Исполнитель не платит себе");
+  const race = async (tok: string | null, route: string, body = {}) => Promise.all([call(tok, route, body), call(tok, route, body)]);
+  const balance = async (tok: string) => (await call(tok, "/wallet")).balance;
+  const once = (rows: any[]) => rows.map(x => x._status).sort().join() === "200,400";
+  ok(once(await race(c, deal + "/pay")) && await balance(c) === 9000, "Одно удержание с комиссией 5%");
+  ok((await call(c, deal + "/deliver", { note: "Готово" }))._status === 403, "Заказчик не сдаёт работу");
+  const data = b64of(JPG);
+  for (const [kind, refId] of [["deal", dealId], ["chat", chatId]]) ok((await call(kid, "/files", { kind, refId, data }))._status === 404, "Фото в чужой объект " + kind);
+  const posted = await call(t, "/files", { kind: "chat", refId: chatId, data });
+  const imageMsg = (await call(c, chat)).messages.find((m: any) => m.fileId === posted.id);
+  ok(imageMsg && (await getFile(c, posted.id)).status === 200 && (await call(t, "/messages/" + imageMsg.id + "/delete", {})).ok && (await getFile(c, posted.id)).status === 404, "После удаления сообщения фото закрыто для собеседника");
+  const photo = await call(t, "/files", { kind: "deal", refId: dealId, data });
+  ok((await call(c, "/files", { kind: "deal", refId: dealId, data }))._status === 403, "Заказчик не может прикрепить результат за исполнителя");
+  const res = await fetch(API + "/files/" + photo.id, { headers: { Authorization: "Bearer " + c } });
+  ok(res.status === 200 && res.headers.get("Content-Type") === "image/jpeg" && res.headers.get("Content-Disposition") === "inline" && res.headers.get("X-Content-Type-Options") === "nosniff", "Безопасные заголовки фото");
+  if (/^http:\/\/127\.0\.0\.1:\d+\/api$/.test(API)) {
+    let token = c;
+    Object.assign(globalThis, { location: new URL("http://127.0.0.1/?api=" + encodeURIComponent(new URL(API).origin)), localStorage: { getItem: () => token } });
+    const client = await import("../web/src/api");
+    if (client.API !== API) throw Error("Ожидался локальный API");
+    const first = await client.fileUrl(photo.id);
+    token = stranger;
+    ok(first.startsWith("blob:") && await client.fileUrl(photo.id).then(() => false, e => e.status === 404), "Кэш фото не переходит к другому аккаунту");
+  }
+  const huge = JPG.slice();
+  const frame = huge.findIndex((v, i) => v === 255 && [192,193,194].includes(huge[i + 1]));
+  huge.fill(255, frame + 5, frame + 9);
+  for (const bad of [huge, JPG.slice(0, -2), new TextEncoder().encode("<svg onload='alert(1)'></svg>".repeat(6)), new TextEncoder().encode("<html>".repeat(24))])
+    ok((await call(t, "/files", { kind: "deal", refId: dealId, data: b64of(bad) }))._status === 400, "Отклонён повреждённый файл или активное содержимое");
+  await call(t, deal + "/deliver", { note: "Работа готова" });
+  ok((await call(t, deal + "/accept", {}))._status === 403 && once(await race(c, deal + "/accept")) && await balance(t) === 20000, "Одна выплата только по принятию заказчиком");
+  ok((await call(kid, "/wallet?userId=" + id)).balance === 0 && (await call(kid, "/wallet/withdraw", { userId: id, amount: 100 }))._status === 400, "Кошелёк привязан к сессии");
+  const unread = (await call(t, "/me")).unread;
+  const notes = await call(kid, "/notifications", { userId: id });
+  ok(unread > 0 && unread === (await call(t, "/me")).unread && !notes.items.some((n: any) => n.link === "deal:" + dealId), "Уведомления нельзя читать или сбрасывать за другого");
+  for (const amount of [99, -100, 100.5, 20001]) ok((await call(t, "/wallet/withdraw", { amount }))._status === 400, "Неверная сумма вывода " + amount);
+  const partial = { amount: 100, walletVersion: (await call(c, "/wallet")).items[0].id };
+  const debits = await race(c, "/wallet/withdraw", partial);
+  ok(debits.map(x => x._status).sort().join() === "200,409" && (await call(c, "/wallet/withdraw", partial))._status === 409 && await balance(c) === 8900, "Повтор частичного вывода со старой версией не списывает деньги");
+  ok((await call(c, "/wallet/withdraw", { amount: 100 }))._status === 409 && (await call(c, "/wallet/withdraw", { amount: 100, walletVersion: (await call(c, "/wallet")).items[0].id })).balance === 8800, "Новый вывод той же суммы доступен с актуальной версией");
+  const wd = await race(t, "/wallet/withdraw", { amount: 20000 });
+  ok(once(wd) && wd.some(x => x.fee === 600 && x.net === 19400) && await balance(t) === 0, "Один вывод всего остатка, 3% без потолка");
+  const own = await call(mod, "/support", { text: "Проверьте уведомления" });
+  const review = "/mod/cases/" + own.id;
+  ok((await call(mod, review))._status === 403 && (await call(mod, review + "/decide", { decision: "close", reason: "Проверено" }))._status === 403, "Модератор не решает своё обращение");
+  ok((await call(mod2, review + "/decide", { decision: "constructor", reason: "Проверено" }))._status === 400, "Только известные решения");
+  ok((await call(mod2, review + "/decide", { decision: "avatar_ok", reason: "Проверено" }))._status === 400, "Нельзя закрыть обращение решением об аватаре");
+  const reported = await newTask(stranger, "Рисунок для сайта");
+  const report = await call(kid, "/reports", { taskId: reported });
+  const joined = await call(mod, "/reports", { taskId: reported });
+  const casePath = "/mod/cases/" + report.caseId;
+  ok(joined.caseId === report.caseId && (await call(mod, casePath + "/decide", { decision: "close", reason: "Проверено" }))._status === 403, "Повторная жалоба тоже создаёт конфликт интересов");
+  ok((await call(mod, casePath + "/share-parent", { reason: "Нужна помощь родителя" }))._status === 403, "Участник не может открыть материалы родителю");
+  ok((await call(mod2, casePath + "/decide", { decision: "hide_profile", reason: "Нужна проверка" })).ok, "Другой модератор принимает решение");
+  const appeal = await call(stranger, "/appeals", { caseId: report.caseId, text: "Прошу ещё раз проверить эту задачу" });
+  const appealPath = "/mod/appeals/" + appeal.appeal.id;
+  ok(!(await call(mod, appealPath)).appeal.canDecide && (await call(mod, appealPath + "/decide", { outcome: "lift", reason: "Проверено" }))._status === 403, "Автор жалобы не решает апелляцию");
+  const secretKeys = /"(pw_hash|pw_salt|parent_contact|parentContact|token|s_token|ip|tg_chat_id|chat_id|code_hash|password)":/;
+  for (const route of ["/mod/users", "/mod/log", "/mod/cases", casePath, "/mod/appeals", appealPath]) {
+    const response = await call(mod2, route);
+    ok(response._status === 200 && !secretKeys.test(JSON.stringify(response)), "Нет секретных полей " + route);
+  }
+  const pending = await login("moder2", pw("moder2"));
+  ok(pending && (await call(pending, "/me")).openCases === 0 && (await call(mod, "/me")).openCases > 0 && (await getFile(pending, photo.id)).status === 403, "До второго фактора нет ни статистики дел, ни файлов");
+  ok((await call(stranger, "/me/profile?userId=" + id)).name === "Amber Design" && (await call(stranger, "/me?userId=" + id)).user.id !== id, "Чужой профиль нельзя прочитать подстановкой id");
+  const changes = await Promise.all(["a", "b"].map(n => call(c, "/me/password", { old: "test-" + sfx, password: "fresh-" + n + sfx })));
+  ok(changes.filter(x => x.ok).length === 1 && changes.every(x => [200,400,401].includes(x._status)), "Старый пароль не годится для двух одновременных смен");
+  const same = await race(null, "/auth/register", { invite: inv, role: "customer", login: "same" + sfx, name: "Lake Design", password: "test-" + sfx });
+  ok(once(same), "Одновременная регистрация одного логина не создаёт два аккаунта");
+  if (/^http:\/\/127\.0\.0\.1:\d+\/api$/.test(API)) for (const route of ["backup", "backups", "restore", "reset", "errors", "deals/1/backdate-delivery"]) {
+    const response = await fetch(API + "/admin/" + route, { method: ["backups", "errors"].includes(route) ? "GET" : "POST", headers: { Authorization: "Bearer " + mod } });
+    ok(response.status === 404, "Без ключа админа закрыт " + route);
+  }
+  ok((await call(t, "/parent/link", { token: "invalid" }))._status === 403 && (await call(c, "/parent/my-invite", {}))._status === 403, "Приглашение создаёт подросток, привязку выполняет родитель");
+  const invite = (await call(kid, "/parent/my-invite", {})).url.split("/").pop();
+  ok((await call(null, "/auth/register-parent", { token: invite, login: "zpp" + sfx, name: "пиши в тг @vasya_pro", adult: true, password: "test-" + sfx }))._status === 400, "Ник родителя также проверяется на контакты");
+  const parents = await Promise.all(["a", "b"].map(n => call(null, "/auth/register-parent", { token: invite, login: "zp" + n + sfx, name: "Lake Parent", adult: true, password: "test-" + sfx })));
+  ok(parents.filter(x => x.token).length === 1 && parents.every(x => [200,404,409].includes(x._status)), "Одна привязка на приглашение при одновременной регистрации");
+  const parent = parents.find(x => x.token).token;
+  ok((await call(parent, "/parent/overview")).teens.every((x: any) => x.id !== id) && (await call(parent, "/parent/block", { teenId: id, days: 1 }))._status === 404 && (await call(parent, "/parent/consent", { teenId: id, consent: false }))._status === 404, "Чужой родитель не может управлять аккаунтом");
+  ok((await call(parent, "/parent/cases/" + csP.id))._status === 404 && (await call(t, "/parent/overview"))._status === 403, "Переданное дело доступно только связанному родителю");
+  ok((await call(null, "/auth/register", { invite: inv, role: "customer", name: "пиши в тг @vasya_pro", login: "contact" + sfx, password: "test-" + sfx }))._status === 400, "Нельзя зарегистрировать ник с контактами");
+}
+
 console.log(fails ? "\nПРОВАЛЕНО: " + fails : "\nВСЁ ЗЕЛЁНОЕ");
 process.exit(fails ? 1 : 0);

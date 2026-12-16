@@ -699,7 +699,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
   const wa = Math.round(+wAmt || 0); const wRate = w?.withdraw?.rate ?? 0; const wMin = w?.withdraw?.min ?? 100;
   const wFee = wRate ? Math.round(wa * wRate) : 0;
   const wOk = w && wa >= wMin && wa <= w.balance;
-  const withdraw = async () => { try { const r: any = await call("/wallet/withdraw", { amount: wa }); toast("Вывод записан: к получению " + rub(r.net) + " (тест)"); setWOpen(false); setWAmt(""); load(); p.refreshMe(); } catch (x) { toast(err(x)); } };
+  const withdraw = async () => { try { const r: any = await call("/wallet/withdraw", { amount: wa, walletVersion: w.items[0].id }); toast("Вывод записан: к получению " + rub(r.net) + " (тест)"); setWOpen(false); setWAmt(""); load(); p.refreshMe(); } catch (x) { load(); toast(err(x)); } };
   return (
     <div className="page view" style={{ maxWidth: 760 }}>
       <div style={{ display: "flex", gap: 16, alignItems: "center", margin: "18px 0" }}>
@@ -757,7 +757,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
 function Notifications(p: { open: boolean; onClose: () => void; onRead: () => void }) {
   const [items, setItems] = useState<any[]>([]);
   useEffect(() => { if (p.open) call("/notifications", {}).then((r: any) => { setItems(r.items); p.onRead(); }).catch(() => {}); }, [p.open]);
-  const goLink = (l: string) => { p.onClose(); if (l.startsWith("chat:")) go("/chats/" + l.slice(5)); else if (l.startsWith("deal:")) go("/deal/" + l.slice(5)); else if (l === "questions") window.dispatchEvent(new Event("xorus-questions")); };
+  const goLink = (l: string) => { p.onClose(); if (/^chat:\d+$/.test(l)) go("/chats/" + l.slice(5)); else if (/^deal:\d+$/.test(l)) go("/deal/" + l.slice(5)); else if (l === "questions") window.dispatchEvent(new Event("xorus-questions")); };
   return (
     <Sheet open={p.open} onClose={p.onClose} label="Уведомления">
       <h2 className="h2" style={{ marginBottom: 10 }}>Уведомления</h2>

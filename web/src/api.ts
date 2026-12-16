@@ -5,7 +5,7 @@ export const API = (qsApi || "https://xorus-api.pitlane-taksimaga.workers.dev") 
 const KEY = "xorus-token-v1";
 export const auth = {
   get token() { try { return localStorage.getItem(KEY) || ""; } catch { return ""; } },
-  set(t: string) { try { t ? localStorage.setItem(KEY, t) : localStorage.removeItem(KEY); } catch {} },
+  set(t: string) { try { t ? localStorage.setItem(KEY, t) : localStorage.removeItem(KEY); syncFileCache(t); } catch {} },
 };
 export class ApiError extends Error { constructor(public status: number, msg: string) { super(msg); } }
 export const DOWN_MSG = "Сервис временно недоступен, попробуй позже";
@@ -26,13 +26,22 @@ export async function call<T = any>(path: string, body?: unknown): Promise<T> {
 }
 
 const urlCache = new Map<number, Promise<string>>();
+let fileSession = "";
+function syncFileCache(token: string) {
+  if (token === fileSession) return;
+  fileSession = token;
+  for (const pending of urlCache.values()) pending.then(url => URL.revokeObjectURL(url), () => {});
+  urlCache.clear();
+}
 export function fileUrl(id: number): Promise<string> {
+  const token = auth.token;
+  syncFileCache(token);
   let p = urlCache.get(id);
   if (!p) {
-    p = fetch(API + "/files/" + id, { headers: auth.token ? { Authorization: "Bearer " + auth.token } : {} })
+    p = fetch(API + "/files/" + id, { headers: token ? { Authorization: "Bearer " + token } : {} })
       .then((r) => { if (!r.ok) throw new ApiError(r.status, "Фото недоступно"); return r.blob(); })
       .then((b) => URL.createObjectURL(b));
-    p.catch(() => urlCache.delete(id));
+    p.catch(() => { if (urlCache.get(id) === p) urlCache.delete(id); });
     urlCache.set(id, p);
   }
   return p;
