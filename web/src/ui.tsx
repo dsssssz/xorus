@@ -29,7 +29,7 @@ export function Wordmark(p: { size?: number; weight?: number; onClick?: () => vo
   const s = p.size ?? 24;
   return (
     <a className="wm" href="#/" onClick={p.onClick} role="img" aria-label="XORUS" style={{ fontSize: s, fontWeight: p.weight ?? 800 }}>
-      <XEmblem h={Math.round(s * 0.72 * 100) / 100} color="#0A0A0A" style={{ marginRight: Math.round(s * 0.06 * 100) / 100 }} />
+      <XEmblem h={Math.round(s * 0.72 * 100) / 100} color="currentColor" style={{ marginRight: Math.round(s * 0.06 * 100) / 100 }} />
       <span>ORUS</span>
     </a>
   );

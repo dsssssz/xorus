@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { XEmblem, Icon, rub, num, dateShort, dateTime, plural } from "./ui";
 
 export type Offer = { id: number; amount: number; fee: number; total: number; payout: number; days: number; doneText: string; status: string; createdAt: number; decidedAt: number | null; dealId: number | null; dealStage: string | null; dueAt: number | null; deliveryNote: string | null };
-export type Deal = { id: number; title: string; amount: number; fee: number; total: number; payout: number; days: number; doneText: string; stage: string; chatId: number; offerId: number; role: "teen" | "customer"; other: string; dueAt: number; deliveryNote: string | null; events: { type: string; note: string; at: number }[]; frozen: boolean; createdAt: number; overdue?: boolean; otherRole?: string; hold?: { caseId: number; type: string; status: string; banned: boolean; canAdd: boolean; decisionLabel: string | null; evidence: { id: number; text: string; fileId: number | null; at: number }[] } | null; photos?: { id: number; at: number }[]; deliveredAt?: number | null; noResponseAt?: number | null; noResponse?: boolean };
+export type Deal = { review?: { score: number; note: string } | null; featured?: boolean; id: number; title: string; amount: number; fee: number; total: number; payout: number; days: number; doneText: string; stage: string; chatId: number; offerId: number; role: "teen" | "customer"; other: string; dueAt: number; deliveryNote: string | null; events: { type: string; note: string; at: number }[]; frozen: boolean; createdAt: number; overdue?: boolean; otherRole?: string; hold?: { caseId: number; type: string; status: string; banned: boolean; canAdd: boolean; decisionLabel: string | null; evidence: { id: number; text: string; fileId: number | null; at: number }[] } | null; photos?: { id: number; at: number }[]; deliveredAt?: number | null; noResponseAt?: number | null; noResponse?: boolean };
 
 const STEPS = ["Принят", "На удержании", "Сдано", "Принято", "Выплачено"];
 function stepOf(stage: string | null) {
@@ -111,7 +111,7 @@ export function OfferCard(p: { offer: Offer; deal?: Deal | null; role: "teen" | 
           <div style={{ marginTop: 16 }}>
             <Tracker stage={stage} />
             {now && <div className="trk-now"><b>{now[0]}</b><span className="sub">{now[1]}</span></div>}
-            {p.deal?.deliveryNote && <div className="note" style={{ marginTop: 10 }}><b style={{ color: "#111" }}>Что сдано:</b> {p.deal.deliveryNote}</div>}
+            {p.deal?.deliveryNote && <div className="note" style={{ marginTop: 10 }}><b style={{ color: "var(--text)" }}>Что сдано:</b> {p.deal.deliveryNote}</div>}
           </div>
         )}
         <div className="sigs">
