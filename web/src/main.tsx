@@ -4,7 +4,7 @@ import { MagneticButton, rememberCard, useFeedReturn, useTaskOpening } from "./m
 import { Sculpture } from "./Sculpture";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { call, auth, ApiError, uploadPhoto } from "./api";
+import { call, auth, ApiError, uploadPhoto, readPublicFeed, API } from "./api";
 import { Wordmark, XEmblem, Icon, Avatar, AuthImg, PhotoViewer, PhotoButton, Nick, Sheet, Toaster, toast, useWide, usePoll, rub, num, ago, time, dateTime, dateShort, plural } from "./ui";
 import { OfferCard, OfferComposer, Tracker, EscrowRail, Lock, type Offer, type Deal } from "./offer";
 import "./app.css";
@@ -133,12 +133,13 @@ function AuthSheet(p: { intent: Intent | null; onClose: () => void; onIn: (role?
     </Sheet>
   );
 }
-function DownNote(p: { message: string; onRetry: () => void; big?: boolean }) {
+function DownNote(p: { message: string; onRetry: () => void; big?: boolean; network?: boolean; loading?: boolean }) {
   return (
-    <div className={p.big ? "empty" : "note"} role="status" style={p.big ? { padding: "40px 16px", gridColumn:"1 / -1" } : { margin: "0 0 12px" }}>
-      <b style={{ color: "var(--text)", fontSize: p.big ? 18 : 15 }}>{p.message}</b>
+    <div className={p.big ? "empty" : "note"} role="status" style={p.big ? { padding: "32px 16px", gridColumn:"1 / -1" } : { margin: "0 0 12px" }}>
+      <b style={{ display:"block", color: "var(--text)", fontSize: p.big ? 18 : 15 }}>{p.message}</b>
       {!p.big && <div style={{ marginTop: 6 }}>Показаны ранее загруженные задачи.</div>}
-      <button className="btn ghost sm" style={{ marginTop: 12 }} onClick={p.onRetry}>Попробовать снова</button>
+      {p.network && <div style={{ maxWidth:480, margin:"8px auto",fontSize:14 }}>Проверь, открывается ли <a style={{textDecoration:"underline"}} href={API+"/health"} target="_blank" rel="noopener noreferrer">сервер XORUS</a>. Если страница не загружается, попробуй другую сеть.</div>}
+      <button disabled={p.loading} className="btn ghost sm" style={{ marginTop: 12 }} onClick={p.onRetry}>{p.loading ? "Подключаемся…" : "Попробовать снова"}</button>
     </div>
   );
 }
@@ -296,20 +297,46 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
   const [down, setDown] = useState("");
   const guest = !p.me;
   useFeedReturn(!!data);
-  const request = useRef(0);
+  const [network, setNetwork] = useState(false);
+  const [loading,setLoading] = useState(false);
+  const [retrying,setRetrying] = useState(false);
+  const current = useRef<AbortController | null>(null);
   const load = useCallback(() => {
-    const id = ++request.current;
-    call(guest ? "/public/tasks" : "/tasks").then(d => {
-      if (id !== request.current) return;
+    if (current.current) return;
+    const request = new AbortController();
+    current.current = request;
+    setLoading(true);
+    const result = guest ? readPublicFeed(request.signal, () => setRetrying(true)) : call("/tasks");
+    result.then(d => {
+      if (request.signal.aborted) return;
       if (!Array.isArray(d.tasks) || !d.stats) throw new ApiError(502, "Не удалось загрузить список задач.");
-      setData(d); setDown("");
-    }).catch(x => { if (id === request.current) setDown(err(x)); });
+      setData(d); setDown(""); setNetwork(false);
+    }).catch(x => {
+      if (request.signal.aborted) return;
+      setDown(err(x)); setNetwork(x instanceof ApiError && x.status===0 && navigator.onLine);
+    }).finally(() => {
+      if (request.signal.aborted) return;
+      current.current=null; setLoading(false); setRetrying(false);
+    });
   }, [guest]);
   usePoll(load, 30000, [guest]);
   useEffect(() => {
-    window.addEventListener("online", load);
-    return () => window.removeEventListener("online", load);
+    const reconnect = () => {
+      current.current?.abort(); current.current=null; setRetrying(false);
+      load();
+    };
+    window.addEventListener("online", reconnect);
+    return () => {
+      window.removeEventListener("online", reconnect);
+      current.current?.abort(); current.current=null;
+    };
   }, [load]);
+  useEffect(() => {
+    if (!down) return;
+    const resume = () => { if (!document.hidden) load(); };
+    document.addEventListener("visibilitychange",resume);
+    return () => document.removeEventListener("visibilitychange",resume);
+  },[down,load]);
   const uid = p.me?.user.id || 0;
   const [saved, toggle] = useFavorites(uid);
   const [interests, choose] = useList<string>("xorus-interests:" + uid, "string");
@@ -329,7 +356,7 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
   const counts = useMemo(() => { const c: Record<string, number> = {}; for (const t of all) c[t.cat] = (c[t.cat] || 0) + 1; return c; }, [all]);
   const u = p.me?.user; const first = u ? u.name.split(" ")[0] : "";
   const banner = (<>
-    {down && data && <DownNote message={down} onRetry={load} />}
+    {down && data && <DownNote message={down} onRetry={load} loading={loading} network={network} />}
     {p.me && p.me.questions > 0 && <button className="qbanner" onClick={p.onQuestions}><Icon n="shield" s={22} /><span style={{ flex: 1 }}><b>Есть вопросы по проверке</b><br /><span style={{ fontSize: 13, opacity: .8 }}>Ответь, когда будет удобно. Можно отказаться.</span></span><Icon n="chev" s={18} /></button>}
   </>);
   const refinements = <div className="refine">
@@ -361,8 +388,9 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
     {mode === "Для тебя" && <div className="match-box"><div className="mut">{interests.length ? "По выбранным интересам · без задач с твоим откликом" : "Подборка по избранному и откликам. Или выбери интересы сам."}</div>
       <div className="chips">{CATS.map(c => <button key={c} aria-pressed={interests.includes(c)} className={"chip" + (interests.includes(c) ? " on" : "")} onClick={() => choose(c)}>{c}</button>)}</div></div>}
     {mode === "Избранное" && <p className="mut">Здесь открытые задачи, сохранённые в этом браузере{!uid && " без входа"}.</p>}
+    {retrying && !data && !down && <div role="status" className="note" style={{marginBottom:12}}>Лента загружается дольше обычного. Пробуем ещё раз…</div>}
     <div className="grid tgrid">
-      {data === null ? (down ? <DownNote big message={down} onRetry={load} /> : [0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="card fill" style={{ height: 150 }} />)) : list.length ? list.map(t =>
+      {data === null ? (down ? <DownNote big message={down} onRetry={load} loading={loading} network={network} /> : [0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="card fill" style={{ height: 150 }} />)) : list.length ? list.map(t =>
         <TaskCard key={t.id} t={down ? {...t, customerPresence:null} : t} saved={saved.includes(t.id)} toggle={() => toggle(t.id)} />
       ) : <div className="empty" style={{gridColumn:"1 / -1"}}>
         {mode === "Избранное" && !saved.length ? "Нажми на закладку в карточке, чтобы сохранить задачу." : mode === "Для тебя" && !matches.size ? "Выбери другую категорию или добавь задачу в избранное." : "Подходящих задач пока нет."}
@@ -389,7 +417,7 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
         {p.desk && (
           <aside className="side" style={{ paddingTop: 12 }}>
             <h4>КАТЕГОРИИ</h4>
-            <button className={"sidelink" + (!cat ? " on" : "")} onClick={() => setCat("")}><span>Все задачи</span><span className="num">{all.length}</span></button>
+            <button className={"sidelink" + (!cat ? " on" : "")} onClick={() => setCat("")}><span>Все задачи</span><span className="num">{data ? all.length : "—"}</span></button>
             {(data?.cats || []).map((c: string) => <button key={c} className={"sidelink" + (cat === c ? " on" : "")} onClick={() => setCat(c)}><span>{c}</span><span className="num">{counts[c] || 0}</span></button>)}
             <h4>УСЛОВИЯ</h4>{refinements}
             <h4>БЮДЖЕТ</h4>

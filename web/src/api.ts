@@ -9,19 +9,30 @@ export const auth = {
 };
 export class ApiError extends Error { constructor(public status: number, msg: string) { super(msg); } }
 export async function call<T = any>(path: string, body?: unknown): Promise<T> {
-  let r: Response, raw: string;
   const controller = new AbortController();
   const timeout = body === undefined ? setTimeout(() => controller.abort(), 15000) : undefined;
+  try { return await requestJSON<T>(path, body, controller.signal); }
+  finally { clearTimeout(timeout); }
+}
+
+async function requestJSON<T>(path: string, body: unknown, signal: AbortSignal): Promise<T> {
+  const reading = body === undefined;
+  const isPublic = reading && (path === "/health" || path.startsWith("/public/"));
+  // Avoid a CORS preflight on anonymous reads. Never send a session to public routes.
+  const headers: Record<string,string> = {};
+  if (!reading) headers["Content-Type"] = "application/json";
+  if (!isPublic && auth.token) headers.Authorization = "Bearer " + auth.token;
+  let r: Response, raw: string;
   try {
-    r = await fetch(API + path, { signal: controller.signal, method: body === undefined ? "GET" : "POST", headers: { "Content-Type": "application/json", ...(auth.token ? { Authorization: "Bearer " + auth.token } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+    r = await fetch(API + path, { signal, method: reading ? "GET" : "POST", headers, body: reading ? undefined : JSON.stringify(body) });
     raw = await r.text();
   } catch {
     throw new ApiError(0, navigator.onLine === false ? "Нет подключения к интернету." :
-      controller.signal.aborted ? "Сервер не ответил за 15 секунд." : "Не удалось связаться с сервером XORUS.");
-  } finally { clearTimeout(timeout); }
+      signal.aborted ? "Сервер не ответил за 15 секунд." : "Не удалось связаться с сервером XORUS.");
+  }
   let j: any = null; try { j = JSON.parse(raw); } catch {}
   if (!r.ok) {
-    if (r.status === 401) { auth.set(""); window.dispatchEvent(new Event("xorus-logout")); }
+    if (r.status === 401 && !isPublic) { auth.set(""); window.dispatchEvent(new Event("xorus-logout")); }
     if (r.status === 429) throw new ApiError(429, j?.error || "Слишком много запросов. Попробуй чуть позже.");
     if (r.status >= 500) throw new ApiError(r.status, "Сервер XORUS временно недоступен (" + r.status + ").");
     if (j === null) throw new ApiError(r.status, "Не удалось выполнить запрос (" + r.status + ").");
@@ -29,6 +40,50 @@ export async function call<T = any>(path: string, body?: unknown): Promise<T> {
   }
   if (j === null || typeof j !== "object") throw new ApiError(502, "Не удалось прочитать ответ сервера.");
   return j as T;
+}
+
+// A slow first connection can stall before the server sees the GET. Give a second
+// read a chance while the first is still pending. Both share the original deadline.
+export function readPublicFeed(signal: AbortSignal, retrying: () => void) {
+  const requests = new AbortController();
+  const cancel = () => requests.abort();
+  signal.addEventListener("abort", cancel, {once:true});
+  const deadline = setTimeout(cancel, 15000);
+  let timer: ReturnType<typeof setTimeout>;
+  const result = new Promise<any>((resolve,reject) => {
+    let second = false, pending = 0;
+    async function read() {
+      pending++;
+      try {
+        const feed = await requestJSON<any>(second ? "/public/tasks?retry=1" : "/public/tasks", undefined, requests.signal);
+        if (!Array.isArray(feed.tasks) || !feed.stats) throw new ApiError(502, "Не удалось загрузить список задач.");
+        resolve(feed);
+      } catch (error) {
+        pending--;
+        if (requests.signal.aborted || !navigator.onLine || !(error instanceof ApiError) ||
+            (error.status !== 0 && error.status < 500)) return reject(error);
+        if (!second) {
+          clearTimeout(timer);
+          timer = setTimeout(retry, 750);
+        } else if (!pending) reject(error);
+      }
+    }
+    function retry() {
+      if (requests.signal.aborted || second) return;
+      second = true;
+      retrying();
+      void read();
+    }
+    timer = setTimeout(retry, 4500);
+    requests.signal.addEventListener("abort", () => reject(new ApiError(0,"Сервер не ответил за 15 секунд.")), {once:true});
+    void read();
+  });
+  return result.finally(() => {
+    clearTimeout(deadline);
+    clearTimeout(timer);
+    signal.removeEventListener("abort", cancel);
+    cancel();
+  });
 }
 
 const urlCache = new Map<number, Promise<string>>();
