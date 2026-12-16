@@ -16,19 +16,19 @@ const html = `<!doctype html>
 <meta name="theme-color" content="#ffffff">
 <meta name="build" content="${BUILD}">
 <meta name="robots" content="noindex">
-<meta name="description" content="XORUS — площадка, где подростки 14–17 берут оплачиваемые онлайн-задачи. Закрытый тест.">
+<meta name="description" content="XORUS — площадка, где подростки 14–17 берут оплачиваемые онлайн-задачи. Тестовый режим.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="XORUS">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="format-detection" content="telephone=no">
 <meta property="og:title" content="XORUS">
-<meta property="og:description" content="Безопасная сделка для подростков 14–17 и их первых заказчиков. Закрытый тест.">
+<meta property="og:description" content="Безопасная сделка для подростков 14–17 и их первых заказчиков. Тестовый режим.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://dsssssz.github.io/xorus/icons/icon-512.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<title>XORUS — закрытый тест</title>
+<title>XORUS — тестовый режим</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='57 179 862 625'%3E%3Cpolygon points='57,804 265,804 890,179 682,179'/%3E%3Cpolygon points='57,179 265,179 427,340 322,444'/%3E%3Cpolygon points='531,624 635,521 919,804 711,804'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://xorus-api.pitlane-taksimaga.workers.dev" crossorigin>
 <link rel="stylesheet" href="assets/${css}">
@@ -50,6 +50,6 @@ writeFileSync(root + "/docs/version.json", JSON.stringify({ build: BUILD }));
 writeFileSync(root + "/docs/.nojekyll", "");
 mkdirSync(root + "/docs/icons", { recursive: true });
 for (const f of readdirSync(root + "/web/icons")) copyFileSync(root + "/web/icons/" + f, root + "/docs/icons/" + f);
-writeFileSync(root + "/docs/manifest.webmanifest", JSON.stringify({ name: "XORUS", short_name: "XORUS", description: "Безопасные онлайн-задачи для подростков 14–17. Закрытый тест.", start_url: "./#/", scope: "./", display: "standalone", orientation: "portrait", background_color: "#ffffff", theme_color: "#ffffff", lang: "ru", icons: [{ src: "icons/icon-192.png", sizes: "192x192", type: "image/png" }, { src: "icons/icon-512.png", sizes: "512x512", type: "image/png" }, { src: "icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" }] }));
+writeFileSync(root + "/docs/manifest.webmanifest", JSON.stringify({ name: "XORUS", short_name: "XORUS", description: "Безопасные онлайн-задачи для подростков 14–17. Тестовый режим.", start_url: "./#/", scope: "./", display: "standalone", orientation: "portrait", background_color: "#ffffff", theme_color: "#ffffff", lang: "ru", icons: [{ src: "icons/icon-192.png", sizes: "192x192", type: "image/png" }, { src: "icons/icon-512.png", sizes: "512x512", type: "image/png" }, { src: "icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" }] }));
 writeFileSync(root + "/docs/404.html", '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="0;url=./"><title>XORUS</title></head><body style="font-family:-apple-system,system-ui,sans-serif;padding:32px"><p>Такой страницы нет. <a href="./">Открыть XORUS</a></p></body></html>');
 console.log("build", BUILD, js, css);

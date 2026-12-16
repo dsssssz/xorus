@@ -8,21 +8,27 @@ export const auth = {
   set(t: string) { try { t ? localStorage.setItem(KEY, t) : localStorage.removeItem(KEY); syncFileCache(t); } catch {} },
 };
 export class ApiError extends Error { constructor(public status: number, msg: string) { super(msg); } }
-export const DOWN_MSG = "Сервис временно недоступен, попробуй позже";
-/** сервер не отвечает (лимит, сбой, нет связи): показываем спокойную заглушку, а не поломанный экран */
-export const isDown = (e: unknown) => e instanceof ApiError && (e.status === 503 || e.status === 0);
 export async function call<T = any>(path: string, body?: unknown): Promise<T> {
-  let r: Response;
+  let r: Response, raw: string;
+  const controller = new AbortController();
+  const timeout = body === undefined ? setTimeout(() => controller.abort(), 15000) : undefined;
   try {
-    r = await fetch(API + path, { method: body === undefined ? "GET" : "POST", headers: { "Content-Type": "application/json", ...(auth.token ? { Authorization: "Bearer " + auth.token } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
-  } catch { throw new ApiError(0, navigator.onLine === false ? "Нет связи. Проверь интернет." : DOWN_MSG); }
-  const raw = await r.text(); let j: any = null; try { j = JSON.parse(raw); } catch {}
+    r = await fetch(API + path, { signal: controller.signal, method: body === undefined ? "GET" : "POST", headers: { "Content-Type": "application/json", ...(auth.token ? { Authorization: "Bearer " + auth.token } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+    raw = await r.text();
+  } catch {
+    throw new ApiError(0, navigator.onLine === false ? "Нет подключения к интернету." :
+      controller.signal.aborted ? "Сервер не ответил за 15 секунд." : "Не удалось связаться с сервером XORUS.");
+  } finally { clearTimeout(timeout); }
+  let j: any = null; try { j = JSON.parse(raw); } catch {}
   if (!r.ok) {
     if (r.status === 401) { auth.set(""); window.dispatchEvent(new Event("xorus-logout")); }
-    if (j === null || r.status === 502 || r.status === 503 || r.status === 504) throw new ApiError(503, DOWN_MSG); // страница ошибки Cloudflare вместо ответа API
+    if (r.status === 429) throw new ApiError(429, j?.error || "Слишком много запросов. Попробуй чуть позже.");
+    if (r.status >= 500) throw new ApiError(r.status, "Сервер XORUS временно недоступен (" + r.status + ").");
+    if (j === null) throw new ApiError(r.status, "Не удалось выполнить запрос (" + r.status + ").");
     throw new ApiError(r.status, j.error || "Ошибка " + r.status);
   }
-  return (j || {}) as T;
+  if (j === null || typeof j !== "object") throw new ApiError(502, "Не удалось прочитать ответ сервера.");
+  return j as T;
 }
 
 const urlCache = new Map<number, Promise<string>>();

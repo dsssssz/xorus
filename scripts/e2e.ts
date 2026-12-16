@@ -1,6 +1,6 @@
 // Сквозная проверка против живого API. Запуск:
 //   API=https://xorus-api.pitlane-taksimaga.workers.dev SEED_FILE=/путь/seed.json bun run scripts/e2e.ts
-// seed.json лежит вне репозитория (в нём тестовые пароли и код приглашения).
+// seed.json лежит вне репозитория (в нём тестовые пароли).
 const API = (process.env.API || "https://xorus-api.pitlane-taksimaga.workers.dev") + "/api";
 const ADMIN_KEY = process.env.ADMIN_KEY_FILE ? (await Bun.file(process.env.ADMIN_KEY_FILE).text()).trim() : "";
 const seed = JSON.parse(await Bun.file(process.env.SEED_FILE!).text());
@@ -56,17 +56,16 @@ const withGps = new Uint8Array([...JPG.subarray(0, 2), ...app1, ...JPG.subarray(
 const b64of = (u: Uint8Array) => { let s = ""; for (const x of u) s += String.fromCharCode(x); return btoa(s); };
 const getFile = async (tok: string, id: number) => { const r = await fetch(API + "/files/" + id, { headers: { Authorization: "Bearer " + tok } }); return { status: r.status, bytes: new Uint8Array(await r.arrayBuffer()) }; };
 
-// регистрация по инвайту
-const inv = seed.invites[0].code;
-const badInv = await call(null, "/auth/register", { invite: "WRONG", login: "x" + sfx, password: "123456", name: "Тест", role: "teen", ageBand: "14-15" });
-ok(badInv._status === 400, "без кода приглашения регистрация не проходит");
-const noAdult = await call(null, "/auth/register", { invite: inv, login: "c" + sfx, password: "test-" + sfx, name: "Заказчик Е2Е", role: "customer" });
+// Для регистрации заказчика и исполнителя достаточно формы без кода.
+const badRole = await call(null, "/auth/register", { login: "x" + sfx, password: "test-" + sfx, name: "Тест", role: "moderator" });
+ok(badRole._status === 400, "служебную роль нельзя выбрать при регистрации");
+const noAdult = await call(null, "/auth/register", { login: "c" + sfx, password: "test-" + sfx, name: "Заказчик Е2Е", role: "customer" });
 ok(noAdult._status === 200 && noAdult.user?.role === "customer", "заказчик регистрируется без отметки 18+ (заказчиком может быть любой возраст)");
 ok((await call(noAdult.token, "/me")).user?.ageBand == null, "у заказчика не записывается возраст «18+»");
-const cust = (await call(null, "/auth/register", { invite: inv, login: "e2ec" + sfx, password: "test-" + sfx, name: "Заказчик Е2Е", role: "customer", adult: true })).token;
-const teen = (await call(null, "/auth/register", { invite: inv, login: "e2et" + sfx, password: "test-" + sfx, name: "Подросток Е2Е", role: "teen", ageBand: "16-17", parentContact: "+7 900 000-00-00" })).token;
-const teen2 = (await call(null, "/auth/register", { invite: inv, login: "e2ed" + sfx, password: "test-" + sfx, name: "Подросток-2 Е2Е", role: "teen", ageBand: "14-15", parentContact: "+7 900 000-00-00" })).token;
-ok(cust && teen && teen2, "заказчик и два подростка зарегистрированы по инвайту");
+const cust = (await call(null, "/auth/register", { login: "e2ec" + sfx, password: "test-" + sfx, name: "Заказчик Е2Е", role: "customer", adult: true })).token;
+const teen = (await call(null, "/auth/register", { login: "e2et" + sfx, password: "test-" + sfx, name: "Подросток Е2Е", role: "teen", ageBand: "16-17", parentContact: "+7 900 000-00-00" })).token;
+const teen2 = (await call(null, "/auth/register", { login: "e2ed" + sfx, password: "test-" + sfx, name: "Подросток-2 Е2Е", role: "teen", ageBand: "14-15", parentContact: "+7 900 000-00-00" })).token;
+ok(cust && teen && teen2, "заказчик и два подростка зарегистрированы без кода");
 // задача + автофильтр
 const blocked = await call(cust, "/tasks", { title: "Раздать листовки у ТЦ", desc: "Одна смена у торгового центра, 4 часа", cat: "Тексты", price: 1200, days: 1 });
 ok(blocked.blocked, "автофильтр не пускает офлайн-задачу: " + blocked.reason);
@@ -187,7 +186,7 @@ ok((await call(cust, "/wallet/topup", { amount: -5000 }))._status === 400, "от
 ok((await call(teen, "/wallet/withdraw", { amount: 10000000 }))._status === 400, "вывод больше баланса не проходит");
 { const balW = (await call(teen, "/wallet")).balance; const over = await call(teen, "/wallet/withdraw", { amount: balW + 1 }); ok(over._status === 400 && /больше баланса/.test(over.error || ""), "вывод на 1 ₽ больше баланса отклонён сервером"); ok((await call(teen, "/wallet/withdraw", { amount: "abc" }))._status === 400 && (await call(teen, "/wallet/withdraw", { amount: null }))._status === 400, "нечисловая сумма вывода отклонена"); ok((await call(teen, "/wallet")).balance === balW, "после отказов баланс не изменился"); }
 ok((await call(cust, "/chats/" + chat + "/offers", { amount: 1000, days: 2, doneText: "Ещё одна обложка" }))._status === 400, "оффер по закрытой задаче не проходит");
-const cust3 = (await call(null, "/auth/register", { invite: inv, login: "e2eg" + sfx, password: "test-" + sfx, name: "Заказчик-3 Е2Е", role: "customer", adult: true })).token;
+const cust3 = (await call(null, "/auth/register", { login: "e2eg" + sfx, password: "test-" + sfx, name: "Заказчик-3 Е2Е", role: "customer", adult: true })).token;
 await call(cust3, "/wallet/topup", { amount: 10000 });
 const t5 = await call(cust3, "/tasks", { title: "Баннер для канала " + sfx, desc: "Шапка для канала 2560×1440, строгий стиль.", cat: "Дизайн", price: 1500, days: 2 });
 const ch5 = (await call(teen, "/tasks/" + t5.id + "/respond", { text: "Сделаю" })).chatId;
@@ -220,13 +219,13 @@ let ml = 0; for (let i = 0; i < 35; i++) { const x = await call(teen, "/chats/" 
 ok(ml > 0, "сообщения упираются в лимит (после " + ml + " в минуту)");
 
 // ---- решения Маги: ники, закрытие задачи, «Чат на проверке», деньги при бане, Telegram ----
-const mkUser = async (role: "teen" | "customer", tag: string, name: string) => (await call(null, "/auth/register", { invite: inv, login: "e2e" + tag + sfx, password: "test-" + sfx, name, role, ...(role === "teen" ? { ageBand: "16-17", parentContact: "+7 900 000-00-00" } : { adult: true }) })).token as string;
+const mkUser = async (role: "teen" | "customer", tag: string, name: string) => (await call(null, "/auth/register", { login: "e2e" + tag + sfx, password: "test-" + sfx, name, role, ...(role === "teen" ? { ageBand: "16-17", parentContact: "+7 900 000-00-00" } : { adult: true }) })).token as string;
 const consentAll = async () => { const us = await call(mod, "/mod/users"); for (const u of us.users.filter((u: any) => u.login.endsWith(sfx) && u.role === "teen" && !u.consent)) await call(mod, "/mod/users/" + u.id + "/consent", {}); };
 const newTask = async (c: string, title: string, price = 1500) => (await call(c, "/tasks", { title, desc: "Нужно аккуратно сделать, детали обсудим в чате XORUS.", cat: "Дизайн", price, days: 2 })).id as number;
 const mkDeal = async (c: string, t: string, title: string, amount: number, payIt = true) => { const task = await newTask(c, title, amount); const chatId = (await call(t, "/tasks/" + task + "/respond", { text: "Привет! Могу взяться" })).chatId; const of = await call(c, "/chats/" + chatId + "/offers", { amount, days: 2, doneText: "Результат в файле по описанию" }); const dealId = (await call(t, "/offers/" + of.offerId + "/accept", {})).dealId; if (payIt) await call(c, "/deals/" + dealId + "/pay", {}); return { task, chatId, dealId, offerId: of.offerId }; };
 // ники
-for (const nm of ["Модератор", "M0d3rator", "Admin", "xorus support", "Поддержка", "Купол", "Official", "mod", "А д м и н"]) ok((await call(null, "/auth/register", { invite: inv, login: "nk" + Math.random().toString(36).replace(/[^a-z]/g, "").slice(0, 6), password: "test-" + sfx, name: nm, role: "teen", ageBand: "16-17" }))._status === 400, "ник «" + nm + "» запрещён");
-ok((await call(null, "/auth/register", { invite: inv, login: "admin" + sfx, password: "test-" + sfx, name: "Nord Studio", role: "teen", ageBand: "16-17" }))._status === 400, "служебное слово в логине запрещено");
+for (const nm of ["Модератор", "M0d3rator", "Admin", "xorus support", "Поддержка", "Купол", "Official", "mod", "А д м и н"]) ok((await call(null, "/auth/register", { login: "nk" + Math.random().toString(36).replace(/[^a-z]/g, "").slice(0, 6), password: "test-" + sfx, name: nm, role: "teen", ageBand: "16-17" }))._status === 400, "ник «" + nm + "» запрещён");
+ok((await call(null, "/auth/register", { login: "admin" + sfx, password: "test-" + sfx, name: "Nord Studio", role: "teen", ageBand: "16-17" }))._status === 400, "служебное слово в логине запрещено");
 const cA = await mkUser("customer", "ka", "Nord Studio"); const tA = await mkUser("teen", "ta", "Silver Fox"); const tB = await mkUser("teen", "tb", "Blue Heron"); const tC = await mkUser("teen", "tc", "Quiet River");
 ok(cA && tA && tB && tC, "обычные ники-английские слова принимаются");
 await consentAll();
@@ -400,7 +399,7 @@ ok(questionG && (await call(tH, "/questions/" + questionG.id, { declined: true }
 ok((await getFile(cG, evp.id)).status === 404, "доказательство не видит вторая сторона");
 
 // ---- родительский кабинет ----
-ok((await call(null, "/auth/register", { invite: inv, login: "e2enp" + sfx, password: "test-" + sfx, name: "No Parent", role: "teen", ageBand: "14-15" }))._status === 400, "без контакта родителя подростка не зарегистрировать");
+ok((await call(null, "/auth/register", { login: "e2enp" + sfx, password: "test-" + sfx, name: "No Parent", role: "teen", ageBand: "14-15" }))._status === 400, "без контакта родителя подростка не зарегистрировать");
 const cP = await mkUser("customer", "kp", "Birch Club"); const tP = await mkUser("teen", "tp", "Quiet Fox");
 const meTP = await call(tP, "/me"); const tPid = meTP.user.id;
 ok(meTP.parent && !meTP.parent.consent && !meTP.parent.linked, "подросток видит: согласия родителя пока нет");
@@ -461,8 +460,8 @@ const qCN = (await call(cN, "/questions")).questions?.[0]; ok(qCN && !qCN.neutra
 
 {
 // ---------- аудит 2: правила, пароль, профиль, восстановление, удаление, снятие задачи, Купол ----------
-ok((await call(null, "/auth/register", { invite: inv, login: "e2ent" + sfx, password: "test-" + sfx, name: "No Terms", role: "customer", adult: true, terms: false }))._status === 400, "без согласия с правилами и политикой регистрация не проходит");
-ok((await call(null, "/auth/register", { invite: inv, login: "e2esp" + sfx, password: "1234567", name: "Short Pw", role: "customer", adult: true }))._status === 400, "пароль короче 8 символов не принимается");
+ok((await call(null, "/auth/register", { login: "e2ent" + sfx, password: "test-" + sfx, name: "No Terms", role: "customer", adult: true, terms: false }))._status === 400, "без согласия с правилами и политикой регистрация не проходит");
+ok((await call(null, "/auth/register", { login: "e2esp" + sfx, password: "1234567", name: "Short Pw", role: "customer", adult: true }))._status === 400, "пароль короче 8 символов не принимается");
 const hh = await fetch(API + "/health"); const hj: any = await hh.json();
 ok(hh.headers.get("x-content-type-options") === "nosniff" && hj.ok && typeof hj.errors24h === "number", "health: база отвечает, счётчик ошибок, заголовок nosniff");
 ok((await call(null, "/client-log", { msg: "e2e test error", where: "#/e2e" })).ok, "сайт может отправить отчёт об ошибке");
@@ -610,7 +609,7 @@ ok((await call(cR, "/deals/" + dR2.dealId + "/accept", {}))._status === 400, "п
 {
   const gC = await mkUser("customer", "gc", "Guest Studio");
   const gcId = (await call(gC, "/me")).user.id;
-  const gTeen = (await call(null, "/auth/register", { invite: inv, login: "e2egt" + sfx, password: "test-" + sfx, name: "Quiet Owl", role: "teen", ageBand: "14-15", parentContact: "+7 911 222-33-44" })).token as string;
+  const gTeen = (await call(null, "/auth/register", { login: "e2egt" + sfx, password: "test-" + sfx, name: "Quiet Owl", role: "teen", ageBand: "14-15", parentContact: "+7 911 222-33-44" })).token as string;
   await consentAll();
   const gTask = await newTask(gC, "Гостевая задача Альфа", 1234);
   const gTask2 = await newTask(gC, "Гостевая задача Бета", 2222);
@@ -627,7 +626,7 @@ ok((await call(cR, "/deals/" + dR2.dealId + "/accept", {}))._status === 400, "п
   ok(lst.j.tasks.every((x: any) => !("online" in x || "guest" in x)), "Гостю не передаются служебные флаги");
   const mine = lst.j.tasks.find((t: any) => t.id === gTask);
   ok(mine && mine.title.startsWith("Гостевая задача Альфа") && mine.price === 1234 && mine.cat === "Дизайн" && mine.customer === "Guest Studio" && mine.desc.length > 10, "в карточке есть заголовок, описание, цена, категория и ник заказчика");
-  const ALLOWED = ["id", "title", "desc", "cat", "price", "days", "customer", "customerDeals", "responses", "createdAt", "online", "guest"];
+  const ALLOWED = ["id", "title", "desc", "cat", "price", "days", "customer", "customerDeals", "customerPresence", "responses", "createdAt", "online", "guest"];
   ok(lst.j.tasks.every((t: any) => Object.keys(t).every((k) => ALLOWED.includes(k))), "у каждой задачи для гостя только разрешённые поля");
   ok(lst.j.tasks.every((t: any) => !("customerId" in t) && !("chatId" in t) && !("avatar" in t) && !("login" in t) && !("status" in t) && !("responded" in t)), "нет id людей, аватаров, логинов, чатов");
   ok(mine.responses === 1, "число откликов видно, а кто откликнулся — нет");
@@ -779,7 +778,7 @@ ok((await call(cR, "/deals/" + dR2.dealId + "/accept", {}))._status === 400, "п
   ok((await call(stranger, "/me/profile?userId=" + id)).name === "Amber Design" && (await call(stranger, "/me?userId=" + id)).user.id !== id, "Чужой профиль нельзя прочитать подстановкой id");
   const changes = await Promise.all(["a", "b"].map(n => call(c, "/me/password", { old: "test-" + sfx, password: "fresh-" + n + sfx })));
   ok(changes.filter(x => x.ok).length === 1 && changes.every(x => [200,400,401].includes(x._status)), "Старый пароль не годится для двух одновременных смен");
-  const same = await race(null, "/auth/register", { invite: inv, role: "customer", login: "same" + sfx, name: "Lake Design", password: "test-" + sfx });
+  const same = await race(null, "/auth/register", { role: "customer", login: "same" + sfx, name: "Lake Design", password: "test-" + sfx });
   ok(once(same), "Одновременная регистрация одного логина не создаёт два аккаунта");
   if (/^http:\/\/127\.0\.0\.1:\d+\/api$/.test(API)) for (const route of ["backup", "backups", "restore", "reset", "errors", "deals/1/backdate-delivery"]) {
     const response = await fetch(API + "/admin/" + route, { method: ["backups", "errors"].includes(route) ? "GET" : "POST", headers: { Authorization: "Bearer " + mod } });
@@ -793,7 +792,7 @@ ok((await call(cR, "/deals/" + dR2.dealId + "/accept", {}))._status === 400, "п
   const parent = parents.find(x => x.token).token;
   ok((await call(parent, "/parent/overview")).teens.every((x: any) => x.id !== id) && (await call(parent, "/parent/block", { teenId: id, days: 1 }))._status === 404 && (await call(parent, "/parent/consent", { teenId: id, consent: false }))._status === 404, "Чужой родитель не может управлять аккаунтом");
   ok((await call(parent, "/parent/cases/" + csP.id))._status === 404 && (await call(t, "/parent/overview"))._status === 403, "Переданное дело доступно только связанному родителю");
-  ok((await call(null, "/auth/register", { invite: inv, role: "customer", name: "пиши в тг @vasya_pro", login: "contact" + sfx, password: "test-" + sfx }))._status === 400, "Нельзя зарегистрировать ник с контактами");
+  ok((await call(null, "/auth/register", { role: "customer", name: "пиши в тг @vasya_pro", login: "contact" + sfx, password: "test-" + sfx }))._status === 400, "Нельзя зарегистрировать ник с контактами");
 }
 
 {

@@ -16,12 +16,15 @@ export function dateTime(t: number) { return dateShort(t) + ", " + time(t); }
 export function initials(n: string) { const p = (n || "?").replace(/[«»"№]/g, "").trim().split(/\s+/); return ((p[0]?.[0] || "") + (p[1]?.[0] || "")).toUpperCase() || "?"; }
 
 /* эмблема «Стык»: геометрический X из трёх плоских частей */
+export const X_OUTLINES = [
+  [[57,804],[265,804],[890,179],[682,179]],
+  [[57,179],[322,444],[427,340],[265,179]],
+  [[531,624],[711,804],[919,804],[635,521]],
+];
 export function XEmblem(p: { h: number; color?: string; style?: React.CSSProperties; className?: string }) {
   return (
     <svg aria-hidden="true" viewBox="57 179 862 625" width={Math.round((p.h * 862) / 625 * 100) / 100} height={p.h} style={p.style} className={p.className} fill={p.color ?? "currentColor"}>
-      <polygon points="57,804 265,804 890,179 682,179" />
-      <polygon points="57,179 265,179 427,340 322,444" />
-      <polygon points="531,624 635,521 919,804 711,804" />
+      {X_OUTLINES.map((points,i) => <polygon key={i} points={points.map(pair => pair.join(",")).join(" ")} />)}
     </svg>
   );
 }

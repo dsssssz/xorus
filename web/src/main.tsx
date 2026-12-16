@@ -1,6 +1,7 @@
+import { Sculpture } from "./Sculpture";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { call, auth, ApiError, uploadPhoto, isDown, DOWN_MSG } from "./api";
+import { call, auth, ApiError, uploadPhoto } from "./api";
 import { Wordmark, XEmblem, Icon, Avatar, AuthImg, PhotoViewer, PhotoButton, Nick, Sheet, Toaster, toast, useWide, usePoll, rub, num, ago, time, dateTime, dateShort, plural } from "./ui";
 import { OfferCard, OfferComposer, Tracker, EscrowRail, Lock, type Offer, type Deal } from "./offer";
 import "./app.css";
@@ -28,7 +29,7 @@ const REPORT_REASONS = ["Просят фото или встречу", "Прос
 const CAT_IC: Record<string, string> = { Дизайн: "edit", Монтаж: "send", Боты: "grid", Тексты: "log", Репетиторство: "people", Музыка: "bell" };
 
 /* ---------------- гость: смотрит без входа, окно входа — только после нажатия ---------------- */
-type Intent = { kind: "respond" | "write" | "chats" | "deals" | "profile" | "post" | "report" | "generic"; route?: string; taskId?: number; text?: string };
+type Intent = { kind: "respond" | "write" | "chats" | "deals" | "profile" | "post" | "report" | "generic"; signup?: boolean; route?: string; taskId?: number; text?: string };
 let pendingIntent: Intent | null = null; // что человек хотел сделать до входа (в памяти: страница при входе не перезагружается)
 const askAuth = (i: Intent) => window.dispatchEvent(new CustomEvent("xorus-auth", { detail: i }));
 const INTENT_TEXT: Record<Intent["kind"], [string, string]> = {
@@ -37,16 +38,20 @@ const INTENT_TEXT: Record<Intent["kind"], [string, string]> = {
   chats: ["Войди, чтобы открыть чаты", "Здесь будут твои переписки с заказчиками."],
   deals: ["Войди, чтобы открыть сделки", "Здесь будут твои сделки и оплата."],
   profile: ["Войди, чтобы открыть профиль", "Профиль, баланс и настройки — после входа."],
-  post: ["Войди, чтобы создать задачу", "Задачи публикуют заказчики. Аккаунт создаётся по приглашению."],
+  post: ["Войди, чтобы создать задачу", "Задачи публикуют заказчики."],
   report: ["Войди, чтобы пожаловаться", "Жалобу видит только модератор. Другая сторона не узнает, кто пожаловался."],
   generic: ["Войти в XORUS", "Смотреть задачи можно и без входа."],
 };
-function AuthForm(p: { onIn: (role?: string) => void; title?: string; lead?: string }) {
-  const [mode, setMode] = useState<"in" | "up">("in");
-  const [f, setF] = useState<any>({ login: "", password: "", invite: "", name: "", role: "teen", ageBand: "16-17", adult: false, parentContact: "", terms: false });
+function AuthForm(p: { signup?: boolean; customer?: boolean; onIn: (role?: string) => void; title?: string; lead?: string }) {
+  const [mode, setMode] = useState<"in" | "up">(p.signup ? "up" : "in");
+  const [f, setF] = useState<any>({ login: "", password: "", name: "", role: p.customer ? "customer" : "teen", ageBand: "16-17", parentContact: "", terms: false });
   const [e, setE] = useState(""); const [busy, setBusy] = useState(false); const [resetMode, setResetMode] = useState(false);
   const [demo, setDemo] = useState(false);
-  useEffect(() => { call<{ demoLogin?: boolean }>("/health").then((h) => setDemo(!!h.demoLogin)).catch(() => {}); }, []);
+  const [legacy, setLegacy] = useState(false);
+  useEffect(() => {
+    call("/health").then(h => { setDemo(!!h.demoLogin); setLegacy(!h.registrationOpen); }).catch(() => {});
+  }, [mode]);
+  const switchMode = (next: "in" | "up") => { setMode(next); setE(""); };
   const demoIn = async (role: string) => {
     setBusy(true); setE("");
     try { const r: any = await call("/auth/demo", { role }); auth.set(r.token); p.onIn(r.user?.role); }
@@ -54,36 +59,49 @@ function AuthForm(p: { onIn: (role?: string) => void; title?: string; lead?: str
   };
   const set = (k: string, v: any) => setF((x: any) => ({ ...x, [k]: v }));
   const submit = async () => {
+    if (busy || (mode === "up" && (!f.terms || legacy))) return;
     setBusy(true); setE("");
     try {
-      const r: any = await call(mode === "in" ? "/auth/login" : "/auth/register", mode === "in" ? { login: f.login, password: f.password } : f);
+      const credentials = {login: f.login, password: f.password};
+      const r = mode === "in" ? await call("/auth/login", credentials) : await call("/auth/register", {
+        ...credentials, role:f.role, name:f.name, terms:f.terms,
+        ...(f.role === "teen" ? {parentContact:f.parentContact, ageBand:f.ageBand} : {}),
+      });
       auth.set(r.token); p.onIn(r.user?.role);
-    } catch (x) { setE(err(x)); } finally { setBusy(false); }
+    } catch (x) {
+      setE(mode === "up" && /приглашени/i.test(err(x)) ? "Сервер ещё не обновлён. Попробуй зарегистрироваться позже." : err(x));
+    } finally { setBusy(false); }
   };
   if (resetMode) return <div><ResetPassword initialLogin={f.login} onBack={() => setResetMode(false)} /></div>;
   return (
     <div>
       <div>
-        <h1 className="h1" style={{ marginTop: 6, fontSize: 26, paddingRight: 52 }}>{p.title || (mode === "in" ? "Вход" : "Регистрация")}</h1>
-        <div className="sub" style={{ marginBottom: 16 }}>{p.lead ? p.lead + " " : ""}Закрытый тест: все аккаунты и деньги здесь выдуманные.</div>
-        <div className="seg"><button className={mode === "in" ? "on" : ""} onClick={() => setMode("in")}>Вход</button><button className={mode === "up" ? "on" : ""} onClick={() => setMode("up")}>По приглашению</button></div>
+        <h1 className="h1" style={{ marginTop: 6, fontSize: 26, paddingRight: 52 }}>{mode === "in" ? p.title || "Вход" : "Регистрация"}</h1>
+        <div className="sub" style={{ marginBottom: 16 }}>{mode === "in" ? p.lead : "Используй вымышленные данные и отдельный пароль."} Деньги в XORUS тестовые.</div>
+        <div className="seg">
+          <button disabled={busy} className={mode === "in" ? "on" : ""} onClick={() => switchMode("in")}>Вход</button>
+          <button disabled={busy} className={mode === "up" ? "on" : ""} onClick={() => switchMode("up")}>Регистрация</button>
+        </div>
         {mode === "up" && (<>
-          <label className="field"><span>Код приглашения</span><input className="input" value={f.invite} autoCapitalize="characters" onChange={(x) => set("invite", x.target.value)} placeholder="XORUS-0000" /></label>
-          <div className="seg" style={{ marginTop: 6 }}><button className={f.role === "teen" ? "on" : ""} onClick={() => set("role", "teen")}>Я исполнитель 14–17</button><button className={f.role === "customer" ? "on" : ""} onClick={() => set("role", "customer")}>Я заказчик</button></div>
+          {legacy && <p className="note" role="status">Регистрация станет доступна после обновления сервера. Если аккаунт уже есть, выбери «Вход».</p>}
+          <div className="field"><span>Роль</span><div className="seg">
+            <button className={f.role === "teen" ? "on" : ""} onClick={() => {set("role", "teen"); setE("");}}>Исполнитель</button>
+            <button className={f.role === "customer" ? "on" : ""} onClick={() => {set("role", "customer"); setE("");}}>Заказчик</button>
+          </div></div>
           {f.role === "teen" ? (
             <><div className="field"><span>Возраст</span><div className="seg"><button className={f.ageBand === "14-15" ? "on" : ""} onClick={() => set("ageBand", "14-15")}>14–15</button><button className={f.ageBand === "16-17" ? "on" : ""} onClick={() => set("ageBand", "16-17")}>16–17</button></div></div>
-            <label className="field"><span>Контакт родителя</span><input className="input" value={f.parentContact} onChange={(x) => set("parentContact", x.target.value)} maxLength={80} placeholder="Телефон, почта или Telegram" /><small className="mut" style={{ display: "block", marginTop: 4, fontSize: 12.5 }}>Видит только модератор. После регистрации появится ссылка — перешли её родителю, чтобы он дал согласие.</small></label></>
+            <label className="field"><span>Контакт родителя</span><input className="input" value={f.parentContact} onChange={(x) => set("parentContact", x.target.value)} maxLength={80} placeholder="parent@example.test" /><small className="mut" style={{ display: "block", marginTop: 4, fontSize: 12.5 }}>В тесте укажи вымышленный контакт. После регистрации в профиле появится ссылка для согласия родителя.</small></label></>
           ) : null}
-          <label className="field"><span>Имя (можно выдуманное)</span><input className="input" value={f.name} onChange={(x) => set("name", x.target.value)} maxLength={40} /></label>
+          <label className="field"><span>Имя или псевдоним</span><input className="input" value={f.name} onChange={(x) => set("name", x.target.value)} maxLength={40} /></label>
         </>)}
-        <label className="field"><span>Логин</span><input className="input" value={f.login} autoCapitalize="none" autoCorrect="off" onChange={(x) => set("login", x.target.value)} /></label>
-        <label className="field"><span>Пароль</span><input className="input" type="password" value={f.password} onChange={(x) => set("password", x.target.value)} onKeyDown={(x) => { if (x.key === "Enter") submit(); }} /></label>
+        <label className="field"><span>Логин</span><input className="input" autoComplete="username" placeholder={mode === "up" ? "3–24 символа латиницей или цифрами" : ""} value={f.login} autoCapitalize="none" autoCorrect="off" onChange={(x) => set("login", x.target.value)} /></label>
+        <label className="field"><span>Пароль</span><input className="input" type="password" autoComplete={mode === "up" ? "new-password" : "current-password"} placeholder={mode === "up" ? "Минимум 8 символов" : ""} value={f.password} onChange={(x) => set("password", x.target.value)} onKeyDown={(x) => { if (x.key === "Enter") submit(); }} /></label>
         {mode === "up" && <TermsCheck checked={f.terms} onChange={(v) => set("terms", v)} />}
         {e && <div className="err">{e}</div>}
-        <button className="btn black wide" style={{ marginTop: 8 }} disabled={busy || (mode === "up" && !f.terms)} onClick={submit}>{mode === "in" ? "Войти" : "Создать аккаунт"}</button>
+        <button className="btn black wide" style={{ marginTop: 8 }} disabled={busy || (mode === "up" && (!f.terms || legacy))} onClick={submit}>{mode === "in" ? "Войти" : "Создать аккаунт"}</button>
         {mode === "in" && <button type="button" className="btn text wide" style={{ marginTop: 6 }} onClick={() => setResetMode(true)}>Забыли пароль?</button>}
         {mode === "up" && <div className="note" style={{ marginTop: 12 }}>Не указывай настоящие фамилию, телефон, школу и адрес. Это тест: настоящих личных данных здесь быть не должно.</div>}
-        {demo && (
+        {mode === "in" && demo && (
           <section className="demo" aria-label="Тестовый вход">
             <div className="demo-head"><span className="eyebrow" style={{ color: "var(--text)" }}>Тестовый вход</span><span className="tag test">ТЕСТ</span></div>
             <div className="mut" style={{ margin: "2px 0 10px" }}>Войти одной кнопкой, без логина и пароля. Аккаунты выдуманные.</div>
@@ -107,24 +125,30 @@ function AuthSheet(p: { intent: Intent | null; onClose: () => void; onIn: (role?
   return (
     <Sheet open={!!p.intent} onClose={p.onClose} label="Вход или регистрация">
       <button className="iconbtn" aria-label="Закрыть" onClick={p.onClose} style={{ position: "absolute", top: 12, right: 14 }}><Icon n="x" /></button>
-      <AuthForm onIn={p.onIn} title={title} lead={lead} />
+      <AuthForm key={i?.signup ? "signup" : i?.kind} signup={i?.signup} customer={i?.kind === "post"} onIn={p.onIn} title={title} lead={lead} />
     </Sheet>
   );
 }
-function DownNote(p: { onRetry?: () => void; big?: boolean }) {
+function DownNote(p: { message: string; onRetry: () => void; big?: boolean }) {
   return (
-    <div className={p.big ? "empty" : "note"} role="status" style={p.big ? { padding: "40px 16px" } : { margin: "0 0 12px" }}>
-      <b style={{ color: "var(--text)", fontSize: p.big ? 18 : 15 }}>{DOWN_MSG}</b>
-      <div style={{ marginTop: 6 }}>{p.big ? "Это не из-за тебя: сервис отдыхает. Попробуй чуть позже." : "Показываю то, что загрузилось раньше."}</div>
-      {p.onRetry && <button className="btn ghost sm" style={{ marginTop: 12 }} onClick={p.onRetry}>Попробовать снова</button>}
+    <div className={p.big ? "empty" : "note"} role="status" style={p.big ? { padding: "40px 16px", gridColumn:"1 / -1" } : { margin: "0 0 12px" }}>
+      <b style={{ color: "var(--text)", fontSize: p.big ? 18 : 15 }}>{p.message}</b>
+      {!p.big && <div style={{ marginTop: 6 }}>Показаны ранее загруженные задачи.</div>}
+      <button className="btn ghost sm" style={{ marginTop: 12 }} onClick={p.onRetry}>Попробовать снова</button>
     </div>
   );
+}
+function GuestActions() {
+  return <div className="guest-actions">
+    <button className="btn text sm" onClick={() => askAuth({ kind: "generic" })}>Войти</button>
+    <button className="btn black sm" onClick={() => askAuth({ kind: "generic", signup: true })}>Регистрация</button>
+  </div>;
 }
 function GuestHead() {
   return (
     <header className="mhead">
       <Wordmark size={24} /><div style={{flex:1}}/><ThemeSwitch />
-      <button className="btn ghost sm" onClick={() => askAuth({ kind: "generic" })}>Войти</button>
+      <GuestActions />
     </header>
   );
 }
@@ -137,10 +161,9 @@ function GuestNav(p: { route: string }) {
       <nav style={{ display: "flex", gap: 18, marginLeft: 12 }}>
         <a className={"navlink" + (r === "/" || r.startsWith("/task") ? " on" : "")} href="#/">Лента</a>{B("deals", "Сделки")}{B("chats", "Чаты")}{B("profile", "Профиль")}
       </nav>
-      <div style={{ flex: 1 }} />
-      <div className="search" style={{ maxWidth: 300, minWidth: 96, height: 40 }}><Icon n="search" s={18} /><input placeholder="Поиск задач" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { go("/"); } }} /><span className="kbd">/</span></div>
+      <div className="search guest-search"><Icon n="search" s={18} /><input aria-label="Поиск задач" placeholder="Поиск" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { go("/"); } }} /><span className="kbd">/</span></div>
       <ThemeSwitch /><button className="btn ghost sm" onClick={() => askAuth({ kind: "post", route: "/new" })}>Создать задачу</button>
-      <button className="btn black sm" onClick={() => askAuth({ kind: "generic" })}>Войти</button>
+      <GuestActions />
     </header>
   );
 }
@@ -215,6 +238,15 @@ function TabBar(p: { me: Me; route: string; chats: number }) {
 }
 
 /* ---------------- feed ---------------- */
+type Presence = { online: boolean; minutes?: number | null };
+function CustomerPresence({ value }: { value?: Presence | null }) {
+  if (!value) return null;
+  const m = value.minutes;
+  const label = value.online ? "Онлайн" : m == null ? "Не в сети" : m < 5 ? "Был в сети недавно"
+    : "Был в сети " + (m >= 60 ? Math.floor(m / 60) + " ч" : m + " мин") + " назад";
+  return <span className={"presence" + (value.online ? " online" : "")}>{label}</span>;
+}
+
 function TaskCard({ t, saved, toggle }: { t: any; saved: boolean; toggle: () => void }) {
   return <article className="card tcard" onClick={(e) => {
     if (e.defaultPrevented || (e.target as Element).closest("a,button,input,select,textarea,[role=button],[role=link]")) return;
@@ -229,6 +261,7 @@ function TaskCard({ t, saved, toggle }: { t: any; saved: boolean; toggle: () => 
     <div className="tfoot">
       <div className="who"><Avatar name={t.customer} size={32} img={t.customerAvatar} />
         <div style={{ minWidth: 0 }}><b>{t.customer}{t.verified && <span title="Профиль проверен модератором"> ✓</span>}</b>
+          <CustomerPresence value={t.customerPresence}/>
           <span>{t.rating && "★ " + t.rating + " · "}{t.responses > 0 && t.responses + " " + plural(t.responses, "отклик", "отклика", "откликов") + " · "}{ago(t.createdAt)}{ago(t.createdAt) !== "только что" && " назад"}</span>
         </div>
       </div>
@@ -246,14 +279,27 @@ function useFeedFilters() {
   const reset = () => { setCat(""); setBudget(""); setEasy(false); setDays(0); setSort("new"); };
   return {cat, setCat, budget, setBudget, sort, setSort, mode, change, days, setDays, easy, setEasy, options, showOptions, reset};
 }
+const deadlineName = (n: number) => !n ? "Любой срок" : n === 1 ? "За день" : "До " + n + " дней";
 function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wide: boolean; desk: boolean; onQuestions: () => void }) {
   const [data, setData] = useState<any>(null);
   const [q, setQ] = useSearch();
   const {cat, setCat, budget, setBudget, sort, setSort, mode, change, days, setDays, easy, setEasy, options, showOptions} = p.filters;
-  const [down, setDown] = useState(false);
+  const [down, setDown] = useState("");
   const guest = !p.me;
-  const load = useCallback(() => { call(guest ? "/public/tasks" : "/tasks").then((d) => { setData(d); setDown(false); }).catch((x) => { if (isDown(x)) setDown(true); }); }, [guest]);
+  const request = useRef(0);
+  const load = useCallback(() => {
+    const id = ++request.current;
+    call(guest ? "/public/tasks" : "/tasks").then(d => {
+      if (id !== request.current) return;
+      if (!Array.isArray(d.tasks) || !d.stats) throw new ApiError(502, "Не удалось загрузить список задач.");
+      setData(d); setDown("");
+    }).catch(x => { if (id === request.current) setDown(err(x)); });
+  }, [guest]);
   usePoll(load, 30000, [guest]);
+  useEffect(() => {
+    window.addEventListener("online", load);
+    return () => window.removeEventListener("online", load);
+  }, [load]);
   const uid = p.me?.user.id || 0;
   const [saved, toggle] = useFavorites(uid);
   const [interests, choose] = useList<string>("xorus-interests:" + uid, "string");
@@ -273,14 +319,20 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
   const counts = useMemo(() => { const c: Record<string, number> = {}; for (const t of all) c[t.cat] = (c[t.cat] || 0) + 1; return c; }, [all]);
   const u = p.me?.user; const first = u ? u.name.split(" ")[0] : "";
   const banner = (<>
-    {down && data && <DownNote />}
+    {down && data && <DownNote message={down} onRetry={load} />}
     {p.me && p.me.questions > 0 && <button className="qbanner" onClick={p.onQuestions}><Icon n="shield" s={22} /><span style={{ flex: 1 }}><b>Есть вопросы по проверке</b><br /><span style={{ fontSize: 13, opacity: .8 }}>Ответь, когда будет удобно. Можно отказаться.</span></span><Icon n="chev" s={18} /></button>}
   </>);
   const refinements = <div className="refine">
     <label className="simple-check"><input type="checkbox" checked={easy} onChange={e => setEasy(e.target.checked)}/>Без опыта</label>
-    <label>Срок<select value={days} onChange={e => setDays(+e.target.value)}>
-      <option value="0">Любой срок</option>{[1, 3, 7, 14].map(n => <option key={n} value={n}>{n === 1 ? "За день" : "До " + n + " дней"}</option>)}
-    </select></label>
+    {p.wide ? <fieldset className="deadline">
+      <legend>Срок <span>{deadlineName(days)}</span></legend>
+      <div>{[0, 1, 3, 7, 14].map(n => <label key={n}>
+        <input type="radio" name="deadline" aria-label={deadlineName(n)} checked={days === n} onChange={() => setDays(n)} />
+        <span>{n || "Все"}</span>
+      </label>)}</div>
+    </fieldset> : <label>Срок<select value={days} onChange={e => setDays(+e.target.value)}>
+      {[0, 1, 3, 7, 14].map(n => <option key={n} value={n}>{deadlineName(n)}</option>)}
+    </select></label>}
     {!p.desk && <>
       <label>Бюджет<select value={budget} onChange={e => setBudget(e.target.value)}>{BUDGETS.map(b => <option key={b.k} value={b.k}>{b.l}</option>)}</select></label>
       <label>Сортировка<select value={sort} onChange={e => setSort(e.target.value === "new" ? "new" : "price")}><option value="new">Сначала новые</option><option value="price">Сначала дороже</option></select></label>
@@ -300,8 +352,8 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
       <div className="chips">{CATS.map(c => <button key={c} aria-pressed={interests.includes(c)} className={"chip" + (interests.includes(c) ? " on" : "")} onClick={() => choose(c)}>{c}</button>)}</div></div>}
     {mode === "Избранное" && <p className="mut">Здесь открытые задачи, сохранённые в этом браузере{!uid && " без входа"}.</p>}
     <div className="grid tgrid">
-      {data === null ? (down ? <DownNote big onRetry={load} /> : [0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="card fill" style={{ height: 150 }} />)) : list.length ? list.map(t =>
-        <TaskCard key={t.id} t={t} saved={saved.includes(t.id)} toggle={() => toggle(t.id)} />
+      {data === null ? (down ? <DownNote big message={down} onRetry={load} /> : [0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="card fill" style={{ height: 150 }} />)) : list.length ? list.map(t =>
+        <TaskCard key={t.id} t={down ? {...t, customerPresence:null} : t} saved={saved.includes(t.id)} toggle={() => toggle(t.id)} />
       ) : <div className="empty" style={{gridColumn:"1 / -1"}}>
         {mode === "Избранное" && !saved.length ? "Нажми на закладку в карточке, чтобы сохранить задачу." : mode === "Для тебя" && !matches.size ? "Выбери другую категорию или добавь задачу в избранное." : "Подходящих задач пока нет."}
         <div><button className="btn line sm" style={{marginTop:12}} onClick={() => {reset(); change("Все");}}>Все задачи</button></div>
@@ -311,7 +363,7 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
   if (!p.wide) return (
     <div className="page view">
       <h1 className="h1 compact-title">{u ? "Привет, " + first : "Задачи для подростков"}</h1>
-      <div className="mut">Закрытый тест · онлайн · тестовые деньги</div>
+      <div className="mut">Онлайн · тестовые деньги</div>
       {banner}
       <div style={{ display: "flex", gap: 10, margin: "16px 0 12px" }}><div className="search"><Icon n="search" s={20} /><input placeholder="Поиск задач" value={q} onChange={(e) => setQ(e.target.value)} /></div></div>
       {data && <div className="chips category-scroll" style={{ marginBottom: 6 }}>
@@ -340,7 +392,8 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
         )}
         <main>
           <section className="hero">
-            <div className="eyebrow">Лента задач · онлайн · закрытый тест</div>
+            {p.desk && <Sculpture />}
+            <div className="eyebrow">Лента задач · онлайн · тестовый режим</div>
             <div style={{ display: "flex", alignItems: "baseline", fontSize: p.desk ? 92 : 72, lineHeight: 1, margin: "20px 0 14px", letterSpacing: ".01em" }} aria-label="XORUS" role="img">
               <XEmblem h={Math.round((p.desk ? 92 : 72) * 0.72)} color="currentColor" style={{ marginRight: 8 }} /><span style={{ fontWeight: 300 }}>ORUS</span>
             </div>
@@ -361,22 +414,45 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
   );
 }
 
+const defaultReply = "Привет! Могу взяться за задачу и начать сегодня.";
 function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: number }) => void; asDrawer: boolean }) {
-  const [d, setD] = useState<any>(null); const [text, setText] = useState(""); const [busy, setBusy] = useState(false); const [e, setE] = useState("");
+  const [d, setD] = useState<any>(null); const [reply, setReply] = useState(defaultReply); const [busy, setBusy] = useState(false); const [e, setE] = useState("");
   const uid = p.me?.user.id ?? 0; const isTeen = p.me?.user.role === "teen";
   const [question, setQuestion] = useState(false);
+  const [inquiryText, setInquiryText] = useState("");
+  const text = question ? inquiryText : reply;
+  const setText = question ? setInquiryText : setReply;
   const [saved, toggle] = useFavorites(uid);
   useEffect(() => {
     let current = true;
-    setD(null); setE(""); setText(""); setQuestion(false);
+    setD(null); setE(""); setReply(defaultReply); setInquiryText(""); setQuestion(false);
     call((uid ? "/tasks/" : "/public/tasks/") + p.id)
       .then(result => { if (current) setD(result); }).catch(x => { if (current) setE(err(x)); });
     return () => { current = false; };
   }, [p.id, uid]);
+  // Keep the draft and the rest of the form intact when presence refreshes.
+  const canRefresh = !!d?.task && "customerPresence" in d.task;
+  useEffect(() => {
+    if (!canRefresh) return;
+    let active = true;
+    const update = () => {
+      if (document.visibilityState !== "visible") return;
+      call((uid ? "/tasks/" : "/public/tasks/") + p.id).then(result => {
+        if (active) setD((current: any) => current && ({ ...current, task: { ...current.task, customerPresence: result.task.customerPresence } }));
+      }).catch(() => {
+        if (active) setD((current: any) => current && ({ ...current, task: { ...current.task, customerPresence: null } }));
+      });
+    };
+    const timer = setInterval(update, 30000);
+    document.addEventListener("visibilitychange", update);
+    return () => { active = false; clearInterval(timer); document.removeEventListener("visibilitychange", update); };
+  }, [canRefresh, uid, p.id]);
   // после входа из окна «Войди, чтобы откликнуться» возвращаемся сюда и подставляем то, что человек уже написал
   useEffect(() => {
     const i = pendingIntent;
-    if (isTeen && i && (i.kind === "respond" || i.kind === "write") && i.taskId === p.id) { setText(i.text || ""); setQuestion(i.kind === "write"); pendingIntent = null; toast("Проверь сообщение перед отправкой"); }
+    if (isTeen && i && (i.kind === "respond" || i.kind === "write") && i.taskId === p.id) { if (i.kind === "write") setInquiryText(i.text ?? "");
+      else setReply(i.text ?? defaultReply);
+      setQuestion(i.kind === "write"); pendingIntent = null; toast("Проверь сообщение перед отправкой"); }
   }, [uid, p.id]);
   const respond = async () => { setBusy(true); setE(""); try { const r: any = await call("/tasks/" + p.id + "/respond", { text: text.trim(), question }); go("/chats/" + r.chatId); } catch (x) { setE(err(x)); } finally { setBusy(false); } };
   const t = d?.task;
@@ -394,7 +470,7 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
         <div className="stat"><b className="num" style={{ fontSize: 28 }}>{t.days} {plural(t.days, "день", "дня", "дней")}</b><span>срок</span></div>
       </div>
       <p style={{ fontSize: 16, lineHeight: 1.55, whiteSpace: "pre-wrap" }}>{t.desc}</p>
-      <div className="card fill" style={{ display: "flex", alignItems: "center", gap: 12, margin: "16px 0" }}><Avatar name={t.customer} size={44} img={t.customerAvatar}/><div><b>{t.customer}{t.verified ? " ✓" : ""}</b><History info={t.reputation}/><div className="mut">Заказчик · {t.responses} {plural(t.responses, "отклик", "отклика", "откликов")}{t.customerDeals > 0 ? " · " + t.customerDeals + " " + plural(t.customerDeals, "завершённая сделка", "завершённые сделки", "завершённых сделок") : ""}</div></div></div>
+      <div className="card fill" style={{ display: "flex", alignItems: "center", gap: 12, margin: "16px 0" }}><Avatar name={t.customer} size={44} img={t.customerAvatar}/><div><b>{t.customer}{t.verified ? " ✓" : ""}</b><CustomerPresence value={t.customerPresence}/><History info={t.reputation}/><div className="mut">Заказчик · {t.responses} {plural(t.responses, "отклик", "отклика", "откликов")}{t.customerDeals > 0 ? " · " + t.customerDeals + " " + plural(t.customerDeals, "завершённая сделка", "завершённые сделки", "завершённых сделок") : ""}</div></div></div>
       <div className="note"><Icon n="shield" s={15} style={{ verticalAlign: -3 }} /> Оплата — через безопасную сделку: деньги ждут на удержании, пока работа не принята. Общайся только в чате XORUS.</div>
       {(!p.me || isTeen) && <>
         {d.chatId && <button className="btn line wide" style={{marginTop:16}} onClick={() => go("/chats/" + d.chatId)}>Открыть чат</button>}
@@ -408,7 +484,7 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
           {e && <div className="err">{e}</div>}
           {!p.me ? <>
             <button className="btn black wide" onClick={() => askAuth({ kind: "respond", route: "/task/" + p.id, taskId: p.id, text })}>Откликнуться</button>
-            <button className="btn ghost wide" style={{ marginTop: 8 }} onClick={() => askAuth({ kind: "write", route: "/task/" + p.id, taskId: p.id, text })}>Задать вопрос</button>
+            <button className="btn ghost wide" style={{ marginTop: 8 }} onClick={() => askAuth({ kind: "write", route: "/task/" + p.id, taskId: p.id, text: text === defaultReply ? "" : text })}>Задать вопрос</button>
             <p className="mut">Войди, чтобы отправить сообщение. Текст сохранится.</p>
           </> : <>
             {question && <p className="mut">{d.questionsEnabled ? "Вопрос не засчитывается как отклик. Позже можно вернуться к задаче и откликнуться." : "В этой версии сервера вопрос откроет чат и будет учтён как отклик."}</p>}
@@ -751,7 +827,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
       </div>
       <AccountBlock role={u.role} onLogout={p.onLogout} refreshMe={p.refreshMe} />
       <button className="btn ghost wide" style={{ marginTop: 18 }} onClick={p.onLogout}><Icon n="logout" s={18} /> Выйти</button>
-      <div className="mut" style={{ textAlign: "center", margin: "18px 0" }}>XORUS · закрытый тест · версия {BUILD}</div>
+      <div className="mut" style={{ textAlign: "center", margin: "18px 0" }}>XORUS · тестовый режим · версия {BUILD}</div>
     </div>
   );
 }
@@ -936,7 +1012,7 @@ function ConsentBar(p: { linked: boolean }) {
     try {
       const r: any = await call("/parent/my-invite", {});
       if (r.linked) { toast("Родитель уже подключён — ждём согласия"); return; }
-      const text = "Подтверди, пожалуйста, мой аккаунт в XORUS (закрытый тест): " + r.url;
+      const text = "Подтверди, пожалуйста, мой аккаунт в XORUS (тестовый режим): " + r.url;
       if ((navigator as any).share) { try { await (navigator as any).share({ title: "XORUS", text }); return; } catch {} }
       await navigator.clipboard.writeText(r.url); toast("Ссылка скопирована — отправь её родителю");
     } catch (x) { toast(err(x)); } finally { setBusy(false); }
@@ -960,7 +1036,7 @@ function ParentJoin(p: { token: string; me: Me | null; onIn: () => void }) {
         <Wordmark size={30} />
         <h1 className="h1" style={{ marginTop: 20 }}>Кабинет родителя</h1>
         {!info ? <div className="sub">{e || "Проверяем ссылку…"}</div> : (<>
-          <div className="sub" style={{ marginBottom: 14 }}>Тебя приглашает <b style={{ color: "var(--text)" }}>{info.teen}</b>. XORUS — площадка, где подростки 14–17 берут небольшие оплачиваемые задачи. Сейчас закрытый тест, деньги ненастоящие.</div>
+          <div className="sub" style={{ marginBottom: 14 }}>Тебя приглашает <b style={{ color: "var(--text)" }}>{info.teen}</b>. XORUS — площадка, где подростки 14–17 берут небольшие оплачиваемые задачи. Сейчас тестовый режим, деньги ненастоящие.</div>
           <div className="note" style={{ marginBottom: 12 }}>Ты увидишь сделки (задача, ник заказчика, сумма, статус), выплаты и идущие проверки. Тексты переписки не показываются — только если модератор решит, что это нужно. Можно временно приостановить аккаунт или отозвать согласие.</div>
           {!p.me && (<>
             <label className="field"><span>Как к тебе обращаться</span><input className="input" value={f.name} onChange={(x) => set("name", x.target.value)} maxLength={40} /></label>
@@ -1216,9 +1292,13 @@ function App() {
     filters.reset(); filters.change("Все"); filters.showOptions(false); clearSearch("");
   }, [me?.user.id]);
   const [bell, setBell] = useState(false); const [qOpen, setQOpen] = useState(false); const [report, setReport] = useState<any>(null);
-  const [authIntent, setAuthIntent] = useState<Intent | null>(null); const [down, setDown] = useState(false);
-  const refreshMe = useCallback(() => { if (!auth.token) { setMe(null); setReady(true); return; } call<Me>("/me").then((m) => { setMe(m); setDown(false); setReady(true); }).catch((x) => { if (isDown(x)) setDown(true); setReady(true); }); }, []);
+  const [authIntent, setAuthIntent] = useState<Intent | null>(null); const [down, setDown] = useState("");
+  const refreshMe = useCallback(() => { if (!auth.token) { setMe(null); setReady(true); return; } call<Me>(document.visibilityState === "visible" ? "/me?visible=1" : "/me").then((m) => { setMe(m); setDown(""); setReady(true); }).catch((x) => { setDown(err(x)); setReady(true); }); }, []);
   usePoll(refreshMe, 20000, []);
+  useEffect(() => {
+    window.addEventListener("online", refreshMe);
+    return () => window.removeEventListener("online", refreshMe);
+  }, [refreshMe]);
   useEffect(() => { const f = () => setMe(null); window.addEventListener("xorus-logout", f); const g = () => setQOpen(true); window.addEventListener("xorus-questions", g); return () => { window.removeEventListener("xorus-logout", f); window.removeEventListener("xorus-questions", g); }; }, []);
   useEffect(() => { window.scrollTo({ top: 0 }); }, [route.split("/")[1]]);
   useEffect(() => { const f = (e: any) => setAuthIntent(e.detail as Intent); window.addEventListener("xorus-auth", f); return () => window.removeEventListener("xorus-auth", f); }, []);
@@ -1250,7 +1330,7 @@ function App() {
     else if ((route.split("/").filter(Boolean)[0] || "") !== "task") go("/");
     refreshMe();
   };
-  if (!me && auth.token && down) return <><div className="view" style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: "24px 18px" }}><div style={{ maxWidth: 420, textAlign: "center" }}><Wordmark size={30} /><DownNote big onRetry={refreshMe} /></div></div><Toaster /></>;
+  if (!me && auth.token && down) return <><div className="view" style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: "24px 18px" }}><div style={{ maxWidth: 420, textAlign: "center" }}><Wordmark size={30} /><DownNote big message={down} onRetry={refreshMe} /></div></div><Toaster /></>;
   if (!me) {
     const gseg = route.split("/").filter(Boolean); const gtid = gseg[0] === "task" ? +gseg[1] : 0;
     const known = !gseg[0] || gseg[0] === "task" || ["chats", "deals", "deal", "profile", "appeal", "new", "login"].includes(gseg[0]);

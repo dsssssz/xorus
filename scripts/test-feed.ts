@@ -1,11 +1,14 @@
 // bun scripts/test-feed.ts — run the real Worker routes against disposable SQLite.
 import { Database } from "bun:sqlite";
+import { timingSafeEqual } from "node:crypto";
 import assert from "node:assert/strict";
 import { XorusDB } from "../worker/src/index";
 import { SEED_TASKS } from "../worker/src/seed-tasks";
 import { feedback } from "../shared/reviews";
 
 export async function fixture() {
+  // Bun lacks the Workers extension to SubtleCrypto.
+  Object.assign(crypto.subtle, {timingSafeEqual});
   const db = new Database(":memory:");
   const storage = {
     sql: {exec(sql:string, ...args:any[]) {
@@ -40,31 +43,68 @@ if (import.meta.main) {
   const api=await fixture();
   // Simulate an existing v1 database with users and tasks.
   for (const stmt of [
-    "ALTER TABLE schema_v2 RENAME TO schema_v1", "DROP TABLE reviews", "DROP TABLE showcase",
+    "ALTER TABLE schema_v3 RENAME TO schema_v1", "DROP INDEX session_activity", "ALTER TABLE sessions DROP COLUMN active_at",
+    "ALTER TABLE users DROP COLUMN last_logout", "DROP TABLE reviews", "DROP TABLE showcase",
     "ALTER TABLE users DROP COLUMN verified_by", "ALTER TABLE chats DROP COLUMN inquiry",
   ]) api.sql.exec(stmt);
   api.initSchema();
   api.initSchema();
   assert(api.one("SELECT 1 FROM sqlite_master WHERE name='recipient_reviews'"));
-  assert(api.one("SELECT 1 FROM sqlite_master WHERE name='schema_v2'"));
+  assert(api.one("SELECT 1 FROM sqlite_master WHERE name='schema_v3'"));
   const route=async (path:string, token="", body?:unknown, expected=200) => {
     const res=await api.fetch(new Request("http://localhost/api"+path, {
       method: body ? "POST":"GET",headers:{Authorization:"Bearer "+token},
       body:body ? JSON.stringify(body):undefined,
     }));
     const data:any=await res.json();
-    if(res.status===500) console.error(api.q("SELECT msg FROM errlog"));
+    if(res.status>=500) console.error(api.q("SELECT msg FROM errlog"));
     assert.equal(res.status,expected,path+" "+JSON.stringify(data).slice(0,200));
     return data;
   };
   const login=async (role:string)=>(await route("/auth/demo","",{role})).token;
   const teen=await login("teen14"), other=await login("teen16"), school=await login("customer"), mod=await login("moderator");
   api.run("UPDATE users SET status='hidden' WHERE id>6");
+  assert.equal((await route("/health")).registrationOpen,true);
+  const account = {role:"customer",name:"Студия",login:"studio",password:"demo-signup",terms:true};
+  const signup = (fields:object, status=200) => route("/auth/register","",{...account,...fields},status);
+  await signup({role:"moderator"},400);
+  await signup({terms:false},400);
+  const customer = await signup({});
+  assert.equal((await route("/me",customer.token)).user.role,"customer");
+  await signup({},400);
+  assert.equal((await route("/auth/login","",{login:account.login,password:account.password})).user.id,customer.user.id);
+  const junior={role:"teen",login:"junior",ageBand:"14-15"};
+  await signup(junior,400);
+  const performer = await signup({...junior,parentContact:"parent@example.test"});
+  assert.equal(performer.user.role,"teen");
+  assert.equal(api.one("SELECT consent FROM users WHERE id=?",performer.user.id).consent,0);
   const guest=await route("/public/tasks");
   assert(guest.tasks.length>0 && guest.tasks.length<SEED_TASKS.length);
   assert.equal(guest.stats.open,guest.tasks.length);
   assert.equal(guest.stats.avg,Math.round(guest.tasks.reduce((s:number,t:any)=>s+t.price,0)/guest.tasks.length));
   const task=guest.tasks[0].id, url="/tasks/"+task;
+  // Visibility is reported by the authenticated customer. Guest reads must never refresh it.
+  const status = async () => (await route("/public" + url)).task.customerPresence;
+  await route("/me?visible=1",teen);
+  await route("/me",school);
+  assert.equal(await status(),null);
+  await route("/me?visible=1",school);
+  assert.deepEqual(await status(),{online:true});
+  assert.deepEqual((await route(url,teen)).task.customerPresence,{online:true});
+  assert.deepEqual((await route("/public/tasks")).tasks[0].customerPresence,{online:true});
+  assert.equal(api.one("SELECT active_at FROM sessions WHERE token=?",teen).active_at,null);
+  api.run("UPDATE sessions SET active_at=? WHERE token=?",Date.now()-16*60000,school);
+  assert.deepEqual(await status(),{online:false,minutes:15});
+  await route("/me?visible=1",school);
+  const second=await login("customer");
+  await route("/me?visible=1",second);
+  await route("/auth/logout",second,{});
+  assert.deepEqual(await status(),{online:true});
+  api.run("UPDATE sessions SET active_at=? WHERE token=?",Date.now()-120000,school);
+  assert.deepEqual(await status(),{online:false,minutes:0});
+  api.run("UPDATE users SET status='review' WHERE id=2");
+  assert.equal((await route(url,teen)).task.customerPresence,null);
+  api.run("UPDATE users SET status='active' WHERE id=2");
   await route("/mod/users/2/verify",teen,{verified:true},403);
   await route("/mod/users/2/verify",mod,{verified:true});
   await route("/mod/users/2/verify",mod,{verified:true});
@@ -117,5 +157,5 @@ if (import.meta.main) {
   assert.deepEqual((await profile()).portfolio,[]);
   const pub=(await route("/public"+url)).task;
   for(const key of ["customerAvatar","customerId","reputation","verified","rating"]) assert(!(key in pub));
-  console.log("OK — visible totals, moderation, questions, reviews, portfolio and privacy");
+  console.log("OK — visible totals, presence, moderation, questions, reviews, portfolio and privacy");
 }
