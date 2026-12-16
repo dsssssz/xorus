@@ -50,9 +50,22 @@ export function useFavorites(uid: number) {
 }
 export function Bookmark({active, toggle}: {active: boolean; toggle: () => void}) {
   const title = active ? "Убрать из избранного" : "В избранное";
-  return <button className="bookmark" title={title} aria-label={title} aria-pressed={active} onClick={(e) => { e.stopPropagation(); toggle(); }}>
-    <svg width="20" height="20" viewBox="0 0 24 24" fill={active ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+  return <button className="bookmark" title={title} aria-label={title} aria-pressed={active} onClick={(e) => {
+    e.stopPropagation();
+    toggle();
+    if(!matchMedia("(prefers-reduced-motion: reduce)").matches){
+      const icon=e.currentTarget.querySelector("svg");
+      icon?.getAnimations?.().forEach(animation=>animation.cancel());
+      icon?.animate?.([
+        {transform:"scale(1)"}, {transform:"scale(.8)",offset:.2},
+        {transform:active ? "scale(1.09)" : "scale(1.26)",offset:.48},
+        {transform:"scale(.96)",offset:.78}, {transform:"scale(1)"}
+      ],{duration:360,easing:"ease-out"});
+    }
+  }}>
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
       <path d="M5 5Q5 3 7 3H17Q19 3 19 5V21L12 16L5 21Z"/>
+      <path className="bookmark-fill" fill="currentColor" stroke="none" d="M5 5Q5 3 7 3H17Q19 3 19 5V21L12 16L5 21Z"/>
     </svg>
   </button>;
 }

@@ -109,3 +109,24 @@
  .scrolled :is(.topnav,.mhead){background:rgba(255,255,255,.77);-webkit-backdrop-filter:blur(22px) saturate(1.3);backdrop-filter:blur(22px) saturate(1.3)}
  .dark.scrolled :is(.topnav,.mhead){background:rgba(16,17,19,.78);box-shadow:0 1px 0 #ffffff17,0 6px 24px -8px #0006}
 }
+
+.topnav .wm{position:relative}
+.header-mark{position:absolute;width:34px;height:auto;left:-6px;top:calc(50% - 14px);pointer-events:none;z-index:1}
+.sculpture.in-header>canvas:not(.dot-field){visibility:hidden}
+.sculpture.in-header:before{opacity:0}
+.sculpture.in-header .dot-field{opacity:.08}
+
+.magnetic>span{display:inline-flex;align-items:center;gap:8px}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ .btn.magnetic{position:relative;background:transparent}
+ .magnetic::before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--text);pointer-events:none}
+ .magnetic.ghost::before{background:var(--card)}
+ .magnetic::before,.magnetic>span{transform:translate(var(--mx,0),var(--my,0));transition:transform .32s cubic-bezier(.2,1.5,.4,1)}
+ .magnetic:hover::before,.magnetic:hover>span{transition:transform .14s ease-out}
+}
+.bookmark svg{overflow:visible}
+.bookmark-fill{clip-path:inset(100% 0 0);transition:clip-path .22s var(--ease)}
+.bookmark[aria-pressed=true] .bookmark-fill{clip-path:inset(0)}
+.task-page{min-height:100dvh;background:var(--bg)}
+.drawer.unfolding{transition:none}
+.unfolding>.view{animation-delay:85ms}

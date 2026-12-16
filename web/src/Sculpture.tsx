@@ -141,6 +141,102 @@ function dotField(canvas:HTMLCanvasElement) {
   };
 }
 
+// Take one frame from the live renderer and fly it to the X in the sticky wordmark.
+// The small canvas is anchored to the wordmark, so resizing won't move it off target.
+function dockMark(source:HTMLCanvasElement, reduced:MediaQueryList, capture:()=>boolean, refresh:()=>void){
+  const logo=document.querySelector<HTMLElement>(".topnav .wm");
+  const target=logo?.querySelector("svg");
+  const home=source.parentElement!;
+  const tile=document.createElement("canvas");
+  const ctx=tile.getContext("2d");
+  if(!logo || !target || !ctx) return;
+  tile.className="header-mark";
+  tile.setAttribute("aria-hidden","true");
+  // Use a smaller, prefiltered image when the mark is resting in the header.
+  const snapshot=document.createElement("canvas");
+  snapshot.width=source.width;
+  snapshot.height=source.height;
+  const buffer=snapshot.getContext("2d");
+  if(!buffer) return;
+  function size(compact:boolean){
+    tile.width=compact ? 68 : 360;
+    tile.height=compact ? 56 : 295;
+    ctx!.imageSmoothingQuality="high";
+    ctx!.drawImage(snapshot,0,0,tile.width,tile.height);
+  }
+  tile.hidden=true;
+  logo.appendChild(tile);
+  let progress=0, destination=0, frame=0, last=0;
+  const smooth=(x:number)=>x*x*(3-2*x);
+  function paint(now:number){
+    const dt=Math.max(0,Math.min(50,now-last));
+    last=now;
+    progress=Math.max(0,Math.min(1,progress+(destination ? 1 : -1)*dt/560));
+    const a=source.getBoundingClientRect(), b=target!.getBoundingClientRect();
+    const amt=1-progress;
+    // Rise above the content and shrink first, then travel along the edge of the header.
+    const across=smooth(Math.min(1,amt*1.48));
+    const rise=smooth(Math.max(0,(amt-.48)/.52));
+    const x=(a.left+a.width/2-b.left-b.width/2)*across;
+    const edge=40*Math.min(1,across*7);
+    const y=(Math.max(b.bottom+8,a.top+a.height/2)-b.top-b.height/2)*rise+edge*(1-rise);
+    const scale=1+(a.width/34-1)*rise;
+    tile.style.transform="translate("+x+"px,"+y+"px) scale("+scale+")";
+    target!.style.opacity=String(Math.min(1,amt*8));
+    frame=progress!==destination ? requestAnimationFrame(paint) : 0;
+    if(progress===0 && !destination) reset();
+    if(progress===1 && destination) size(true);
+  }
+  function reset(){
+    cancelAnimationFrame(frame);
+    frame=progress=destination=0;
+    target!.style.removeProperty("opacity");
+    tile.hidden=true;
+    home.classList.remove("in-header");
+    refresh();
+  }
+  function update(immediate=false){
+    if(reduced.matches || source.hidden){
+      if(!tile.hidden) reset();
+      return;
+    }
+    const next=window.scrollY>(destination ? 48 : 100) ? 1 : 0;
+    if(next===destination) return;
+    if(tile.hidden){
+      if(!capture()) return;
+      buffer!.clearRect(0,0,snapshot.width,snapshot.height);
+      buffer!.drawImage(source,0,0);
+      home.classList.add("in-header");
+      tile.hidden=false;
+      refresh();
+    }
+    size(false);
+    destination=next;
+    if(immediate) progress=destination;
+    if(!frame){
+      last=performance.now();
+      paint(last);
+    }
+  }
+  const scroll=()=>update();
+  const sync=()=>update(true);
+  window.addEventListener("scroll",scroll,{passive:true});
+  reduced.addEventListener("change",sync);
+  source.addEventListener("webglcontextlost",sync);
+  source.addEventListener("webglcontextrestored",sync);
+  sync();
+  return ()=>{
+    cancelAnimationFrame(frame);
+    window.removeEventListener("scroll",scroll);
+    reduced.removeEventListener("change",sync);
+    source.removeEventListener("webglcontextlost",sync);
+    source.removeEventListener("webglcontextrestored",sync);
+    target.style.removeProperty("opacity");
+    home.classList.remove("in-header");
+    tile.remove();
+  };
+}
+
 export function Sculpture(){
   const ref=useRef<HTMLCanvasElement>(null);
   const field=useRef<HTMLCanvasElement>(null);
@@ -154,6 +250,10 @@ export function Sculpture(){
     let model=renderMark(canvas);
     if(!model) return;
     let visible=false,frame=0,last=0,elapsed=0,x=0,y=0,tx=0,ty=0;
+    function drawFrame(){
+      const sweep=Math.min(2,(elapsed%9-1.6)*2.1);
+      model?.draw(-.28+.07*Math.sin(elapsed*.67)+y,-.46+.16*Math.sin(elapsed*.87)+x,.12+.04*Math.sin(elapsed*.57),sweep);
+    }
     function tick(now:number){
       if(now-last>=32){
         const dt=Math.min(60,now-last);
@@ -165,20 +265,20 @@ export function Sculpture(){
           strength+=(target-strength)*.18;
           dots?.(px,py,strength);
         }
-        const sweep=Math.min(2,(elapsed%9-1.6)*2.1);
-        model?.draw(-.28+.07*Math.sin(elapsed*.67)+y,-.46+.16*Math.sin(elapsed*.87)+x,.12+.04*Math.sin(elapsed*.57),sweep);
+        drawFrame();
       }
       frame=requestAnimationFrame(tick);
     }
     function sync(){
       cancelAnimationFrame(frame);
       canvas.hidden=!model;
-      if(!model) return;
+      if(!model || canvas.parentElement?.classList.contains("in-header")) return;
       if(reduced.matches){
         tx=ty=x=y=target=strength=0;
         dots?.(0,0,0);
       }
-      model.draw(-.28,-.46,.12);
+      if(reduced.matches) model.draw(-.28,-.46,.12);
+      else drawFrame();
       if(visible && !document.hidden && !reduced.matches) frame=requestAnimationFrame(tick);
     }
     function move(e:PointerEvent){
@@ -203,7 +303,9 @@ export function Sculpture(){
     document.addEventListener("visibilitychange",sync);
     reduced.addEventListener("change",sync);
     sync();
+    const releaseDock=dockMark(canvas,reduced,()=>{drawFrame();return !!model;},sync);
     return ()=>{
+      releaseDock?.();
       observer.disconnect();
       hero.removeEventListener("pointermove",move);
       hero.removeEventListener("pointerleave",leave);

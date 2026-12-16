@@ -1,3 +1,4 @@
+import { MagneticButton, rememberCard, useFeedReturn, useTaskOpening } from "./motion";
 import { Sculpture } from "./Sculpture";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -141,7 +142,7 @@ function DownNote(p: { message: string; onRetry: () => void; big?: boolean }) {
 function GuestActions() {
   return <div className="guest-actions">
     <button className="btn text sm" onClick={() => askAuth({ kind: "generic" })}>Войти</button>
-    <button className="btn black sm" onClick={() => askAuth({ kind: "generic", signup: true })}>Регистрация</button>
+    <MagneticButton className="btn black sm" onClick={() => askAuth({ kind: "generic", signup: true })}>Регистрация</MagneticButton>
   </div>;
 }
 function GuestHead() {
@@ -162,7 +163,7 @@ function GuestNav(p: { route: string }) {
         <a className={"navlink" + (r === "/" || r.startsWith("/task") ? " on" : "")} href="#/">Лента</a>{B("deals", "Сделки")}{B("chats", "Чаты")}{B("profile", "Профиль")}
       </nav>
       <div className="search guest-search"><Icon n="search" s={18} /><input aria-label="Поиск задач" placeholder="Поиск" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { go("/"); } }} /><span className="kbd">/</span></div>
-      <ThemeSwitch /><button className="btn ghost sm" onClick={() => askAuth({ kind: "post", route: "/new" })}>Создать задачу</button>
+      <ThemeSwitch /><MagneticButton className="btn ghost sm" onClick={() => askAuth({ kind: "post", route: "/new" })}>Создать задачу</MagneticButton>
       <GuestActions />
     </header>
   );
@@ -205,7 +206,7 @@ function TopNav(p: { me: Me; route: string; chats: number; onBell: () => void })
       <div style={{ flex: 1 }} />
       {role !== "moderator" && role !== "parent" && <div className="search" style={{ maxWidth: 300, minWidth: 96, height: 40 }}><Icon n="search" s={18} /><input placeholder="Поиск задач" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { go("/"); } }} /><span className="kbd">/</span></div>}
       <ThemeSwitch /><button className="iconbtn" style={{ width: 40, height: 40 }} aria-label="Уведомления" onClick={p.onBell}><Icon n="bell" s={19} />{p.me.unread ? <span className="badge">{p.me.unread}</span> : null}</button>
-      {role === "customer" && <button className="btn black sm" onClick={() => go("/new")}><Icon n="plus" s={18} /> Создать задачу</button>}
+      {role === "customer" && <MagneticButton className="btn black sm" onClick={() => go("/new")}><Icon n="plus" s={18} /> Создать задачу</MagneticButton>}
       <a href="#/profile" aria-label="Профиль"><Avatar name={p.me.user.name} size={38} img={p.me.user.avatar} /></a>
     </header>
   );
@@ -250,9 +251,14 @@ function CustomerPresence({ value }: { value?: Presence | null }) {
 function TaskCard({ t, saved, toggle }: { t: any; saved: boolean; toggle: () => void }) {
   return <article className="card tcard" onClick={(e) => {
     if (e.defaultPrevented || (e.target as Element).closest("a,button,input,select,textarea,[role=button],[role=link]")) return;
+    rememberCard(t.id,e.currentTarget);
     go("/task/" + t.id);
   }}>
-    <div className="trow"><a className="ttitle task-link" onClick={(e) => e.stopPropagation()} href={"#/task/" + t.id}>{t.title}</a><div className="tprice num">{rub(t.price)}</div></div>
+    <div className="trow"><a className="ttitle task-link" onClick={(e) => {
+      e.stopPropagation();
+      if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.defaultPrevented)
+        rememberCard(t.id,e.currentTarget.closest("article")!);
+    }} href={"#/task/" + t.id}>{t.title}</a><div className="tprice num">{rub(t.price)}</div></div>
     <div className="tmeta"><span className="tag">{t.cat}</span>
       <span className="tag out"><Icon n="clock" s={12} /> {t.days} {plural(t.days, "день", "дня", "дней")}</span>
       {beginner(t) && <span className="tag out">Без опыта</span>}
@@ -286,6 +292,7 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
   const {cat, setCat, budget, setBudget, sort, setSort, mode, change, days, setDays, easy, setEasy, options, showOptions} = p.filters;
   const [down, setDown] = useState("");
   const guest = !p.me;
+  useFeedReturn(!!data);
   const request = useRef(0);
   const load = useCallback(() => {
     const id = ++request.current;
@@ -416,6 +423,7 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
 
 const defaultReply = "Привет! Могу взяться за задачу и начать сегодня.";
 function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: number }) => void; asDrawer: boolean }) {
+  useTaskOpening(p.id,p.asDrawer);
   const [d, setD] = useState<any>(null); const [reply, setReply] = useState(defaultReply); const [busy, setBusy] = useState(false); const [e, setE] = useState("");
   const uid = p.me?.user.id ?? 0; const isTeen = p.me?.user.role === "teen";
   const [question, setQuestion] = useState(false);
@@ -1306,7 +1314,8 @@ function App() {
     return () => window.removeEventListener("online", refreshMe);
   }, [refreshMe]);
   useEffect(() => { const f = () => setMe(null); window.addEventListener("xorus-logout", f); const g = () => setQOpen(true); window.addEventListener("xorus-questions", g); return () => { window.removeEventListener("xorus-logout", f); window.removeEventListener("xorus-questions", g); }; }, []);
-  useEffect(() => { window.scrollTo({ top: 0 }); }, [route.split("/")[1]]);
+  const scrollSection = wide && route.startsWith("/task/") ? "" : route.split("/")[1];
+  useEffect(() => { window.scrollTo({ top: 0 }); }, [scrollSection]);
   useEffect(() => { const f = (e: any) => setAuthIntent(e.detail as Intent); window.addEventListener("xorus-auth", f); return () => window.removeEventListener("xorus-auth", f); }, []);
   // гость открыл по ссылке закрытый раздел: показываем ленту, а окно входа открывается само, потому что человек сам пошёл туда
   useEffect(() => {
@@ -1340,7 +1349,7 @@ function App() {
   if (!me) {
     const gseg = route.split("/").filter(Boolean); const gtid = gseg[0] === "task" ? +gseg[1] : 0;
     const known = !gseg[0] || gseg[0] === "task" || ["chats", "deals", "deal", "profile", "appeal", "new", "login"].includes(gseg[0]);
-    const gscreen = !known ? <NotFound /> : gtid && !wide ? <div className="page"><TaskDetail id={gtid} me={null} onReport={() => {}} asDrawer={false} /></div> : <Feed filters={filters} me={null} wide={wide} desk={desk} onQuestions={() => {}} />;
+    const gscreen = !known ? <NotFound /> : gtid && !wide ? <div className="page task-page"><TaskDetail id={gtid} me={null} onReport={() => {}} asDrawer={false} /></div> : <Feed filters={filters} me={null} wide={wide} desk={desk} onQuestions={() => {}} />;
     return (
       <div className="app">
         {wide ? <GuestNav route={route} /> : !gtid && <GuestHead />}
@@ -1380,7 +1389,7 @@ function App() {
   else if (seg[0] === "profile") screen = <Profile me={me} refreshMe={refreshMe} onLogout={logout} />;
   else if (seg[0] === "appeal") screen = <div className="page view" style={{ maxWidth: 680 }}><div style={{ display: "flex", alignItems: "center", gap: 12, margin: "14px 0" }}><button className="iconbtn" aria-label="Назад" onClick={() => go("/profile")}><Icon n="back" /></button><h1 className="h2" style={{ margin: 0 }}>Обжаловать решение</h1></div><Appeals onChanged={refreshMe} /></div>;
   else if (seg[0] === "new" && role === "customer") screen = <CreateTask />;
-  else if (tid && !wide) { screen = <div className="page"><TaskDetail id={tid} me={me} onReport={setReport} asDrawer={false} /></div>; }
+  else if (tid && !wide) { screen = <div className="page task-page"><TaskDetail id={tid} me={me} onReport={setReport} asDrawer={false} /></div>; }
   else screen = <Feed filters={filters} me={me} wide={wide} desk={desk} onQuestions={() => setQOpen(true)} />;
   return (
     <div className="app">
