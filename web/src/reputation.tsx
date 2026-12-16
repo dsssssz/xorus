@@ -4,13 +4,13 @@ import { call } from "./api";
 import { Sheet, toast, plural } from "./ui";
 import type { Deal } from "./offer";
 
-export function History({ info, own = false }: { info?: Reputation; own?: boolean }) {
+export function History({ info, own = false, compact = false }: { info?: Reputation; own?: boolean; compact?: boolean }) {
   const [open, show] = useState(false);
   if (!info) return null;
   const title = info.portfolio ? "Отзывы и портфолио" : "Репутация заказчика";
   const summary = info.count ? "★ " + info.rating + " · " + info.count + " " + plural(info.count, "отзыв", "отзыва", "отзывов") : "Пока нет оценок";
   return <>
-    <button className="show-history" onClick={() => show(true)}>{title} · {summary}</button>
+    <button className="show-history" onClick={() => show(true)}>{compact ? (info.portfolio ? title : "Открыть отзывы") : title + " · " + summary}</button>
     <Sheet open={open} onClose={() => show(false)} label={title}>
       <div className="sect"><h2 className="h2">{title}</h2><button className="btn ghost sm" onClick={() => show(false)}>Закрыть</button></div>
       {info.verified && <p>✓ Профиль проверен модератором XORUS</p>}

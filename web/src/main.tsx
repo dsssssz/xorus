@@ -1,3 +1,5 @@
+import { WalletCard, ProfileStats } from "./ProfileOverview";
+import { Kupol } from "./Kupol";
 import { MagneticButton, rememberCard, useFeedReturn, useTaskOpening } from "./motion";
 import { Sculpture } from "./Sculpture";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -7,6 +9,7 @@ import { Wordmark, XEmblem, Icon, Avatar, AuthImg, PhotoViewer, PhotoButton, Nic
 import { OfferCard, OfferComposer, Tracker, EscrowRail, Lock, type Offer, type Deal } from "./offer";
 import "./app.css";
 import "./discovery.css";
+import "./profile.css";
 import { History, DealFeedback } from "./reputation";
 import type { Reputation } from "../../shared/reviews";
 import { FeedNumber, Bookmark, ThemeSwitch, beginner, beginnerPrefix, recommendations, useFavorites, useList, useSearch } from "./discovery";
@@ -778,9 +781,15 @@ function TgBlock() {
 const LEDGER_LABEL: Record<string, string> = { topup: "Пополнение", hold: "На удержание", release: "Выплата", refund: "Возврат", withdraw: "Вывод", withdraw_fee: "Комиссия за вывод" };
 function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
   const [w, setW] = useState<any>(null); const [mine, setMine] = useState<any[]>([]);
-  const load = useCallback(() => { if (p.me.user.role !== "moderator") call("/wallet").then(setW).catch(() => {}); if (p.me.user.role === "customer") call("/my/tasks").then((r: any) => setMine(r.tasks)).catch(() => {}); }, []);
-  useEffect(load, []);
   const u = p.me.user;
+  const [walletError, setWalletError] = useState(false);
+  const [expanded, expand] = useState(false);
+  const load = useCallback(() => {
+    if (u.role !== "moderator") call("/wallet").then(data => { setW(data); setWalletError(false); }).catch(() => { setW(null); setWalletError(true); });
+    if (u.role === "customer") call("/my/tasks").then(r => setMine(r.tasks)).catch(() => {});
+  }, [u.id, u.role]);
+  useEffect(load, [load]);
+  const earned = w?.items.reduce((sum:number,entry:{type:string;amount:number}) => entry.type==="release" ? sum+entry.amount : sum,0);
   const topup = async () => { try { await call("/wallet/topup", { amount: 5000 }); toast("+5 000 тестовых ₽"); load(); p.refreshMe(); } catch (x) { toast(err(x)); } };
   const [wOpen, setWOpen] = useState(false); const [wAmt, setWAmt] = useState("");
   const wa = Math.round(+wAmt || 0); const wRate = w?.withdraw?.rate ?? 0; const wMin = w?.withdraw?.min ?? 100;
@@ -788,32 +797,51 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
   const wOk = w && wa >= wMin && wa <= w.balance;
   const withdraw = async () => { try { const r: any = await call("/wallet/withdraw", { amount: wa, walletVersion: w.items[0].id }); toast("Вывод записан: к получению " + rub(r.net) + " (тест)"); setWOpen(false); setWAmt(""); load(); p.refreshMe(); } catch (x) { load(); toast(err(x)); } };
   return (
-    <div className="page view" style={{ maxWidth: 760 }}>
-      <div style={{ display: "flex", gap: 16, alignItems: "center", margin: "18px 0" }}>
+    <div className="page view profile-page">
+      <div className="profile-id">
         <div style={{ position: "relative" }}><Avatar name={u.name} size={72} dark img={u.avatar} /><PhotoButton className="avbtn" label="Сменить фото профиля" onPick={async (f) => { try { await uploadPhoto(f, "avatar"); toast(u.role === "moderator" ? "Фото обновлено" : "Фото отправлено на проверку. Пока модератор не одобрит, другие видят только инициалы"); p.refreshMe(); } catch (x) { toast(err(x)); } }}><Icon n="camera" s={16} /></PhotoButton></div>
         <div><h1 className="h1" style={{ margin: 0 }}><Nick name={u.name} role={u.role} /></h1><div className="tmeta" style={{ margin: "6px 0 0" }}>{u.role !== "moderator" && <span className="tag ink">{ROLE[u.role]}</span>}{u.ageBand && u.ageBand !== "18+" && <span className="tag">{AGE[u.ageBand]}</span>}{u.role === "teen" && <span className="tag out">{u.consent ? "Согласие родителя есть" : "Нет согласия родителя"}</span>}{u.status !== "active" && <span className="tag ink">На проверке</span>}{(p.me as any).avatarPending && <span className="tag out">Фото на проверке</span>}</div></div>
       </div>
-      <History info={p.me.reputation} own/>
+
       {u.status === "hidden" && <a className="holdbox" href="#/appeal" style={{ display: "block", textDecoration: "none", color: "inherit", marginBottom: 16 }}><b style={{ fontSize: 17 }}>Профиль скрыт после проверки</b><p style={{ margin: "6px 0 0", fontSize: 14.5 }}>Твои задачи не видны исполнителям. Если считаешь решение ошибкой — подай апелляцию.</p><span className="btn line sm" style={{ marginTop: 10 }}>Обжаловать</span></a>}
-      {u.role !== "moderator" && (
-        <div style={{ background: "#111", color: "#fff", borderRadius: 24, padding: 20, position: "relative", overflow: "hidden" }}>
-          <XEmblem h={150} color="#fff" style={{ position: "absolute", right: -30, bottom: -40, opacity: .07 }} />
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><span style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: ".14em", color: "#A1A1A6" }}>КОШЕЛЁК XORUS</span><span className="tag test" style={{ boxShadow: "inset 0 0 0 1px #444" }}>ТЕСТОВЫЕ ДЕНЬГИ</span></div>
-          <div className="num" style={{ fontSize: 44, fontWeight: 900, letterSpacing: "-.03em", margin: "10px 0 2px" }}>{w ? rub(w.balance) : "—"}</div>
-          <div style={{ color: "#A1A1A6", fontSize: 13.5 }}>{u.role === "teen" ? "Ждёт на удержании: " + rub(w?.heldIn || 0) : "На удержании в сделках: " + rub(w?.heldOut || 0)}</div>
-          <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
-            {u.role === "customer" ? <button className="btn sm" style={{ background: "#fff", color: "#111" }} onClick={topup}>Пополнить +5 000</button> : <button className="btn sm" style={{ background: "#fff", color: "#111" }} onClick={() => { if (!w || w.balance < wMin) return toast("Пока нечего выводить: минимум " + rub(wMin)); setWAmt(String(w.balance)); setWOpen(true); }}>Вывести (тест)</button>}
-          </div>
+      <div className="profile-grid">
+        {u.role !== "moderator" && (
+          <WalletCard balance={w?.balance} held={u.role==="teen" ? w?.heldIn : w?.heldOut}>
+            {walletError ? <button className="btn sm" onClick={load}>Повторить загрузку</button>
+              : u.role === "customer" ? <button className="btn sm" onClick={topup}>Пополнить +5 000</button>
+              : <button className="btn sm" disabled={!w} onClick={() => {
+                  if (w.balance < wMin) return toast("Минимальная сумма вывода — " + rub(wMin));
+                  setWAmt(String(w.balance)); setWOpen(true);
+                }}>Вывести (тест)</button>}
+          </WalletCard>
+        )}
+        {p.me.reputation && <ProfileStats info={p.me.reputation}/>}
+        <div className="profile-safety">
+          <Kupol/>
+          <div className="profile-phones">Помощь <a href="tel:112">112</a> · <a href="tel:124">124</a> · <a href="tel:88002000122">8 800 2000 122</a></div>
         </div>
-      )}
-      {w && w.items.length > 0 && (<>
-        <div className="sect"><span className="h2">Движение денег</span></div>
-        <div className="card">{w.items.map((l: any) => <div key={l.id} className="logi" style={{ display: "flex", justifyContent: "space-between", gap: 10 }}><span><b>{LEDGER_LABEL[l.type] || l.type}</b>{l.title ? " · " + l.title : ""}<br /><span className="mut">{dateTime(l.at)} · тест</span></span><b className="num" style={{ whiteSpace: "nowrap" }}>{l.amount > 0 ? "+" : "−"}{rub(Math.abs(l.amount))}</b></div>)}</div>
-      </>)}
-      {u.role === "customer" && (<>
-        <div className="sect"><span className="h2">Мои задачи</span><a className="btn text sm" href="#/new">+ Новая</a></div>
-        <div className="grid">{mine.length ? mine.map((t) => <a key={t.id} className="card tcard" href={"#/task/" + t.id} style={{ textDecoration: "none" }}><div className="trow"><div className="ttitle">{t.title}</div><div className="tprice num">{rub(t.price)}</div></div><div className="mut" style={{ marginTop: 6 }}>{t.status === "open" ? "Открыта" : t.status === "closed" ? "Закрыта" : "Скрыта"} · {t.responses} {plural(t.responses, "отклик", "отклика", "откликов")}</div></a>) : <div className="note">Задач пока нет.</div>}</div>
-      </>)}
+        <div className="profile-activity">
+          {w && <>
+            <div className="sect"><h2 className="h2">Движение денег</h2></div>
+            {u.role==="teen" && w.items.length>0 && (
+              <div className="profile-earned"><span>Выплаты за сделки<small>По последним операциям · {w.items.length}</small></span><b className="num">{rub(earned)}</b></div>
+            )}
+            {w.items.length ? <>
+              <div className="card">{w.items.slice(0,expanded ? w.items.length : 4).map((l: any) => <div key={l.id} className="logi" style={{ display: "flex", justifyContent: "space-between", gap: 10 }}><span><b>{LEDGER_LABEL[l.type] || l.type}</b>{l.title ? " · " + l.title : ""}<br /><span className="mut">{dateTime(l.at)} · тест</span></span><b className="num" style={{ whiteSpace: "nowrap" }}>{l.amount > 0 ? "+" : "−"}{rub(Math.abs(l.amount))}</b></div>)}</div>
+              {w.items.length>4 && <button className="btn ghost sm wide" aria-expanded={expanded} onClick={()=>expand(!expanded)}>{expanded ? "Свернуть" : "Показать ещё "+(w.items.length-4)}</button>}
+            </> : <div className="note">Здесь появятся пополнения, удержания и выплаты.</div>}
+          </>}
+          {u.role === "customer" && (<>
+            <div className="sect"><span className="h2">Мои задачи</span><a className="btn text sm" href="#/new">+ Новая</a></div>
+            <div className="grid my-tasks">{mine.length ? mine.map((t) => <a key={t.id} className="card tcard" href={"#/task/" + t.id} style={{ textDecoration: "none" }}><div className="trow"><div className="ttitle">{t.title}</div><div className="tprice num">{rub(t.price)}</div></div><div className="mut" style={{ marginTop: 6 }}>{t.status === "open" ? "Открыта" : t.status === "closed" ? "Закрыта" : "Скрыта"} · {t.responses} {plural(t.responses, "отклик", "отклика", "откликов")}</div></a>) : <div className="note">Задач пока нет.</div>}</div>
+          </>)}
+        </div>
+        <div className="profile-settings">
+          <AccountBlock role={u.role} onLogout={p.onLogout} refreshMe={p.refreshMe} />
+          <TgBlock />
+          <button className="btn ghost wide" style={{ marginTop: 18 }} onClick={p.onLogout}><Icon n="logout" s={18} /> Выйти</button>
+        </div>
+      </div>
       <Sheet open={wOpen} onClose={() => setWOpen(false)} label="Вывод">
         <h2 className="h2">Вывод денег</h2>
         <label className="field"><span>Сколько вывести, ₽ (доступно {w ? rub(w.balance) : "—"})</span><input className="input num" inputMode="numeric" value={wAmt} onChange={(e) => { const d = e.target.value.replace(/\D/g, "").slice(0, 7); const n = Math.round(+d || 0); setWAmt(w && n > w.balance ? String(w.balance) : d.replace(/^0+(?=\d)/, "")); }} onBlur={(e) => { const v = e.currentTarget.value.replace(/\D/g, ""); if (v !== "" && Math.round(+v) < wMin) setWAmt(String(wMin)); }} aria-describedby="wnote" />
@@ -827,14 +855,6 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
         <div id="wnote" className="mut" style={{ margin: "8px 0 12px" }}>{w && wAmt !== "" && wa < wMin ? "Минимум " + rub(wMin) + ". " : w && wa > w.balance ? "Больше баланса вывести нельзя. " : ""}От {rub(wMin)} до {w ? rub(w.balance) : "—"}. Тестовые деньги никуда не уходят — вывод только записывается.</div>
         <button className="btn black wide" disabled={!wOk} onClick={withdraw}>Вывести {wOk ? rub(wa - wFee) : ""}</button>
       </Sheet>
-      <TgBlock />
-      <div className="sect"><span className="h2">Безопасность</span></div>
-      <div className="card">
-        <p style={{ margin: "0 0 8px" }}>Общайся и плати только в XORUS. Не отправляй адрес, школу, фото и коды из SMS. Если что-то не так — нажми флажок в чате: чат сразу закроется, а кто пожаловался, никто не узнает.</p>
-        <div className="mut">Телефоны помощи: <b>112</b> · <b>124</b> · <b>8-800-2000-122</b> (бесплатно, анонимно)</div>
-      </div>
-      <AccountBlock role={u.role} onLogout={p.onLogout} refreshMe={p.refreshMe} />
-      <button className="btn ghost wide" style={{ marginTop: 18 }} onClick={p.onLogout}><Icon n="logout" s={18} /> Выйти</button>
       <div className="mut" style={{ textAlign: "center", margin: "18px 0" }}>XORUS · тестовый режим · версия {BUILD}</div>
     </div>
   );

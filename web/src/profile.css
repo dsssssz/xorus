@@ -1,0 +1,109 @@
+.page.profile-page{max-width:1100px}
+.profile-id{display:flex;gap:18px;align-items:center;margin:32px 0 24px;overflow-wrap:anywhere}
+.profile-id>div:first-child{flex:none}
+.profile-id>div:last-child{min-width:0}
+.profile-id .tmeta{flex-wrap:wrap}
+.profile-grid{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);grid-template-areas:"wallet stats" "activity safety" "activity settings";gap:20px 24px;align-items:start}
+.profile-grid>*{min-width:0}
+.profile-grid:not(:has(.profile-stats)){grid-template-areas:"wallet safety" "activity settings"}
+.profile-grid:not(:has(.wallet-stage)){grid-template-areas:"safety settings" "activity settings"}
+.profile-activity{grid-area:activity}
+.profile-activity .my-tasks{grid-template-columns:1fr}
+.profile-activity .logi:last-child{border-bottom:0}
+.profile-page .logi{font-size:14px;line-height:1.55;padding:12px 0;overflow-wrap:anywhere}
+.profile-activity>.card{padding:4px 18px}
+.profile-activity>.btn{margin-top:10px}
+.profile-activity>.sect:first-child,.profile-settings>.sect:first-child{margin-top:3px}
+.profile-earned{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;background:var(--card);border-radius:18px;padding:14px 18px;margin-bottom:12px;gap:5px;font-weight:650}
+.profile-earned b{font-size:21px}
+.profile-earned small,.awards-button small{display:block;color:var(--mut);font-weight:450;margin-top:3px;font-size:13px}
+.profile-settings{grid-area:settings}
+.profile-settings .tgbox{font-size:14px}
+.wallet-stage{grid-area:wallet;perspective:1050px;align-self:stretch;display:flex;container-type:inline-size}
+.wallet-body{position:relative;isolation:isolate;width:100%;display:flex;flex-direction:column;justify-content:space-between;gap:24px;padding:26px 28px;border-radius:26px;overflow:hidden;color:white;min-height:278px;
+ background:radial-gradient(ellipse at 94% 95%,#53565d 0,transparent 58%),linear-gradient(125deg,#35383e 0%,#18191d 43%,#0d0e11 82%);
+ box-shadow:inset 0 0 0 1px #ffffff38,inset 0 1px 0 #ffffff66,0 12px 26px -15px #10111466;
+ transform:rotateX(var(--tilt-x,0deg)) rotateY(var(--tilt-y,0deg));transition:transform .28s var(--ease)}
+.wallet-body:before,.wallet-body:after,.wallet-ridges{position:absolute;inset:0;content:"";pointer-events:none;z-index:-1}
+.wallet-body:before{background:repeating-linear-gradient(175deg,transparent 0 1px,#ffffff08 1px 2px);opacity:.65}
+.wallet-body:after{background:linear-gradient(113deg,transparent 38%,#ffffff15 47%,#ffffff05 51%,transparent 62%);background-size:230% 100%;background-position:var(--glint,50%) 0;transition:background-position .25s ease-out}
+.wallet-ridges{background:repeating-radial-gradient(ellipse 52% 85% at 98% 105%,transparent 0 7px,#ffffff3d 7.3px,transparent 8px);mask-image:linear-gradient(100deg,transparent 29%,black);-webkit-mask-image:linear-gradient(100deg,transparent 29%,black)}
+.wallet-emblem{position:absolute;pointer-events:none;width:45%;top:51%;right:0;transform:translateY(-50%);filter:drop-shadow(0 11px 8px #0008);z-index:-1}
+.wallet-emblem canvas{width:100%;height:auto;display:block}
+.wallet-emblem canvas[hidden]{display:none}
+.wallet-emblem canvas:not([hidden])+svg{display:none}
+.wallet-emblem svg{width:78%;height:auto;margin:0 10%;transform:rotate(-8deg);color:#e3e5e9;filter:drop-shadow(3px 4px #62646a)}
+.wallet-top{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.wallet-top b{display:flex;align-items:center;gap:1px;font-size:19px;letter-spacing:.045em;font-weight:800;line-height:1}
+.wallet-top span{font-size:12px;color:#ececef;border:1px solid #ffffff47;border-radius:100px;padding:4px 10px;background:#0b0c0f50}
+.wallet-funds{display:flex;align-items:flex-start;flex-direction:column;gap:4px;width:62%;font-size:14px;color:#d4d5da}
+.wallet-funds strong{color:white;font-size:clamp(28px,8.7cqw,48px);letter-spacing:-.045em;line-height:1.16;overflow-wrap:anywhere;max-width:100%}
+.wallet-funds b{color:#fff;font-weight:600;margin-left:4px;white-space:nowrap}
+.wallet-action .btn{color:#101114;background:white}
+.profile-stats{grid-area:stats;padding:22px 26px 12px;border-radius:26px;align-self:stretch;display:flex;flex-direction:column}
+.profile-stats-title,.awards-button,.award-detail{display:flex;gap:12px;align-items:center}
+.profile-stats-title{justify-content:space-between}
+.profile-metrics{display:grid;grid-template-columns:repeat(3,1fr);margin:18px 0 1px;gap:8px}
+.profile-metrics div{color:var(--mut);font-size:13px}
+.profile-metrics b{display:block;font-variant-numeric:tabular-nums;font-size:30px;font-weight:720;letter-spacing:-.035em;color:var(--text);line-height:1.2}
+.profile-stats .show-history{color:var(--text);margin:4px 0 12px;min-height:42px}
+.awards-button{border-top:1px solid var(--line);margin-top:auto;padding:14px 0 4px;text-align:left;font-size:16px;font-weight:700}
+.awards-button>span:first-child{margin-right:auto}
+.awards-button>span:nth-child(2){display:flex;gap:7px}
+.medal{width:44px;height:auto;opacity:.32;filter:grayscale(1);transition:transform .22s}
+.medal.earned{opacity:1;filter:drop-shadow(0 4px 3px #0002)}
+.award-detail{padding:18px 0;border-top:1px solid var(--line)}
+.award-detail svg{width:64px;flex:none}
+.award-detail p,.profile-sheet p{color:var(--sub);margin:4px 0;font-size:15px;line-height:1.5}
+.award-detail small{font-weight:650}
+.profile-safety{grid-area:safety}
+.kupol-panel{display:flex;align-items:center;text-align:left;width:100%;background:var(--card);border-radius:24px;padding:6px 20px 6px 8px;gap:14px;transition:background .18s}
+.kupol-copy{display:grid;gap:4px;flex:1}
+.kupol-copy strong{font-size:21px;letter-spacing:-.03em}
+.kupol-copy>span{font-size:14px;color:var(--sub);line-height:1.4;max-width:215px}
+.kupol-orb{width:116px;display:grid;position:relative;place-items:center;flex:none;filter:drop-shadow(0 6px 4px #0002)}
+.kupol-orb canvas{width:100%;height:auto;display:block}
+.kupol-orb>span{position:absolute;color:#fff;display:grid;place-items:center;width:37%;aspect-ratio:1;border-radius:50%;background:linear-gradient(150deg,#606671,#121318 68%);box-shadow:0 2px 6px #0004,0 0 0 2px #ffffffa6,inset 0 1px 2px #ffffff9e}
+.profile-phones{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;font-size:13px;color:var(--mut);margin-top:8px}
+.profile-phones a{font-weight:600;color:var(--text);padding:5px 0}
+.profile-sheet h3{margin:18px 0 4px;font-size:17px}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ .awards-button:hover .medal.earned{transform:translateY(-3px) rotate(7deg)}
+ .kupol-panel:hover{background:var(--card2)}
+}
+@media(max-width:879px){
+ .page.profile-page{max-width:620px}
+ .profile-grid,.profile-grid:not(:has(.profile-stats)),.profile-grid:not(:has(.wallet-stage)){grid-template-columns:minmax(0,1fr);grid-template-areas:"wallet" "stats" "safety" "activity" "settings";gap:16px}
+ .profile-id{margin:18px 0 22px;gap:14px}
+ .profile-id h1{font-size:26px}
+ .profile-stats{padding:20px 20px 12px}
+ .profile-activity:empty{display:none}
+}
+@container(max-width:420px){
+ .wallet-body{padding:21px;min-height:226px;gap:18px}
+ .wallet-funds{font-size:13px}
+ .wallet-top span{font-size:11px}
+}
+@media(max-width:450px){
+ .kupol-orb{width:90px}
+ .kupol-panel{gap:10px;padding-right:14px}
+ .profile-phones{gap:5px;font-size:12px}
+ .medal{width:36px}
+ .awards-button>span:nth-child(2){gap:4px}
+ .profile-stats .h2{font-size:19px}
+}
+@media(prefers-reduced-motion:reduce){.wallet-body{transform:none}}
+
+.wallet-funds strong[data-long=true]{font-size:clamp(19px,6.1cqw,35px)}
+.profile-metrics div{min-width:0}
+.profile-metrics div:first-child{min-width:78px}
+.profile-metrics{grid-template-columns:1.13fr 1fr 1fr}
+@media(min-width:880px){
+ .profile-grid:has(.profile-stats){grid-template-rows:auto max-content 1fr}
+}
+@media(max-width:370px){
+ .profile-stats{padding-inline:16px}
+ .profile-metrics div{font-size:12px}
+ .profile-stats-title{gap:4px}
+ .profile-stats-title .tag{font-size:11px}
+}

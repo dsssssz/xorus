@@ -80,7 +80,7 @@ void main(){
   gl_FragColor=vec4(vec3(.985,.993,1.)*l,1.);
 }`;
 
-function renderMark(canvas:HTMLCanvasElement) {
+export function renderMark(canvas:HTMLCanvasElement) {
   const gl=canvas.getContext("webgl",{alpha:true,antialias:true,depth:true});
   if(!gl) return;
   const program=gl.createProgram();
