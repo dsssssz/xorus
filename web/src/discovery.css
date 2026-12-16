@@ -14,7 +14,7 @@
 .tcard{position:relative;display:flex;flex-direction:column;justify-content:flex-start}
 .tcard .ttitle{overflow-wrap:anywhere}
 .tcard .tfoot{margin-top:auto;padding-top:8px}
-.task-link::after{content:"";position:absolute;inset:0;border-radius:var(--r)}
+.tcard{cursor:pointer;transition:transform .15s,box-shadow .15s}
 .bookmark{display:grid;place-items:center;position:relative;flex:none;width:44px;height:44px;border-radius:50%;color:var(--sub)}
 .bookmark:hover,.bookmark[aria-pressed=true]{background:var(--card);color:var(--ink)}
 .tfoot .bookmark{margin-right:-5px}

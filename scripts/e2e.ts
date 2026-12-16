@@ -259,8 +259,12 @@ const dB = await mkDeal(cB, tD, "Афиша на стену", 1001); const dB2 =
 const dC = await mkDeal(cC, tD, "Иконки для сайта", 1001); const dD = await mkDeal(cD, tD, "Шапка для канала", 1001);
 await call(tD, "/deals/" + dD.dealId + "/deliver", { note: "Сдал файл, ссылка в облаке" });
 const bal0 = (await call(tD, "/wallet")).balance;
+// Report another chat so these tests still exercise secondary holds after a ban.
+const reportChat = async (customer: string, teen: string) =>
+  (await call(teen, "/tasks/" + await newTask(customer, "Макет для печати") + "/respond", { text: "Могу сделать макет" })).chatId;
+const reportedD = await reportChat(cD, tD);
 const banFor = async (chatId: number, who: string) => { await call(tD, "/reports", { chatId, reason: "Грубость или давление", note: "" }); const cs = (await call(mod, "/mod/cases?chat=" + chatId)).cases.find((c: any) => c.chatId === chatId); const r = await call(mod, "/mod/cases/" + cs.id + "/decide", { action: "change", decision: "ban", reason: "Тест: бан заказчика " + who }); return r.case?.decision === "ban"; };
-ok(await banFor(dB.chatId, "B"), "модератор заблокировал заказчика B"); ok(await banFor(dC.chatId, "C"), "модератор заблокировал заказчика C"); ok(await banFor(dD.chatId, "D"), "модератор заблокировал заказчика D");
+ok(await banFor(await reportChat(cB, tD), "B"), "модератор заблокировал заказчика B"); ok(await banFor(await reportChat(cC, tD), "C"), "модератор заблокировал заказчика C"); ok(await banFor(reportedD, "D"), "модератор заблокировал заказчика D");
 // апелляции: заблокированный входит только в режим апелляции; разбирает другой модератор
 const bTok = (await call(null, "/auth/login", { login: "e2ekb" + sfx, password: "test-" + sfx })).token;
 ok(bTok && (await call(bTok, "/me")).user?.status === "banned", "заблокированный заказчик входит только в режим апелляции");
@@ -289,7 +293,7 @@ const dItem = (await call(dTok, "/appeals")).items[0];
 const apD = await call(dTok, "/appeals", { caseId: dItem.caseId, text: "Прошу проверить переписку: я не давил и не грубил, только уточнял сроки." });
 const lD = await call(mod2, "/mod/appeals/" + apD.appeal.id + "/decide", { outcome: "lift", reason: "Переписка не подтверждает нарушение" });
 ok(lD.ok && (await call(dTok, "/me")).user.status === "active" && (await call(dTok, "/tasks"))._status === 200, "мера снята: аккаунт снова активен");
-ok((await call(tD, "/chats/" + dD.chatId)).frozen === true, "чат, по которому была жалоба, после снятия меры остаётся закрытым");
+ok((await call(tD, "/chats/" + reportedD)).frozen === true, "чат, по которому была жалоба, после снятия меры остаётся закрытым");
 const cTok = (await call(null, "/auth/login", { login: "e2ekc" + sfx, password: "test-" + sfx })).token;
 const apC = await call(cTok, "/appeals", { caseId: (await call(cTok, "/appeals")).items[0].caseId, text: "Не согласен с решением, прошу пересмотреть ещё раз внимательно." });
 const uC = await call(mod2, "/mod/appeals/" + apC.appeal.id + "/decide", { outcome: "uphold", reason: "Нарушение подтверждено перепиской" });
@@ -539,10 +543,14 @@ const demoT = (await call(null, "/auth/demo", { role: "teen16" })).token; ok((aw
   const ofS = await call(sC, "/chats/" + chS + "/offers", { amount: 2000, days: 3, doneText: "Логотип в PNG, два цвета" }); const dS = (await call(sT, "/offers/" + ofS.offerId + "/accept", {})).dealId;
   const balBefore = (await call(sC, "/wallet")).balance; await call(sC, "/deals/" + dS + "/pay", {});
   ok((await call(sC, "/wallet")).balance === balBefore - 2100, "деньги заказчика на удержании: цена + 5%");
-  const rep = await call(sC, "/reports", { chatId: chS, reason: "Другое", note: "Подозреваю, что это взрослый под видом подростка" });
+  const reportedDeal = await mkDeal(sC, sT, "Эскиз вывески", 1000);
+  const rep = await call(sC, "/reports", { chatId: reportedDeal.chatId, reason: "Другое", note: "Подозреваю, что это взрослый под видом подростка" });
   ok((await call(mod, "/mod/cases/" + rep.caseId + "/decide", { action: "change", decision: "refund", target: "teen", reason: "тест" }))._status === 400, "к подростку нельзя применить решение о деньгах как меру");
   ok((await call(mod, "/mod/cases/" + rep.caseId + "/decide", { action: "change", decision: "police", target: "teen", reason: "тест" }))._status === 400, "к подростку доступны только предупреждение, скрытие и бан");
-  ok((await call(mod, "/mod/cases/" + rep.caseId + "/decide", { action: "change", decision: "ban", target: "teen", reason: "Под видом подростка — взрослый, проверка не пройдена" })).ok, "модератор банит аккаунт подростка");
+  ok((await call(mod, "/mod/cases/" + rep.caseId + "/decide", { action: "change", decision: "ban", target: "teen", money: "customer", reason: "Под видом подростка — взрослый, проверка не пройдена" })).ok, "модератор банит аккаунт подростка");
+  ok((await call(sC, "/deals/" + reportedDeal.dealId)).deal.stage === "refunded" &&
+    !(await call(mod, "/mod/cases?status=open")).cases.some((x: any) => x.dealId === reportedDeal.dealId),
+    "Бан с возвратом не открывает второе дело по той же сделке");
   const sT2 = (await call(null, "/auth/login", { login: "e2exs" + sfx, password: "test-" + sfx })).token;
   ok((await call(sT2, "/me")).user.status === "banned" && (await call(sT2, "/tasks"))._status === 403, "забаненный подросток закрыт везде, кроме апелляции");
   const holdC = (await call(mod, "/mod/cases?deal=" + dS)).cases.find((c: any) => c.type === "hold_ban_teen");
@@ -786,6 +794,44 @@ ok((await call(cR, "/deals/" + dR2.dealId + "/accept", {}))._status === 400, "п
   ok((await call(parent, "/parent/overview")).teens.every((x: any) => x.id !== id) && (await call(parent, "/parent/block", { teenId: id, days: 1 }))._status === 404 && (await call(parent, "/parent/consent", { teenId: id, consent: false }))._status === 404, "Чужой родитель не может управлять аккаунтом");
   ok((await call(parent, "/parent/cases/" + csP.id))._status === 404 && (await call(t, "/parent/overview"))._status === 403, "Переданное дело доступно только связанному родителю");
   ok((await call(null, "/auth/register", { invite: inv, role: "customer", name: "пиши в тг @vasya_pro", login: "contact" + sfx, password: "test-" + sfx }))._status === 400, "Нельзя зарегистрировать ник с контактами");
+}
+
+{
+  const customer = await mkUser("customer", "moneyc", "Birch Studio");
+  const teen = await mkUser("teen", "moneyt", "Snow Finch");
+  await consentAll();
+  const balance = async (token: string) => (await call(token, "/wallet")).balance;
+  for (const [money, decision, stage, payout, refund] of [
+    ["teen", "close", "paid", 1001, 0],
+    ["split", "warn", "split", 501, 525],
+    ["customer", "restrict_pair", "refunded", 0, 1051],
+  ] as const) {
+    const deal = await mkDeal(customer, teen, "Макет открытки " + payout, 1001);
+    const t0 = await balance(teen), c0 = await balance(customer);
+    let caseId: number;
+    if (money === "teen") {
+      await call(teen, "/deals/" + deal.dealId + "/deliver", { note: "Макет готов" });
+      await call(customer, "/deals/" + deal.dealId + "/dispute", { reason: "Не все цвета подходят" });
+      caseId = (await call(mod, "/mod/cases?deal=" + deal.dealId)).cases.find((x: any) => x.dealId === deal.dealId).id;
+    } else {
+      caseId = (await call(teen, "/reports", { chatId: deal.chatId, reason: "Другое" })).caseId;
+    }
+    const path = "/mod/cases/" + caseId + "/decide";
+    if (money === "split") ok((await call(mod, path, { action: "approve", reason: "Проверено" }))._status === 400, "При утверждении меры тоже нужен выбор выплаты");
+    const body = { action: "change", decision, reason: "Проверка завершена" };
+    ok((await call(mod, path, body))._status === 400, decision + ": нельзя оставить деньги на удержании");
+    ok((await call(mod, path, { ...body, money: "other" }))._status === 400, "Только известные варианты выплаты");
+    ok((await call(mod, path, { ...body, decision: "refund", money }))._status === 400, "Не допускаются два решения по деньгам");
+    const result = await call(mod, path, { ...body, money });
+    ok(result.case?.decision === decision && result.case.deal.stage === stage && !result.case.deal.moneyHeld, money + ": решение и статус сделки");
+    ok((await call(mod, path, { ...body, money }))._status === 400, "Повторное решение отклонено");
+    ok(await balance(teen) - t0 === payout && await balance(customer) - c0 === refund, money + ": точные суммы с комиссией без двойной выплаты");
+  }
+  const empty = await call(teen, "/reports", { chatId: await reportChat(customer, teen), reason: "Другое" });
+  const close = { decision: "close", reason: "Проверка завершена" };
+  const path = "/mod/cases/" + empty.caseId + "/decide";
+  ok((await call(mod, path, { ...close, money: "teen" }))._status === 400, "Без удержания нельзя назначить выплату");
+  ok((await call(mod, path, close)).ok, "Без удержания можно закрыть дело без выплаты");
 }
 
 console.log(fails ? "\nПРОВАЛЕНО: " + fails : "\nВСЁ ЗЕЛЁНОЕ");

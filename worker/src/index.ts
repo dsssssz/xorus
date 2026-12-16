@@ -184,6 +184,7 @@ const DECISIONS: Record<string, string> = {
   avatar_ok: "Одобрить фото профиля",
   avatar_no: "Отклонить фото профиля",
 };
+const hasHeldMoney = (deal: any) => ["held", "delivered", "dispute"].includes(deal?.stage);
 const APPEALABLE = ["ban", "hide_profile", "police"];
 const SEV: Record<string, number> = { ban: 3, police: 3, hide_profile: 2, warn: 1 };
 const OUTCOMES: Record<string, string> = { uphold: "Решение оставлено в силе", lift: "Мера снята", reduce: "Мера смягчена" };
@@ -1802,12 +1803,19 @@ export class XorusDB {
     const qs = this.q("SELECT answered_at, declined FROM case_questions WHERE case_id=?", c.id);
     return { id: c.id, chatId: c.chat_id, dealId: c.deal_id, level: c.level, type: c.type, status: c.status, reason: c.reason, teen: name(c.teen_id), adult: name(c.adult_id), night: !!c.night, nightHours: !!c.night && nightHours(c.created_at), createdAt: c.created_at, suggestion: c.suggestion, suggestionLabel: DECISIONS[c.suggestion] || c.suggestion, decision: c.decision, decisionLabel: c.decision ? DECISIONS[c.decision] : null, decidedAt: c.decided_at, answers: qs.filter((x) => x.answered_at).length, asked: qs.length, frozen: c.chat_id ? !!this.one("SELECT frozen FROM chats WHERE id=?", c.chat_id)?.frozen : false };
   }
+  caseDeal(c: any) {
+    const select = "SELECT d.*, t.title FROM deals d JOIN tasks t ON t.id=d.task_id WHERE ";
+    if (c.deal_id) return this.one(select + "d.id=?", c.deal_id);
+    // A chat may have been flagged before the offer was accepted.
+    if (c.chat_id && c.status === "open") return this.one(select + "d.chat_id=? AND d.stage IN ('held','delivered','dispute') ORDER BY d.id DESC LIMIT 1", c.chat_id);
+    return null;
+  }
   caseFull(c: any) {
     const u = (id: number | null) => (id ? this.one("SELECT * FROM users WHERE id=?", id) : null);
     const teen = u(c.teen_id); const adult = u(c.adult_id);
     const signal = c.chat_id ? this.one("SELECT * FROM signals WHERE chat_id=? ORDER BY id LIMIT 1", c.chat_id) : null;
     const msgs = c.chat_id ? this.q("SELECT * FROM messages WHERE chat_id=? AND locked=1 ORDER BY id", c.chat_id).map((m) => ({ id: m.id, from: m.sender_id === 0 ? "Система" : m.sender_id === c.teen_id ? "Подросток" : "Заказчик", kind: m.kind, fileId: m.kind === "image" ? +m.body : null, text: m.kind === "image" ? "Фото" : m.body, held: !!m.held, flagged: !!m.rules, rules: m.rules, at: m.created_at, deleted: !!m.deleted })) : [];
-    const deal = c.deal_id ? this.one("SELECT d.*, t.title FROM deals d JOIN tasks t ON t.id=d.task_id WHERE d.id=?", c.deal_id) : null;
+    const deal = this.caseDeal(c);
     const task = c.task_id ? this.one("SELECT * FROM tasks WHERE id=?", c.task_id) : c.chat_id ? this.one("SELECT t.* FROM tasks t JOIN chats ch ON ch.task_id=t.id WHERE ch.id=?", c.chat_id) : null;
     const pastCases = (id: number | null) => (id ? this.q("SELECT id, type, decision FROM cases WHERE (adult_id=? OR teen_id=?) AND id<>? ORDER BY id DESC LIMIT 10", id, id, c.id).map((x) => ({ id: x.id, type: x.type, decision: x.decision ? DECISIONS[x.decision] : "открыто" })) : []);
     const qs = this.q("SELECT * FROM case_questions WHERE case_id=? ORDER BY id", c.id).map((x) => ({ id: x.id, side: x.side, gentle: !!x.gentle, items: QSETS[x.qset].map((i) => i.q), answers: x.answers ? JSON.parse(x.answers) : null, ownWords: x.own_words, declined: !!x.declined, askedAt: x.asked_at, dueAt: x.due_at, answeredAt: x.answered_at }));
@@ -1827,7 +1835,7 @@ export class XorusDB {
       reporterFalse: reporter?.false_reports ?? 0, reporterTotal: reporter?.reports_made ?? 0,
       firstSignal: signal ? { severity: signal.severity, rules: signal.rules, at: signal.created_at } : null,
       fileId: c.file_id ?? null, target: c.target || null, signals, messages: msgs, evidenceLocked: true,
-      deal: deal ? { id: deal.id, title: deal.title, amount: deal.amount, stage: deal.stage, doneText: deal.done_text, deliveryNote: deal.delivery_note, events: this.q("SELECT type, note, created_at FROM deal_events WHERE deal_id=? ORDER BY id", deal.id) } : null,
+      deal: deal ? { moneyHeld: hasHeldMoney(deal), id: deal.id, title: deal.title, amount: deal.amount, stage: deal.stage, doneText: deal.done_text, deliveryNote: deal.delivery_note, events: this.q("SELECT type, note, created_at FROM deal_events WHERE deal_id=? ORDER BY id", deal.id) } : null,
       questions: qs, pastTeen: pastCases(c.teen_id), pastAdult: pastCases(c.adult_id),
       log: this.q("SELECT l.*, u.name AS actor, u.role AS arole FROM case_log l LEFT JOIN users u ON u.id=l.actor_id WHERE case_id=? ORDER BY l.id", c.id).map((l) => ({ actor: l.actor || "Система", actorRole: l.arole || null, action: l.action, detail: l.detail, at: l.created_at })),
     };
@@ -1845,6 +1853,7 @@ export class XorusDB {
     const reason = String(b.reason || "").trim();
     if (reason.length < 3) throw bad("Причина обязательна");
     const now = Date.now();
+    if (b.money !== undefined && (c.type === "avatar" || b.action === "more")) throw bad("Для этого действия не выбирай выплату");
     if (c.type === "avatar") {
       const dec = b.action === "approve" ? c.suggestion : String(b.decision || "");
       if (b.action === "more" || !["avatar_ok", "avatar_no"].includes(dec)) throw bad("Для фото профиля: одобрить или отклонить");
@@ -1873,13 +1882,32 @@ export class XorusDB {
     const sid = tgtTeen ? c.teen_id : c.adult_id;
     if ((c.type === "hold_ban" || c.type === "hold_ban_teen" || c.type === "no_response") && !["pay_teen", "split", "refund"].includes(decision)) throw bad("В этом деле решается только судьба денег: выплата исполнителю, 50/50 или возврат заказчику");
     const appeal = c.type === "hold_ban" || c.type === "hold_ban_teen" ? "" : " Можно обжаловать один раз.";
-    if (["pay_teen", "refund", "split"].includes(decision) && !c.deal_id) throw bad("Решение по оплате — только в деле со сделкой");
+    const direct = ["pay_teen", "refund", "split"].includes(decision);
     this.tx(() => {
+      const d = this.caseDeal(c);
+      const held = hasHeldMoney(d);
+      if (direct && !held) throw bad("По сделке нет денег на удержании");
+      if (b.money !== undefined && (direct || !held)) throw bad("Для этого решения не выбирай отдельную выплату");
+      const settlement = direct ? decision : b.money === "teen" ? "pay_teen" : b.money === "customer" ? "refund" : b.money === "split" ? "split" : null;
+      if (held && !settlement) throw bad("Выбери, куда пойдут деньги: исполнителю, пополам или вернуть заказчику");
+      if (held && !c.deal_id) this.run("UPDATE cases SET deal_id=? WHERE id=?", d.id, id);
       this.run("UPDATE cases SET status='decided', decision=?, decision_reason=?, decided_by=?, decided_at=?, updated_at=?, target=? WHERE id=?", decision, reason, me.id, now, now, tgtTeen ? "teen" : null, id);
       this.caseLog(id, me.id, b.action === "approve" ? "approved" : "changed", (b.action === "approve" ? "Утверждено: " : "Решение изменено на: ") + DECISIONS[decision] + (tgtTeen ? " (к подростку)" : "") + ". Причина: " + reason);
       const chat = c.chat_id ? this.one("SELECT * FROM chats WHERE id=?", c.chat_id) : null;
       const unfreeze = () => { if (chat?.frozen) { this.run("UPDATE chats SET frozen=0 WHERE id=?", chat.id); this.sys(chat.id, "Проверка завершена. Чат снова открыт."); this.caseLog(id, me.id, "unfrozen", "Заморозку снял человек с записью"); } };
       const restore = () => { if (c.adult_id) this.run("UPDATE users SET status='active' WHERE id=? AND status='review'", c.adult_id); };
+      // Settle first so account sanctions only open holds for other deals.
+      if (settlement) {
+        if (settlement === "pay_teen") { const x = this.pay.release(d); this.run("UPDATE deals SET stage='paid', updated_at=? WHERE id=?", now, d.id); this.run("INSERT INTO deal_events(deal_id,actor_id,type,note,created_at) VALUES(?,?,?,?,?)", d.id, me.id, "paid", "Решение модератора: выплачено " + x.payout + " ₽", now); }
+        if (settlement === "refund") { const s = this.pay.refund(d); this.run("UPDATE deals SET stage='refunded', updated_at=? WHERE id=?", now, d.id); this.run("INSERT INTO deal_events(deal_id,actor_id,type,note,created_at) VALUES(?,?,?,?,?)", d.id, me.id, "refunded", "Решение модератора: возврат " + s + " ₽", now); }
+        if (settlement === "split") { const x = this.pay.release(d, 0.5); const s = this.pay.refund(d, d.amount + d.fee - x.payout - x.fee); this.run("UPDATE deals SET stage='split', updated_at=? WHERE id=?", now, d.id); this.run("INSERT INTO deal_events(deal_id,actor_id,type,note,created_at) VALUES(?,?,?,?,?)", d.id, me.id, "split", "Решение модератора: исполнителю " + x.payout + " ₽, возврат " + s + " ₽", now); }
+        const result = "По сделке принято решение: " + DECISIONS[settlement] + ".";
+        this.sys(d.chat_id, result + appeal);
+        if (!direct) {
+          this.caseLog(id, me.id, "settlement", result);
+          for (const uid of [d.teen_id, d.customer_id]) this.notify(uid, result, "deal:" + d.id);
+        } else if (c.type !== "hold_ban") unfreeze();
+      }
       if (decision === "close" || decision === "warn" || decision === "false_report") { unfreeze(); restore(); }
       if (decision === "warn" && sid) { this.run("UPDATE users SET warnings=warnings+1 WHERE id=?", sid); this.notify(sid, "Предупреждение: соблюдай правила XORUS. Повтор — ограничение аккаунта."); }
       if (decision === "false_report" && c.reporter_id) this.run("UPDATE users SET false_reports=false_reports+1 WHERE id=?", c.reporter_id);
@@ -1889,16 +1917,6 @@ export class XorusDB {
       if (tgtTeen && ["ban", "hide_profile"].includes(decision)) this.sanctionTeen(c, decision, id, me);
       if (decision === "police") this.caseLog(id, me.id, "escalation", "Эскалация по плану действий: полиция и родители (вручную, вне системы)");
       if (decision === "ban" && c.adult_id && !tgtTeen) { this.run("UPDATE users SET status='banned' WHERE id=?", c.adult_id); this.run("DELETE FROM sessions WHERE user_id=?", c.adult_id); this.run("UPDATE tasks SET status='hidden' WHERE customer_id=? AND status IS NOT 'hidden'", c.adult_id); this.run("UPDATE chats SET frozen=1 WHERE customer_id=? AND frozen IS NOT 1", c.adult_id); }
-      if (c.deal_id && ["pay_teen", "refund", "split"].includes(decision)) {
-        const d = this.one("SELECT * FROM deals WHERE id=?", c.deal_id);
-        if (["held", "delivered", "dispute"].includes(d.stage)) {
-          if (decision === "pay_teen") { const x = this.pay.release(d); this.run("UPDATE deals SET stage='paid', updated_at=? WHERE id=?", now, d.id); this.run("INSERT INTO deal_events(deal_id,actor_id,type,note,created_at) VALUES(?,?,?,?,?)", d.id, me.id, "paid", "Решение модератора: выплачено " + x.payout + " ₽", now); }
-          if (decision === "refund") { const s = this.pay.refund(d); this.run("UPDATE deals SET stage='refunded', updated_at=? WHERE id=?", now, d.id); this.run("INSERT INTO deal_events(deal_id,actor_id,type,note,created_at) VALUES(?,?,?,?,?)", d.id, me.id, "refunded", "Решение модератора: возврат " + s + " ₽", now); }
-          if (decision === "split") { const x = this.pay.release(d, 0.5); const s = this.pay.refund(d, d.amount + d.fee - x.payout - x.fee); this.run("UPDATE deals SET stage='split', updated_at=? WHERE id=?", now, d.id); this.run("INSERT INTO deal_events(deal_id,actor_id,type,note,created_at) VALUES(?,?,?,?,?)", d.id, me.id, "split", "Решение модератора: исполнителю " + x.payout + " ₽, возврат " + s + " ₽", now); }
-          if (chat) this.sys(chat.id, "По сделке принято решение: " + DECISIONS[decision] + "." + appeal);
-        }
-        if (c.type !== "hold_ban") unfreeze();
-      }
       this.run("UPDATE messages SET locked=0 WHERE locked IS NOT 0 AND chat_id=? AND ? NOT IN ('restrict_pair','hide_profile','ban','police')", c.chat_id, decision);
       if (c.reporter_id) this.notify(c.reporter_id, c.type === "support" ? "Ответ поддержки по обращению № " + c.id + ": " + reason : c.type === "dispute" ? "Спор разобран: " + DECISIONS[decision] + "." : "Мы проверили твою жалобу. Проверка завершена — спасибо за сигнал.");
       const other = [c.teen_id, c.adult_id].filter((x) => x && x !== c.reporter_id);

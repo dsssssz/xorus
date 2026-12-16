@@ -50,7 +50,7 @@ export function useFavorites(uid: number) {
 }
 export function Bookmark({active, toggle}: {active: boolean; toggle: () => void}) {
   const title = active ? "Убрать из избранного" : "В избранное";
-  return <button className="bookmark" title={title} aria-label={title} aria-pressed={active} onClick={toggle}>
+  return <button className="bookmark" title={title} aria-label={title} aria-pressed={active} onClick={(e) => { e.stopPropagation(); toggle(); }}>
     <svg width="20" height="20" viewBox="0 0 24 24" fill={active ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
       <path d="M5 5Q5 3 7 3H17Q19 3 19 5V21L12 16L5 21Z"/>
     </svg>

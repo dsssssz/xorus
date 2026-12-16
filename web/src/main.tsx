@@ -216,8 +216,11 @@ function TabBar(p: { me: Me; route: string; chats: number }) {
 
 /* ---------------- feed ---------------- */
 function TaskCard({ t, saved, toggle }: { t: any; saved: boolean; toggle: () => void }) {
-  return <article className="card tcard">
-    <div className="trow"><a className="ttitle task-link" href={"#/task/" + t.id}>{t.title}</a><div className="tprice num">{rub(t.price)}</div></div>
+  return <article className="card tcard" onClick={(e) => {
+    if (e.defaultPrevented || (e.target as Element).closest("a,button,input,select,textarea,[role=button],[role=link]")) return;
+    go("/task/" + t.id);
+  }}>
+    <div className="trow"><a className="ttitle task-link" onClick={(e) => e.stopPropagation()} href={"#/task/" + t.id}>{t.title}</a><div className="tprice num">{rub(t.price)}</div></div>
     <div className="tmeta"><span className="tag">{t.cat}</span>
       <span className="tag out"><Icon n="clock" s={12} /> {t.days} {plural(t.days, "день", "дня", "дней")}</span>
       {beginner(t) && <span className="tag out">Без опыта</span>}
@@ -820,11 +823,15 @@ function CaseItem(p: { c: any; on: boolean }) {
 }
 function CaseCard(p: { id: number; onChanged: () => void; wide: boolean }) {
   const [d, setD] = useState<any>(null); const [mode, setMode] = useState<"" | "approve" | "change" | "more">(""); const [reason, setReason] = useState(""); const [dec, setDec] = useState(""); const [side, setSide] = useState<"teen" | "adult">("teen"); const [target, setTarget] = useState<"adult" | "teen">("adult"); const [busy, setBusy] = useState(false);
+  const [money, setMoney] = useState("");
+  const selected = mode === "approve" ? d?.case.suggestion : dec;
+  const needsMoney = (mode === "approve" || mode === "change") && d?.case.deal?.moneyHeld && !["pay_teen", "split", "refund"].includes(selected);
+  useEffect(() => { setMoney(""); }, [mode, selected, p.id]);
   const load = useCallback(() => { call("/mod/cases/" + p.id).then(setD).catch((x) => toast(err(x))); }, [p.id]);
   useEffect(() => { setD(null); load(); }, [p.id]);
   const submit = async () => {
     setBusy(true);
-    try { const r: any = await call("/mod/cases/" + p.id + "/decide", { action: mode, reason, decision: dec, side, target: mode === "change" && target === "teen" ? "teen" : undefined }); toast(mode === "more" ? "Вопрос отправлен" : "Решение записано в журнал"); setMode(""); setReason(""); setD({ ...d, case: r.case }); p.onChanged(); }
+    try { const r: any = await call("/mod/cases/" + p.id + "/decide", { action: mode, reason, decision: dec, money: needsMoney ? money : undefined, side, target: mode === "change" && ["warn", "hide_profile", "ban"].includes(dec) && target === "teen" ? "teen" : undefined }); toast(mode === "more" ? "Вопрос отправлен" : "Решение записано в журнал"); setMode(""); setReason(""); setD({ ...d, case: r.case }); p.onChanged(); }
     catch (x) { toast(err(x)); } finally { setBusy(false); }
   };
   if (!d) return <div className="empty">Загружаем дело…</div>;
@@ -885,11 +892,18 @@ function CaseCard(p: { id: number; onChanged: () => void; wide: boolean }) {
       <div className="card">{c.log.map((l: any, i: number) => <div key={i} className="logi"><b>{dateTime(l.at)}</b> · <Nick name={l.actor} role={l.actorRole} /> · {l.detail}</div>)}</div>
       <Sheet open={!!mode} onClose={() => setMode("")} label="Решение">
         <h2 className="h2">{mode === "approve" ? "Утвердить: " + c.suggestionLabel : mode === "change" ? "Изменить решение" : "Нужен ещё ответ"}</h2>
-        {mode === "change" && <div className="chips" style={{ flexWrap: "wrap", margin: "12px 0" }}>{Object.entries(d.decisions).filter(([k]) => c.type === "avatar" ? k.startsWith("avatar_") : k.startsWith("avatar_") ? false : (c.type === "hold_ban" || c.type === "hold_ban_teen" || c.type === "no_response") ? ["pay_teen", "split", "refund"].includes(k) : (c.deal || !["pay_teen", "refund", "split"].includes(k))).map(([k, v]: any) => <button key={k} className={"chip" + (dec === k ? " on" : "")} onClick={() => setDec(k)}>{v}</button>)}</div>}
-        {mode === "change" && c.teenInfo && c.adultInfo && ["warn", "hide_profile", "ban"].includes(dec) && <div style={{ margin: "0 0 12px" }}><div className="mut" style={{ marginBottom: 6 }}>К кому применить меру</div><div className="seg"><button className={target === "adult" ? "on" : ""} onClick={() => setTarget("adult")}>Заказчик</button><button className={target === "teen" ? "on" : ""} onClick={() => setTarget("teen")}>Подросток</button></div>{target === "teen" && <div className="note" style={{ marginTop: 8 }}>Подросток сможет обжаловать решение. Сделки с ним уйдут на проверку денег: по умолчанию заказчику вернут всё.</div>}</div>}
+        {mode === "change" && <div className="chips" style={{ flexWrap: "wrap", margin: "12px 0" }}>{Object.entries(d.decisions).filter(([k]) => c.type === "avatar" ? k.startsWith("avatar_") : k.startsWith("avatar_") ? false : (c.type === "hold_ban" || c.type === "hold_ban_teen" || c.type === "no_response") ? ["pay_teen", "split", "refund"].includes(k) : (c.deal?.moneyHeld || !["pay_teen", "refund", "split"].includes(k))).map(([k, v]: any) => <button key={k} className={"chip" + (dec === k ? " on" : "")} onClick={() => setDec(k)}>{v}</button>)}</div>}
+        {mode === "change" && c.teenInfo && c.adultInfo && ["warn", "hide_profile", "ban"].includes(dec) && <div style={{ margin: "0 0 12px" }}><div className="mut" style={{ marginBottom: 6 }}>К кому применить меру</div><div className="seg"><button className={target === "adult" ? "on" : ""} onClick={() => setTarget("adult")}>Заказчик</button><button className={target === "teen" ? "on" : ""} onClick={() => setTarget("teen")}>Подросток</button></div>{target === "teen" && <div className="note" style={{ marginTop: 8 }}>Подросток сможет обжаловать решение. Другие сделки с деньгами на удержании проверит модератор.</div>}</div>}
+        {needsMoney && <div style={{ marginBottom: 12 }}>
+          <div className="mut">Куда пойдут деньги</div>
+          <div className="chips" style={{ flexWrap: "wrap", marginTop: 6 }}>
+            {[["teen", "Исполнителю"], ["split", "Пополам"], ["customer", "Вернуть заказчику"]].map(([key, label]) =>
+              <button key={key} style={{ minHeight: 44 }} aria-pressed={money === key} className={"chip" + (money === key ? " on" : "")} onClick={() => setMoney(key)}>{label}</button>)}
+          </div>
+        </div>}
         {mode === "more" && <div className="seg" style={{ margin: "12px 0" }}><button className={side === "teen" ? "on" : ""} onClick={() => setSide("teen")}>Подросток</button><button className={side === "adult" ? "on" : ""} onClick={() => setSide("adult")} disabled={c.level === "critical" || c.type === "hold_ban"}>Заказчик</button></div>}
         <label className="field"><span>Причина (обязательно, попадёт в журнал)</span><textarea className="input" rows={3} maxLength={400} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
-        <button className="btn black wide" disabled={reason.trim().length < 3 || busy} onClick={submit}>Записать</button>
+        <button className="btn black wide" disabled={reason.trim().length < 3 || busy || (needsMoney && !money)} onClick={submit}>Записать</button>
       </Sheet>
     </div>
   );
