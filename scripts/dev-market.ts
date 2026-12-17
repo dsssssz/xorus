@@ -1,0 +1,63 @@
+// Temporary in-memory demo. Run from the repo after bun run build.
+import {fixture} from "./test-feed";
+import {join} from "node:path";
+const api=await fixture();
+// Exercise basic masking without fetching any real moderation rules or tokens.
+api.env.PRIV.get=async(key:string)=>key==="kupol-rules"?JSON.stringify({
+  contact:[String.raw`@[a-z_0-9]{3,}`,String.raw`(?:[0-9][ ().+-]*){10,}`],
+  link:[String.raw`https?://[^\s]+`]
+}):null;
+const now=Date.now();
+
+api.run("UPDATE users SET verified_by=4 WHERE id=2");
+const job=api.run("INSERT INTO tasks(title,descr,customer_id,cat,price,days,created_at,status) VALUES('Постер для школьного конкурса','Постер',2,'Дизайн',990,2,?,'closed')",now);
+const c=api.run("INSERT INTO chats(task_id,teen_id,customer_id,created_at,last_at) VALUES(?,1,2,?,?)",job,now,now);
+const o=api.run("INSERT INTO offers(chat_id,task_id,customer_id,teen_id,amount,days,done_text,status,created_at,deal_id) VALUES(?,?,2,1,990,2,'Макет постера','accepted',?,1)",c,job,now);
+api.run("INSERT INTO deals(id,chat_id,offer_id,task_id,customer_id,teen_id,stage,amount,payout,fee,days,done_text,created_at,updated_at,due_at) VALUES(1,?,?,?,2,1,'paid',990,990,50,2,'Макет постера',?,?,?)",c,o,job,now,now,now);
+api.run("INSERT INTO reviews VALUES(1,2,1,5,'Всё по договорённости',?)",now);
+api.run("UPDATE users SET age_band=? WHERE id=1","14-15");
+api.ledgerAdd(2,null,"topup",30000,"Начальный баланс");
+api.run("INSERT INTO parent_links(parent_id,teen_id,consent,created_at) VALUES(6,1,1,?)",now);
+api.run("INSERT INTO showcase VALUES(1,1,?)",now);
+api.run("UPDATE users SET age_band='16-17' WHERE id=3");
+api.run("UPDATE users SET name='Ирина' WHERE id=6");
+for(const [i,days] of [0,2,4,9,24,44].entries())api.run("INSERT INTO ledger(user_id,deal_id,type,amount,note,created_at) VALUES(1,?,?,?,?,?)",i?null:1,"release",990+i*100,"Тестовая выплата",now-days*86400000);
+const account=async(path:string,body:any,token="")=>{
+ const res=await api.fetch(new Request("http://localhost/api"+path,{method:"POST",headers:{Authorization:"Bearer "+token},body:JSON.stringify(body)}));
+ const data:any=await res.json();
+ if(!res.ok)throw Error(data.error);
+ return data;
+};
+const teen=(await account("/auth/demo",{role:"teen14"})).token;
+const other=(await account("/auth/demo",{role:"teen16"})).token;
+const customer=(await account("/auth/demo",{role:"customer"})).token;
+const task=await account("/tasks",{title:"Обложка для нового подкаста",cat:"Дизайн",price:2400,days:4,desc:"Нужна квадратная обложка для подкаста о школьной музыке. Подготовить два цветовых варианта."},customer);
+for(const [token,title,desc,cat,price,days] of [
+ [teen,"Нарисую афишу","Сделаю два эскиза и подготовлю макет для печати в формате PDF.","Дизайн",1600,3],
+ [other,"Добавлю субтитры к видео","Расставлю таймкоды и оформлю титры для ролика до пяти минут.","Монтаж",900,1],
+ [teen,"Соберу презентацию","Оформлю до десяти слайдов по готовому тексту. Включена одна правка.","Дизайн",2100,4],
+ [other,"Смонтирую короткий ролик","Соберу видео до минуты, подберу переходы и выровняю громкость.","Монтаж",1800,2],
+ [teen,"Проверю текст статьи","Исправлю опечатки и пунктуацию в тексте до трёх страниц.","Тексты",600,1],
+ [other,"Напишу музыкальную заставку","Сделаю короткую инструментальную тему для подкаста.","Музыка",3500,7]
+] as const) await account("/services",{title,desc,cat,price,days},token);
+await account("/tasks/"+task.id+"/respond",{text:"Подготовлю два эскиза и финальный макет.",amount:2100,days:3},teen);
+await account("/tasks/"+task.id+"/respond",{text:"Могу сделать завтра.",amount:2500,days:1},other);
+await account("/support",{topic:"Деньги",text:"Как посмотреть историю выплат?"},teen);
+await account("/favorites",{chatId:c,save:true},customer);
+for(const token of [teen,other,customer])await account("/auth/logout",{},token);
+console.log("Demo task",task.id);
+const root=join(import.meta.dir,"../docs");
+Bun.serve({hostname:process.env.DEMO_HOST||"127.0.0.1",port:Number(process.env.DEMO_PORT||3487),async fetch(req){
+ const path=new URL(req.url).pathname;
+ if(path.startsWith('/api/')){
+  if(path.startsWith('/api/auth/') && !['/api/auth/logout','/api/auth/demo','/api/auth/login','/api/auth/register'].includes(path))return Response.json({error:'Для предпросмотра используй тестовый вход'},{status:403});
+  return api.fetch(req);
+ }
+ const name=path==='/'?'/index.html':path;
+ if(!/^\/(index\.html|version\.json|manifest\.webmanifest|icons\/[\w.-]+\.png|assets\/[\w.-]+\.(js|css))$/.test(name))return new Response('404',{status:404});
+ const file=Bun.file(join(root,name));
+ if(!(await file.exists()))return new Response("404",{status:404});
+ if(name.endsWith('.html'))return new Response((await file.text()).replace(/<script>if\("serviceWorker".*?<\/script>/,'').replace(/<link rel="preconnect".*>/,'').replace('<body>','<body><style>body:has(.convo) .demo-label{display:none}</style><div class="demo-label" style="background:#333;color:white;padding:6px;text-align:center;font-size:12px">Тестовый стенд · Только вымышленные данные · Войти → Тестовый вход</div>'),{headers:{'Content-Type':'text/html;charset=utf-8'}});
+ if(name.endsWith('.js'))return new Response((await file.text()).replaceAll('https://xorus-api.pitlane-taksimaga.workers.dev','').replaceAll("xorus-token-v1","xorus-localonly"),{headers:{'Content-Type':'text/javascript;charset=utf-8'}});
+ return new Response(file);
+}});

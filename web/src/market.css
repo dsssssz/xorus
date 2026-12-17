@@ -1,0 +1,94 @@
+.market-switch,.market-tabs,.market-row,.chat-terms,.quote-bar,.message-meta,.emoji-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.market-switch{background:var(--card);border-radius:16px;padding:4px;width:fit-content;margin:12px 0 16px;gap:3px}
+.market-switch a{border-radius:12px;padding:10px 24px;font-size:15px;font-weight:650;text-decoration:none;color:var(--mut)}
+.market-switch [aria-current]{background:var(--text);color:var(--bg);box-shadow:0 2px 6px #0001}
+.market-tabs{font-size:14px;gap:4px;margin:10px 0 16px}
+.market-tabs button:not(.btn){color:var(--mut);padding:8px 11px;border-radius:12px;font-weight:600}
+.market-tabs button[aria-pressed=true]{color:var(--text);background:var(--card2)}
+.market-tabs .btn{margin-left:auto}
+.market-row,.chat-terms,.quote-bar{justify-content:space-between}
+.market-row.card{margin:12px 0;gap:16px;overflow-wrap:anywhere}
+.market-row p{margin:5px 0}
+.market-row>div:last-child{display:flex;align-items:center;flex-wrap:wrap;gap:6px;max-width:100%}
+.market .service{display:flex;flex-direction:column;min-width:0;padding:20px;overflow-wrap:anywhere;border-radius:20px;border:1px solid var(--line);background:var(--bg)}
+.service h3{margin:18px 0 6px;font-size:19px;line-height:1.25}
+.service p{margin:0 0 18px;font-size:14px;color:var(--sub);white-space:pre-wrap;line-height:1.45}
+.service .num{font-size:20px}
+.service-bottom{margin-top:auto;display:grid;gap:7px;min-width:0}
+.service-bottom .btn{margin-top:7px}
+.person-star{font-size:25px;line-height:1;width:36px;height:36px;border-radius:12px;background:var(--card)}
+.service-link{font-size:14px;overflow-wrap:anywhere;border-bottom:1px solid var(--line)}
+.terms-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.candidate{padding:14px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.candidate p{margin:6px 0}
+.candidate .btn{margin-top:10px}
+.service .trow,.candidate .trow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.chat-terms,.quote-bar{padding:3px 14px 6px;font-size:13px;border-bottom:1px solid var(--line);flex-wrap:nowrap}
+.chat-terms:has(>.person-star:only-child){justify-content:flex-end}
+.chat-terms .person-star{margin-left:auto;flex:none}
+.quote-bar span,.bub blockquote{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.quote-bar button{padding:9px}
+.bub blockquote{margin:1px 0 6px;padding:5px 8px;border-left:2px solid currentColor;opacity:.72;font-size:13px}
+.message-meta{gap:4px;justify-content:flex-end}
+.message-meta button{color:inherit;opacity:.8;padding:5px 6px;line-height:1;letter-spacing:1px;font-size:12px}
+.emoji-row{margin:15px 0 20px;justify-content:space-evenly}
+.emoji-row button{font-size:26px;padding:8px;border-radius:12px}
+.emoji-row button[aria-pressed=true]{background:var(--card2);box-shadow:0 0 0 1px var(--text)}
+.paid-mark{display:flex;align-items:center;justify-content:center;gap:14px;font-weight:700;margin:14px 0;background:var(--card);padding:12px;border-radius:18px}
+.paid-mark span{display:block;position:relative;width:52px;height:52px;filter:drop-shadow(0 3px 2px #0003)}
+.paid-mark i{display:block;position:absolute;top:21px;left:2px;width:48px;height:10px;background:linear-gradient(165deg,#26282e,#bdc1c6 25%,#fff 39%,#6e717a 50%,#34373e 86%,#aaa);border:1px solid #878b92;transform:translate(-14px,5px) rotate(45deg) scaleX(.48);animation:mark-left 1s var(--ease)}
+.paid-mark i+i{transform:translate(6px,0) rotate(-45deg) scaleX(.88);animation-name:mark-right}
+@keyframes mark-left{0%,30%{transform:rotate(45deg)}}
+@keyframes mark-right{0%,30%{transform:rotate(-45deg)}}
+.profile-grid[data-material="Титан"] .wallet-body{background:repeating-linear-gradient(5deg,transparent 0 2px,#ffffff08 2px 3px),linear-gradient(115deg,#353941,#555b64 52%,#979da9 78%,#40454c)}
+.profile-grid[data-material="Оникс"] .wallet-body{background:linear-gradient(124deg,#050505 20%,#232429 49%,#101013 49.4%,#000 73%,#43464c 74%,#0a0a0b 96%)}
+.profile-grid[data-material="Оникс"] .wallet-ridges{opacity:.08}
+.materials{margin:0 0 14px}
+.materials small,.profile-stats .market-tabs small{font-size:13px;margin-right:auto;color:var(--mut)}
+.profile-stats .market-tabs{margin:4px 0;font-size:13px}
+.portfolio-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.portfolio-tiles .card{margin:0;min-height:110px;overflow-wrap:anywhere}
+.award-detail{width:100%;text-align:left}
+.award-detail[aria-pressed=true] b{text-decoration:underline;text-underline-offset:4px}
+.spin-zone{perspective:600px;touch-action:none;width:190px;height:184px;display:grid;place-items:center;cursor:grab;margin:auto;user-select:none}
+.spin-zone:active{cursor:grabbing}
+.coin{position:relative;width:156px;height:165px;transform-style:preserve-3d;pointer-events:none}
+.coin i,.coin>div{position:absolute;inset:0}
+.coin i{background:linear-gradient(135deg,#25262b,#e0e3e7,#373a41 52%,#989fa9);clip-path:polygon(50% 1%,84% 15%,98% 48%,84% 81%,50% 97%,16% 81%,2% 48%,16% 15%)}
+.coin i:nth-child(even){filter:brightness(.7)}
+.coin>div{backface-visibility:hidden;transform:translateZ(8px)}
+.coin>div:last-child{transform:rotateY(180deg) translateZ(8px)}
+.coin .medal{width:100%;opacity:1}
+.activity-plot{margin:14px 0;container-type:inline-size}
+.activity-plot .market-tabs{margin:0;font-size:13px}
+.activity-plot strong{font-size:29px;display:block;margin:10px 0 2px}
+.activity-plot [aria-live]{font-size:14px}
+.activity-plot p{margin:3px 0;color:var(--mut)}
+.activity-bars{display:flex;gap:4px;margin:8px 0 14px}
+.activity-bars button{height:110px;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:7px;color:var(--mut);font-size:12px}
+.activity-bars i{display:block;width:85%;max-width:36px;border-radius:6px;background:linear-gradient(140deg,#aeb3bb,#656a74);transition:height .25s ease}
+.activity-bars button:is(:hover,[aria-pressed=true]) i{background:var(--text)}
+.activity-bars button[aria-pressed=true]{font-weight:750;color:var(--text)}
+.activity-plot small.mut{font-size:12px}
+.safety-list{max-height:210px;overflow:auto}
+@media(max-width:540px){
+ .market-switch{width:100%}.market-switch a{flex:1;text-align:center}
+ .market-tabs button:not(.btn){padding:8px;font-size:13px}
+ .activity-bars{gap:1px}.activity-bars button{font-size:11px}
+ .materials small{width:100%}.market .service{padding:16px}
+ .chat-terms{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){
+ .paid-mark i,.bub{animation:none}
+ .activity-bars i{transition:none}
+}
+
+@media(max-width:440px){.pgrid2{grid-template-columns:1fr}}
+.market details summary,main details summary{cursor:pointer}
+.market .service .btn,.candidate .btn{min-height:40px}
+@media(prefers-reduced-motion:no-preference){
+ .msgs .bub.me{transform-origin:bottom right}
+ .msgs .bub.them{transform-origin:bottom left}
+ .message-meta span[title]{animation:react-in .24s var(--ease)}
+ @keyframes react-in{from{transform:translateY(3px) scale(.5);opacity:.2}}
+}

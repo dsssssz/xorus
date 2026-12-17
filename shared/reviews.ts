@@ -8,6 +8,8 @@ export const feedback = [
   "Условия менялись",
 ] as const;
 export type Reputation = {
+  layout?: "list"|"tiles";
+  badge?: string;
   completed: number;
   rating: number | null;
   count: number;
@@ -16,3 +18,11 @@ export type Reputation = {
   verified?: boolean;
   portfolio?: { title: string; cat: string }[];
 };
+
+export function badges(info:Pick<Reputation,"completed"|"count"|"rating">) {
+  return [
+    {label:"1",name:"Первая сделка",desc:"Завершить одну сделку с выплатой",unlocked:info.completed>=1},
+    {label:"10",name:"Десятка",desc:"Завершить 10 сделок с выплатой",unlocked:info.completed>=10},
+    {label:"★",name:"Высокая оценка",desc:"Получить минимум 5 отзывов со средней оценкой от 4,8",unlocked:info.count>=5 && (info.rating??0)>=4.8}
+  ];
+}

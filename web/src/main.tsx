@@ -1,3 +1,6 @@
+import {Activity} from "./Activity";
+import {Services, Candidates, Terms, ChatTools, Bubble, PaidMark} from "./Market";
+import {listingWarning} from "../../shared/listing";
 import { WalletCard, ProfileStats } from "./ProfileOverview";
 import { Kupol } from "./Kupol";
 import { MagneticButton, rememberCard, useFeedReturn, useTaskOpening } from "./motion";
@@ -10,13 +13,14 @@ import { OfferCard, OfferComposer, Tracker, EscrowRail, Lock, type Offer, type D
 import "./app.css";
 import "./discovery.css";
 import "./profile.css";
+import "./market.css";
 import { History, DealFeedback } from "./reputation";
 import type { Reputation } from "../../shared/reviews";
 import { FeedNumber, Bookmark, ThemeSwitch, beginner, beginnerPrefix, recommendations, useFavorites, useList, useSearch } from "./discovery";
 import { NotFound, TermsCheck, LegalPage, HelpPage, ResetPassword, AccountBlock, GuardedImg, installErrorReporter, DocLinks } from "./account";
 
 declare const BUILD: string;
-type Me = { reputation?: Reputation; user: { id: number; login: string; name: string; role: "teen" | "customer" | "moderator" | "parent"; ageBand: string | null; consent: boolean; status: string; avatar?: number | null }; balance: number; unread: number; questions: number; openCases: number; testMoney: boolean; parent?: { linked: boolean; consent: boolean; blockedUntil: number | null } | null; mfa?: { required: boolean; tgLinked: boolean; canLink: boolean; bot: string | null } | null };
+type Me = { market?:boolean; reputation?: Reputation; user: { id: number; login: string; name: string; role: "teen" | "customer" | "moderator" | "parent"; ageBand: string | null; consent: boolean; status: string; avatar?: number | null }; balance: number; unread: number; questions: number; openCases: number; testMoney: boolean; parent?: { linked: boolean; consent: boolean; blockedUntil: number | null } | null; mfa?: { required: boolean; tgLinked: boolean; canLink: boolean; bot: string | null } | null };
 
 const go = (p: string) => { if (location.hash !== "#" + p) location.hash = p; };
 function useRoute() {
@@ -164,9 +168,9 @@ function GuestNav(p: { route: string }) {
     <header className="topnav">
       <Wordmark size={22} />
       <nav style={{ display: "flex", gap: 18, marginLeft: 12 }}>
-        <a className={"navlink" + (r === "/" || r.startsWith("/task") ? " on" : "")} href="#/">Лента</a>{B("deals", "Сделки")}{B("chats", "Чаты")}{B("profile", "Профиль")}
+        <a className={"navlink" + (r === "/" || r === "/services" || r.startsWith("/task") ? " on" : "")} href="#/">Лента</a>{B("deals", "Сделки")}{B("chats", "Чаты")}{B("profile", "Профиль")}
       </nav>
-      <div className="search guest-search"><Icon n="search" s={18} /><input aria-label="Поиск задач" placeholder="Поиск" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { go("/"); } }} /><span className="kbd">/</span></div>
+      <div className="search guest-search"><Icon n="search" s={18} /><input aria-label={r==="/services"?"Поиск услуг":"Поиск задач"} placeholder="Поиск" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && r!=="/services") { go("/"); } }} /><span className="kbd">/</span></div>
       <ThemeSwitch /><MagneticButton className="btn ghost sm" onClick={() => askAuth({ kind: "post", route: "/new" })}>Создать задачу</MagneticButton>
       <GuestActions />
     </header>
@@ -177,7 +181,7 @@ function GuestTabBar(p: { route: string }) {
   const B = (kind: Intent["kind"], ic: string, label: string, route: string) => <button className="tab" aria-label={label} onClick={() => askAuth({ kind, route })}><span className="ti"><Icon n={ic} s={21} /></span>{label}</button>;
   return (
     <nav className="tabbar">
-      <a className={"tab" + (r === "/" || r.startsWith("/task") ? " on" : "")} href="#/" aria-label="Лента"><span className="ti"><Icon n="grid" s={21} /></span>Лента</a>
+      <a className={"tab" + (r === "/" || r === "/services" || r.startsWith("/task") ? " on" : "")} href="#/" aria-label="Лента"><span className="ti"><Icon n="grid" s={21} /></span>Лента</a>
       {B("deals", "bag", "Сделки", "/deals")}
       <button className="plus" aria-label="Создать задачу" onClick={() => askAuth({ kind: "post", route: "/new" })}><Icon n="plus" s={24} sw={2.4} /></button>
       {B("chats", "chat", "Чаты", "/chats")}
@@ -201,14 +205,14 @@ function TopNav(p: { me: Me; route: string; chats: number; onBell: () => void })
           {L("/mod/log", "Журнал", r === "/mod/log")}
           {L("/mod/users", "Аккаунты", r === "/mod/users")}
         </>) : (<>
-          {L("/", "Лента", r === "/" || r.startsWith("/task"))}
+          {L("/", "Лента", r === "/" || r === "/services" || r.startsWith("/task"))}
           {L("/deals", "Сделки", r.startsWith("/deal"))}
           {L("/chats", "Чаты", r.startsWith("/chats"), p.chats)}
           {L("/profile", "Профиль", r === "/profile")}
         </>)}
       </nav>
       <div style={{ flex: 1 }} />
-      {role !== "moderator" && role !== "parent" && <div className="search" style={{ maxWidth: 300, minWidth: 96, height: 40 }}><Icon n="search" s={18} /><input placeholder="Поиск задач" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { go("/"); } }} /><span className="kbd">/</span></div>}
+      {role !== "moderator" && role !== "parent" && <div className="search" style={{ maxWidth: 300, minWidth: 96, height: 40 }}><Icon n="search" s={18} /><input placeholder={r==="/services"?"Поиск услуг":"Поиск задач"} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && r!=="/services") { go("/"); } }} /><span className="kbd">/</span></div>}
       <ThemeSwitch /><button className="iconbtn" style={{ width: 40, height: 40 }} aria-label="Уведомления" onClick={p.onBell}><Icon n="bell" s={19} />{p.me.unread ? <span className="badge">{p.me.unread}</span> : null}</button>
       {role === "customer" && <MagneticButton className="btn black sm" onClick={() => go("/new")}><Icon n="plus" s={18} /> Создать задачу</MagneticButton>}
       <a href="#/profile" aria-label="Профиль"><Avatar name={p.me.user.name} size={38} img={p.me.user.avatar} /></a>
@@ -233,7 +237,7 @@ function TabBar(p: { me: Me; route: string; chats: number }) {
   if (role === "moderator") return <nav className="tabbar">{T("/mod", "case", "Дела", r === "/" || r.startsWith("/mod/case") || r === "/mod", p.me.openCases)}{T("/mod/appeals", "shield", "Апелляции", r.startsWith("/mod/appeals"))}{T("/mod/log", "log", "Журнал", r === "/mod/log")}{T("/mod/users", "people", "Аккаунты", r === "/mod/users")}{T("/profile", "user", "Профиль", r === "/profile")}</nav>;
   return (
     <nav className="tabbar">
-      {T("/", "grid", "Лента", r === "/" || r.startsWith("/task"))}
+      {T("/", "grid", "Лента", r === "/" || r === "/services" || r.startsWith("/task"))}
       {T("/deals", "bag", "Сделки", r.startsWith("/deal"))}
       {role === "customer" && <a className="plus" href="#/new" aria-label="Создать задачу"><Icon n="plus" s={24} sw={2.4} /></a>}
       {T("/chats", "chat", "Чаты", r.startsWith("/chats"), p.chats)}
@@ -296,6 +300,9 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
   const {cat, setCat, budget, setBudget, sort, setSort, mode, change, days, setDays, easy, setEasy, options, showOptions} = p.filters;
   const [down, setDown] = useState("");
   const guest = !p.me;
+  const market=!!(p.me?.market || data?.market);
+  const [catalog,setCatalog]=useState<{price:number;cat:string}[]>();
+  const services=useRoute()==="/services" && market;
   useFeedReturn(!!data);
   const [network, setNetwork] = useState(false);
   const [loading,setLoading] = useState(false);
@@ -341,26 +348,27 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
   const [saved, toggle] = useFavorites(uid);
   const [interests, choose] = useList<string>("xorus-interests:" + uid, "string");
   const all: any[] = data?.tasks || [];
-  const matches = useMemo(() => recommendations(all, interests, saved), [all, interests, saved]);
+  const matches = useMemo(() => recommendations(all, interests, saved, data?.experience ?? p.me?.reputation?.portfolio?.map(x=>({cat:x.cat,n:1})), p.me?.user.role==="teen" && !p.me.reputation?.completed), [all, interests, saved,data,p.me]);
   const reset = () => { p.filters.reset(); setQ(""); };
   const list = useMemo(() => {
     let l = all.filter((t) => (!cat || t.cat === cat) && (!q || (t.title + " " + t.desc).toLowerCase().includes(q.toLowerCase())));
     if (mode === "Избранное") l = l.filter(t => saved.includes(t.id));
-    if (mode === "Для тебя") l = l.filter(t => matches.has(t.id));
+    if (mode === "Для тебя") { const rank=new Map([...matches].map((id,i)=>[id,i])); l = l.filter(t => matches.has(t.id)).sort((a,b)=>rank.get(a.id)!-rank.get(b.id)!); }
     if (days) l = l.filter(t => t.days <= days);
     if (easy) l = l.filter(beginner);
     if (budget === "lt1") l = l.filter((t) => t.price < 1000); if (budget === "1-3") l = l.filter((t) => t.price >= 1000 && t.price < 3000); if (budget === "gt3") l = l.filter((t) => t.price >= 3000);
     if (sort === "price") l = [...l].sort((a, b) => b.price - a.price);
     return l;
   }, [all, cat, q, budget, sort, days, easy, mode, saved, matches]);
-  const counts = useMemo(() => { const c: Record<string, number> = {}; for (const t of all) c[t.cat] = (c[t.cat] || 0) + 1; return c; }, [all]);
+  const entries=services ? catalog:all;
+  const counts = useMemo(() => { const c: Record<string, number> = {}; for (const t of entries||[]) c[t.cat] = (c[t.cat] || 0) + 1; return c; }, [entries]);
   const u = p.me?.user; const first = u ? u.name.split(" ")[0] : "";
   const banner = (<>
     {down && data && <DownNote message={down} onRetry={load} loading={loading} network={network} />}
     {p.me && p.me.questions > 0 && <button className="qbanner" onClick={p.onQuestions}><Icon n="shield" s={22} /><span style={{ flex: 1 }}><b>Есть вопросы по проверке</b><br /><span style={{ fontSize: 13, opacity: .8 }}>Ответь, когда будет удобно. Можно отказаться.</span></span><Icon n="chev" s={18} /></button>}
   </>);
   const refinements = <div className="refine">
-    <label className="simple-check"><input type="checkbox" checked={easy} onChange={e => setEasy(e.target.checked)}/>Без опыта</label>
+    {!services && <label className="simple-check"><input type="checkbox" checked={easy} onChange={e => setEasy(e.target.checked)}/>Без опыта</label>}
     {p.wide ? <fieldset className="deadline">
       <legend>Срок <span>{deadlineName(days)}</span></legend>
       <div>{[0, 1, 3, 7, 14].map(n => <label key={n}>
@@ -385,7 +393,7 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
       </button>}
     </div>
     {!p.desk && options && refinements}
-    {mode === "Для тебя" && <div className="match-box"><div className="mut">{interests.length ? "По выбранным интересам · без задач с твоим откликом" : "Подборка по избранному и откликам. Или выбери интересы сам."}</div>
+    {mode === "Для тебя" && <div className="match-box"><div className="mut">{interests.length ? "По выбранным интересам · без задач с твоим откликом" : "Учитываем избранное, отклики и опыт. Выбери интересы, чтобы уточнить подборку."}</div>
       <div className="chips">{CATS.map(c => <button key={c} aria-pressed={interests.includes(c)} className={"chip" + (interests.includes(c) ? " on" : "")} onClick={() => choose(c)}>{c}</button>)}</div></div>}
     {mode === "Избранное" && <p className="mut">Здесь открытые задачи, сохранённые в этом браузере{!uid && " без входа"}.</p>}
     {retrying && !data && !down && <div role="status" className="note" style={{marginBottom:12}}>Лента загружается дольше обычного. Пробуем ещё раз…</div>}
@@ -398,17 +406,27 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
       </div>}
     </div>
   </>;
+  const content=<>
+    {market && <nav className="market-switch" aria-label="Раздел ленты">
+      <a href="#/" aria-current={!services?"page":undefined}>Задачи</a>
+      <a href="#/services" aria-current={services?"page":undefined}>Услуги</a>
+    </nav>}
+    {services ? <>
+      {!p.desk && <details><summary>Фильтры и сортировка</summary>{refinements}</details>}
+      <Services onCatalog={setCatalog} role={u?.role} consent={u?.consent} cats={CATS} {...{q,cat,budget,days,sort}} login={()=>askAuth({kind:"post",route:"/services"})}/>
+    </> : grid}
+  </>;
   if (!p.wide) return (
     <div className="page view">
-      <h1 className="h1 compact-title">{u ? "Привет, " + first : "Задачи для подростков"}</h1>
+      <h1 className="h1 compact-title">{services?"Услуги":u ? "Привет, " + first : "Задачи для подростков"}</h1>
       <div className="mut">Онлайн · тестовые деньги</div>
       {banner}
-      <div style={{ display: "flex", gap: 10, margin: "16px 0 12px" }}><div className="search"><Icon n="search" s={20} /><input placeholder="Поиск задач" value={q} onChange={(e) => setQ(e.target.value)} /></div></div>
+      <div style={{ display: "flex", gap: 10, margin: "16px 0 12px" }}><div className="search"><Icon n="search" s={20} /><input placeholder={services?"Поиск услуг":"Поиск задач"} value={q} onChange={(e) => setQ(e.target.value)} /></div></div>
       {data && <div className="chips category-scroll" style={{ marginBottom: 6 }}>
-        <button className={"chip" + (!cat ? " on" : "")} onClick={() => setCat("")}>Все {all.length}</button>
+        <button className={"chip" + (!cat ? " on" : "")} onClick={() => setCat("")}>Все {entries?.length}</button>
         {(data?.cats || []).map((c: string) => <button key={c} className={"chip" + (cat === c ? " on" : "")} onClick={() => setCat(cat === c ? "" : c)}>{c} <span style={{ opacity: .55 }}>{counts[c] || 0}</span></button>)}
       </div>}
-      {grid}
+      {content}
     </div>
   );
   return (
@@ -417,7 +435,7 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
         {p.desk && (
           <aside className="side" style={{ paddingTop: 12 }}>
             <h4>КАТЕГОРИИ</h4>
-            <button className={"sidelink" + (!cat ? " on" : "")} onClick={() => setCat("")}><span>Все задачи</span><span className="num">{data ? all.length : "—"}</span></button>
+            <button className={"sidelink" + (!cat ? " on" : "")} onClick={() => setCat("")}><span>{services?"Все услуги":"Все задачи"}</span><span className="num">{entries?.length??"—"}</span></button>
             {(data?.cats || []).map((c: string) => <button key={c} className={"sidelink" + (cat === c ? " on" : "")} onClick={() => setCat(c)}><span>{c}</span><span className="num">{counts[c] || 0}</span></button>)}
             <h4>УСЛОВИЯ</h4>{refinements}
             <h4>БЮДЖЕТ</h4>
@@ -431,21 +449,21 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
         <main>
           <section className="hero">
             {p.desk && <Sculpture />}
-            <div className="eyebrow">Лента задач · онлайн · тестовый режим</div>
+            <div className="eyebrow">{services?"Услуги":"Лента задач"} · онлайн · тестовый режим</div>
             <div style={{ display: "flex", alignItems: "baseline", fontSize: p.desk ? 92 : 72, lineHeight: 1, margin: "20px 0 14px", letterSpacing: ".01em" }} aria-label="XORUS" role="img">
               <XEmblem h={Math.round((p.desk ? 92 : 72) * 0.72)} color="currentColor" style={{ marginRight: 8 }} /><span style={{ fontWeight: 300 }}>ORUS</span>
             </div>
-            <div className="sub">{!u ? "Онлайн-задачи для подростков. Смотри без входа, откликайся после регистрации." : "Привет, " + first + ". " + (u.role === "customer" ? "Опубликуй задачу — подростки откликнутся в чате." : "Выбирай задачу и откликайся.")}</div>
+            <div className="sub">{services?"Выбирай услугу по цене и сроку. Чат откроется после согласия исполнителя.":!u ? "Онлайн-задачи для подростков. Смотри без входа, откликайся после регистрации." : "Привет, " + first + ". " + (u.role === "customer" ? "Опубликуй задачу — подростки откликнутся в чате." : "Выбирай задачу и откликайся.")}</div>
             <div className="stats">
-              <div className="stat"><FeedNumber value={data ? all.length : undefined}/><span>открытых задач</span></div>
+              <div className="stat"><FeedNumber value={data ? entries?.length : undefined}/><span>{services?"услуг в каталоге":"открытых задач"}</span></div>
               <div className="stat"><FeedNumber money value={data?.stats.paid}/><span>выплачено (тест)</span></div>
-              <div className="stat"><FeedNumber money value={data ? Math.round(all.reduce((sum,t) => sum + t.price, 0) / (all.length || 1)) : undefined}/><span>средний бюджет</span></div>
+              <div className="stat"><FeedNumber money value={data && entries ? Math.round(entries.reduce((sum,t) => sum + t.price, 0) / (entries.length || 1)) : undefined}/><span>{services?"средняя цена":"средний бюджет"}</span></div>
             </div>
           </section>
           {banner}
-          {!p.desk && <div className="chips category-scroll" style={{ marginBottom: 14 }}><button className={"chip" + (!cat ? " on" : "")} onClick={() => setCat("")}>Все {all.length}</button>{(data?.cats || []).map((c: string) => <button key={c} className={"chip" + (cat === c ? " on" : "")} onClick={() => setCat(cat === c ? "" : c)}>{c} <span style={{ opacity: .55 }}>{counts[c] || 0}</span></button>)}</div>}
+          {!p.desk && <div className="chips category-scroll" style={{ marginBottom: 14 }}><button className={"chip" + (!cat ? " on" : "")} onClick={() => setCat("")}>Все {entries?.length}</button>{(data?.cats || []).map((c: string) => <button key={c} className={"chip" + (cat === c ? " on" : "")} onClick={() => setCat(cat === c ? "" : c)}>{c} <span style={{ opacity: .55 }}>{counts[c] || 0}</span></button>)}</div>}
           {q && <div className="mut" style={{ marginBottom: 10 }}>Поиск: «{q}» · <button style={{ textDecoration: "underline" }} onClick={() => setQ("")}>сбросить</button></div>}
-          {grid}
+          {content}
         </main>
       </div>
     </div>
@@ -458,13 +476,14 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
   const [d, setD] = useState<any>(null); const [reply, setReply] = useState(defaultReply); const [busy, setBusy] = useState(false); const [e, setE] = useState("");
   const uid = p.me?.user.id ?? 0; const isTeen = p.me?.user.role === "teen";
   const [question, setQuestion] = useState(false);
+  const [bid,setBid]=useState<{amount:string;days:string}|null>(null);
   const [inquiryText, setInquiryText] = useState("");
   const text = question ? inquiryText : reply;
   const setText = question ? setInquiryText : setReply;
   const [saved, toggle] = useFavorites(uid);
   useEffect(() => {
     let current = true;
-    setD(null); setE(""); setReply(defaultReply); setInquiryText(""); setQuestion(false);
+    setBid(null); setD(null); setE(""); setReply(defaultReply); setInquiryText(""); setQuestion(false);
     call((uid ? "/tasks/" : "/public/tasks/") + p.id)
       .then(result => { if (current) setD(result); }).catch(x => { if (current) setE(err(x)); });
     return () => { current = false; };
@@ -493,7 +512,7 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
       else setReply(i.text ?? defaultReply);
       setQuestion(i.kind === "write"); pendingIntent = null; toast("Проверь сообщение перед отправкой"); }
   }, [uid, p.id]);
-  const respond = async () => { setBusy(true); setE(""); try { const r: any = await call("/tasks/" + p.id + "/respond", { text: text.trim(), question }); go("/chats/" + r.chatId); } catch (x) { setE(err(x)); } finally { setBusy(false); } };
+  const respond = async () => { setBusy(true); setE(""); try { const r: any = await call("/tasks/" + p.id + "/respond", { text: text.trim(), question, ...(!question && bid ? bid : {}) }); go("/chats/" + r.chatId); } catch (x) { setE(err(x)); } finally { setBusy(false); } };
   const t = d?.task;
   const body = !t ? <div className="empty">{e || "Загружаем…"}</div> : (
     <div className="view">
@@ -511,6 +530,7 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
       <p style={{ fontSize: 16, lineHeight: 1.55, whiteSpace: "pre-wrap" }}>{t.desc}</p>
       <div className="card fill" style={{ display: "flex", alignItems: "center", gap: 12, margin: "16px 0" }}><Avatar name={t.customer} size={44} img={t.customerAvatar}/><div><b>{t.customer}{t.verified ? " ✓" : ""}</b><CustomerPresence value={t.customerPresence}/><History info={t.reputation}/><div className="mut">Заказчик · {t.responses} {plural(t.responses, "отклик", "отклика", "откликов")}{t.customerDeals > 0 ? " · " + t.customerDeals + " " + plural(t.customerDeals, "завершённая сделка", "завершённые сделки", "завершённых сделок") : ""}</div></div></div>
       <div className="note"><Icon n="shield" s={15} style={{ verticalAlign: -3 }} /> Оплата — через безопасную сделку: деньги ждут на удержании, пока работа не принята. Общайся только в чате XORUS.</div>
+      {p.me?.market && p.me.user.role==="customer" && t.customerId===uid && !t.privateOrder && <Candidates id={p.id}/>}
       {(!p.me || isTeen) && <>
         {d.chatId && <button className="btn line wide" style={{marginTop:16}} onClick={() => go("/chats/" + d.chatId)}>Открыть чат</button>}
         {(!d.chatId || d.inquiry) && <>
@@ -526,6 +546,10 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
             <button className="btn ghost wide" style={{ marginTop: 8 }} onClick={() => askAuth({ kind: "write", route: "/task/" + p.id, taskId: p.id, text: text === defaultReply ? "" : text })}>Задать вопрос</button>
             <p className="mut">Войди, чтобы отправить сообщение. Текст сохранится.</p>
           </> : <>
+            {p.me.market && !question && <>
+              <label className="simple-check"><input type="checkbox" checked={!!bid} onChange={()=>setBid(bid?null:{amount:String(t.price),days:String(t.days)})}/>Предложить свою цену и срок</label>
+              {bid && <Terms price={bid.amount} days={bid.days} change={(amount,days)=>setBid({amount,days})}/>}
+            </>}
             {question && <p className="mut">{d.questionsEnabled ? "Вопрос не засчитывается как отклик. Позже можно вернуться к задаче и откликнуться." : "В этой версии сервера вопрос откроет чат и будет учтён как отклик."}</p>}
             <button className="btn black wide" disabled={busy || !p.me.user.consent || !text.trim()} onClick={respond}>{!p.me.user.consent ? "Нужно согласие родителя" : question ? "Отправить вопрос" : "Откликнуться"}</button>
             {!d.chatId && <button className="btn ghost wide" style={{marginTop:8}} onClick={() => setQuestion(!question)}>{question ? "Перейти к отклику" : "Задать вопрос"}</button>}
@@ -538,14 +562,17 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
 }
 
 const CATS = ["Дизайн", "Монтаж", "Боты", "Тексты", "Репетиторство", "Музыка"];
-function CreateTask() {
+function CreateTask({market}:{market?:boolean}) {
   const [f, setF] = useState<any>({ title: "", desc: "", beginner: false, cat: "Дизайн", price: "2000", days: "3" });
   const [e, setE] = useState(""); const [busy, setBusy] = useState(false);
-  const set = (k: string, v: any) => setF((x: any) => ({ ...x, [k]: v }));
+  const [checked,verify]=useState<any>();
+  const checkFirst=market && checked!==f;
+  const warning=listingWarning(f.title+" "+f.desc);
+  const set = (k: string, v: any) => {setE("");setF((x: any) => ({ ...x, [k]: v }));};
   const submit = async () => {
     setBusy(true); setE("");
     if (f.desc.trim().length < 10 || f.desc.length + (f.beginner ? beginnerPrefix.length : 0) > 1200) { setE("Проверь длину описания"); setBusy(false); return; }
-    try { const r: any = await call("/tasks", { ...f, desc: (f.beginner ? beginnerPrefix : "") + f.desc, price: +f.price, days: +f.days, online: true }); if (r.blocked) setE("Автопроверка: " + r.reason); else { toast("Задача опубликована"); go("/task/" + r.id); } }
+    try { const r: any = await call(checkFirst?"/tasks/check":"/tasks", { ...f, desc: (f.beginner ? beginnerPrefix : "") + f.desc, price: +f.price, days: +f.days, online: true }); if (r.blocked) setE("Автопроверка: " + r.reason); else if(checkFirst) verify(f); else { toast("Задача опубликована"); go("/task/" + r.id); } }
     catch (x) { setE(err(x)); } finally { setBusy(false); }
   };
   return (
@@ -561,7 +588,9 @@ function CreateTask() {
       </div>
       <div className="note">Только онлайн. Задачи на месте, ночью, опасные и 18+ не публикуются — их отсекает автопроверка. Контакты и ссылки в тексте не нужны.</div>
       {e && <div className="err">{e}</div>}
-      <button className="btn black wide" style={{ marginTop: 14 }} disabled={busy} onClick={submit}>Опубликовать</button>
+      {warning && <p role="alert" className="err">{warning}</p>}
+      {checked===f && !e && <p role="status">Проверка пройдена. Можно публиковать.</p>}
+      <button className="btn black wide" style={{ marginTop: 14 }} disabled={busy||!!warning} onClick={submit}>{checkFirst?"Проверить задачу":"Опубликовать"}</button>
     </div>
   );
 }
@@ -597,14 +626,24 @@ function ChatList(p: { chats: any[]; active?: number }) {
 }
 function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onReport: (x: { chatId: number }) => void; onQuestions: () => void; refreshMe: () => void }) {
   const [c, setC] = useState<any>(null); const [text, setText] = useState(""); const [busy, setBusy] = useState(false); const [compose, setCompose] = useState(false); const [e, setE] = useState("");
+  const [replyId,reply]=useState<number>();
+  const ping=useRef(0);
+  const quoted=replyId && c?.messages?.find((x:any)=>x.id===replyId && x.interactive && x.kind==="text");
+  function typing(value:string){
+    setText(value);
+    if(c.market && !c.restricted && c.view==="open" && (Date.now()-ping.current>3000 || (!value && ping.current))){
+      ping.current=value ? Date.now():0;
+      call("/chats/"+p.id+"/typing",{active:!!value}).catch(()=>{});
+    }
+  }
   const box = useRef<HTMLDivElement>(null); const input = useRef<HTMLInputElement>(null); const lastN = useRef(0);
   const load = useCallback(() => { call("/chats/" + p.id).then((x) => { setC(x); setE(""); }).catch((x) => setE(err(x))); }, [p.id]);
   usePoll(load, 3000, [p.id]);
   useEffect(() => { const n = c?.messages?.length || 0; if (n !== lastN.current) { lastN.current = n; requestAnimationFrame(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight; }); } }, [c]);
   const act = async (path: string, body: any = {}, ok?: string) => { setBusy(true); try { await call(path, body); if (ok) toast(ok); load(); p.refreshMe(); } catch (x) { toast(err(x)); load(); } finally { setBusy(false); } };
   const send = async () => {
-    const t = text.trim(); if (!t) return; setText(""); setBusy(true);
-    try { const r: any = await call("/chats/" + p.id + "/messages", { text: t }); setC(r.chat); if (r.kupol === "masked") toast("Контакты и ссылки скрыты: общайтесь в XORUS"); if (r.kupol === "help") toast("Мы рядом. Номера помощи — в профиле, раздел «Безопасность»"); }
+    const t = text.trim(); if (!t || busy) return; setBusy(true);
+    try { const r: any = await call("/chats/" + p.id + "/messages", { text: t,replyId:quoted?.id }); setC(r.chat); setText(""); reply(undefined);ping.current=0; if (r.kupol === "masked") toast("Контакты и ссылки скрыты: общайтесь в XORUS"); if (r.kupol === "help") toast("Мы рядом. Номера помощи — в профиле, раздел «Безопасность»"); }
     catch (x) { toast(err(x)); load(); } finally { setBusy(false); }
   };
   const sendPhoto = async (f: File) => { setBusy(true); try { await uploadPhoto(f, "chat", p.id); load(); } catch (x) { toast(err(x)); } finally { setBusy(false); } };
@@ -626,32 +665,35 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
       <div className="chead" style={p.wide ? undefined : { padding: "calc(8px + var(--safe-t)) 14px 8px" }}>
         {!p.wide && <button className="iconbtn" aria-label="Назад" onClick={() => go("/chats")}><Icon n="back" /></button>}
         <Avatar name={c.other.name} size={42} img={c.other.avatar} />
-        <div style={{ flex: 1, minWidth: 0 }}><b style={{ display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}><Nick name={c.other.name} role={c.other.role} /></b><a className="mut" href={"#/task/" + c.task.id} style={{ textDecoration: "none" }}>{c.task.title} · {rub(c.task.price)}</a></div>
+        <div style={{ flex: 1, minWidth: 0 }}><b style={{ display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}><Nick name={c.other.name} role={c.other.role} /></b><a className="mut" href={"#/task/" + c.task.id} style={{ textDecoration: "none" }}>{c.typing?"Печатает…":c.task.title+" · "+rub(c.task.price)}</a></div>
         {canOffer && <button className="btn black sm" onClick={() => setCompose(true)}>Оффер</button>}
         {c.view === "open" && <button className="iconbtn" aria-label="Пожаловаться" onClick={() => p.onReport({ chatId: c.id })}><Icon n="flag" s={19} /></button>}
       </div>
       {c.view === "open" && <History info={c.other.reputation}/>}
+      <ChatTools c={c} refresh={load}/>
       <div className="msgs" ref={box} style={p.wide ? undefined : { padding: "14px 14px" }}>
         {c.messages.map((m: any) => m.kind === "system" ? <div key={m.id} className="sysmsg">{m.text}</div>
           : m.kind === "offer" ? (offersById[m.offerId] ? card(offersById[m.offerId], "#fff") : null)
           : (<React.Fragment key={m.id}>
               {m.kind === "image" && m.fileId ? <div className={"bub pic " + (m.mine ? "me" : "them")}><GuardedImg id={m.fileId} pre={!!m.pre} /><div className="tm">{time(m.at)}</div></div>
-                : <div className={"bub " + (m.mine ? "me" : "them")}>{m.text}<div className="tm">{time(m.at)}</div></div>}
+                : <Bubble c={c} m={m} stamp={time(m.at)} refresh={load} reply={()=>{reply(m.id);requestAnimationFrame(()=>input.current?.focus());}}/>}
               {m.hint && <div className="hint"><Icon n="shield" s={14} /> Не переходи в другие мессенджеры и не делись контактами — защита работает только в XORUS</div>}
             </React.Fragment>))}
+        {c.view==="open" && c.deal?.stage==="paid" && <PaidMark/>}
         {c.view === "help" && c.help && <HelpScreen help={c.help} hasQuestions={p.me.questions > 0} onQuestions={p.onQuestions} />}
         {c.view === "help" && c.deal && ["held", "delivered", "dispute"].includes(c.deal.stage) && <a className="btn line wide" style={{ marginTop: 10 }} href={"#/deal/" + c.deal.id}>Что с деньгами по сделке</a>}
         {c.view === "paused" && c.paused && <div className="paused"><Lock s={22} /><div style={{ fontWeight: 800, fontSize: 18, marginTop: 6 }}>{c.paused.title}</div><div className="mut" style={{ marginTop: 4 }}>{c.paused.text}</div></div>}
         {c.view === "review" && <div className="review"><Lock s={22} /><div style={{ fontWeight: 800, fontSize: 18, marginTop: 6 }}>Аккаунт на проверке</div><div className="mut" style={{ marginTop: 4 }}>Пока проверка идёт, писать в этом чате нельзя.</div></div>}
       </div>
+      {c.view==="open" && quoted && <div className="quote-bar"><span>Ответ · {quoted.text}</span><button aria-label="Отменить ответ" onClick={()=>reply(undefined)}>✕</button></div>}
       {c.view === "open" ? (
         <div className="composer" style={p.wide ? undefined : { padding: "10px 14px calc(10px + var(--safe-b))" }}>
           <PhotoButton className="iconbtn attach" label="Отправить фото" disabled={busy} onPick={sendPhoto} />
-          <input ref={input} className="input" value={text} placeholder="Сообщение" maxLength={2000} onChange={(x) => setText(x.target.value)} onKeyDown={(x) => { if (x.key === "Enter") send(); }} />
+          <input ref={input} className="input" value={text} placeholder="Сообщение" disabled={busy} maxLength={2000} onChange={(x) => typing(x.target.value)} onKeyDown={(x) => { if (x.key === "Enter") send(); }} />
           <button className="send" aria-label="Отправить" disabled={!text.trim() || busy} onClick={send}><Icon n="send" s={20} sw={2.2} /></button>
         </div>
       ) : <div className="composer mut" style={{ justifyContent: "center", padding: "14px" }}><Lock s={14} /> Чат на проверке · писать нельзя</div>}
-      <Sheet open={compose} onClose={() => setCompose(false)} label="Новый оффер"><OfferComposer price={c.task.price} days={c.task.days} title={c.task.title} busy={busy} onClose={() => setCompose(false)} onSend={async (a) => { setCompose(false); await act("/chats/" + c.id + "/offers", a, "Оффер отправлен"); }} /></Sheet>
+      <Sheet open={compose} onClose={() => setCompose(false)} label="Новый оффер"><OfferComposer price={c.negotiable && c.bid ? c.bid.amount:c.task.price} days={c.negotiable && c.bid ? c.bid.days:c.task.days} title={c.task.title} busy={busy} onClose={() => setCompose(false)} onSend={async (a) => { setCompose(false); await act("/chats/" + c.id + "/offers", a, "Оффер отправлен"); }} /></Sheet>
     </div>
   );
   return (<>
@@ -670,13 +712,13 @@ function Chats(p: { id?: number; me: Me; wide: boolean; desk: boolean; onReport:
   const [list, setList] = useState<any[] | null>(null);
   usePoll(() => { call("/chats").then((r: any) => { setList(r.chats); }).catch(() => {}); }, 10000, [p.id]);
   if (!p.wide) {
-    if (p.id) return <ChatView id={p.id} me={p.me} wide={false} desk={false} onReport={p.onReport} onQuestions={p.onQuestions} refreshMe={p.refreshMe} />;
+    if (p.id) return <ChatView key={p.id} id={p.id} me={p.me} wide={false} desk={false} onReport={p.onReport} onQuestions={p.onQuestions} refreshMe={p.refreshMe} />;
     return <div className="page view"><h1 className="h1" style={{ margin: "6px 0 14px" }}>Чаты</h1>{p.me.questions > 0 && <button className="qbanner" onClick={p.onQuestions}><Icon n="shield" s={22} /><span style={{ flex: 1 }}><b>Есть вопросы по проверке</b></span><Icon n="chev" s={18} /></button>}{list ? <ChatList chats={list} /> : <div className="empty">Загружаем…</div>}</div>;
   }
   return (
     <div className="chatpane view">
       <div className="chatlist"><h2 className="h2" style={{ margin: "8px 12px 12px" }}>Чаты</h2>{list ? <ChatList chats={list} active={p.id} /> : null}</div>
-      {p.id ? <ChatView id={p.id} me={p.me} wide desk={p.desk} onReport={p.onReport} onQuestions={p.onQuestions} refreshMe={p.refreshMe} /> : <div className="empty" style={{ alignSelf: "center" }}>Выбери чат слева</div>}
+      {p.id ? <ChatView key={p.id} id={p.id} me={p.me} wide desk={p.desk} onReport={p.onReport} onQuestions={p.onQuestions} refreshMe={p.refreshMe} /> : <div className="empty" style={{ alignSelf: "center" }}>Выбери чат слева</div>}
       {!p.id && p.desk && <aside className="dealside" />}
     </div>
   );
@@ -715,6 +757,7 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
   return (
     <div className="page view" style={{ maxWidth: 980 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "14px 0" }}><button className="iconbtn" aria-label="Назад" onClick={() => go("/deals")}><Icon n="back" /></button><div><div className="eyebrow">Сделка № {String(d.id).padStart(4, "0")}</div><h1 className="h2">{d.title}</h1></div></div>
+      {d.stage==="paid" && <PaidMark/>}
       <DealFeedback key={d.id} deal={d} reload={async () => { await load(); p.refreshMe(); }}/>
       {d.hold && d.hold.status === "open" && <HoldPanel d={d} onChanged={load} />}
       <div style={{ display: "grid", gap: 20, gridTemplateColumns: "repeat(auto-fit,minmax(300px,1fr))", alignItems: "start" }}>
@@ -810,6 +853,8 @@ const LEDGER_LABEL: Record<string, string> = { topup: "Пополнение", ho
 function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
   const [w, setW] = useState<any>(null); const [mine, setMine] = useState<any[]>([]);
   const u = p.me.user;
+  const key="xorus-wallet:"+u.id;
+  const [material,setMaterial]=useState(()=>{try{return localStorage.getItem(key)||"Графит";}catch{return "Графит";}});
   const [walletError, setWalletError] = useState(false);
   const [expanded, expand] = useState(false);
   const load = useCallback(() => {
@@ -832,7 +877,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
       </div>
 
       {u.status === "hidden" && <a className="holdbox" href="#/appeal" style={{ display: "block", textDecoration: "none", color: "inherit", marginBottom: 16 }}><b style={{ fontSize: 17 }}>Профиль скрыт после проверки</b><p style={{ margin: "6px 0 0", fontSize: 14.5 }}>Твои задачи не видны исполнителям. Если считаешь решение ошибкой — подай апелляцию.</p><span className="btn line sm" style={{ marginTop: 10 }}>Обжаловать</span></a>}
-      <div className="profile-grid">
+      <div className="profile-grid" data-material={material}>
         {u.role !== "moderator" && (
           <WalletCard balance={w?.balance} held={u.role==="teen" ? w?.heldIn : w?.heldOut}>
             {walletError ? <button className="btn sm" onClick={load}>Повторить загрузку</button>
@@ -843,12 +888,17 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
                 }}>Вывести (тест)</button>}
           </WalletCard>
         )}
-        {p.me.reputation && <ProfileStats info={p.me.reputation}/>}
+        {p.me.reputation && <ProfileStats info={p.me.reputation} uid={u.id} market={p.me.market} refresh={p.refreshMe}/>}
         <div className="profile-safety">
-          <Kupol/>
+          <Kupol market={p.me.market}/>
           <div className="profile-phones">Помощь <a href="tel:112">112</a> · <a href="tel:124">124</a> · <a href="tel:88002000122">8 800 2000 122</a></div>
         </div>
         <div className="profile-activity">
+          {u.role!=="moderator" && <div className="market-tabs materials">
+            <small>Карта в этом браузере</small>
+            {["Графит","Титан","Оникс"].map(v=><button key={v} aria-pressed={material===v} onClick={()=>{setMaterial(v);try{localStorage.setItem(key,v);}catch{toast("Не удалось сохранить выбор");}}}>{v}</button>)}
+          </div>}
+          {u.role==="teen" && w && <Activity items={w.items} market={p.me.market}/>}
           {w && <>
             <div className="sect"><h2 className="h2">Движение денег</h2></div>
             {u.role==="teen" && w.items.length>0 && (
@@ -861,7 +911,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
           </>}
           {u.role === "customer" && (<>
             <div className="sect"><span className="h2">Мои задачи</span><a className="btn text sm" href="#/new">+ Новая</a></div>
-            <div className="grid my-tasks">{mine.length ? mine.map((t) => <a key={t.id} className="card tcard" href={"#/task/" + t.id} style={{ textDecoration: "none" }}><div className="trow"><div className="ttitle">{t.title}</div><div className="tprice num">{rub(t.price)}</div></div><div className="mut" style={{ marginTop: 6 }}>{t.status === "open" ? "Открыта" : t.status === "closed" ? "Закрыта" : "Скрыта"} · {t.responses} {plural(t.responses, "отклик", "отклика", "откликов")}</div></a>) : <div className="note">Задач пока нет.</div>}</div>
+            <div className="grid my-tasks">{mine.length ? mine.map((t) => <a key={t.id} className="card tcard" href={"#/task/" + t.id} style={{ textDecoration: "none" }}><div className="trow"><div className="ttitle">{t.title}</div><div className="tprice num">{rub(t.price)}</div></div><div className="mut" style={{ marginTop: 6 }}>{t.privateOrder?"Заказ услуги":t.status === "open" ? "Открыта" : t.status === "closed" ? "Закрыта" : "Скрыта"} · {t.responses} {plural(t.responses, "отклик", "отклика", "откликов")}</div></a>) : <div className="note">Задач пока нет.</div>}</div>
           </>)}
         </div>
         <div className="profile-settings">
@@ -892,7 +942,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
 function Notifications(p: { open: boolean; onClose: () => void; onRead: () => void }) {
   const [items, setItems] = useState<any[]>([]);
   useEffect(() => { if (p.open) call("/notifications", {}).then((r: any) => { setItems(r.items); p.onRead(); }).catch(() => {}); }, [p.open]);
-  const goLink = (l: string) => { p.onClose(); if (/^chat:\d+$/.test(l)) go("/chats/" + l.slice(5)); else if (/^deal:\d+$/.test(l)) go("/deal/" + l.slice(5)); else if (l === "questions") window.dispatchEvent(new Event("xorus-questions")); };
+  const goLink = (l: string) => { p.onClose(); if (/^chat:\d+$/.test(l)) go("/chats/" + l.slice(5)); else if (/^deal:\d+$/.test(l)) go("/deal/" + l.slice(5)); else if(l==="services") go("/services"); else if (l === "questions") window.dispatchEvent(new Event("xorus-questions")); };
   return (
     <Sheet open={p.open} onClose={p.onClose} label="Уведомления">
       <h2 className="h2" style={{ marginBottom: 10 }}>Уведомления</h2>
@@ -1120,13 +1170,14 @@ function ParentHome() {
   return (
     <div className="page view" style={{ maxWidth: 760 }}>
       <h1 className="h1" style={{ margin: "14px 0 4px" }}>Кабинет родителя</h1>
-      <div className="mut" style={{ marginBottom: 14 }}>Только просмотр. Тексты переписки не показываются, пока модератор не откроет их по проверке.</div>
+      <div className="mut" style={{ marginBottom: 14 }}>Здесь видны сделки и выплаты. Тексты переписки доступны только при отдельной проверке модератором.</div>
       {d.teens.map((t: any) => (
         <div key={t.id} style={{ marginBottom: 22 }}>
           <div className="card" style={{ display: "flex", gap: 12, alignItems: "center" }}>
             <Avatar name={t.name} size={48} />
             <div style={{ flex: 1, minWidth: 0 }}><b style={{ fontSize: 18 }}>{t.name}</b><div className="mut">{AGE[t.ageBand] || ""} · {t.blockedUntil ? "приостановлен до " + dateTime(t.blockedUntil) : t.consent ? "согласие дано" : "согласия нет"}</div></div>
           </div>
+          <Activity data={t.insights} items={t.payouts} deals={t.deals}/>
           <div className="pgrid2">
             {t.consent ? <button className="btn line" disabled={busy} onClick={() => act("/parent/consent", { teenId: t.id, consent: false }, "Согласие отозвано", "Отозвать согласие? Новые отклики и вывод денег станут недоступны. Начатые сделки можно завершить.")}>Отозвать согласие</button>
               : <button className="btn black" disabled={busy} onClick={() => act("/parent/consent", { teenId: t.id, consent: true }, "Согласие дано")}>Дать согласие</button>}
@@ -1385,7 +1436,7 @@ function App() {
   if (["terms", "privacy", "rules"].includes(legalSeg)) return <><LegalPage kind={legalSeg} standalone={!me} /><Toaster /></>;
   if (legalSeg === "help") return <><HelpPage loggedIn={!!me} standalone /><Toaster /></>;
   if (!me && route.startsWith("/parent/")) return <><ParentJoin token={route.slice(8)} me={null} onIn={refreshMe} /><Toaster /></>;
-  const closeSheet = () => { setAuthIntent(null); const s = route.split("/").filter(Boolean)[0] || ""; if (s && s !== "task") go("/"); };
+  const closeSheet = () => { setAuthIntent(null); const s = route.split("/").filter(Boolean)[0] || ""; if (s && s !== "task" && s !== "services") go("/"); };
   const onGuestIn = (role?: string) => {
     const i = authIntent; pendingIntent = i; setAuthIntent(null);
     if (role === "moderator") { pendingIntent = null; go("/mod"); }
@@ -1396,7 +1447,7 @@ function App() {
   if (!me && auth.token && down) return <><div className="view" style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: "24px 18px" }}><div style={{ maxWidth: 420, textAlign: "center" }}><Wordmark size={30} /><DownNote big message={down} onRetry={refreshMe} /></div></div><Toaster /></>;
   if (!me) {
     const gseg = route.split("/").filter(Boolean); const gtid = gseg[0] === "task" ? +gseg[1] : 0;
-    const known = !gseg[0] || gseg[0] === "task" || ["chats", "deals", "deal", "profile", "appeal", "new", "login"].includes(gseg[0]);
+    const known = gseg[0]==="services" || !gseg[0] || gseg[0] === "task" || ["chats", "deals", "deal", "profile", "appeal", "new", "login"].includes(gseg[0]);
     const gscreen = !known ? <NotFound /> : gtid && !wide ? <div className="page task-page"><TaskDetail id={gtid} me={null} onReport={() => {}} asDrawer={false} /></div> : <Feed filters={filters} me={null} wide={wide} desk={desk} onQuestions={() => {}} />;
     return (
       <div className="app">
@@ -1420,7 +1471,7 @@ function App() {
   const onReportDone = (r: any) => { setReport(null); toast(r.frozen ? "Жалоба отправлена. Чат закрыт на проверку." : "Жалоба отправлена"); refreshMe(); };
   let screen: React.ReactNode = null; let chrome = true; let full = false;
   const tid = seg[0] === "task" ? +seg[1] : 0;
-  if (seg[0] && !["task", "chats", "deals", "deal", "profile", "appeal", "new", "mod", "parent"].includes(seg[0])) screen = <NotFound />;
+  if (seg[0] && !["services", "task", "chats", "deals", "deal", "profile", "appeal", "new", "mod", "parent"].includes(seg[0])) screen = <NotFound />;
   else if (role === "parent") {
     if (seg[0] === "parent" && seg[1]) screen = <ParentJoin token={seg[1]} me={me} onIn={refreshMe} />;
     else if (seg[0] === "profile") screen = <Profile me={me} refreshMe={refreshMe} onLogout={logout} />;
@@ -1436,7 +1487,7 @@ function App() {
   else if (seg[0] === "deal") screen = <DealPage id={+seg[1]} me={me} refreshMe={refreshMe} />;
   else if (seg[0] === "profile") screen = <Profile me={me} refreshMe={refreshMe} onLogout={logout} />;
   else if (seg[0] === "appeal") screen = <div className="page view" style={{ maxWidth: 680 }}><div style={{ display: "flex", alignItems: "center", gap: 12, margin: "14px 0" }}><button className="iconbtn" aria-label="Назад" onClick={() => go("/profile")}><Icon n="back" /></button><h1 className="h2" style={{ margin: 0 }}>Обжаловать решение</h1></div><Appeals onChanged={refreshMe} /></div>;
-  else if (seg[0] === "new" && role === "customer") screen = <CreateTask />;
+  else if (seg[0] === "new" && role === "customer") screen = <CreateTask market={me.market}/>;
   else if (tid && !wide) { screen = <div className="page task-page"><TaskDetail id={tid} me={me} onReport={setReport} asDrawer={false} /></div>; }
   else screen = <Feed filters={filters} me={me} wide={wide} desk={desk} onQuestions={() => setQOpen(true)} />;
   return (

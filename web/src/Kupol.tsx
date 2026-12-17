@@ -1,3 +1,4 @@
+import {call} from "./api";
 import React, { useEffect, useRef, useState } from "react";
 import { Icon, Sheet } from "./ui";
 
@@ -114,8 +115,19 @@ function Globe(){
   </span>;
 }
 
-export function Kupol(){
+export function Kupol({market}:{market?:boolean}){
+  const [cases,set]=useState<any[]>();
+  const [error,fail]=useState("");
+  const names:Record<string,string>={support:"Поддержка",report:"Жалоба на чат",task_report:"Жалоба на задачу",dispute:"Спор",no_response:"Нет ответа"};
+
   const [open,setOpen]=useState(false);
+  useEffect(()=>{
+    if(!market||!open)return;
+    let active=true;
+    set(undefined);fail("");
+    call("/safety").then(data=>{if(active)set(data.cases);}).catch(e=>{if(active)fail(e.message);});
+    return ()=>{active=false;};
+  },[market,open]);
   return <>
     <button className="kupol-panel" onClick={()=>setOpen(true)} aria-haspopup="dialog">
       <Globe/>
@@ -125,6 +137,16 @@ export function Kupol(){
     <Sheet open={open} onClose={()=>setOpen(false)} label="Купол">
       <div className="profile-sheet">
         <div className="sect"><h2 className="h2">Купол</h2><button className="btn ghost sm" onClick={()=>setOpen(false)}>Закрыть</button></div>
+        {market && <>
+          <h3>Мои обращения</h3>
+          {!cases && <p>{error||"Загрузка…"}</p>}
+          {cases?.length===0 && <p>Здесь появятся твои жалобы и обращения в поддержку.</p>}
+          <div className="safety-list">{cases?.map(c=><div className="logi" key={c.id}>
+            <b>{names[c.type]||"Обращение"} № {c.id}</b>
+            <p>{c.status==="open"?"На проверке":"Рассмотрено"} · {new Date(c.updatedAt||c.createdAt).toLocaleDateString("ru-RU")}</p>
+          </div>)}</div>
+        </>}
+        <a className="btn line wide" href="#/help" onClick={()=>setOpen(false)}>Помощь и поддержка</a>
         <h3>Переписка</h3>
         <p>Купол проверяет сообщения и может скрыть контакты или приостановить чат для проверки. Фильтр может ошибиться. Не отправляй адрес, номер школы, личные фото и коды из SMS.</p>
         <h3>Оплата</h3>

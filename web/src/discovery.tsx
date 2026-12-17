@@ -95,10 +95,13 @@ const samples = new Set(["Проверить орфографию в рефер�
 export function beginner(t: { title: string; desc: string }) {
   return t.desc.startsWith(beginnerPrefix) || samples.has(t.title);
 }
-type MatchTask = {id:number;cat:string;responded?:boolean};
-export function recommendations(tasks: MatchTask[], interests: string[], saved: number[]) {
-  const affinity = new Set(tasks.filter(t => saved.includes(t.id) || t.responded).map(t => t.cat));
-  return new Set(tasks.filter(t => !t.responded && (interests.length ? interests.includes(t.cat) : affinity.has(t.cat))).map(t => t.id));
+type MatchTask = {id:number;cat:string;responded?:boolean;title?:string;desc?:string};
+export function recommendations(tasks: MatchTask[], interests: string[], saved: number[], experience:{cat:string;n:number}[]=[], novice=false) {
+  const score=new Map(experience.map(x=>[x.cat,Math.min(x.n,5)*3]));
+  for(const t of tasks) if(saved.includes(t.id)||t.responded) score.set(t.cat,(score.get(t.cat)||0)+(t.responded?2:1));
+  const rank=(t:MatchTask)=>(score.get(t.cat)||0)+(novice&&beginner({title:t.title||"",desc:t.desc||""})?4:0);
+  const items=tasks.filter(t=>!t.responded && (interests.length ? interests.includes(t.cat) : !score.size || rank(t)>0));
+  return new Set(items.sort((a,b)=>rank(b)-rank(a)).map(t=>t.id));
 }
 
 // Keep the final number in the layout and accessibility tree throughout the count.

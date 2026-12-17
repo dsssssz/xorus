@@ -1,0 +1,181 @@
+import React,{useEffect,useState} from "react";
+import {call} from "./api";
+import {Icon,Sheet,toast,rub,plural} from "./ui";
+import {History} from "./reputation";
+import {listingWarning} from "../../shared/listing";
+
+export const daysText=(d:number)=>d+" "+plural(d,"день","дня","дней");
+export function Terms({price,days,change}:{price:string;days:string;change:(p:string,d:string)=>void}){
+  return <div className="terms-row">
+    <label className="field"><span>Цена, ₽</span><input className="input" inputMode="numeric" value={price} onChange={e=>change(e.target.value.replace(/\D/g,"").slice(0,5),days)}/></label>
+    <label className="field"><span>Срок, дней</span><input className="input" inputMode="numeric" value={days} onChange={e=>change(price,e.target.value.replace(/\D/g,"").slice(0,2))}/></label>
+  </div>;
+}
+
+export function FavoritePerson({chatId,serviceId,favoriteId,saved,refresh}:{favoriteId?:number;chatId?:number;serviceId?:number;saved:boolean;refresh:()=>void}){
+  const [busy,wait]=useState(false);
+  return <button className="person-star" aria-label={saved?"Убрать исполнителя из избранного":"Сохранить исполнителя"} aria-pressed={saved} disabled={busy} onClick={async()=>{
+    wait(true);
+    try{await call("/favorites",{chatId,serviceId,favoriteId,save:!saved});refresh();toast(saved?"Удалено из избранного":"Исполнитель сохранён");}
+    catch(e){toast((e as Error).message);}finally{wait(false);}
+  }}>{saved?"★":"☆"}</button>;
+}
+
+const orderState:Record<string,string>={pending:"Ожидает ответа",accepted:"Запрос принят",declined:"Отклонён",cancelled:"Отменён"};
+export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatalog}:{onCatalog:(list:{price:number;cat:string}[])=>void;role?:string;consent?:boolean;cats:string[];q:string;cat:string;budget:string;days:number;sort:string;login:()=>void}){
+  const [data,set]=useState<any>(),[error,fail]=useState(""),[busy,wait]=useState(false);
+  const [mode,tab]=useState("Каталог"),[open,edit]=useState(false);
+  const [order,confirm]=useState<any>();
+  const fresh={title:"",desc:"",cat:cat||cats[0],price:"1500",days:"3"};
+  const [form,change]=useState(fresh);
+  const customer=role==="customer",teen=role==="teen";
+  const path=role?"/services":"/public/services";
+  const reload=()=>call(path).then(x=>{set(x);onCatalog(x.services);fail("");}).catch(e=>fail(e.message));
+  useEffect(()=>{
+    reload();
+    const id=setInterval(()=>{if(!document.hidden&&!open&&!order)reload();},20000);
+    return ()=>clearInterval(id);
+  },[path,open,!!order]);
+  async function act(url:string,body:any={},ok=""){
+    if(busy)return;
+    wait(true);
+    try{
+      const res=await call(url,body);
+      if(res.chatId){location.hash="#/chats/"+res.chatId;return;}
+      if(ok)toast(ok);
+      if(url==="/services"){change(fresh);edit(false);tab("Мои услуги");}
+      if(url==="/service-orders"){confirm(null);tab("Запросы");}
+      await reload();
+    }catch(e){toast((e as Error).message);}finally{wait(false);}
+  }
+  const services:any[]=data?.services||[];
+  const items=services.filter(s=>mode==="Мои услуги"?s.mine:
+    (!cat||cat===s.cat)&&(!days||s.days<=days)&&(!budget||(budget==="lt1"?s.price<1000:budget==="gt3"?s.price>=3000:s.price>=1000&&s.price<3000))&&
+    (s.title+" "+s.desc).toLowerCase().includes(q.trim().toLowerCase()));
+  if(sort==="price")items.sort((a,b)=>b.price-a.price);
+  const pending=data?.orders?.filter((o:any)=>o.state==="pending").length;
+  const warning=listingWarning(form.title+" "+form.desc);
+  return <section className="market">
+    <div className="market-tabs">
+      {role && ["Каталог",...(teen?["Мои услуги"]:[]),...(customer?["Исполнители"]:[]),...(role?["Запросы"]:[])].map(v=>
+        <button key={v} aria-pressed={v===mode} onClick={()=>tab(v)}>{v}{v==="Запросы"&&pending>0?" · "+pending:""}</button>)}
+      {teen && <button className="btn black sm" onClick={()=>consent?edit(true):toast("Для публикации нужно согласие родителя")}>+ Услуга</button>}
+    </div>
+    {error && <button className="note" onClick={reload}>{error} · Повторить</button>}
+    {!data&&!error && <p className="mut">Загружаем услуги…</p>}
+    {data && (mode==="Запросы" ? <>
+      {!data.orders.length && <p className="note">Здесь появятся запросы на услуги. До подтверждения чат не открывается.</p>}
+      {data.orders.map((o:any)=><article className="card market-row" key={o.id}>
+        <div><b>{o.title}</b><p>{o.other} · {rub(o.price)} · {daysText(o.days)}</p><span className="mut">{orderState[o.state]}</span></div>
+        <div>{o.state==="pending" && (teen ? <>
+          <button className="btn black sm" disabled={busy} onClick={()=>act("/service-orders/"+o.id+"/accept")}>Открыть чат</button>
+          <button className="btn ghost sm" disabled={busy} onClick={()=>act("/service-orders/"+o.id+"/decline")}>Отклонить</button>
+        </> : <button className="btn ghost sm" disabled={busy} onClick={()=>act("/service-orders/"+o.id+"/cancel")}>Отменить</button>)}
+        {o.chatId && <a className="btn black sm" href={"#/chats/"+o.chatId}>В чат</a>}</div>
+      </article>)}
+    </> : mode==="Исполнители" ? <>
+      {!data.favorites.length && <p className="note">Нажми ☆ в чате или рядом с услугой, чтобы сохранить исполнителя.</p>}
+      {data.favorites.map((f:any,i:number)=><article className="card market-row" key={i}>
+        <div><b>{f.name}</b><History info={f.reputation}/></div>
+        <div>{f.repeat&&<button className="btn black sm" onClick={()=>confirm({title:f.repeat.title,price:f.repeat.amount,days:f.repeat.days,chatId:f.chatId})}>Заказать снова</button>}
+        {f.chatId && <a className="btn ghost sm" href={"#/chats/"+f.chatId}>Чат</a>}
+        {f.services.map((id:number)=>{const s=services.find(x=>x.id===id);return s&&<button key={id} className="service-link" onClick={()=>confirm(s)}>{s.title} · {rub(s.price)}</button>;})}
+        <FavoritePerson favoriteId={f.favoriteId} saved refresh={reload}/></div>
+      </article>)}
+    </> : <div className="grid tgrid">
+      {!items.length&&<p className="note">{teen?"Опиши, что умеешь делать, укажи стоимость и срок.":"По этим условиям пока нет услуг."}</p>}
+      {items.map(s=><article key={s.id} className="card service">
+        <div className="trow"><span className="tag">{s.cat}</span><b className="num">{rub(s.price)}</b></div>
+        <h3>{s.title}</h3><p>{s.desc}</p>
+        <div className="service-bottom">
+          <div className="trow"><span className="mut">{daysText(s.days)}</span>
+          {customer&&<FavoritePerson serviceId={s.id} saved={s.saved} refresh={reload}/>}</div>
+          {customer&&<><b>{s.name}</b><History info={s.reputation}/></>}
+          {s.mine?<button className="btn ghost sm wide" disabled={busy} onClick={()=>window.confirm("Снять услугу и отменить ожидающие запросы?")&&act("/services/"+s.id+"/close")}>Снять услугу</button>
+          : !teen && <button className="btn black sm wide" onClick={()=>customer?confirm(s):login()}>{role?"Заказать":"Войти для заказа"}</button>}
+        </div>
+      </article>)}
+    </div>)}
+    <Sheet open={open} onClose={()=>edit(false)} label="Новая услуга">
+      <h2 className="h2">Новая услуга</h2>
+      <label className="field"><span>Название</span><input className="input" placeholder="Сверстаю афишу" value={form.title} maxLength={90} onChange={e=>change({...form,title:e.target.value})}/></label>
+      <label className="field"><span>Категория</span><select className="input" value={form.cat} onChange={e=>change({...form,cat:e.target.value})}>{cats.map(c=><option key={c}>{c}</option>)}</select></label>
+      <label className="field"><span>Что получит заказчик</span><textarea rows={3} className="input" maxLength={1200} value={form.desc} onChange={e=>change({...form,desc:e.target.value})}/></label>
+      <Terms price={form.price} days={form.days} change={(price,days)=>change({...form,price,days})}/>
+      <p className={warning?"err":"mut"}>{warning||"Только удалённая работа. Не указывай контакты и личные данные."}</p>
+      <div className="market-row"><button className="btn ghost sm" onClick={()=>edit(false)}>Отмена</button><button className="btn black sm" disabled={!!warning||busy} onClick={()=>act("/services",form,"Услуга опубликована")}>Опубликовать</button></div>
+    </Sheet>
+    <Sheet open={!!order} onClose={()=>confirm(null)} label="Запрос на услугу">
+      <h2 className="h2">{order?.title}</h2>
+      {order?.price && <p>{rub(order.price)} · {daysText(order.days)}</p>}
+      <p>Если исполнитель согласится, откроется чат. Оплата и условия сделки подтверждаются отдельно.</p>
+      <div className="market-row"><button className="btn ghost sm" onClick={()=>confirm(null)}>Отмена</button><button className="btn black sm" disabled={busy} onClick={()=>act("/service-orders",order?.chatId?{chatId:order.chatId}:{serviceId:order?.id},"Запрос отправлен")}>Отправить запрос</button></div>
+    </Sheet>
+  </section>;
+}
+
+export function Candidates({id}:{id:number}){
+  const [rows,set]=useState<any[]>([]),[open,show]=useState(false),[sort,choose]=useState("rating");
+  const load=()=>call("/tasks/"+id+"/candidates").then(r=>{set(r.candidates);show(true);}).catch(e=>toast(e.message));
+  const sorted=[...rows].sort((a,b)=>sort==="rating"?(b.reputation?.rating||0)-(a.reputation?.rating||0):a[sort]-b[sort]);
+  return <><button className="btn line wide" onClick={load}>Сравнить отклики</button>
+    <Sheet open={open} onClose={()=>show(false)} label="Сравнить отклики">
+      <div className="sect"><h2 className="h2">Отклики · {rows.length}</h2><button className="btn ghost sm" onClick={()=>show(false)}>Закрыть</button></div>
+      <div className="seg">{[["rating","Рейтинг"],["price","Цена"],["days","Срок"]].map(([key,title])=><button key={key} className={sort===key?"on":""} onClick={()=>choose(key)}>{title}</button>)}</div>
+      {!rows.length&&<p>Пока нет доступных откликов.</p>}
+      {sorted.map(x=><div className="candidate" key={x.chatId}>
+        <div className="trow"><b>{x.name} · ★ {x.reputation?.rating??"—"}</b><FavoritePerson chatId={x.chatId} saved={x.saved} refresh={load}/></div>
+        <div>{rub(x.price)} · {daysText(x.days)} · {x.bid?"Цена исполнителя":"По задаче"}</div>
+        <p className="mut">Завершено сделок — {x.reputation?.completed||0}</p>
+        {x.reputation?.portfolio?.length>0&&<div>{x.reputation.portfolio.slice(0,3).map((w:any)=>w.title).join(" · ")}</div>}
+        <a className="btn black sm" href={"#/chats/"+x.chatId}>В чат</a>
+      </div>)}
+    </Sheet></>;
+}
+
+export function ChatTools({c,refresh}:{c:any;refresh:()=>void}){
+  const [values,set]=useState<{amount:string;days:string}|null>(null);
+  const [busy,wait]=useState(false);
+  const teen=c.role==="teen";
+  if(!c.market||c.view!=="open"||c.restricted||teen&&!c.negotiable)return null;
+  return <div className="chat-terms">
+    {c.bid && c.negotiable && <span>Предложено · {rub(c.bid.amount)} · {daysText(c.bid.days)}</span>}
+    {teen?<button className="btn ghost sm" onClick={()=>set({amount:String(c.bid?.amount??c.task.price),days:String(c.bid?.days??c.task.days)})}>{c.bid?"Изменить":"Предложить цену и срок"}</button>:
+      <FavoritePerson chatId={c.id} saved={c.saved} refresh={refresh}/>}
+    <Sheet open={!!values} onClose={()=>set(null)} label="Условия">
+      <h2 className="h2">Предложить условия</h2>
+      {values && <Terms price={values.amount} days={values.days} change={(amount,days)=>set({amount,days})}/>}
+      <p>Это предложение для обсуждения. Если оффер уже отправлен, его условия сохранятся. Перед принятием проверь сумму и срок.</p>
+      <button className="btn black wide" disabled={busy} onClick={async()=>{
+        wait(true);
+        try{await call("/chats/"+c.id+"/bid",values);set(null);refresh();}catch(e){toast((e as Error).message);}finally{wait(false);}
+      }}>Предложить</button>
+    </Sheet>
+  </div>;
+}
+
+export function Bubble({c,m,reply,refresh,stamp}:{c:any;m:any;reply:()=>void;refresh:()=>void;stamp:string}){
+  const [open,show]=useState(false);
+  const original=m.replyId && c.messages.find((x:any)=>x.id===m.replyId&&x.kind==="text"&&x.interactive);
+  const mine=m.reactions?.find((x:any)=>x.mine)?.emoji;
+  const enabled=c.market && m.interactive && c.view==="open" && !c.restricted && m.kind==="text";
+  return <div className={"bub "+(m.mine?"me":"them")}>
+    {m.replyId && <blockquote>{original?.text || "Сообщение недоступно"}</blockquote>}
+    {m.text}
+    <div className="message-meta">
+      {m.reactions?.map((x:any,i:number)=><span key={i} title={x.mine?"Твоя реакция":"Реакция собеседника"}>{x.emoji}</span>)}
+      <span className="tm">{stamp}</span>
+      {enabled && <button aria-label="Ответить или отреагировать" onClick={()=>show(true)}>•••</button>}
+    </div>
+    {enabled && <Sheet open={open} onClose={()=>show(false)} label="Действия с сообщением">
+      <div className="emoji-row">{["👍","❤️","👏","✅"].map(emoji=><button key={emoji} aria-pressed={emoji===mine}
+        onClick={async()=>{show(false);try{await call("/chats/"+c.id+"/reaction",{messageId:m.id,emoji:emoji===mine?"":emoji});refresh();}catch(e){toast((e as Error).message);}}}>{emoji}</button>)}</div>
+      <button className="btn black wide" onClick={()=>{show(false);reply();}}>Ответить</button>
+      <button className="btn text wide" onClick={()=>show(false)}>Закрыть</button>
+    </Sheet>}
+  </div>;
+}
+
+export function PaidMark(){
+  return <div className="paid-mark" role="status"><span aria-hidden="true"><i/><i/></span>Сделка завершена</div>;
+}

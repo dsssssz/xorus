@@ -1,3 +1,6 @@
+import {badges} from "../../shared/reviews";
+import {call} from "./api";
+import {toast} from "./ui";
 import React, { useEffect, useId, useRef, useState } from "react";
 import type { Reputation } from "../../shared/reviews";
 import { renderMark } from "./Sculpture";
@@ -79,13 +82,23 @@ function Medal({label,unlocked}:{label:string;unlocked:boolean}){
   </svg>;
 }
 
-export function ProfileStats({info}:{info:Reputation}){
-  const [open,show]=useState(false);
-  const awards=[
-    {label:"1",name:"Первая сделка",desc:"Завершить одну сделку с выплатой",unlocked:info.completed>=1},
-    {label:"10",name:"Десятка",desc:"Завершить 10 сделок с выплатой",unlocked:info.completed>=10},
-    {label:"★",name:"Высокая оценка",desc:"Получить минимум 5 отзывов со средней оценкой от 4,8",unlocked:info.count>=5 && (info.rating??0)>=4.8}
-  ];
+export function ProfileStats({info,uid,market,refresh}:{info:Reputation;uid:number;market?:boolean;refresh:()=>void}){
+  const [open,show]=useState(false),[selected,select]=useState(0),[busy,wait]=useState(false);
+  const awards=badges(info);
+  const key="xorus-style:"+uid;
+  const [local,set]=useState(()=>{try{return JSON.parse(localStorage.getItem(key)||"{}")||{};}catch{return {};}});
+  const badge=market?info.badge:local.badge,layout=market?info.layout:local.layout;
+  const pinned=awards.find(a=>a.label===badge&&a.unlocked);
+  const selectedAward=awards[selected];
+  async function save(next:{layout?:string;badge?:string}){
+    const value={layout:layout||"list",badge:badge||"",...next};
+    wait(true);
+    try{
+      if(market){await call("/profile/style",value);refresh();}
+      else {localStorage.setItem(key,JSON.stringify(value));set(value);}
+      toast(market?"Профиль обновлён":"Сохранено в этом браузере");
+    }catch(e){toast((e as Error).message);}finally{wait(false);}
+  }
   return <section className="profile-stats card">
     <div className="profile-stats-title"><h2 className="h2">Репутация</h2>{info.verified && <span className="tag"><Icon n="shield" s={14}/> Проверен</span>}</div>
     <div className="profile-metrics">
@@ -93,17 +106,40 @@ export function ProfileStats({info}:{info:Reputation}){
       <div><b>{info.rating==null ? "—" : info.rating.toFixed(1).replace(".",",")}</b>Рейтинг</div>
       <div><b>{info.count}</b>Отзывы</div>
     </div>
-    <History own info={info} compact/>
+    <History own info={{...info,layout,badge}} compact/>
+    {info.portfolio && <div className="market-tabs"><small>Портфолио</small>
+      <button disabled={busy} aria-pressed={layout!=="tiles"} onClick={()=>save({layout:"list"})}>Список</button>
+      <button disabled={busy} aria-pressed={layout==="tiles"} onClick={()=>save({layout:"tiles"})}>Плитки</button></div>}
     <button className="awards-button" onClick={()=>show(true)} aria-haspopup="dialog">
-      <span>Награды <small>{awards.filter(a=>a.unlocked).length} из {awards.length}</small></span>
+      <span>{pinned?"★ "+pinned.name:"Награды"} <small>{awards.filter(a=>a.unlocked).length} из {awards.length}</small></span>
       <span>{awards.map(a=><Medal key={a.name} {...a}/>)}</span>
       <Icon n="chev" s={16}/>
     </button>
     <Sheet open={open} onClose={()=>show(false)} label="Награды">
       <div className="sect"><h2 className="h2">Награды</h2><button className="btn ghost sm" onClick={()=>show(false)}>Закрыть</button></div>
-      {awards.map(a=><div key={a.name} className="award-detail">
+      <Coin {...selectedAward}/>
+      <center><b>{selectedAward.name}</b><p className="mut">Вращай пальцем, мышью или стрелками</p>
+        {selectedAward.unlocked && <button className="btn black sm" disabled={busy} onClick={()=>save({badge:badge===selectedAward.label?"":selectedAward.label})}>{badge===selectedAward.label?"Убрать с витрины":"На витрину"}</button>}
+        <p className="mut">{market?"Выбранная награда появится в отзывах о тебе.":"Витрина в этом браузере"}</p></center>
+      {awards.map((a,i)=><button aria-pressed={selected===i} onClick={()=>select(i)} key={a.name} className="award-detail">
         <Medal {...a}/><div><b>{a.name}</b><p>{a.desc}</p><small>{a.unlocked?"Получено":"Пока не получено"}</small></div>
-      </div>)}
+      </button>)}
     </Sheet>
   </section>;
+}
+
+function Coin({label,unlocked}:{label:string;unlocked:boolean}){
+  const [spin,turn]=useState({x:-10,y:-22});
+  const drag=useRef<{x:number;y:number;rx:number;ry:number}|undefined>(undefined);
+  return <div className="spin-zone" role="slider" aria-label="Повернуть награду" aria-valuenow={Math.round((spin.y%360+360)%360)} aria-valuemin={0} aria-valuemax={360} tabIndex={0}
+    onKeyDown={e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();turn({...spin,y:spin.y+(e.key==="ArrowLeft"?-20:20)});}}}
+    onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);drag.current={x:e.clientX,y:e.clientY,rx:spin.x,ry:spin.y};}}
+    onPointerMove={e=>{const d=drag.current;if(d)turn({x:Math.min(70,Math.max(-70,d.rx+(d.y-e.clientY)*.6)),y:d.ry+(e.clientX-d.x)*1.5});}}
+    onLostPointerCapture={()=>drag.current=undefined}>
+    <div className="coin" style={{transform:"rotateX("+spin.x+"deg) rotateY("+spin.y+"deg)"}}>
+      {Array.from({length:15},(_,i)=><i key={i} style={{transform:"translateZ("+(i-7)+"px)"}}/>)}
+      <div><Medal label={label} unlocked={unlocked}/></div>
+      <div><Medal label="X" unlocked={unlocked}/></div>
+    </div>
+  </div>;
 }
