@@ -33,6 +33,8 @@ jobs:
       - run: bun run typecheck
       - run: bun scripts/test-feed.ts
       - run: bun scripts/test-market.ts
+      - run: bun scripts/test-search.ts
+      - run: bun scripts/test-kupol.ts
       - run: bun build worker/src/index.ts --target browser --format esm --outdir "$RUNNER_TEMP/worker"
 
   publish:

@@ -96,7 +96,7 @@ export function HelpPage(p: { loggedIn: boolean; standalone?: boolean }) {
       </div>
       <div className="card" style={{ marginBottom: 12 }}>
         <b>Если тебе угрожают или страшно</b>
-        <p style={{ margin: "6px 0 10px" }}>Нажми флажок в чате — переписка сразу остановится. И позвони:</p>
+        <p style={{ margin: "6px 0 10px" }}>Если есть опасность, сразу звони 112. Чтобы остановить переписку, нажми флажок в чате, выбери причину и отправь жалобу.</p>
         <div className="phones"><a className="phone" href="tel:112"><b className="num">112</b><span>Экстренные службы</span></a><a className="phone" href="tel:124"><b className="num">124</b><span>Детский телефон доверия</span></a><a className="phone" href="tel:88002000122"><b className="num">8-800-2000-122</b><span>Бесплатно и анонимно</span></a></div>
       </div>
       <div className="sect"><span className="h2">Частые вопросы</span></div>

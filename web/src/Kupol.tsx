@@ -115,47 +115,83 @@ function Globe(){
   </span>;
 }
 
-export function Kupol({market}:{market?:boolean}){
+function Phones(){
+  return <>
+    <p>Если тебе угрожает опасность, сразу звони 112. Не жди ответа модератора. Обратись к взрослому, которому доверяешь.</p>
+    <a className="phone" href="tel:112"><b>112</b><span>Экстренные службы</span></a>
+    <a className="phone" href="tel:124"><b>124</b><span>Телефон доверия с мобильного</span></a>
+    <a className="phone" href="tel:88002000122"><b>8 800 2000 122</b><span>Детский телефон доверия</span></a>
+  </>;
+}
+
+export function SafetyHelp({result,close}:{result:any;close:()=>void}){
+  return <Sheet open={!!result} onClose={close} label="Помощь рядом">
+    <div className="profile-sheet">
+      <h2 className="h2">Помощь рядом</h2>
+      {result?.privateHelp && <p>Сообщение передано модератору. Собеседник его не увидит. Подключённый родитель получит уведомление о проверке без текста сообщения.</p>}
+      <Phones/>
+      <button className="btn line wide" onClick={close}>Закрыть</button>
+    </div>
+  </Sheet>;
+}
+
+export function Warning({text}:{text:string}){
+  return text ? <div role="status" className="guard-hint"><Icon n="shield" s={17}/>{text}</div> : null;
+}
+
+// Older servers return a receipt, but have no endpoint for listing cases.
+function receipts(uid:number):{id:number;createdAt:number}[]{
+  try {
+    const rows=JSON.parse(sessionStorage.getItem("xorus-reports:"+uid)||"[]");
+    return Array.isArray(rows)?rows.filter(r=>Number.isSafeInteger(r?.id)&&Number.isFinite(r?.createdAt)):[];
+  } catch{return [];}
+}
+export function rememberReport(uid:number,id:number){
+  if(!Number.isSafeInteger(id))return;
+  const rows=[{id,createdAt:Date.now()},...receipts(uid).filter(r=>r.id!==id)];
+  try{sessionStorage.setItem("xorus-reports:"+uid,JSON.stringify(rows.slice(0,20)));}catch{}
+}
+
+export function Kupol({market,uid,compact,onReport}:{market?:boolean;uid:number;compact?:boolean;onReport?:()=>void}){
   const [cases,set]=useState<any[]>();
   const [error,fail]=useState("");
   const names:Record<string,string>={support:"Поддержка",report:"Жалоба на чат",task_report:"Жалоба на задачу",dispute:"Спор",no_response:"Нет ответа"};
-
   const [open,setOpen]=useState(false);
+  const [revision,reload]=useState(0);
+  const close=()=>setOpen(false);
   useEffect(()=>{
-    if(!market||!open)return;
+    if(!open)return;
+    if(!market){set(receipts(uid));return;}
     let active=true;
     set(undefined);fail("");
     call("/safety").then(data=>{if(active)set(data.cases);}).catch(e=>{if(active)fail(e.message);});
     return ()=>{active=false;};
-  },[market,open]);
+  },[uid,market,open,revision]);
   return <>
-    <button className="kupol-panel" onClick={()=>setOpen(true)} aria-haspopup="dialog">
-      <Globe/>
-      <span className="kupol-copy"><strong>Купол</strong><span>Как работает защита в чатах и сделках</span></span>
-      <Icon n="chev" s={19}/>
-    </button>
-    <Sheet open={open} onClose={()=>setOpen(false)} label="Купол">
+    {compact ? <button className="guard-open" onClick={()=>setOpen(true)} aria-haspopup="dialog"><Icon n="shield" s={17}/>Купол</button> :
+      <button className="kupol-panel" onClick={()=>setOpen(true)} aria-haspopup="dialog">
+        <Globe/>
+        <span className="kupol-copy"><strong>Купол</strong><span>Мои обращения, помощь и защита в чате</span></span>
+        <Icon n="chev" s={19}/>
+      </button>}
+    <Sheet open={open} onClose={close} label="Купол">
       <div className="profile-sheet">
-        <div className="sect"><h2 className="h2">Купол</h2><button className="btn ghost sm" onClick={()=>setOpen(false)}>Закрыть</button></div>
-        {market && <>
-          <h3>Мои обращения</h3>
-          {!cases && <p>{error||"Загрузка…"}</p>}
-          {cases?.length===0 && <p>Здесь появятся твои жалобы и обращения в поддержку.</p>}
-          <div className="safety-list">{cases?.map(c=><div className="logi" key={c.id}>
-            <b>{names[c.type]||"Обращение"} № {c.id}</b>
-            <p>{c.status==="open"?"На проверке":"Рассмотрено"} · {new Date(c.updatedAt||c.createdAt).toLocaleDateString("ru-RU")}</p>
-          </div>)}</div>
-        </>}
-        <a className="btn line wide" href="#/help" onClick={()=>setOpen(false)}>Помощь и поддержка</a>
-        <h3>Переписка</h3>
-        <p>Купол проверяет сообщения и может скрыть контакты или приостановить чат для проверки. Фильтр может ошибиться. Не отправляй адрес, номер школы, личные фото и коды из SMS.</p>
-        <h3>Оплата</h3>
-        <p>Согласуй цену и срок внутри XORUS. Дождись, пока деньги поступят на удержание. Если возник спор, открой его в сделке. Сейчас все платежи тестовые.</p>
-        <h3>Если на тебя давят</h3>
-        <p>Нажми флажок в чате, чтобы остановить переписку и отправить жалобу модератору. Если тебе страшно, обратись к взрослому, которому доверяешь.</p>
-        <a className="phone" href="tel:112"><b>112</b><span>Экстренная помощь</span></a>
-        <a className="phone" href="tel:124"><b>124</b><span>Телефон доверия с мобильного</span></a>
-        <a className="phone" href="tel:88002000122"><b>8 800 2000 122</b><span>Телефон доверия</span></a>
+        <div className="sect"><h2 className="h2">Купол</h2><button className="btn ghost sm" onClick={close}>Закрыть</button></div>
+        {onReport && <button className="btn black wide" onClick={()=>{close();onReport();}}><Icon n="flag" s={17}/>Пожаловаться на чат</button>}
+        <Phones/>
+        <a className="btn line wide" href="#/help" onClick={close}>Написать в поддержку</a>
+        <div className="sect"><h3>Мои обращения</h3>
+          {market && <button className="btn ghost sm" disabled={!cases&&!error} onClick={()=>reload(v=>v+1)}>Обновить</button>}</div>
+        {!cases && <p role="status">{error||"Загрузка…"}</p>}
+        {market && cases?.length===0 && <p>Здесь появятся твои жалобы и обращения в поддержку.</p>}
+        {!market && <p>Здесь видны номера жалоб, отправленных из этой вкладки. Ответ ищи в уведомлениях.</p>}
+        <div className="safety-list">{cases?.map(c=><div className="logi" key={c.id}>
+          <b>{market?names[c.type]||"Обращение":"Жалоба"} № {c.id}</b>
+          <p>{!market?"Отправлено":c.status==="open"?"На проверке":"Рассмотрено"} · {new Date(c.updatedAt||c.createdAt).toLocaleDateString("ru-RU")}</p>
+        </div>)}</div>
+        <h3>Переписка и сделки</h3>
+        <p>Купол может скрыть контакты или приостановить чат. Фильтр может ошибиться. Не отправляй коды, документы и деньги собеседнику.</p>
+        <p>Начинай работу после оплаты и удержания денег в сделке. Если возник спор, открой его в сделке. Сейчас платежи тестовые.</p>
       </div>
     </Sheet>
   </>;
