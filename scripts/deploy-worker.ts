@@ -1,6 +1,21 @@
 // Сборка и выкладка API на Cloudflare Workers через REST API (без wrangler).
 // Нужны переменные окружения CLOUDFLARE_API_TOKEN и CF_ACCOUNT_ID. Секреты кладутся отдельно (put-secrets).
-const acc = process.env.CF_ACCOUNT_ID!; const tok = process.env.CLOUDFLARE_API_TOKEN!;
+let acc = process.env.CF_ACCOUNT_ID?.trim();
+const tok = process.env.CLOUDFLARE_API_TOKEN;
+if (!tok || /\s/.test(tok)) throw new Error("Проверь секрет CLOUDFLARE_API_TOKEN");
+const updateOnly = process.env.XORUS_UPDATE_ONLY === "1";
+if (!acc && updateOnly) {
+  // A scoped token can identify a unique account without any additional input.
+  const list = await fetch("https://api.cloudflare.com/client/v4/accounts?per_page=2", {
+    headers: { Authorization: "Bearer " + tok }, redirect: "error"
+  });
+  const result: any = list.ok ? await list.json() : null;
+  if (!result?.success || result.result?.length !== 1 || result.result_info?.total_count > 1) {
+    throw new Error("Не удалось однозначно определить аккаунт. Укажи Cloudflare Account ID при запуске. HTTP " + list.status);
+  }
+  acc = result.result[0].id;
+}
+if (!acc || !/^[a-f0-9]{32}$/i.test(acc)) throw new Error("Проверь Cloudflare Account ID");
 const NAME = "xorus-api";
 const API = "https://api.cloudflare.com/client/v4/accounts/" + acc + "/workers/scripts/" + NAME;
 const out = await Bun.build({ entrypoints: [import.meta.dir + "/../worker/src/index.ts"], target: "browser", format: "esm", minify: false });
@@ -17,11 +32,32 @@ const meta: any = {
   ],
   keep_bindings: ["secret_text"],
 };
-if (process.env.DO_MIGRATION_TAG) meta.migrations = { new_tag: process.env.DO_MIGRATION_TAG, new_sqlite_classes: ["XorusDB"] };
+if (updateOnly) {
+  // Refuse to create a different Worker or redirect the existing database.
+  const current = await fetch(API + "/settings", {
+    headers: { Authorization: "Bearer " + tok }, redirect: "error"
+  });
+  if (!current.ok) throw new Error("Не удалось проверить xorus-api. Проверь Account ID и право Workers Scripts Edit. HTTP " + current.status);
+  const settings: any = await current.json();
+  const existing: any[] = settings.result?.bindings || [];
+  const kv = meta.bindings.find((b:any) => b.name === "PRIV");
+  if (!existing.some(b => b.type === "kv_namespace" && b.name === "PRIV" && b.namespace_id === kv.namespace_id) ||
+      !existing.some(b => b.type === "durable_object_namespace" && b.name === "DB" && b.class_name === "XorusDB" && (!b.script_name || b.script_name === NAME))) {
+    throw new Error("Привязки DB или PRIV отличаются от ожидаемых. Публикация остановлена.");
+  }
+  meta.bindings = meta.bindings.filter((b:any) => b.type !== "plain_text");
+  meta.keep_bindings = [...new Set(["secret_text","plain_text", ...existing.filter(b=>b.name!=="DB" && b.name!=="PRIV").map(b=>b.type)])];
+  if (settings.result.compatibility_date) meta.compatibility_date = settings.result.compatibility_date;
+  if (settings.result.compatibility_flags) meta.compatibility_flags = settings.result.compatibility_flags;
+}
+if (!updateOnly && process.env.DO_MIGRATION_TAG) meta.migrations = { new_tag: process.env.DO_MIGRATION_TAG, new_sqlite_classes: ["XorusDB"] };
 const fd = new FormData();
 fd.append("metadata", new Blob([JSON.stringify(meta)], { type: "application/json" }));
 fd.append("index.js", new Blob([code], { type: "application/javascript+module" }), "index.js");
-const r = await fetch(API, { method: "PUT", headers: { Authorization: "Bearer " + tok }, body: fd });
-const j: any = await r.json(); console.log("deploy", j.success, JSON.stringify(j.errors));
+const r = await fetch(API, { method: "PUT", redirect: "error", headers: { Authorization: "Bearer " + tok }, body: fd });
+const j: any = await r.json();
+if (!r.ok || !j.success) throw new Error("Ошибка публикации Worker. HTTP " + r.status + ", Cloudflare " + (j.errors?.[0]?.code ?? "unknown"));
+console.log("Worker xorus-api updated");
+if (updateOnly) process.exit(0);
 const s = await fetch(API + "/subdomain", { method: "POST", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ enabled: true, previews_enabled: false }) });
 const sj: any = await s.json(); console.log("subdomain", sj.success, JSON.stringify(sj.errors));

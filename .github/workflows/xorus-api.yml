@@ -1,0 +1,70 @@
+name: XORUS API
+on:
+  workflow_dispatch:
+    inputs:
+      account_id:
+        description: Cloudflare Account ID (оставь пустым для автоопределения)
+        required: false
+        type: string
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/xorus-api.yml"
+      - "worker/**"
+      - "shared/**"
+      - "scripts/deploy-worker.ts"
+      - "scripts/test-*.ts"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: "1.4.5"
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: bun run typecheck
+      - run: bun scripts/test-feed.ts
+      - run: bun scripts/test-market.ts
+      - run: bun build worker/src/index.ts --target browser --format esm --outdir "$RUNNER_TEMP/worker"
+
+  publish:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'dsssssz/xorus'
+    concurrency: xorus-api-production
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: "1.4.5"
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - name: Update existing xorus-api Worker
+        env:
+          CF_ACCOUNT_ID: ${{ inputs.account_id || secrets.CF_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          XORUS_UPDATE_ONLY: "1"
+        run: bun scripts/deploy-worker.ts
+      - name: Check public API
+        shell: bash
+        run: |
+          for i in {1..12}; do
+            if curl -fsS --max-time 10 "https://xorus-api.pitlane-taksimaga.workers.dev/api/health?release=$GITHUB_SHA-$i" |
+               jq -e '.ok == true and .market == true and .kupolRules == true' >/dev/null; then
+              echo "XORUS API is ready"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Check the Worker deployment and Kupol settings."
+          exit 1
