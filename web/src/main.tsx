@@ -1,3 +1,5 @@
+import {Finder,recordView,ShareTask,LoadingCards} from "./Finder";
+import {searchItems,type TaskHit} from "./taskSearch";
 import {Activity} from "./Activity";
 import {Services, Candidates, Terms, ChatTools, Bubble, PaidMark} from "./Market";
 import {listingWarning} from "../../shared/listing";
@@ -14,6 +16,7 @@ import "./app.css";
 import "./discovery.css";
 import "./profile.css";
 import "./market.css";
+import "./finder.css";
 import { History, DealFeedback } from "./reputation";
 import type { Reputation } from "../../shared/reviews";
 import { FeedNumber, Bookmark, ThemeSwitch, beginner, beginnerPrefix, recommendations, useFavorites, useList, useSearch } from "./discovery";
@@ -161,8 +164,8 @@ function GuestHead() {
     </header>
   );
 }
-function GuestNav(p: { route: string }) {
-  const [q, setQ] = useSearch(); const r = p.route;
+function GuestNav(p: { route: string; hits?:TaskHit[] }) {
+  const r = p.route;
   const B = (kind: Intent["kind"], label: string) => <button className="navlink" onClick={() => askAuth({ kind, route: kind === "chats" ? "/chats" : kind === "deals" ? "/deals" : "/profile" })}>{label}</button>;
   return (
     <header className="topnav">
@@ -170,7 +173,7 @@ function GuestNav(p: { route: string }) {
       <nav style={{ display: "flex", gap: 18, marginLeft: 12 }}>
         <a className={"navlink" + (r === "/" || r === "/services" || r.startsWith("/task") ? " on" : "")} href="#/">Лента</a>{B("deals", "Сделки")}{B("chats", "Чаты")}{B("profile", "Профиль")}
       </nav>
-      <div className="search guest-search"><Icon n="search" s={18} /><input aria-label={r==="/services"?"Поиск услуг":"Поиск задач"} placeholder="Поиск" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && r!=="/services") { go("/"); } }} /><span className="kbd">/</span></div>
+      <Finder key="guest" guest route={r} hits={p.hits}/>
       <ThemeSwitch /><MagneticButton className="btn ghost sm" onClick={() => askAuth({ kind: "post", route: "/new" })}>Создать задачу</MagneticButton>
       <GuestActions />
     </header>
@@ -191,10 +194,9 @@ function GuestTabBar(p: { route: string }) {
 }
 
 /* ---------------- shell ---------------- */
-function TopNav(p: { me: Me; route: string; chats: number; onBell: () => void }) {
+function TopNav(p: { hits?:TaskHit[]; me: Me; route: string; chats: number; onBell: () => void }) {
   const r = p.route; const role = p.me.user.role;
   const L = (path: string, label: string, on: boolean, count?: number) => <a className={"navlink" + (on ? " on" : "")} href={"#" + path}>{label}{count ? <span className="navcount">{count}</span> : null}</a>;
-  const [q, setQ] = useSearch();
   return (
     <header className="topnav">
       <Wordmark size={22} />
@@ -212,7 +214,7 @@ function TopNav(p: { me: Me; route: string; chats: number; onBell: () => void })
         </>)}
       </nav>
       <div style={{ flex: 1 }} />
-      {role !== "moderator" && role !== "parent" && <div className="search" style={{ maxWidth: 300, minWidth: 96, height: 40 }}><Icon n="search" s={18} /><input placeholder={r==="/services"?"Поиск услуг":"Поиск задач"} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && r!=="/services") { go("/"); } }} /><span className="kbd">/</span></div>}
+      {role !== "moderator" && role !== "parent" && <Finder key={p.me.user.id} route={r} uid={p.me.user.id} hits={p.hits}/>}
       <ThemeSwitch /><button className="iconbtn" style={{ width: 40, height: 40 }} aria-label="Уведомления" onClick={p.onBell}><Icon n="bell" s={19} />{p.me.unread ? <span className="badge">{p.me.unread}</span> : null}</button>
       {role === "customer" && <MagneticButton className="btn black sm" onClick={() => go("/new")}><Icon n="plus" s={18} /> Создать задачу</MagneticButton>}
       <a href="#/profile" aria-label="Профиль"><Avatar name={p.me.user.name} size={38} img={p.me.user.avatar} /></a>
@@ -289,9 +291,10 @@ function useFeedFilters() {
   const [mode, change] = useState("Все");
   const [days, setDays] = useState(0);
   const [easy, setEasy] = useState(false);
+  const [hits,setHits]=useState<TaskHit[]>();
   const [options, showOptions] = useState(false);
   const reset = () => { setCat(""); setBudget(""); setEasy(false); setDays(0); setSort("new"); };
-  return {cat, setCat, budget, setBudget, sort, setSort, mode, change, days, setDays, easy, setEasy, options, showOptions, reset};
+  return {hits,setHits,cat, setCat, budget, setBudget, sort, setSort, mode, change, days, setDays, easy, setEasy, options, showOptions, reset};
 }
 const deadlineName = (n: number) => !n ? "Любой срок" : n === 1 ? "За день" : "До " + n + " дней";
 function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wide: boolean; desk: boolean; onQuestions: () => void }) {
@@ -351,15 +354,26 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
   const matches = useMemo(() => recommendations(all, interests, saved, data?.experience ?? p.me?.reputation?.portfolio?.map(x=>({cat:x.cat,n:1})), p.me?.user.role==="teen" && !p.me.reputation?.completed), [all, interests, saved,data,p.me]);
   const reset = () => { p.filters.reset(); setQ(""); };
   const list = useMemo(() => {
-    let l = all.filter((t) => (!cat || t.cat === cat) && (!q || (t.title + " " + t.desc).toLowerCase().includes(q.toLowerCase())));
+    let l = searchItems(cat ? all.filter(t=>t.cat===cat) : all,q);
     if (mode === "Избранное") l = l.filter(t => saved.includes(t.id));
-    if (mode === "Для тебя") { const rank=new Map([...matches].map((id,i)=>[id,i])); l = l.filter(t => matches.has(t.id)).sort((a,b)=>rank.get(a.id)!-rank.get(b.id)!); }
+    if (mode === "Для тебя") {
+      l=l.filter(t=>matches.has(t.id));
+      if(!q.trim() && sort!=="price"){
+        const rank=new Map([...matches].map((id,i)=>[id,i]));
+        l.sort((a,b)=>rank.get(a.id)!-rank.get(b.id)!);
+      }
+    }
     if (days) l = l.filter(t => t.days <= days);
     if (easy) l = l.filter(beginner);
     if (budget === "lt1") l = l.filter((t) => t.price < 1000); if (budget === "1-3") l = l.filter((t) => t.price >= 1000 && t.price < 3000); if (budget === "gt3") l = l.filter((t) => t.price >= 3000);
     if (sort === "price") l = [...l].sort((a, b) => b.price - a.price);
     return l;
   }, [all, cat, q, budget, sort, days, easy, mode, saved, matches]);
+  const {setHits}=p.filters;
+  useEffect(()=>{
+    setHits(p.wide && data && !services ? list : undefined);
+  },[p.wide,data,services,list,setHits]);
+  useEffect(()=>()=>setHits(undefined),[setHits]);
   const entries=services ? catalog:all;
   const counts = useMemo(() => { const c: Record<string, number> = {}; for (const t of entries||[]) c[t.cat] = (c[t.cat] || 0) + 1; return c; }, [entries]);
   const u = p.me?.user; const first = u ? u.name.split(" ")[0] : "";
@@ -367,38 +381,53 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
     {down && data && <DownNote message={down} onRetry={load} loading={loading} network={network} />}
     {p.me && p.me.questions > 0 && <button className="qbanner" onClick={p.onQuestions}><Icon n="shield" s={22} /><span style={{ flex: 1 }}><b>Есть вопросы по проверке</b><br /><span style={{ fontSize: 13, opacity: .8 }}>Ответь, когда будет удобно. Можно отказаться.</span></span><Icon n="chev" s={18} /></button>}
   </>);
+  const chips=[
+    {label:q.trim()?"«"+q.trim()+"»":"",remove:()=>setQ("")},
+    {label:cat,remove:()=>setCat("")},
+    {label:easy?"Без опыта":"",remove:()=>setEasy(false)},
+    {label:days?deadlineName(days):"",remove:()=>setDays(0)},
+    {label:budget?BUDGETS.find(b=>b.k===budget)?.l:"",remove:()=>setBudget("")},
+    {label:sort==="price"?"Сначала дороже":"",remove:()=>setSort("new")}
+  ].filter(x=>x.label);
+  const conditions=[days,budget,easy,sort==="price"].filter(Boolean).length;
   const refinements = <div className="refine">
     {!services && <label className="simple-check"><input type="checkbox" checked={easy} onChange={e => setEasy(e.target.checked)}/>Без опыта</label>}
-    {p.wide ? <fieldset className="deadline">
+    <fieldset className="deadline">
       <legend>Срок <span>{deadlineName(days)}</span></legend>
       <div>{[0, 1, 3, 7, 14].map(n => <label key={n}>
         <input type="radio" name="deadline" aria-label={deadlineName(n)} checked={days === n} onChange={() => setDays(n)} />
         <span>{n || "Все"}</span>
       </label>)}</div>
-    </fieldset> : <label>Срок<select value={days} onChange={e => setDays(+e.target.value)}>
-      {[0, 1, 3, 7, 14].map(n => <option key={n} value={n}>{deadlineName(n)}</option>)}
-    </select></label>}
+    </fieldset>
     {!p.desk && <>
       <label>Бюджет<select value={budget} onChange={e => setBudget(e.target.value)}>{BUDGETS.map(b => <option key={b.k} value={b.k}>{b.l}</option>)}</select></label>
       <label>Сортировка<select value={sort} onChange={e => setSort(e.target.value === "new" ? "new" : "price")}><option value="new">Сначала новые</option><option value="price">Сначала дороже</option></select></label>
     </>}
     <button className="btn ghost sm" onClick={reset}>Сбросить фильтры</button>
+    {!services&&!p.desk && <button className="btn black sm" onClick={()=>showOptions(false)}>Показать {list.length} {plural(list.length,"задачу","задачи","задач")}</button>}
   </div>;
   const grid = <>
     <div className="discovery-tabs">
       {["Все", "Для тебя", "Избранное"].map(v => <button key={v} aria-pressed={mode===v} onClick={() => change(v)}>{v}</button>)}
       {!p.desk && <button aria-label="Фильтры" aria-expanded={options} className="filters-button" onClick={() => showOptions(!options)}>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M2 7h5m5 0h10M2 17h11m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
-        {(days || budget || easy || sort !== "new") ? " •" : ""}
+        {conditions>0 && <span className="filter-total">{conditions}</span>}
       </button>}
     </div>
     {!p.desk && options && refinements}
     {mode === "Для тебя" && <div className="match-box"><div className="mut">{interests.length ? "По выбранным интересам · без задач с твоим откликом" : "Учитываем избранное, отклики и опыт. Выбери интересы, чтобы уточнить подборку."}</div>
       <div className="chips">{CATS.map(c => <button key={c} aria-pressed={interests.includes(c)} className={"chip" + (interests.includes(c) ? " on" : "")} onClick={() => choose(c)}>{c}</button>)}</div></div>}
     {mode === "Избранное" && <p className="mut">Здесь открытые задачи, сохранённые в этом браузере{!uid && " без входа"}.</p>}
+    {data && (p.desk || !options) && chips.length>0 && <div className="applied-filters">
+      <b role="status">{list.length} {plural(list.length,"задача","задачи","задач")}</b>
+      {chips.map(({label,remove},i)=><button key={i} onClick={remove} aria-label={"Убрать фильтр "+label}>
+        <span>{label}</span><Icon n="x" s={13}/>
+      </button>)}
+      {chips.length>1&&<button className="clear-all" onClick={reset}>Сбросить всё</button>}
+    </div>}
     {retrying && !data && !down && <div role="status" className="note" style={{marginBottom:12}}>Лента загружается дольше обычного. Пробуем ещё раз…</div>}
     <div className="grid tgrid">
-      {data === null ? (down ? <DownNote big message={down} onRetry={load} loading={loading} network={network} /> : [0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="card fill" style={{ height: 150 }} />)) : list.length ? list.map(t =>
+      {data === null ? (down ? <DownNote big message={down} onRetry={load} loading={loading} network={network} /> : <LoadingCards/>) : list.length ? list.map(t =>
         <TaskCard key={t.id} t={down ? {...t, customerPresence:null} : t} saved={saved.includes(t.id)} toggle={() => toggle(t.id)} />
       ) : <div className="empty" style={{gridColumn:"1 / -1"}}>
         {mode === "Избранное" && !saved.length ? "Нажми на закладку в карточке, чтобы сохранить задачу." : mode === "Для тебя" && !matches.size ? "Выбери другую категорию или добавь задачу в избранное." : "Подходящих задач пока нет."}
@@ -421,7 +450,7 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
       <h1 className="h1 compact-title">{services?"Услуги":u ? "Привет, " + first : "Задачи для подростков"}</h1>
       <div className="mut">Онлайн · тестовые деньги</div>
       {banner}
-      <div style={{ display: "flex", gap: 10, margin: "16px 0 12px" }}><div className="search"><Icon n="search" s={20} /><input placeholder={services?"Поиск услуг":"Поиск задач"} value={q} onChange={(e) => setQ(e.target.value)} /></div></div>
+      <Finder uid={uid} route={services?"/services":"/"} mobile hits={data?list:undefined}/>
       {data && <div className="chips category-scroll" style={{ marginBottom: 6 }}>
         <button className={"chip" + (!cat ? " on" : "")} onClick={() => setCat("")}>Все {entries?.length}</button>
         {(data?.cats || []).map((c: string) => <button key={c} className={"chip" + (cat === c ? " on" : "")} onClick={() => setCat(cat === c ? "" : c)}>{c} <span style={{ opacity: .55 }}>{counts[c] || 0}</span></button>)}
@@ -462,7 +491,6 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
           </section>
           {banner}
           {!p.desk && <div className="chips category-scroll" style={{ marginBottom: 14 }}><button className={"chip" + (!cat ? " on" : "")} onClick={() => setCat("")}>Все {entries?.length}</button>{(data?.cats || []).map((c: string) => <button key={c} className={"chip" + (cat === c ? " on" : "")} onClick={() => setCat(cat === c ? "" : c)}>{c} <span style={{ opacity: .55 }}>{counts[c] || 0}</span></button>)}</div>}
-          {q && <div className="mut" style={{ marginBottom: 10 }}>Поиск: «{q}» · <button style={{ textDecoration: "underline" }} onClick={() => setQ("")}>сбросить</button></div>}
           {content}
         </main>
       </div>
@@ -514,11 +542,14 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
   }, [uid, p.id]);
   const respond = async () => { setBusy(true); setE(""); try { const r: any = await call("/tasks/" + p.id + "/respond", { text: text.trim(), question, ...(!question && bid ? bid : {}) }); go("/chats/" + r.chatId); } catch (x) { setE(err(x)); } finally { setBusy(false); } };
   const t = d?.task;
+  const shareable=!!t && t.id===p.id && !t.privateOrder && (!p.me||t.status==="open");
+  useEffect(()=>{if(shareable)recordView(uid,p.id);},[shareable,uid,p.id]);
   const body = !t ? <div className="empty">{e || "Загружаем…"}</div> : (
     <div className="view">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+      <div className="task-tools">
         <button className="iconbtn" aria-label="Назад" onClick={() => history.length > 1 ? history.back() : go("/")}><Icon n={p.asDrawer ? "x" : "back"} /></button>
         <Bookmark active={saved.includes(t.id)} toggle={() => toggle(t.id)} />
+        {shareable && <ShareTask task={t}/>}
         {!p.me || p.me.user.role !== "customer" || t.customerId !== p.me.user.id ? <button className="btn text sm" onClick={() => p.me ? p.onReport({ taskId: t.id }) : askAuth({ kind: "report", route: "/task/" + t.id })}><Icon n="flag" s={16} /> Пожаловаться</button> : t.status === "open" ? <button className="btn text sm" onClick={async () => { if (!confirm("Снять задачу с публикации? Исполнители больше не смогут откликнуться.")) return; try { await call("/tasks/" + t.id + "/close", {}); toast("Задача снята"); go("/profile"); } catch (x) { toast(err(x)); } }}>Снять задачу</button> : null}
       </div>
       <div className="tmeta" style={{ marginTop: 16 }}><span className="tag" style={{ color: "var(--text)" }}>{t.cat}</span>{beginner(t) && <span className="tag out">Без опыта</span>}<span className="tag out">{ago(t.createdAt)}{ago(t.createdAt) !== "только что" && " назад"}</span></div>
@@ -1451,7 +1482,7 @@ function App() {
     const gscreen = !known ? <NotFound /> : gtid && !wide ? <div className="page task-page"><TaskDetail id={gtid} me={null} onReport={() => {}} asDrawer={false} /></div> : <Feed filters={filters} me={null} wide={wide} desk={desk} onQuestions={() => {}} />;
     return (
       <div className="app">
-        {wide ? <GuestNav route={route} /> : !gtid && <GuestHead />}
+        {wide ? <GuestNav route={route} hits={filters.hits}/> : !gtid && <GuestHead />}
         <div key={wide && gtid ? "feed" : gseg[0] || "feed"}>{gscreen}</div>
         {wide && (<>
           <div className={"scrim" + (gtid ? " on" : "")} style={{ top: 64, zIndex: 39 }} onClick={() => go("/")} />
@@ -1493,7 +1524,7 @@ function App() {
   return (
     <div className="app">
       {me.user.status === "review" && <div className="statusbar">Аккаунт на проверке</div>}
-      {wide ? <TopNav me={me} route={route} chats={0} onBell={() => setBell(true)} /> : chrome && !(tid) && <MobileHead me={me} onBell={() => setBell(true)} />}
+      {wide ? <TopNav me={me} hits={filters.hits} route={route} chats={0} onBell={() => setBell(true)} /> : chrome && !(tid) && <MobileHead me={me} onBell={() => setBell(true)} />}
       {role === "teen" && me.parent && !me.parent.consent && (seg.length === 0 || seg[0] === "profile") && <ConsentBar linked={me.parent.linked} />}
       <div key={wide && tid ? "feed" : route.split("/")[1] || "feed"}>{screen}</div>
       {wide && role !== "moderator" && (<>
@@ -1516,6 +1547,12 @@ function App() {
     if (v.build && v.build !== BUILD && sessionStorage.getItem("xorus-reloaded") !== v.build) { sessionStorage.setItem("xorus-reloaded", v.build); location.reload(); }
   } catch {}
 })();
-document.addEventListener("keydown", (e) => { if (e.key === "/" && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) { const i = document.querySelector<HTMLInputElement>(".topnav .search input"); if (i) { e.preventDefault(); i.focus(); } } });
+document.addEventListener("keydown",e=>{
+  if(e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.key!=="/" ||
+    (e.target as HTMLElement)?.closest?.("input,textarea,select,[contenteditable]") ||
+    document.querySelector(".sheet.on,.drawer.on"))return;
+  const input=document.querySelector<HTMLInputElement>(".finder input");
+  if(input){e.preventDefault();input.focus();}
+});
 installErrorReporter();
 createRoot(document.getElementById("root")!).render(<App />);

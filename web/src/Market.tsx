@@ -1,3 +1,4 @@
+import {searchItems} from "./taskSearch";
 import React,{useEffect,useState} from "react";
 import {call} from "./api";
 import {Icon,Sheet,toast,rub,plural} from "./ui";
@@ -49,9 +50,8 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
     }catch(e){toast((e as Error).message);}finally{wait(false);}
   }
   const services:any[]=data?.services||[];
-  const items=services.filter(s=>mode==="Мои услуги"?s.mine:
-    (!cat||cat===s.cat)&&(!days||s.days<=days)&&(!budget||(budget==="lt1"?s.price<1000:budget==="gt3"?s.price>=3000:s.price>=1000&&s.price<3000))&&
-    (s.title+" "+s.desc).toLowerCase().includes(q.trim().toLowerCase()));
+  const items=mode==="Мои услуги"?services.filter(s=>s.mine):searchItems(services.filter(s=>
+    (!cat||cat===s.cat)&&(!days||s.days<=days)&&(!budget||(budget==="lt1"?s.price<1000:budget==="gt3"?s.price>=3000:s.price>=1000&&s.price<3000))),q);
   if(sort==="price")items.sort((a,b)=>b.price-a.price);
   const pending=data?.orders?.filter((o:any)=>o.state==="pending").length;
   const warning=listingWarning(form.title+" "+form.desc);

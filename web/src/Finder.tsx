@@ -1,0 +1,105 @@
+import React,{useEffect,useId,useRef,useState} from "react";
+import {Icon,rub,plural,toast} from "./ui";
+import {useSearch} from "./discovery";
+import type {TaskHit} from "./taskSearch";
+
+// Per-tab IDs only. Never persist the task text, queries or customer details.
+function recent(uid:number):number[]{
+  try {
+    const ids=JSON.parse(sessionStorage.getItem("xorus-recent:"+uid)||"[]");
+    return Array.isArray(ids)?ids.filter(Number.isSafeInteger).slice(0,5):[];
+  }catch{return [];}
+}
+export function recordView(uid:number,id:number){
+  try{sessionStorage.setItem("xorus-recent:"+uid,JSON.stringify([id,...recent(uid).filter(x=>x!==id)].slice(0,5)));}catch{}
+}
+
+export function Finder({uid=0,route,guest,mobile,hits}:{uid?:number;route:string;guest?:boolean;mobile?:boolean;hits?:TaskHit[]}){
+  const [query,change]=useSearch();
+  const [focus,setFocus]=useState(false),[selected,select]=useState(-1);
+  const input=useRef<HTMLInputElement>(null);
+  const id=useId();
+  const [recentIds,setRecent]=useState<number[]>([]);
+  const typed=!!query.trim();
+  const results=typed ? (hits?.slice(0,5)||[]) :
+    recentIds.map(n=>hits?.find(t=>t.id===n)).filter((t):t is TaskHit=>!!t);
+  const show=!!(focus && route==="/" && hits && (results.length || typed));
+  const active=show?results[selected]:undefined;
+  const services=route==="/services";
+  const label=services?"Поиск услуг":"Поиск задач";
+  function open(){setRecent(recent(uid));select(-1);setFocus(true);}
+  function close(){select(-1);setFocus(false);}
+  function choose(task:TaskHit){
+    input.current?.blur();close();
+    location.hash="#/task/"+task.id;
+  }
+  function submit(){
+    input.current?.blur();close();
+    if(route!=="/" && !services)location.hash="#/";
+    else if(typed)document.querySelector(services?".market":".discovery-tabs")?.scrollIntoView({block:"start"});
+  }
+  useEffect(()=>{close();},[route,uid]);
+  useEffect(()=>{
+    if(active)document.getElementById(id+"-"+active.id)?.scrollIntoView({block:"nearest"});
+  },[active?.id,id]);
+  return <div onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))close();}} className={"search finder"+(guest?" guest-search":"")+(mobile?" mobile-finder":"")}>
+    <Icon n="search" s={mobile?20:18}/>
+    <input ref={input} role="combobox" aria-label={label} aria-autocomplete="list" aria-expanded={show}
+      aria-controls={show?id:undefined} aria-activedescendant={active?id+"-"+active.id:undefined}
+      placeholder={guest?"Поиск":label} value={query} maxLength={100} autoComplete="off" enterKeyHint="search"
+      onFocus={open} onClick={()=>{if(!focus)open();}}
+      onChange={e=>{change(e.target.value);select(-1);setFocus(true);}}
+      onKeyDown={e=>{
+        if(e.nativeEvent.isComposing)return;
+        if(e.key==="Escape"){e.stopPropagation();e.preventDefault();e.currentTarget.blur();close();}
+        if(e.key==="Enter"){e.preventDefault();active?choose(active):submit();}
+        if((e.key==="ArrowDown"||e.key==="ArrowUp")&&show&&results.length){
+          e.preventDefault();
+          select(e.key==="ArrowDown"?(selected+1)%results.length:selected<=0?results.length-1:selected-1);
+        }
+      }}/>
+    {query?<button type="button" className="clear-query" aria-label="Очистить поиск" onMouseDown={e=>e.preventDefault()} onClick={()=>{change("");input.current?.focus();open();}}><Icon n="x" s={15}/></button>:!mobile&&<span className="kbd">/</span>}
+    {show && <div className="suggest" onMouseDown={e=>e.preventDefault()}>
+      <div className="suggest-title">{typed?"Найдено · "+hits!.length:"Недавно открывали"}
+        {typed?<span>Бюджет</span>:<button onClick={()=>{try{sessionStorage.removeItem("xorus-recent:"+uid);}catch{}setRecent([]);close();}}>Очистить</button>}
+      </div>
+      <div role="listbox" id={id} aria-label="Задачи">
+        {results.map((t,i)=><div key={t.id} role="option" aria-selected={selected===i} id={id+"-"+t.id} onClick={()=>choose(t)}>
+          <div><b>{t.title}</b><small>{t.cat} · {t.days} {plural(t.days,"день","дня","дней")}</small></div>
+          <strong className="num">{rub(t.price)}</strong>
+        </div>)}
+      </div>
+      {!results.length && <p className="mut">Нет совпадений. Попробуй другое слово или сними фильтры.</p>}
+      {typed && results.length>0 && <button className="all-hits" onClick={submit}>К результатам <Icon n="chev" s={15}/></button>}
+    </div>}
+  </div>;
+}
+
+export function ShareTask({task}:{task:TaskHit}){
+  const [manual,setManual]=useState(false);
+  const url=location.origin+location.pathname+"#/task/"+task.id;
+  async function share(){
+    if(navigator.share){
+      try{await navigator.share({title:"XORUS · "+task.title,url});return;}
+      catch(e){if((e as Error).name==="AbortError")return;}
+    }
+    try{await navigator.clipboard.writeText(url);toast("Ссылка на задачу скопирована");}
+    catch{setManual(true);}
+  }
+  return <>
+    <button className="iconbtn share-task" aria-label="Поделиться задачей" title="Поделиться задачей" onClick={share}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12 15V3m-4.5 4.5L12 3l4.5 4.5M7 10H5a1 1 0 0 0-1 1v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a1 1 0 0 0-1-1h-2"/>
+      </svg>
+    </button>
+    {manual && <input className="input copy-link" aria-label="Скопируй ссылку на задачу" value={url} readOnly autoFocus onFocus={e=>e.currentTarget.select()} onBlur={()=>setManual(false)}/>}
+  </>;
+}
+
+export function LoadingCards(){
+  return <div className="loading-cards" role="status" aria-label="Загружаем задачи">
+    {[0,1,2,3,4,5].map(i=><div className="placeholder-card" key={i} aria-hidden="true">
+      <div><i/><i/></div><i/><span><i/><i/></span>
+    </div>)}
+  </div>;
+}
