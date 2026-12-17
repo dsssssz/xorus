@@ -34,6 +34,7 @@ async function requestJSON<T>(path: string, body: unknown, signal: AbortSignal):
   if (!r.ok) {
     if (r.status === 401 && !isPublic) { auth.set(""); window.dispatchEvent(new Event("xorus-logout")); }
     if (r.status === 429) throw new ApiError(429, j?.error || "Слишком много запросов. Попробуй чуть позже.");
+    if (r.status === 503 && j?.error?.startsWith?.("Проверка безопасности")) throw new ApiError(503,j.error);
     if (r.status >= 500) throw new ApiError(r.status, "Сервер XORUS временно недоступен (" + r.status + ").");
     if (j === null) throw new ApiError(r.status, "Не удалось выполнить запрос (" + r.status + ").");
     throw new ApiError(r.status, j.error || "Ошибка " + r.status);

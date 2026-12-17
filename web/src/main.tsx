@@ -4,7 +4,7 @@ import {Activity} from "./Activity";
 import {Services, Candidates, Terms, ChatTools, Bubble, PaidMark} from "./Market";
 import {listingWarning} from "../../shared/listing";
 import { WalletCard, ProfileStats } from "./ProfileOverview";
-import { Kupol } from "./Kupol";
+import { Kupol, Warning, SafetyHelp, rememberReport } from "./Kupol";
 import { MagneticButton, rememberCard, useFeedReturn, useTaskOpening } from "./motion";
 import { Sculpture } from "./Sculpture";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -540,7 +540,11 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
       else setReply(i.text ?? defaultReply);
       setQuestion(i.kind === "write"); pendingIntent = null; toast("Проверь сообщение перед отправкой"); }
   }, [uid, p.id]);
-  const respond = async () => { setBusy(true); setE(""); try { const r: any = await call("/tasks/" + p.id + "/respond", { text: text.trim(), question, ...(!question && bid ? bid : {}) }); go("/chats/" + r.chatId); } catch (x) { setE(err(x)); } finally { setBusy(false); } };
+  const warning=listingWarning(text);
+  const [help,showHelp]=useState<any>();
+  const respond = async () => { if(warning||busy)return; setBusy(true); setE(""); try { const r: any = await call("/tasks/" + p.id + "/respond", { text: text.trim(), question, ...(!question && bid ? bid : {}) });
+    if(r.kupol==="help"){showHelp(r);setText("");return;}
+    go("/chats/" + r.chatId); } catch (x) { setE(err(x)); } finally { setBusy(false); } };
   const t = d?.task;
   const shareable=!!t && t.id===p.id && !t.privateOrder && (!p.me||t.status==="open");
   useEffect(()=>{if(shareable)recordView(uid,p.id);},[shareable,uid,p.id]);
@@ -571,6 +575,8 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
               placeholder={question ? "Что нужно уточнить по задаче?" : "Расскажи, как выполнишь задачу и когда сдашь результат"}
               onChange={x => setText(x.target.value)}/>
           </label>
+          <Warning text={warning}/>
+          <SafetyHelp result={help} close={()=>showHelp(undefined)}/>
           {e && <div className="err">{e}</div>}
           {!p.me ? <>
             <button className="btn black wide" onClick={() => askAuth({ kind: "respond", route: "/task/" + p.id, taskId: p.id, text })}>Откликнуться</button>
@@ -582,7 +588,7 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
               {bid && <Terms price={bid.amount} days={bid.days} change={(amount,days)=>setBid({amount,days})}/>}
             </>}
             {question && <p className="mut">{d.questionsEnabled ? "Вопрос не засчитывается как отклик. Позже можно вернуться к задаче и откликнуться." : "В этой версии сервера вопрос откроет чат и будет учтён как отклик."}</p>}
-            <button className="btn black wide" disabled={busy || !p.me.user.consent || !text.trim()} onClick={respond}>{!p.me.user.consent ? "Нужно согласие родителя" : question ? "Отправить вопрос" : "Откликнуться"}</button>
+            <button className="btn black wide" disabled={busy || !!warning || !p.me.user.consent || !text.trim()} onClick={respond}>{!p.me.user.consent ? "Нужно согласие родителя" : question ? "Отправить вопрос" : "Откликнуться"}</button>
             {!d.chatId && <button className="btn ghost wide" style={{marginTop:8}} onClick={() => setQuestion(!question)}>{question ? "Перейти к отклику" : "Задать вопрос"}</button>}
           </>}
         </>}
@@ -655,7 +661,7 @@ function ChatList(p: { chats: any[]; active?: number }) {
     </div>
   );
 }
-function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onReport: (x: { chatId: number }) => void; onQuestions: () => void; refreshMe: () => void }) {
+function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onReport: (x: { chatId: number; messageId?:number }) => void; onQuestions: () => void; refreshMe: () => void }) {
   const [c, setC] = useState<any>(null); const [text, setText] = useState(""); const [busy, setBusy] = useState(false); const [compose, setCompose] = useState(false); const [e, setE] = useState("");
   const [replyId,reply]=useState<number>();
   const ping=useRef(0);
@@ -668,13 +674,36 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
     }
   }
   const box = useRef<HTMLDivElement>(null); const input = useRef<HTMLInputElement>(null); const lastN = useRef(0);
-  const load = useCallback(() => { call("/chats/" + p.id).then((x) => { setC(x); setE(""); }).catch((x) => setE(err(x))); }, [p.id]);
+  const [help,showHelp]=useState<any>();
+  const warning=listingWarning(text);
+  const revision=useRef(0);
+  const load=useCallback(()=>{
+    const seq=revision.current;
+    call("/chats/"+p.id).then(x=>{
+      if(seq===revision.current){++revision.current;setC(x);setE("");}
+    }).catch(x=>{if(seq===revision.current)setE(err(x));});
+  },[p.id]);
+  useEffect(()=>{
+    function pause(event:Event){
+      if((event as CustomEvent).detail!==p.id)return;
+      ++revision.current;
+      setC((old:any)=>old&&({...old,frozen:true,view:"paused",typing:false,
+        paused:{title:"Жалоба принята",text:"Модератор проверит переписку."}}));
+      setCompose(false);reply(undefined);load();
+    }
+    window.addEventListener("xorus-chat-paused",pause);
+    return ()=>window.removeEventListener("xorus-chat-paused",pause);
+  },[load,p.id]);
   usePoll(load, 3000, [p.id]);
   useEffect(() => { const n = c?.messages?.length || 0; if (n !== lastN.current) { lastN.current = n; requestAnimationFrame(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight; }); } }, [c]);
   const act = async (path: string, body: any = {}, ok?: string) => { setBusy(true); try { await call(path, body); if (ok) toast(ok); load(); p.refreshMe(); } catch (x) { toast(err(x)); load(); } finally { setBusy(false); } };
   const send = async () => {
-    const t = text.trim(); if (!t || busy) return; setBusy(true);
-    try { const r: any = await call("/chats/" + p.id + "/messages", { text: t,replyId:quoted?.id }); setC(r.chat); setText(""); reply(undefined);ping.current=0; if (r.kupol === "masked") toast("Контакты и ссылки скрыты: общайтесь в XORUS"); if (r.kupol === "help") toast("Мы рядом. Номера помощи — в профиле, раздел «Безопасность»"); }
+    const t = text.trim(); if (!t || busy || warning || c.view!=="open") return; setBusy(true);
+    try { const r: any = await call("/chats/" + p.id + "/messages", { text: t,replyId:quoted?.id });
+      ++revision.current;
+      setC((old:any)=>old?.frozen?old:r.chat);
+      setText(""); reply(undefined);ping.current=0; if (r.kupol === "masked") toast("Контакты и ссылки скрыты: общайтесь в XORUS"); if (r.kupol === "help") showHelp(r);
+      if(r.kupol==="held")toast("Купол остановил сообщение. Собеседник его не видит."); }
     catch (x) { toast(err(x)); load(); } finally { setBusy(false); }
   };
   const sendPhoto = async (f: File) => { setBusy(true); try { await uploadPhoto(f, "chat", p.id); load(); } catch (x) { toast(err(x)); } finally { setBusy(false); } };
@@ -700,15 +729,21 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
         {canOffer && <button className="btn black sm" onClick={() => setCompose(true)}>Оффер</button>}
         {c.view === "open" && <button className="iconbtn" aria-label="Пожаловаться" onClick={() => p.onReport({ chatId: c.id })}><Icon n="flag" s={19} /></button>}
       </div>
-      {c.view === "open" && <History info={c.other.reputation}/>}
+      <div className="chat-safety">
+        {c.view==="open" && <History info={c.other.reputation}/>}
+        <Kupol compact market={p.me.market} uid={p.me.user.id} onReport={c.view==="open"?()=>p.onReport({chatId:c.id}):undefined}/>
+      </div>
+      <SafetyHelp result={help} close={()=>showHelp(undefined)}/>
       <ChatTools c={c} refresh={load}/>
       <div className="msgs" ref={box} style={p.wide ? undefined : { padding: "14px 14px" }}>
         {c.messages.map((m: any) => m.kind === "system" ? <div key={m.id} className="sysmsg">{m.text}</div>
           : m.kind === "offer" ? (offersById[m.offerId] ? card(offersById[m.offerId], "#fff") : null)
           : (<React.Fragment key={m.id}>
               {m.kind === "image" && m.fileId ? <div className={"bub pic " + (m.mine ? "me" : "them")}><GuardedImg id={m.fileId} pre={!!m.pre} /><div className="tm">{time(m.at)}</div></div>
-                : <Bubble c={c} m={m} stamp={time(m.at)} refresh={load} reply={()=>{reply(m.id);requestAnimationFrame(()=>input.current?.focus());}}/>}
-              {m.hint && <div className="hint"><Icon n="shield" s={14} /> Не переходи в другие мессенджеры и не делись контактами — защита работает только в XORUS</div>}
+                : <Bubble c={c} m={m} report={()=>p.onReport({chatId:c.id,messageId:m.id})} stamp={time(m.at)} refresh={load} reply={()=>{reply(m.id);requestAnimationFrame(()=>input.current?.focus());}}/>}
+              {(m.hint || (!m.mine && m.kind==="text" && listingWarning(m.text||""))) &&
+                <div className="hint"><Icon n="shield" s={14}/> Не передавай контакты, коды и деньги собеседнику. Общайся в XORUS.
+                  </div>}
             </React.Fragment>))}
         {c.view==="open" && c.deal?.stage==="paid" && <PaidMark/>}
         {c.view === "help" && c.help && <HelpScreen help={c.help} hasQuestions={p.me.questions > 0} onQuestions={p.onQuestions} />}
@@ -716,12 +751,13 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
         {c.view === "paused" && c.paused && <div className="paused"><Lock s={22} /><div style={{ fontWeight: 800, fontSize: 18, marginTop: 6 }}>{c.paused.title}</div><div className="mut" style={{ marginTop: 4 }}>{c.paused.text}</div></div>}
         {c.view === "review" && <div className="review"><Lock s={22} /><div style={{ fontWeight: 800, fontSize: 18, marginTop: 6 }}>Аккаунт на проверке</div><div className="mut" style={{ marginTop: 4 }}>Пока проверка идёт, писать в этом чате нельзя.</div></div>}
       </div>
+      {c.view==="open" && <Warning text={warning}/> }
       {c.view==="open" && quoted && <div className="quote-bar"><span>Ответ · {quoted.text}</span><button aria-label="Отменить ответ" onClick={()=>reply(undefined)}>✕</button></div>}
       {c.view === "open" ? (
         <div className="composer" style={p.wide ? undefined : { padding: "10px 14px calc(10px + var(--safe-b))" }}>
           <PhotoButton className="iconbtn attach" label="Отправить фото" disabled={busy} onPick={sendPhoto} />
           <input ref={input} className="input" value={text} placeholder="Сообщение" disabled={busy} maxLength={2000} onChange={(x) => typing(x.target.value)} onKeyDown={(x) => { if (x.key === "Enter") send(); }} />
-          <button className="send" aria-label="Отправить" disabled={!text.trim() || busy} onClick={send}><Icon n="send" s={20} sw={2.2} /></button>
+          <button className="send" aria-label="Отправить" disabled={!text.trim() || busy || !!warning} onClick={send}><Icon n="send" s={20} sw={2.2} /></button>
         </div>
       ) : <div className="composer mut" style={{ justifyContent: "center", padding: "14px" }}><Lock s={14} /> Чат на проверке · писать нельзя</div>}
       <Sheet open={compose} onClose={() => setCompose(false)} label="Новый оффер"><OfferComposer price={c.negotiable && c.bid ? c.bid.amount:c.task.price} days={c.negotiable && c.bid ? c.bid.days:c.task.days} title={c.task.title} busy={busy} onClose={() => setCompose(false)} onSend={async (a) => { setCompose(false); await act("/chats/" + c.id + "/offers", a, "Оффер отправлен"); }} /></Sheet>
@@ -921,7 +957,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
         )}
         {p.me.reputation && <ProfileStats info={p.me.reputation} uid={u.id} market={p.me.market} refresh={p.refreshMe}/>}
         <div className="profile-safety">
-          <Kupol market={p.me.market}/>
+          <Kupol market={p.me.market} uid={p.me.user.id}/>
           <div className="profile-phones">Помощь <a href="tel:112">112</a> · <a href="tel:124">124</a> · <a href="tel:88002000122">8 800 2000 122</a></div>
         </div>
         <div className="profile-activity">
@@ -1007,12 +1043,12 @@ function Questions(p: { open: boolean; onClose: () => void; onDone: () => void }
 function Report(p: { target: any; onClose: () => void; onDone: (r: any) => void }) {
   const [reason, setReason] = useState(""); const [note, setNote] = useState(""); const [busy, setBusy] = useState(false);
   useEffect(() => { setReason(""); setNote(""); }, [p.target]);
-  const submit = async () => { setBusy(true); try { const r: any = await call("/reports", { ...p.target, reason, note }); p.onDone(r); } catch (x) { toast(err(x)); } finally { setBusy(false); } };
+  const submit = async () => { if(!reason||busy)return; setBusy(true); try { const r: any = await call("/reports", { ...p.target, reason, note }); p.onDone(r); } catch (x) { toast(err(x)); } finally { setBusy(false); } };
   return (
-    <Sheet open={!!p.target} onClose={p.onClose} label="Пожаловаться">
-      <h2 className="h2">Пожаловаться</h2>
-      <div className="mut" style={{ margin: "4px 0 12px" }}>{p.target?.chatId ? "Чат сразу закроется для вас обоих, пока модератор проверяет." : "Задачу проверит модератор."} Другой человек не узнает, что это ты.</div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>{REPORT_REASONS.map((r) => <button key={r} className={"chip" + (reason === r ? " on" : "")} style={{ justifyContent: "flex-start", height: 44, borderRadius: 14 }} onClick={() => setReason(r)}>{r}</button>)}</div>
+    <Sheet open={!!p.target} onClose={()=>{if(!busy)p.onClose();}} label="Пожаловаться">
+      <div className="sect"><h2 className="h2">{p.target?.messageId?"Жалоба на сообщение":"Пожаловаться"}</h2><button className="btn ghost sm" disabled={busy} onClick={p.onClose}>Отмена</button></div>
+      <div className="mut" style={{ margin: "4px 0 12px" }}>{p.target?.chatId ? "После отправки жалобы чат приостановится для обоих участников." : "Задачу проверит модератор."} Текст жалобы увидит модератор.</div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>{REPORT_REASONS.map((r) => <button key={r} className={"chip" + (reason === r ? " on" : "")} style={{ justifyContent: "flex-start", minHeight: 44, height:"auto", whiteSpace:"normal", textAlign:"left", borderRadius: 14 }} onClick={() => setReason(r)}>{r}</button>)}</div>
       <textarea className="input" rows={2} maxLength={300} style={{ marginTop: 10, minHeight: 64 }} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Расскажи подробнее (необязательно)" />
       <button className="btn black wide" style={{ marginTop: 12 }} disabled={!reason || busy} onClick={submit}>Отправить жалобу</button>
     </Sheet>
@@ -1080,12 +1116,16 @@ function CaseCard(p: { id: number; onChanged: () => void; wide: boolean }) {
       <div className="cols">{QA("teen", "Подросток", c.teenInfo)}{QA("adult", "Заказчик", c.adultInfo)}</div>
       <div className="eyebrow" style={{ margin: "16px 0 8px", display: "flex", gap: 6, alignItems: "center" }}><Lock s={12} /> Доказательства · заблокированы от удаления</div>
       <div className="card">
-        {c.messages.length ? c.messages.map((m: any) => <div key={m.id} className={"ev" + (m.flagged ? " flag" : "")}><small>{m.from} · {dateTime(m.at)}{m.held ? " · задержано Куполом" : ""}{m.flagged ? " · сигнал" : ""}{m.deleted ? " · попытка удалить" : ""}</small>{m.kind === "offer" ? "Оффер (карточка сделки)" : m.kind === "image" && m.fileId ? <AuthImg id={m.fileId} alt="Фото из чата" className="pimg" zoom /> : m.text}</div>) : <div className="mut">Переписки нет</div>}
+        {c.messages.length ? c.messages.map((m: any) => <div key={m.id} className={"ev" + (m.flagged ? " flag" : "")}><small>№ {m.id} · {m.from} · {dateTime(m.at)}{m.held ? " · задержано Куполом" : ""}{m.flagged ? " · сигнал" : ""}{m.deleted ? " · попытка удалить" : ""}</small>{m.kind === "offer" ? "Оффер (карточка сделки)" : m.kind === "image" && m.fileId ? <AuthImg id={m.fileId} alt="Фото из чата" className="pimg" zoom /> : m.text}</div>) : <div className="mut">Переписки нет</div>}
         {c.deal && <div style={{ marginTop: 10 }}><div className="eyebrow">Сделка № {c.deal.id} · {rub(c.deal.amount)} · {STAGE[c.deal.stage]}</div><div className="qa"><i>Готово, когда</i>{c.deal.doneText}</div>{c.deal.deliveryNote && <div className="qa"><i>Что сдано</i>{c.deal.deliveryNote}</div>}{c.deal.events.map((e: any, i: number) => <div key={i} className="mut">{dateTime(e.created_at)} · {e.note}</div>)}</div>}
         <div className="mut" style={{ marginTop: 10 }}>Прошлые дела: подросток — {c.pastTeen.length || "нет"}{c.pastTeen.length ? " (" + c.pastTeen.map((x: any) => x.decision).join(", ") + ")" : ""}; заказчик — {c.pastAdult.length || "нет"}{c.pastAdult.length ? " (" + c.pastAdult.map((x: any) => x.decision).join(", ") + ")" : ""}</div>
       </div>
       {(c.type === "hold_ban" || c.type === "dispute" || c.type === "no_response") && <><div className="eyebrow" style={{ margin: "16px 0 8px" }}>Доказательства исполнителя · нельзя править</div><div className="card">{c.evidenceFiles.length ? c.evidenceFiles.map((e: any, i: number) => <div key={e.id} className="evi"><small>№ {i + 1} · {dateTime(e.at)}</small>{e.fileId ? <AuthImg id={e.fileId} alt="Фото-доказательство" className="pimg" zoom /> : null}{e.text.split(/(https?:\/\/[^\s]+)/g).map((part: string, j: number) => /^https?:\/\//.test(part) ? <a key={j} href={part} target="_blank" rel="noopener noreferrer nofollow">{part}</a> : part)}</div>) : <div className="mut">Исполнитель пока ничего не добавил. Можно спросить кнопкой «Нужен ещё ответ».</div>}</div></>}
-      {c.teenHasParent && <ShareParent c={c} onDone={load} />}
+      {c.type==="selfharm" && !c.chatId && <div className="card">
+        <b>Только для модератора</b>
+        {c.evidenceFiles.map((e:any)=><div className="evi" key={e.id}><small>{dateTime(e.at)}</small>{e.text}</div>)}
+      </div>}
+      {c.teenHasParent && c.chatId && c.type!=="selfharm" && (open||c.parentShared) && <ShareParent c={c} onDone={load} />}
       {c.dealPhotos?.length > 0 && <><div className="eyebrow" style={{ margin: "16px 0 8px" }}>Фото результата в сделке</div><div className="card"><div className="pgrid">{c.dealPhotos.map((id: number) => <AuthImg key={id} id={id} alt="Фото результата" className="pimg" zoom />)}</div></div></>}
       <div className="sugg" style={{ marginTop: 16 }}>
         <div className="eyebrow">{open ? "Система предлагает" : "Решение"}</div>
@@ -1096,8 +1136,8 @@ function CaseCard(p: { id: number; onChanged: () => void; wide: boolean }) {
       {open && (
         <div className="modbar">
           <button className="btn black" onClick={() => setMode("approve")}>Утвердить</button>
-          <button className="btn line" onClick={() => { setDec(c.suggestion); setMode("change"); }}>Изменить решение</button>
-          <button className="btn ghost" onClick={() => setMode("more")}>Нужен ещё ответ</button>
+          {!(c.type==="selfharm"&&!c.chatId) && <><button className="btn line" onClick={() => { setDec(c.suggestion); setMode("change"); }}>Изменить решение</button>
+          <button className="btn ghost" onClick={() => setMode("more")}>Нужен ещё ответ</button></>}
         </div>
       )}
       {c.type === "avatar" && c.fileId && <><div className="eyebrow" style={{ margin: "16px 0 8px" }}>Новое фото профиля</div><div className="card"><AuthImg id={c.fileId} alt="Новое фото профиля" className="pimg" zoom /></div></>}
@@ -1239,7 +1279,7 @@ function ShareParent(p: { c: any; onDone: () => void }) {
   return (
     <div style={{ marginTop: 12 }}>
       {!open ? <button className="btn line wide" onClick={() => setOpen(true)}><Icon n="people" s={18} /> Показать переписку родителю</button> : (
-        <div className="card"><div className="mut" style={{ fontSize: 14 }}>Родитель увидит тексты этого чата. Делай это, только если без родителя не обойтись (угрозы, риск для подростка).</div>
+        <div className="card"><div className="mut" style={{ fontSize: 14 }}>{p.c.parentSnapshot?"Родитель увидит только сохранённые для проверки сообщения. Новые сообщения останутся закрыты.":"Доступ может включать и будущие сообщения этого чата."} Делай это, только если без родителя не обойтись (угрозы, риск для подростка).</div>
           <textarea className="input" rows={2} style={{ marginTop: 8 }} value={reason} onChange={(x) => setReason(x.target.value)} placeholder="Зачем родителю переписка (в журнал)" />
           <div style={{ display: "flex", gap: 8, marginTop: 8 }}><button className="btn ghost" onClick={() => setOpen(false)}>Отмена</button><button className="btn black" style={{ flex: 1 }} disabled={busy || reason.trim().length < 5} onClick={go2}>Открыть родителю</button></div>
         </div>
@@ -1499,7 +1539,13 @@ function App() {
   if (me.mfa?.required) return <><MfaScreen me={me} onLogout={logout} onDone={refreshMe} /><Toaster /></>;
   if (role === "teen" && me.parent?.blockedUntil) return <><div className="view" style={{ minHeight: "100dvh", padding: "calc(20px + var(--safe-t)) 18px" }}><div style={{ maxWidth: 520, margin: "0 auto" }}><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><Wordmark size={24} /><div style={{flex:1}}/><ThemeSwitch /><button className="btn ghost sm" onClick={logout}><Icon n="logout" s={18} /> Выйти</button></div><div className="paused" style={{ marginTop: 22, textAlign: "left" }}><Lock s={22} /><div style={{ fontWeight: 800, fontSize: 22, marginTop: 8 }}>Аккаунт приостановлен родителем</div><div className="mut" style={{ marginTop: 6, lineHeight: 1.5 }}>До {dateTime(me.parent.blockedUntil)}. Деньги на удержании никуда не денутся. Если что-то случилось — поговори с родителем; помощь всегда можно найти в профиле, раздел «Безопасность».</div></div></div></div><Toaster /></>;
   if (me.user.status === "banned") return <><BannedScreen me={me} onLogout={logout} onChanged={refreshMe} /><Toaster /><PhotoViewer /></>;
-  const onReportDone = (r: any) => { setReport(null); toast(r.frozen ? "Жалоба отправлена. Чат закрыт на проверку." : "Жалоба отправлена"); refreshMe(); };
+  const onReportDone = (r:any)=>{
+    if(r.frozen && report.chatId)window.dispatchEvent(new CustomEvent("xorus-chat-paused",{detail:report.chatId}));
+    if(!me.market)rememberReport(me.user.id,r.caseId);
+    setReport(null);
+    toast("Жалоба"+(r.caseId?" № "+r.caseId:"")+" отправлена."+(r.frozen?" Чат на проверке.":""));
+    refreshMe();
+  };
   let screen: React.ReactNode = null; let chrome = true; let full = false;
   const tid = seg[0] === "task" ? +seg[1] : 0;
   if (seg[0] && !["services", "task", "chats", "deals", "deal", "profile", "appeal", "new", "mod", "parent"].includes(seg[0])) screen = <NotFound />;

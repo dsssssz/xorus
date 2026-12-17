@@ -1,10 +1,10 @@
 // Temporary in-memory demo. Run from the repo after bun run build.
-import {fixture} from "./test-feed";
+import {fixture,testRules} from "./test-feed";
 import {join} from "node:path";
 const api=await fixture();
 // Exercise basic masking without fetching any real moderation rules or tokens.
 api.env.PRIV.get=async(key:string)=>key==="kupol-rules"?JSON.stringify({
-  contact:[String.raw`@[a-z_0-9]{3,}`,String.raw`(?:[0-9][ ().+-]*){10,}`],
+  ...testRules,contact:[String.raw`@[a-z_0-9]{3,}`,String.raw`(?:[0-9][ ().+-]*){10,}`],
   link:[String.raw`https?://[^\s]+`]
 }):null;
 const now=Date.now();

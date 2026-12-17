@@ -154,23 +154,26 @@ export function ChatTools({c,refresh}:{c:any;refresh:()=>void}){
   </div>;
 }
 
-export function Bubble({c,m,reply,refresh,stamp}:{c:any;m:any;reply:()=>void;refresh:()=>void;stamp:string}){
+export function Bubble({c,m,reply,refresh,stamp,report}:{c:any;m:any;report:()=>void;reply:()=>void;refresh:()=>void;stamp:string}){
   const [open,show]=useState(false);
   const original=m.replyId && c.messages.find((x:any)=>x.id===m.replyId&&x.kind==="text"&&x.interactive);
   const mine=m.reactions?.find((x:any)=>x.mine)?.emoji;
   const enabled=c.market && m.interactive && c.view==="open" && !c.restricted && m.kind==="text";
+  const canReport=!m.mine && m.kind==="text" && m.interactive!==false && c.view==="open" && !c.restricted;
   return <div className={"bub "+(m.mine?"me":"them")}>
     {m.replyId && <blockquote>{original?.text || "Сообщение недоступно"}</blockquote>}
     {m.text}
     <div className="message-meta">
       {m.reactions?.map((x:any,i:number)=><span key={i} title={x.mine?"Твоя реакция":"Реакция собеседника"}>{x.emoji}</span>)}
       <span className="tm">{stamp}</span>
-      {enabled && <button aria-label="Ответить или отреагировать" onClick={()=>show(true)}>•••</button>}
+      {enabled && <button aria-label="Действия с сообщением" onClick={()=>show(true)}>•••</button>}
+      {!enabled && canReport && <button aria-label="Пожаловаться на сообщение" onClick={report}><Icon n="flag" s={15}/></button>}
     </div>
     {enabled && <Sheet open={open} onClose={()=>show(false)} label="Действия с сообщением">
       <div className="emoji-row">{["👍","❤️","👏","✅"].map(emoji=><button key={emoji} aria-pressed={emoji===mine}
         onClick={async()=>{show(false);try{await call("/chats/"+c.id+"/reaction",{messageId:m.id,emoji:emoji===mine?"":emoji});refresh();}catch(e){toast((e as Error).message);}}}>{emoji}</button>)}</div>
       <button className="btn black wide" onClick={()=>{show(false);reply();}}>Ответить</button>
+      {canReport && <button className="btn line wide" style={{marginTop:10}} onClick={()=>{show(false);report();}}>Пожаловаться на сообщение</button>}
       <button className="btn text wide" onClick={()=>show(false)}>Закрыть</button>
     </Sheet>}
   </div>;

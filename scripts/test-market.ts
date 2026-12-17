@@ -70,12 +70,12 @@ assert.equal(reply.chat.messages.at(-1).replyId,messageId);
 assert.deepEqual(reply.chat.messages.at(-2).reactions,[{mine:true,emoji:"👏"}]);
 await route("/chats/"+second.chatId+"/messages",school,{text:"ответ",replyId:messageId},400);
 await route("/chats/"+second.chatId+"/reaction",school,{messageId,emoji:"👏"},400);
-api.rules=JSON.stringify({contact:["@example"]});
+
 const masked=await route(chat+"/messages",teen,{text:"Мой ник @example"});
 const maskedId=masked.chat.messages.at(-1).id;
 const quote=await route(chat+"/messages",school,{text:"Продолжим здесь",replyId:maskedId});
 assert(!JSON.stringify(quote.chat.messages).includes("@example"));
-api.rules="";
+
 await route("/messages/"+messageId+"/delete",teen,{});
 await route(chat+"/messages",school,{text:"ответ",replyId:messageId},400);
 await route("/profile/style",teen,{badge:"1",layout:"tiles"},400);

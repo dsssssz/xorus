@@ -6,6 +6,13 @@ import { XorusDB } from "../worker/src/index";
 import { SEED_TASKS } from "../worker/src/seed-tasks";
 import { feedback } from "../shared/reviews";
 
+// Synthetic rules for isolated tests. Never load the private deployment rules.
+export const testRules={
+  contact:["@example"],link:["https?://[^\\s]+"],critical:["dangerfixture"],
+  selfharm:["helpfixture"],offplatform:["outsidefixture"],grooming:["pressurefixture"],
+  task:[{re:"blockedfixture",reason:"Задача отклонена"}]
+};
+
 export async function fixture() {
   // Bun lacks the Workers extension to SubtleCrypto.
   Object.assign(crypto.subtle, {timingSafeEqual});
@@ -19,7 +26,7 @@ export async function fixture() {
     getAlarm: async () => 1,
   };
   const api = new XorusDB({storage, blockConcurrencyWhile:(fn:()=>unknown) => fn()},
-    {PRIV:{get:async()=>null},DB:{}, DEMO_LOGIN:"1"});
+    {PRIV:{get:async(key:string)=>key==="kupol-rules"?JSON.stringify(testRules):null},DB:{}, DEMO_LOGIN:"1"});
   await api.ready;
   api.migrate();
   const now=Date.now();
@@ -43,7 +50,7 @@ if (import.meta.main) {
   const api=await fixture();
   // Simulate an existing v1 database with users and tasks.
   for (const stmt of [
-    "ALTER TABLE schema_v4 RENAME TO schema_v1", "DROP INDEX session_activity", "ALTER TABLE sessions DROP COLUMN active_at",
+    "ALTER TABLE schema_v5 RENAME TO schema_v1", "DROP INDEX session_activity", "ALTER TABLE sessions DROP COLUMN active_at",
     "ALTER TABLE users DROP COLUMN last_logout", "DROP TABLE reviews", "DROP TABLE showcase",
     "ALTER TABLE users DROP COLUMN verified_by", "ALTER TABLE chats DROP COLUMN inquiry",
     "DROP TABLE services","DROP TABLE profile_style","DROP TABLE favorite_people","DROP TABLE service_orders",
@@ -53,7 +60,7 @@ if (import.meta.main) {
   api.initSchema();
   api.initSchema();
   assert(api.one("SELECT 1 FROM sqlite_master WHERE name='recipient_reviews'"));
-  assert(api.one("SELECT 1 FROM sqlite_master WHERE name='schema_v4'"));
+  assert(api.one("SELECT 1 FROM sqlite_master WHERE name='schema_v5'"));
   const route=async (path:string, token="", body?:unknown, expected=200) => {
     const res=await api.fetch(new Request("http://localhost/api"+path, {
       method: body ? "POST":"GET",headers:{Authorization:"Bearer "+token},

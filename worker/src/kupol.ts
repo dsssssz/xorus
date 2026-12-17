@@ -1,5 +1,6 @@
+import {contactWarning,riskWarning} from "../../shared/listing";
 // Купол L1. Сами списки фраз и пороги НЕ лежат в репозитории:
-// они приходят из секрета Worker KUPOL_RULES (JSON). Здесь только движок.
+// они приходят из Cloudflare KV (kupol-rules). Здесь только движок.
 export type Severity = "low" | "high" | "critical" | "selfharm";
 export interface Rules {
   contact: string[]; link: string[]; offplatform: string[]; grooming: string[]; critical: string[]; selfharm: string[];
@@ -9,20 +10,36 @@ export interface Rules {
 export interface Verdict { severity: Severity | null; rules: string[]; masked: string; }
 
 const EMPTY: Rules = { contact: [], link: [], offplatform: [], grooming: [], critical: [], selfharm: [], spamTeens: 5, lowEscalate: 3, spamMinLen: 15, task: [] };
-let cache: { raw: string; rules: Rules; re: Record<string, RegExp[]>; task: { re: RegExp; reason: string }[] } | null = null;
+const groups = ["contact","link","offplatform","grooming","critical","selfharm"] as const;
+function compile(raw:string,rules:Rules) {
+  const re:Record<string,RegExp[]>={};
+  for(const key of groups) re[key]=rules[key].map(pattern=>new RegExp(pattern,"giu"));
+  return {raw,rules,re,task:rules.task.map(t=>({re:new RegExp(t.re,"iu"),reason:t.reason}))};
+}
+let cache=compile("",EMPTY);
 
-export function loadRules(raw: string | undefined) {
-  const src = raw || "";
-  if (cache && cache.raw === src) return cache;
-  let rules = EMPTY;
-  try { if (src) rules = { ...EMPTY, ...JSON.parse(src) }; } catch { rules = EMPTY; }
-  const mk = (a: string[]) => a.map((s) => { try { return new RegExp(s, "giu"); } catch { return null; } }).filter(Boolean) as RegExp[];
-  cache = {
-    raw: src, rules,
-    re: { contact: mk(rules.contact), link: mk(rules.link), offplatform: mk(rules.offplatform), grooming: mk(rules.grooming), critical: mk(rules.critical), selfharm: mk(rules.selfharm) },
-    task: rules.task.map((t) => { try { return { re: new RegExp(t.re, "iu"), reason: t.reason }; } catch { return null; } }).filter(Boolean) as { re: RegExp; reason: string }[],
-  };
-  return cache;
+// Never replace a working set with a malformed or incomplete KV update.
+export function validRules(raw:unknown):raw is string {
+  if(typeof raw!=="string"||!raw)return false;
+  if(cache.raw===raw)return true;
+  try {
+    const rules={...EMPTY,...JSON.parse(raw)};
+    const pattern=(v:unknown)=>typeof v==="string"&&v.trim().length>0;
+    for(const key of groups){
+      if(!Array.isArray(rules[key])||!rules[key].length||!rules[key].every(pattern))return false;
+    }
+    if(!Array.isArray(rules.task)||!rules.task.length||
+       !rules.task.every((t:any)=>pattern(t?.re)&&pattern(t?.reason)))return false;
+    for(const v of [rules.spamTeens,rules.lowEscalate,rules.spamMinLen]) if(!Number.isSafeInteger(v)||v<1)return false;
+    const candidate=compile(raw,rules);
+    if(candidate.task.some(t=>t.re.test(""))||Object.values(candidate.re).some(list=>list.some(r=>r.test(""))))return false;
+    cache=candidate;
+    return true;
+  }catch{return false;}
+}
+const fallback=compile("",EMPTY);
+export function loadRules(raw:string|undefined){
+  return validRules(raw)?cache:fallback;
 }
 
 const LAT: Record<string, string> = { a: "а", e: "е", o: "о", p: "р", c: "с", x: "х", y: "у", k: "к", m: "м", t: "т", b: "в", h: "н", "0": "о", "1": "и", "3": "з", "4": "ч", "6": "б" };
@@ -55,10 +72,14 @@ export function check(text: string, raw: string | undefined): Verdict {
   if (hit(c.re.critical, n, q)) { rules.push("critical"); bump("critical"); }
   if (hit(c.re.grooming, n, q)) { rules.push("grooming"); bump("high"); }
   if (hit(c.re.offplatform, n, q)) { rules.push("offplatform"); bump("high"); }
+  if(riskWarning(text)){ rules.push("unsafe_request"); bump("high"); }
   let masked = text;
   for (const r of [...c.re.contact, ...c.re.link]) { r.lastIndex = 0; masked = masked.replace(r, "•••"); }
-  if (masked !== text) { rules.push("contact"); bump("low"); }
-  else if (hit(c.re.contact, n.replace(/[\s\-().]/g, "")) || hit(c.re.link, n.replace(/\s/g, ""))) { rules.push("contact"); bump("low"); masked = "••• (часть сообщения скрыта)"; }
+  // A direct match and a second contact split with spaces can occur in one message.
+  const remaining=norm(masked);
+  if(contactWarning(remaining)||hit(c.re.contact,remaining.replace(/[\s\-().]/g,""))||hit(c.re.link,remaining.replace(/\s/g,"")))
+    masked="••• (часть сообщения скрыта)";
+  if(masked!==text){rules.push("contact");bump("low");}
   return { severity, rules, masked };
 }
 

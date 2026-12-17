@@ -107,3 +107,12 @@
  .profile-stats-title{gap:4px}
  .profile-stats-title .tag{font-size:11px}
 }
+
+.chat-safety,.guard-open,.guard-hint{display:flex;align-items:center;gap:7px}
+.chat-safety{background:var(--card);padding:0 16px;justify-content:space-between;border-bottom:1px solid var(--line)}
+.guard-open{min-height:42px;font-size:14px;font-weight:650;margin-left:auto}
+.guard-hint{background:var(--card);padding:10px 14px;line-height:1.4;font-size:14px}
+.guard-hint svg{flex:none}
+.profile-sheet .phone+.btn{margin-top:14px}
+.chat-safety .show-history{min-width:0}
+.guard-open{flex:none}

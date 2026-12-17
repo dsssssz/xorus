@@ -40,7 +40,6 @@
 .match-box .chips{margin-top:8px}
 .side{top:72px;max-height:calc(100dvh - 82px);overflow-y:auto;scrollbar-width:thin}
 .show-history{font-size:14px;text-decoration:underline;text-underline-offset:3px;display:block;padding:9px 0;text-align:left}
-.convo>.show-history{padding:10px 16px;background:var(--card)}
 .stars button{font-size:28px;width:44px;min-height:48px}
 .feedback{margin:12px 0}
 @media(max-width:1099px){
