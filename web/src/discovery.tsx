@@ -96,11 +96,19 @@ export function beginner(t: { title: string; desc: string }) {
   return t.desc.startsWith(beginnerPrefix) || samples.has(t.title);
 }
 type MatchTask = {id:number;cat:string;responded?:boolean;title?:string;desc?:string};
-export function recommendations(tasks: MatchTask[], interests: string[], saved: number[], experience:{cat:string;n:number}[]=[], novice=false) {
+export const skillPatterns:Record<string,RegExp>={
+  Figma:/figma|фигм/i,Canva:/canva|канв[аеу]/i,Photoshop:/photoshop|фотошоп/i,
+  Python:/python|питон|пайтон/i,JavaScript:/javascript|typescript|node\.js|\bjs\b/i,
+  "Монтаж видео":/монтаж|видеоролик|рилс|capcut|premiere/i,
+  "Английский":/английск|english/i,"Работа с текстом":/редактир|рерайт|копирайт|корректур|текст|субтитр/i,
+  "Таблицы":/excel|таблиц|sheets/i
+};
+export function recommendations(tasks: MatchTask[], interests: string[], saved: number[], experience:{cat:string;n:number}[]=[], novice=false,skills:string[]=[]) {
   const score=new Map(experience.map(x=>[x.cat,Math.min(x.n,5)*3]));
   for(const t of tasks) if(saved.includes(t.id)||t.responded) score.set(t.cat,(score.get(t.cat)||0)+(t.responded?2:1));
-  const rank=(t:MatchTask)=>(score.get(t.cat)||0)+(novice&&beginner({title:t.title||"",desc:t.desc||""})?4:0);
-  const items=tasks.filter(t=>!t.responded && (interests.length ? interests.includes(t.cat) : !score.size || rank(t)>0));
+  const hits=(t:MatchTask)=>skills.filter(k=>skillPatterns[k]?.test(t.title+" "+t.desc+" "+t.cat)).length;
+  const rank=(t:MatchTask)=>hits(t)*100+(score.get(t.cat)||0)+(novice&&beginner({title:t.title||"",desc:t.desc||""})?4:0);
+  const items=tasks.filter(t=>!t.responded && (interests.length ? interests.includes(t.cat)||hits(t)>0 : skills.length || !score.size || rank(t)>0));
   return new Set(items.sort((a,b)=>rank(b)-rank(a)).map(t=>t.id));
 }
 

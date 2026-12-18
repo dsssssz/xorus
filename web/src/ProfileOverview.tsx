@@ -136,7 +136,7 @@ function Coin({label,unlocked}:{label:string;unlocked:boolean}){
     onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);drag.current={x:e.clientX,y:e.clientY,rx:spin.x,ry:spin.y};}}
     onPointerMove={e=>{const d=drag.current;if(d)turn({x:Math.min(70,Math.max(-70,d.rx+(d.y-e.clientY)*.6)),y:d.ry+(e.clientX-d.x)*1.5});}}
     onLostPointerCapture={()=>drag.current=undefined}>
-    <div className="coin" style={{transform:"rotateX("+spin.x+"deg) rotateY("+spin.y+"deg)"}}>
+    <div className="coin" style={{...{"--shine":50+46*Math.sin(spin.y*Math.PI/180)+"%"},transform:"rotateX("+spin.x+"deg) rotateY("+spin.y+"deg)"}}>
       {Array.from({length:15},(_,i)=><i key={i} style={{transform:"translateZ("+(i-7)+"px)"}}/>)}
       <div><Medal label={label} unlocked={unlocked}/></div>
       <div><Medal label="X" unlocked={unlocked}/></div>

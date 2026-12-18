@@ -1,3 +1,4 @@
+import {FeedNumber} from "./discovery";
 import React,{useEffect,useState} from "react";
 import {rub} from "./ui";
 import {call} from "./api";
@@ -48,13 +49,13 @@ export function Activity({items,data,market,deals}:{items:Item[];data?:Insights;
       {["Неделя","Месяц","Год"].map((x,i)=><button key={x} aria-pressed={i===range} onClick={()=>{choose(i);select(undefined);}}>{x}</button>)}
     </div></div>
     <div aria-live="polite">
-      <strong className="num">{rub(amount)}</strong>
+      <strong className="num"><FeedNumber value={amount} money/></strong>
       <span>{b?b.label:["Последние 7 дней","Последние 30 дней","Последние 12 месяцев"][range]}</span>
       {actions&&<p>{summary?"Отклики и заказы":"Сделки"} · {events}</p>}
     </div>
-    <div className="activity-bars">{bars.map((x,i)=><button key={x.from} aria-label={x.label+" · "+rub(x.value)} title={x.label+" · "+rub(x.value)}
+    <div key={range} className="activity-bars">{bars.map((x,i)=><button key={x.from} aria-label={x.label+" · "+rub(x.value)} title={x.label+" · "+rub(x.value)}
       aria-pressed={i===selected} onClick={()=>select(i===selected?undefined:i)}>
-      <i style={{height:Math.max(3,Math.round(78*x.value/peak))}}/>{x.tick}
+      <i style={{animationDelay:i*24+"ms",height:Math.max(3,Math.round(78*x.value/peak))}}/>{x.tick}
     </button>)}</div>
     <small className="mut">{!summary && "По последним операциям · "+items.length+" · "}МСК · {selected==null?"Выбери столбец для деталей":"Нажми ещё раз для итога"}</small>
   </section>;

@@ -1,0 +1,204 @@
+import React,{useEffect,useRef,useState} from "react";
+import {API,auth,call} from "./api";
+import {Icon,Sheet,toast,usePoll,dateTime} from "./ui";
+import "./platform.css";
+
+export type Platform={cats:string[];fee:number;withdraw:number;notice:string;revision:number};
+export function useLive(uid?:number){
+  useEffect(()=>{
+    if(!uid || !("WebSocket" in window))return;
+    let active=true,socket:WebSocket|undefined,retry=0,timer=0,debounce=0;
+    function refresh(){
+      if(!debounce)debounce=window.setTimeout(()=>{debounce=0;window.dispatchEvent(new Event("xorus-sync"));},100);
+    }
+    function later(){
+      if(active)timer=window.setTimeout(connect,Math.min(60000,1500*2**Math.min(retry++,6)));
+    }
+    async function connect(){
+      if(!active||!auth.token||document.hidden||socket)return;
+      clearTimeout(timer);
+      try{
+        const token=auth.token;
+        const {ticket}=await call("/live-ticket",{});
+        if(!active||document.hidden||socket)return;
+        const url=new URL(API+"/live",location.href);
+        url.protocol=url.protocol==="https:"?"wss:":"ws:";
+        const peer=new WebSocket(url,["xorus",ticket]);
+        socket=peer;
+        peer.onopen=()=>{if(!active)return;retry=0;document.documentElement.dataset.live="on";refresh();};
+        peer.onmessage=e=>{if(active&&e.data==="sync")refresh();if(active&&e.data==="logout"&&auth.token===token){peer.close();auth.set("");window.dispatchEvent(new Event("xorus-logout"));}};
+        peer.onclose=()=>{if(socket!==peer)return;socket=undefined;delete document.documentElement.dataset.live;later();};
+      }catch{later();}
+    }
+    function stop(){socket?.close();socket=undefined;delete document.documentElement.dataset.live;clearTimeout(timer);}
+    function visible(){if(document.hidden)stop();else connect();}
+    document.addEventListener("visibilitychange",visible);window.addEventListener("online",visible);connect();
+    return ()=>{active=false;stop();clearTimeout(debounce);document.removeEventListener("visibilitychange",visible);window.removeEventListener("online",visible);};
+  },[uid]);
+}
+
+export function useDraft<T>(uid:number,name:string,initial:T){
+  const key="xorus-draft:"+uid+":"+name;
+  const [value,set]=useState<T>(()=>{
+    try{return JSON.parse(sessionStorage.getItem(key)||"null")??initial;}catch{return initial;}
+  });
+  const first=useRef(true);
+  useEffect(()=>{
+    if(first.current){first.current=false;return;}
+    try{if(!value||JSON.stringify(initial)===JSON.stringify(value))sessionStorage.removeItem(key);
+      else sessionStorage.setItem(key,JSON.stringify(value));}catch{}
+  },[value,key]);
+  const clear=()=>{try{sessionStorage.removeItem(key);}catch{}set(initial);};
+  return [value,set,clear] as const;
+}
+
+export function PushControl(){
+  const [enabled,set]=useState(false),[busy,wait]=useState(false),[key,update]=useState(""),[err,fail]=useState("");
+  const supported="serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  useEffect(()=>{
+    if(!supported)return;
+    call("/push").then(async v=>{
+      update(v.key);
+      const reg=await navigator.serviceWorker.getRegistration();
+      set(!!v.enabled&&!!await reg?.pushManager.getSubscription());
+    }).catch(()=>fail("Не удалось загрузить настройки уведомлений."));
+  },[]);
+  async function toggle(){
+    wait(true);fail("");
+    try{
+      if(!enabled && await Notification.requestPermission()!=="granted")throw Error("Разреши уведомления для XORUS в настройках браузера.");
+      const reg=await navigator.serviceWorker.getRegistration();
+      if(!reg?.active)throw Error("Обнови страницу после установки приложения.");
+      const old=await reg.pushManager.getSubscription();
+      if(enabled){
+        await call("/push",{endpoint:null});set(false);
+        await old?.unsubscribe();
+      }else{
+        const bytes=Uint8Array.from(atob(key.replace(/-/g,"+").replace(/_/g,"/")+"="),c=>c.charCodeAt(0));
+        if(old)await old.unsubscribe();
+        const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
+        try{await call("/push",{endpoint:sub.endpoint});}catch(e){await sub.unsubscribe();throw e;}
+        set(true);
+        await reg.showNotification("XORUS",{body:"Уведомления включены",tag:"xorus"});
+      }
+    }catch(e){fail((e as Error).message);}
+    finally{wait(false);}
+  }
+  return <section className="card push-settings">
+    <div className="sect"><b>Уведомления на устройстве</b>
+      {supported && <button className="btn line sm" aria-pressed={enabled} disabled={busy||!key} onClick={toggle}>{enabled?"Выключить":"Включить"}</button>}</div>
+    <p className="mut">{supported?"О новых сообщениях и событиях. Без имён, текста переписки и сумм. После выхода уведомления отключатся.":"На iPhone добавь XORUS на экран «Домой» и открой оттуда. На других устройствах нужен браузер с поддержкой Push."}</p>
+    {err&&<p className="err" role="alert">{err}</p>}
+  </section>;
+}
+
+export function BlockList(){
+  const [people,set]=useState<any[]>([]),[open,show]=useState(false);
+  async function load(){try{set((await call("/blocks")).people);}catch(e){toast((e as Error).message);}}
+  useEffect(()=>{load();},[]);
+  return <><button className="btn line wide" style={{marginTop:12}} onClick={()=>{load();show(true);}}>Чёрный список · {people.length}</button>
+    <Sheet open={open} onClose={()=>show(false)} label="Чёрный список">
+      <div className="sect"><h2 className="h2">Чёрный список</h2><button className="btn ghost sm" onClick={()=>show(false)}>Закрыть</button></div>
+      {!people.length&&<p>Заблокированных собеседников нет. Добавить человека можно через «Купол» в чате.</p>}
+      {people.map(p=><div key={p.chatId} className="sect"><b>{p.name}</b><button className="btn line sm" onClick={async()=>{
+        try{await call("/blocks",{chatId:p.chatId,block:false});await load();}catch(e){toast((e as Error).message);}
+      }}>Разблокировать</button></div>)}
+    </Sheet></>;
+}
+
+export function FamilySafety({child,change,busy}:{child:any;change:(limits:any)=>void;busy:boolean}){
+  if(!child.limits)return null;
+  return <section className="family card">
+    <h3>Семейная безопасность</h3>
+    <p className="mut">Ограничения действуют сразу. Завершение текущих сделок и отправка доказательств остаются доступны.</p>
+    {([["orders","Новые отклики и заказы"],["photos","Фото в чатах, сделках и профиле"]] as const).map(([field,label])=>
+      <label key={field} className="simple-check"><input type="checkbox" checked={child.limits[field]} disabled={busy}
+        onChange={e=>change({...child.limits,[field]:e.target.checked})}/>{label}</label>)}
+    <details><summary>События Купола · {child.alerts.length}</summary>
+      {!child.alerts.length&&<p className="mut">Проверок после подключения пока нет.</p>}
+      {child.alerts.map((a:any)=><p key={a.id}>№ {a.id} · {a.status==="open"?"На проверке":"Рассмотрено"} · {dateTime(a.at)}</p>)}
+    </details>
+  </section>;
+}
+
+const covers={none:"Без обложки",orbit:"Орбита",grid:"Сетка",wave:"Волна",facet:"Грани"};
+export function Cover({name}:{name?:string}){
+  return !name||name==="none"?null:<div className={"profile-art art-"+name} aria-hidden="true">
+    <span>XORUS</span><i/><i/><i/><i/><i/><i/><i/><i/>
+  </div>;
+}
+export function CoverPicker({value,refresh}:{value:string;refresh:()=>void}){
+  const [open,show]=useState(false),[choice,set]=useState(value),[busy,wait]=useState(false);
+  return <><Cover name={value}/><button className="edit-art btn line sm" onClick={()=>{show(true);set(value);}}>Обложка</button>
+    <Sheet open={open} onClose={()=>show(false)} label="Обложка профиля">
+      <h2 className="h2">Обложка профиля</h2><Cover name={choice}/>
+      <div className="chips cover-choices">{Object.entries(covers).map(([k,v])=><button key={k} className={"chip"+(choice===k?" on":"")} aria-pressed={choice===k} onClick={()=>set(k)}>{v}</button>)}</div>
+      <p className="mut">Обложка также видна в карточке репутации.</p>
+      <div className="sect"><button className="btn ghost" onClick={()=>show(false)}>Отмена</button>
+        <button className="btn black" disabled={busy} onClick={async()=>{wait(true);try{await call("/profile/cover",{cover:choice});refresh();show(false);}catch(e){toast((e as Error).message);}finally{wait(false);}}}>Сохранить</button></div>
+    </Sheet></>;
+}
+
+export function Quarantine({c,refresh}:{c:any;refresh:()=>void}){
+  const [reason,set]=useState(""),[hours,choose]=useState(1),[busy,wait]=useState(false);
+  if(!c.canQuarantine||c.status!=="open")return null;
+  const current=c.quarantineUntil>Date.now();
+  return <details className="card ops-hold"><summary>Карантин заказчика{current?" до "+dateTime(c.quarantineUntil):""}</summary>
+    <p>Временно ограничивает публикации, общение и новые сделки. Поддержка, жалобы и споры остаются доступны.</p>
+    <div className="chips">{[1,6,24,0].map(n=><button key={n} disabled={!n&&!current} onClick={()=>choose(n)} className={"chip"+(n===hours?" on":"")}>{n?n+" ч":"Снять"}</button>)}</div>
+    <textarea className="input" placeholder="Причина для журнала" value={reason} onChange={e=>set(e.target.value)}/>
+    <button className="btn black" disabled={busy||reason.trim().length<5} onClick={async()=>{wait(true);try{await call("/mod/quarantine",{caseId:c.id,hours,reason});set("");refresh();}catch(e){toast((e as Error).message);}finally{wait(false);}}}>Применить</button>
+  </details>;
+}
+const kinds:Record<string,string>={quiet:"Тихие проверки",report:"Жалобы на чат",kupol:"Сигналы Купола",repeat:"Повторные регистрации",dispute:"Споры",support:"Поддержка",task_report:"Жалобы на задачи",spam:"Спам",avatar:"Фото профиля",image:"Фото",selfharm:"Помощь",manual:"Проверки аккаунтов",no_response:"Нет ответа",intervention:"Вмешательства",hold_ban:"Проверки выплат",hold_ban_teen:"Проверки выплат исполнителям"};
+export function Dashboard(){
+  const [d,set]=useState<any>(),[error,fail]=useState(""),[ms,latency]=useState(0);
+  const [edit,setEdit]=useState<Platform>(),[cats,change]=useState(""),[busy,wait]=useState(false);
+  async function load(){
+    const t=performance.now();
+    try{const x=await call("/mod/dashboard");set(x);latency(Math.round(performance.now()-t));fail("");}
+    catch(e){fail((e as Error).message);}
+  }
+  usePoll(load,15000,[]);
+  async function save(){
+    if(!edit||busy)return;
+    const next={...edit,cats:cats.split(",").map(x=>x.trim()).filter(Boolean)};
+    if(!confirm("Сохранить настройки для всех пользователей? Комиссии по отправленным офферам не изменятся."))return;
+    wait(true);
+    try{await call("/mod/platform",next);setEdit(undefined);toast("Настройки сохранены");await load();}
+    catch(e){toast((e as Error).message);}finally{wait(false);}
+  }
+  return <div className="page view ops">
+    <div className="sect"><h1 className="h1">Обзор платформы</h1><a className="btn ghost sm" href="#/mod">К делам</a></div>
+    {error&&<p className="err">Не удалось обновить данные. {error}</p>}
+    {d&&<>
+      <div className="ops-state"><span>{error?"Нет связи":"API · "+ms+" мс"}</span><span>{d.rules?(d.fresh?"Правила загружены":"Правила из памяти"):"Нет правил!"}</span>
+        <span>Ошибки API за сутки · {d.errors}</span><span>{d.ws?"WebSocket доступен":"Опрос сервера"}</span><button onClick={load}>Обновить</button></div>
+      <p className="mut">Данные на {dateTime(d.now)} · обновление каждые 15 секунд</p>
+      <div className="ops-stats">{[["Активны за 2 мин",d.online],["За сутки¹",d.daily],["Аккаунты",d.users],["Открытые задачи",d.tasks],["Сообщения за сутки",d.messages],["Выплаты за сутки",d.deals],["Критические дела",d.critical],["Карантин",d.quarantine]].map(([label,n])=>
+        <div className="card" key={label}><strong className="num">{n}</strong>{label}</div>)}</div>
+      <p className="mut">¹ Аккаунты с действующими сессиями. Включает тестовые профили.</p>
+      <div className="ops-cols"><div className="card">
+        <h2 className="h2">Купол · 7 дней</h2>
+        <p>Сигналы · {d.signals}　Задержано сообщений · {d.held}</p>
+        <p>Рассмотрено дел · {d.reviewed}　Меры сняты · {d.lifted}</p>
+        <p className="mut">Все открытые дела · {d.open}. По типам ниже показаны дела за неделю.</p>
+        {d.breakdown.map((x:any)=><div className="ops-bar" key={x.type}>
+          <div className="sect"><span>{kinds[x.type]||x.type}</span><small>{x.pending} открыто / {x.n}</small></div>
+          <div><i style={{width:100*x.n/d.breakdown[0].n+"%"}}/></div></div>)}
+      </div>
+      <div className="card"><div className="sect"><h2 className="h2">Настройки</h2>
+        {d.editable&&!edit&&<button className="btn line sm" onClick={()=>{setEdit(d.platform);change(d.platform.cats.join(", "));}}>Изменить</button>}</div>
+        {!edit?<><p>Комиссия заказчика · {d.platform.fee}%</p><p>Вывод исполнителя · {d.platform.withdraw}%</p>
+          <p>{d.platform.cats.join(" · ")}</p><p>Объявление · {d.platform.notice||"не опубликовано"}</p>
+          {!d.editable&&<p className="mut">Для изменений войди с паролем и подтверди вход кодом модератора.</p>}</>:
+          <><label className="field"><span>Категории через запятую</span><textarea rows={3} className="input" value={cats} onChange={e=>change(e.target.value)}/></label>
+          <p className="mut">Изменения применяются к новым публикациям. Старые задачи сохранят категории.</p>
+          {(["fee","withdraw"] as const).map(k=><label key={k} className="field"><span>{k==="fee"?"Комиссия заказчика, %":"Комиссия за вывод, %"}</span>
+            <input type="number" className="input" min={0} max={100} value={edit[k]} onChange={e=>setEdit({...edit,[k]:+e.target.value})}/></label>)}
+          <label className="field"><span>Объявление в ленте</span><textarea className="input" maxLength={240} value={edit.notice} onChange={e=>setEdit({...edit,notice:e.target.value})} placeholder="Очисти, чтобы снять объявление"/></label>
+          <div className="sect"><button className="btn ghost" onClick={()=>setEdit(undefined)}>Отмена</button><button className="btn black" disabled={busy} onClick={save}>Сохранить</button></div></>}
+      </div></div>
+    </>}
+  </div>;
+}

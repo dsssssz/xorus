@@ -15,3 +15,19 @@ self.addEventListener("fetch", (e) => {
   }
   if (url.pathname.includes("/assets/")) e.respondWith(caches.match(req).then((r) => r || fetch(req).then((n) => { const cp = n.clone(); caches.open(CACHE).then((c) => c.put(req, cp)); return n; })));
 });
+
+// Zero-payload Web Push. No names, chat contents, or financial data on the lock screen.
+self.addEventListener("push",e=>e.waitUntil(self.registration.showNotification("XORUS",{
+  body:"Есть новые события. Открой приложение, чтобы посмотреть.",
+  icon:"./icons/icon-192.png",tag:"xorus",data:{path:"#/profile"}
+})));
+self.addEventListener("notificationclick",e=>{
+  e.notification.close();
+  e.waitUntil((async()=>{
+    const root=self.registration.scope;
+    for(const client of await self.clients.matchAll({type:"window",includeUncontrolled:true})){
+      if(client.url.startsWith(root)){await client.focus();client.postMessage("xorus-bell");return;}
+    }
+    return self.clients.openWindow(root+"?bell=1");
+  })());
+});

@@ -1,7 +1,7 @@
 // Service worker XORUS. Версия подставляется при сборке.
-const BUILD = "202612180632";
+const BUILD = "202612180754";
 const CACHE = "xorus-" + BUILD;
-const PRECACHE = ["./", "./index.html", "./assets/main-amyq2egf.js", "./assets/main-ak7ea4js.css"];
+const PRECACHE = ["./", "./index.html", "./assets/main-xw2vm2ey.js", "./assets/main-y25g9y4q.css"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith("xorus-") && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
@@ -14,4 +14,20 @@ self.addEventListener("fetch", (e) => {
     return;
   }
   if (url.pathname.includes("/assets/")) e.respondWith(caches.match(req).then((r) => r || fetch(req).then((n) => { const cp = n.clone(); caches.open(CACHE).then((c) => c.put(req, cp)); return n; })));
+});
+
+// Zero-payload Web Push. No names, chat contents, or financial data on the lock screen.
+self.addEventListener("push",e=>e.waitUntil(self.registration.showNotification("XORUS",{
+  body:"Есть новые события. Открой приложение, чтобы посмотреть.",
+  icon:"./icons/icon-192.png",tag:"xorus",data:{path:"#/profile"}
+})));
+self.addEventListener("notificationclick",e=>{
+  e.notification.close();
+  e.waitUntil((async()=>{
+    const root=self.registration.scope;
+    for(const client of await self.clients.matchAll({type:"window",includeUncontrolled:true})){
+      if(client.url.startsWith(root)){await client.focus();client.postMessage("xorus-bell");return;}
+    }
+    return self.clients.openWindow(root+"?bell=1");
+  })());
 });

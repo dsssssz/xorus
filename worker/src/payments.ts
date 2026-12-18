@@ -37,10 +37,10 @@ export class TestMoneyProvider implements PaymentProvider {
   }
   release(deal: D, part = 1) {
     const gross = part === 1 ? deal.amount : Math.round(deal.amount * part);
-    const fee = part === 1 ? deal.fee : feeOf(gross);
+    const fee = part === 1 ? deal.fee : Math.round(deal.fee * gross / deal.amount);
     this.ledger.add(0, deal.id, "escrow_out", -(gross + fee), "Снято с удержания");
     this.ledger.add(deal.teen_id, deal.id, "release", gross, "Выплата за сделку");
-    if (fee) this.ledger.add(-1, deal.id, "fee", fee, "Комиссия сервиса 5% (оплатил заказчик)");
+    if (fee) this.ledger.add(-1, deal.id, "fee", fee, "Комиссия сервиса (оплатил заказчик)");
     return { payout: gross, fee };
   }
   refund(deal: D, sum?: number) {

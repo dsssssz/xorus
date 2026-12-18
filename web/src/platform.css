@@ -1,0 +1,49 @@
+.profile-art{isolation:isolate;position:relative;display:flex;align-items:center;overflow:hidden;border-radius:20px;height:clamp(98px,13vw,162px);background:linear-gradient(120deg,#070709,#323336 60%,#121316);margin:14px 0}
+.profile-art>span{position:relative;z-index:1;margin-left:6%;color:#fff;font-size:clamp(18px,3vw,34px);font-weight:300;letter-spacing:.18em;text-shadow:0 2px 6px #0006}
+.profile-art i{position:absolute;--n:0}
+.profile-art i:nth-of-type(2){--n:1}
+.profile-art i:nth-of-type(3){--n:2}
+.profile-art i:nth-of-type(4){--n:3}
+.profile-art i:nth-of-type(5){--n:4}
+.profile-art i:nth-of-type(6){--n:5}
+.profile-art i:nth-of-type(7){--n:6}
+.profile-art i:nth-of-type(8){--n:7}
+.art-orbit i{width:37%;aspect-ratio:1;right:calc(18% - var(--n)*3.2%);border-radius:100%;border:5px solid #d5d6d9;border-color:#fff #3b3d42 #8b8b91 #272930;transform:rotate(-32deg) scaleX(.56);box-shadow:0 0 2px white,inset 0 2px 11px #0008}
+.art-grid{background:radial-gradient(ellipse at 75% 34%,#afb2b7,#33363b 26%,#0d0e10 68%)}
+.art-grid:after{content:"";position:absolute;inset:30% -10% -30%;background:repeating-linear-gradient(90deg,#fffa 0 1px,transparent 1px 5%),repeating-linear-gradient(0deg,#fffa 0 1px,transparent 1px 18%);transform:perspective(120px) rotateX(58deg)}
+.art-wave i{right:-12%;height:220%;width:70%;border-radius:50%;border:1px solid #eee;box-shadow:0 5px 15px #ffffff38,inset 0 4px 12px #fff3;transform:rotate(calc(var(--n)*5deg - 43deg)) translateY(calc(25% + var(--n)*3%))}
+.art-facet i{height:170%;width:18%;right:calc(var(--n)*7% - 13%);transform:skewX(-38deg);background:linear-gradient(calc(123deg + var(--n)*12deg),#090a0d 25%,#d1d2d3 63%,#53565b 76%,#101013);border-right:1px solid #fff8;box-shadow:8px 0 16px #0009}
+.cover-choices,.match-box .chips,.ops-hold .chips{flex-wrap:wrap;gap:6px;margin-block:12px}
+.edit-art.btn{display:flex;margin:8px 0 6px auto}
+.push-settings,.family,.ops-hold{margin:14px auto;line-height:1.55}
+.push-settings .sect,.ops .sect{flex-wrap:wrap;gap:10px}
+.push-settings p,.ops .mut,.family .mut{font-size:13px;margin:9px 0}
+.family .simple-check{display:flex;align-items:center;gap:10px;margin:14px 0}
+.family summary,.ops-hold summary{font-weight:650;cursor:pointer}
+.ops-hold .input{margin-bottom:10px}
+.ops.page,.ops-hold{max-width:1120px}
+.ops-state{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.ops-state>*{border-radius:20px;border:1px solid var(--line);padding:6px 12px;font-size:13px}
+.ops-state button{background:var(--text);color:var(--bg)}
+.ops-stats,.ops-cols{display:grid;gap:12px;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:20px}
+.ops-stats .card{font-size:13px;color:var(--sub)}
+.ops-stats strong{display:block;color:var(--text);font-size:28px;line-height:1.25;margin-bottom:6px}
+.ops-cols{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.ops-cols p,.ops-notice{overflow-wrap:anywhere;line-height:1.55}
+.ops-bar{margin-top:18px}
+.ops-bar .sect{margin-bottom:6px}
+.ops-bar>div+div{background:var(--line);border-radius:4px}
+.ops-bar i{display:block;height:6px;background:var(--text);border-radius:4px}
+.coin>div:after{content:"";position:absolute;inset:0;clip-path:polygon(50% 1%,84% 15%,98% 48%,84% 81%,50% 97%,16% 81%,2% 48%,16% 15%);background:linear-gradient(118deg,transparent calc(var(--shine) - 13%),#fff6 var(--shine),transparent calc(var(--shine) + 10%))}
+@media(max-width:720px){
+ .ops-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .ops-stats .card{padding:14px}
+ .ops-cols{grid-template-columns:1fr}
+ .art-orbit i{border-width:3px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .activity-bars button i{transform-origin:bottom;animation:earn-grow .5s cubic-bezier(.21,.72,.28,1) backwards}
+ @keyframes earn-grow{from{transform:scaleY(.04)}}
+ .paid-mark span:after{content:"";position:absolute;inset:-14px;background:repeating-conic-gradient(var(--text) 0 2deg,transparent 2deg 30deg);mask:radial-gradient(circle,#0000 49%,#000 50% 64%,#0000 65%);animation:deal-rays .68s .32s ease-out both}
+ @keyframes deal-rays{0%{opacity:0;transform:scale(.52)}30%{opacity:.82}100%{opacity:0;transform:scale(1.2) rotate(12deg)}}
+}
