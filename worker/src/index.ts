@@ -1,3 +1,4 @@
+import {emptyPreferences,updatePreferences,matchesWatch,type Preferences} from "../../shared/feed";
 import {Live,validEndpoint} from "./live";
 import {contextRisk} from "../../shared/safety";
 import {badges} from "../../shared/reviews";
@@ -133,6 +134,11 @@ function isAdmin(req: Request, env: Env) {
 const json = (d: unknown, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { "Content-Type": "application/json; charset=utf-8" } });
 
 const SCHEMA = [
+  "CREATE TABLE IF NOT EXISTS preferences(user_id INTEGER PRIMARY KEY, prefs TEXT NOT NULL, alerts INTEGER NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS write_receipts(uid INTEGER,path TEXT,nonce TEXT,result TEXT,created_at INTEGER,PRIMARY KEY(uid,path,nonce))",
+  "CREATE TABLE IF NOT EXISTS chat_bids(id INTEGER PRIMARY KEY,chat_id INTEGER,amount INTEGER,days INTEGER,at INTEGER)",
+  "CREATE INDEX IF NOT EXISTS bids_by_chat ON chat_bids(chat_id,id)",
+
   "CREATE TABLE IF NOT EXISTS platform(id INTEGER PRIMARY KEY,cats TEXT,fee INTEGER,withdraw INTEGER,notice TEXT,revision INTEGER)",
   "CREATE TABLE IF NOT EXISTS blocks(owner INTEGER,peer INTEGER,chat_id INTEGER,created_at INTEGER,PRIMARY KEY(owner,peer))",
   "CREATE TABLE IF NOT EXISTS browser_keys(digest TEXT,user_id INTEGER,expires_at INTEGER,PRIMARY KEY(digest,user_id))",
@@ -151,6 +157,7 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS tasks(id INTEGER PRIMARY KEY, customer_id INTEGER, title TEXT, descr TEXT, cat TEXT, price INTEGER, days INTEGER, status TEXT DEFAULT 'open', responses INTEGER DEFAULT 0, created_at INTEGER)",
   "CREATE TABLE IF NOT EXISTS chats(id INTEGER PRIMARY KEY, task_id INTEGER, teen_id INTEGER, customer_id INTEGER, frozen INTEGER DEFAULT 0, frozen_at INTEGER, case_id INTEGER, restricted INTEGER DEFAULT 0, created_at INTEGER, last_at INTEGER, UNIQUE(task_id, teen_id))",
   "CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY, chat_id INTEGER, sender_id INTEGER, kind TEXT, body TEXT, shown TEXT, offer_id INTEGER, held INTEGER DEFAULT 0, hint INTEGER DEFAULT 0, rules TEXT, locked INTEGER DEFAULT 0, deleted INTEGER DEFAULT 0, created_at INTEGER)",
+  "CREATE INDEX IF NOT EXISTS customer_chats ON chats(customer_id,id)",
   "CREATE INDEX IF NOT EXISTS msg_chat ON messages(chat_id, id)",
   "CREATE TABLE IF NOT EXISTS offers(id INTEGER PRIMARY KEY, chat_id INTEGER, task_id INTEGER, customer_id INTEGER, teen_id INTEGER, amount INTEGER, days INTEGER, done_text TEXT, status TEXT DEFAULT 'sent', deal_id INTEGER, created_at INTEGER, decided_at INTEGER)",
   "CREATE TABLE IF NOT EXISTS deals(id INTEGER PRIMARY KEY, offer_id INTEGER, chat_id INTEGER, task_id INTEGER, customer_id INTEGER, teen_id INTEGER, amount INTEGER, fee INTEGER, payout INTEGER, days INTEGER, done_text TEXT, stage TEXT, delivery_note TEXT, case_id INTEGER, created_at INTEGER, updated_at INTEGER, due_at INTEGER)",
@@ -372,11 +379,14 @@ export class XorusDB {
   }
   // Bump the marker name whenever SCHEMA or migrate() changes.
   initSchema() {
-    if (this.one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_v7'")) return;
+    if (this.one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_v8'")) return;
     this.tx(() => {
       for (const stmt of SCHEMA) this.sql.exec(stmt);
       this.migrate();
-      this.sql.exec("CREATE TABLE schema_v7(version INTEGER)");
+      this.sql.exec(`INSERT INTO chat_bids(chat_id,amount,days,at)
+        SELECT id,bid_price,bid_days,NULL FROM chats WHERE bid_price IS NOT NULL
+        AND NOT EXISTS(SELECT 1 FROM chat_bids WHERE chat_id=chats.id)`);
+      this.sql.exec("CREATE TABLE schema_v8(version INTEGER)");
     });
   }
   /** ежедневный бэкап в KV (03:00 МСК), хранится 7 дней */
@@ -384,12 +394,13 @@ export class XorusDB {
     try { await this.backup(); } catch (e) { console.log("backup failed", String(e)); }
     await this.storage.setAlarm(nextBackupAt());
     const now = Date.now();
+    this.run("DELETE FROM write_receipts WHERE created_at<?",now-DAY);
     this.run("DELETE FROM browser_keys WHERE expires_at<=?",now);
     this.sql.exec("DELETE FROM rl WHERE rowid IN (SELECT rowid FROM rl WHERE start + win <= ? LIMIT 500)", now);
     this.sql.exec("DELETE FROM demo_logins WHERE rowid IN (SELECT rowid FROM demo_logins WHERE start <= ? LIMIT 100)", now - 3600000);
   }
   async backup(): Promise<{ key: string; bytes: number; withFiles: boolean }> {
-    const SKIP = new Set(["schema_v1", "schema_v2", "schema_v3", "schema_v4", "schema_v5", "schema_v6", "schema_v7", "browser_keys", "sessions", "mfa_codes", "rl", "tg_tokens", "demo_logins", "file_chunks", "pw_resets", "errlog"]);
+    const SKIP = new Set(["schema_v1", "schema_v2", "schema_v3", "schema_v4", "schema_v5", "schema_v6", "schema_v7", "schema_v8", "write_receipts", "browser_keys", "sessions", "mfa_codes", "rl", "tg_tokens", "demo_logins", "file_chunks", "pw_resets", "errlog"]);
     const tables = this.q("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'").map((t) => t.name as string);
     const out: Record<string, any[]> = {};
     for (const t of tables) if (!SKIP.has(t)) out[t] = this.q("SELECT * FROM " + t);
@@ -638,7 +649,7 @@ export class XorusDB {
   tgSend(user: number, text: string, link = "") {
     if (!this.tgOn()) return;
     const l = this.one("SELECT chat_id FROM tg_links WHERE user_id=?", user); if (!l) return;
-    const path = link.startsWith("chat:") ? "#/chats/" + link.slice(5) : link.startsWith("deal:") ? "#/deal/" + link.slice(5) : link.startsWith("mod:") ? "#/mod/case/" + link.slice(4) : link.startsWith("appeal:") ? "#/mod/appeals/" + link.slice(7) : "";
+    const path = link.startsWith("task:") ? "#/task/"+link.slice(5) : link.startsWith("chat:") ? "#/chats/" + link.slice(5) : link.startsWith("deal:") ? "#/deal/" + link.slice(5) : link.startsWith("mod:") ? "#/mod/case/" + link.slice(4) : link.startsWith("appeal:") ? "#/mod/appeals/" + link.slice(7) : "";
     this.tgRaw(l.chat_id, "XORUS · " + text + (path ? "\n" + SITE + path : "")).then((st) => {
       if (st === 403 && this.one("DELETE FROM tg_links WHERE user_id=? AND chat_id=? RETURNING user_id", user, l.chat_id)) {
         this.run("DELETE FROM pw_resets WHERE user_id=?", user);
@@ -683,6 +694,32 @@ export class XorusDB {
   }
 
   sys(chat: number, text: string) { const now = Date.now(); this.run("INSERT INTO messages(chat_id,sender_id,kind,body,shown,created_at) VALUES(?,?,?,?,?,?)", chat, 0, "system", text, text, now); this.run("UPDATE chats SET last_at=?1 WHERE id=?2 AND last_at IS NOT ?1", now, chat); }
+
+  // Per-account, opt-in. Match only newly published public tasks, never private orders.
+  alertMatches(id:number,customer:any,task:{title:string;desc:string;cat:string;price:number;days:number}){
+    const rows=this.q(`SELECT p.user_id,p.prefs FROM preferences p JOIN users u ON u.id=p.user_id
+      WHERE p.alerts>0 AND u.role='teen' AND u.status='active'
+      AND NOT EXISTS(SELECT 1 FROM parent_links l WHERE l.teen_id=u.id AND l.no_orders=1)
+      AND NOT EXISTS(SELECT 1 FROM blocks WHERE (owner=? AND peer=u.id) OR (owner=u.id AND peer=?))`,customer.id,customer.id);
+    for(const row of rows){
+      const prefs:Preferences=JSON.parse(row.prefs);
+      if(!this.restrictedUntil(row.user_id)&&prefs.watches.some(w=>matchesWatch(w,{...task,customer:customer.name})))
+        this.notify(row.user_id,"Новая задача по сохранённому поиску · "+task.cat+" · "+task.price+" ₽","task:"+id);
+    }
+  }
+
+  customerStats(id:number){
+    const totals=this.one(`SELECT COUNT(*) AS closed,COUNT(CASE WHEN stage='paid' THEN 1 END) AS paid,
+      COUNT(CASE WHEN stage='paid' THEN 1 END)-COUNT(DISTINCT CASE WHEN stage='paid' THEN teen_id END) AS repeatOrders
+      FROM deals WHERE customer_id=? AND stage IN ('paid','refunded','split')`,id);
+    // Only public interactions, aggregated. Do not send timestamps or identities to the client.
+    const waits=this.q(`SELECT MIN(m.created_at)-c.created_at AS wait FROM
+      (SELECT id,created_at FROM chats WHERE customer_id=? AND restricted=0 AND frozen=0 ORDER BY id DESC LIMIT 50) c
+      JOIN messages m ON m.chat_id=c.id AND m.sender_id=? AND m.kind IN ('text','offer') AND m.held=0 AND m.deleted=0
+      GROUP BY c.id HAVING wait>=0 ORDER BY wait`,id,id);
+    const mid=Math.floor(waits.length/2);
+    return {...totals,replyMinutes:waits.length<3?null:Math.max(1,Math.round((waits[mid].wait+waits[Math.floor((waits.length-1)/2)].wait)/120000))};
+  }
 
   async route(req: Request, url: URL, b: any): Promise<unknown> {
     const p = url.pathname.replace(/^\/api/, "");
@@ -983,6 +1020,31 @@ export class XorusDB {
        &&this.one("SELECT 1 FROM parent_links WHERE teen_id=? AND no_orders=1",me.id))throw new HttpError(403,"Родитель приостановил новые заказы.");
 
 
+    if(p==="/preferences" && (M==="POST"||M==="GET")){
+      if(!["teen","customer"].includes(me.role))throw new HttpError(403,"Нужен профиль участника");
+      const row=this.one("SELECT prefs FROM preferences WHERE user_id=?",me.id);
+      const prefs:Preferences=row?JSON.parse(row.prefs):emptyPreferences();
+      if(M==="GET")return {prefs:row?prefs:null};
+      this.burst("prefs:"+me.id,120,60000);
+      if(b.initial){
+        if(row)return {prefs};
+        for(const k of ["skills","saved","interests","hidden"] as const){
+          if(Array.isArray(b.initial[k]))for(const x of b.initial[k].slice(0,1000))updatePreferences(prefs,k,x,true);
+        }
+      }else{
+        if(b.key==="watches"&&me.role!=="teen")throw bad("Поиск задач доступен исполнителю");
+        if(typeof b.on!=="boolean"||!updatePreferences(prefs,b.key,b.value,b.on))throw bad("Проверь фильтры. Можно сохранить до пяти поисков.");
+      }
+      this.run("INSERT OR REPLACE INTO preferences(user_id,prefs,alerts) VALUES(?,?,?)",me.id,JSON.stringify(prefs),prefs.watches.length);
+      return {prefs};
+    }
+    // A retry can only retrieve a receipt for this account and route. No message bodies are cached.
+    const nonce=M==="POST" && typeof b?.requestId==="string" && /^[a-f0-9-]{36}$/i.test(b.requestId)?b.requestId:null;
+    const receipt=()=>nonce?this.one("SELECT result FROM write_receipts WHERE uid=? AND path=? AND nonce=?",me.id,p,nonce):null;
+    const remember=(result:object)=>{
+      if(nonce)this.run("INSERT INTO write_receipts VALUES(?,?,?,?,?)",me.id,p,nonce,JSON.stringify(result),Date.now());
+    };
+
     if (p === "/auth/mfa/send" && M === "POST") {
       if (me.role !== "moderator" || me.s_mfa) return { ok: true, already: true };
       const adminTest = isAdmin(req, this.env); // только автотесты: код в ответе, без Telegram
@@ -1148,7 +1210,10 @@ export class XorusDB {
         const {amount,days}=this.terms(b.amount,b.days);
         if(!this.one("SELECT 1 FROM tasks WHERE id=? AND status='open'",c.task_id) || this.one("SELECT 1 FROM deals WHERE chat_id=? AND stage<>'cancelled'",c.id)) throw bad("Условия уже зафиксированы");
         this.burst("bid:"+me.id,12,3600000);
-        this.run("UPDATE chats SET bid_price=?,bid_days=? WHERE id=?",amount,days,c.id);
+        this.tx(()=>{
+          this.run("UPDATE chats SET bid_price=?,bid_days=? WHERE id=?",amount,days,c.id);
+          this.run("INSERT INTO chat_bids(chat_id,amount,days,at) VALUES(?,?,?,?)",c.id,amount,days,Date.now());
+        });
         this.sys(c.id,"Исполнитель предлагает "+amount+" ₽ · срок в днях — "+days+". Это обсуждение условий.");
         this.notify(c.customer_id,"Исполнитель предложил новые условия","chat:"+c.id);
       }
@@ -1216,6 +1281,8 @@ export class XorusDB {
         for (const f of files) { this.run("DELETE FROM file_chunks WHERE file_id=?", f.id); this.run("DELETE FROM files WHERE id=?", f.id); }
         this.run("DELETE FROM reviews WHERE author=? OR recipient=?", me.id, me.id);
         this.run("DELETE FROM showcase WHERE teen_id=? OR deal_id IN (SELECT id FROM deals WHERE customer_id=?)", me.id, me.id);
+        this.run("DELETE FROM preferences WHERE user_id=?",me.id);
+        this.run("DELETE FROM write_receipts WHERE uid=?",me.id);
         this.run("UPDATE users SET status='deleted', last_logout=NULL, deleted_at=?, name='Удалённый аккаунт', login=?, about=NULL, parent_contact=NULL, avatar_id=NULL, pw_hash='', pw_salt='' WHERE id=?", now, "deleted-" + me.id, me.id);
         this.run("UPDATE tasks SET status='hidden' WHERE customer_id=? AND status='open'", me.id);
         this.run("UPDATE offers SET status='withdrawn', decided_at=? WHERE (customer_id=? OR teen_id=?) AND status='sent'", now, me.id, me.id);
@@ -1295,10 +1362,11 @@ export class XorusDB {
       if (!this.canReadTask(me, t)) throw new HttpError(404, "Задача не найдена");
       const responded = me.role === "teen" ? this.one("SELECT id, inquiry FROM chats WHERE task_id=? AND teen_id=?", t.id, me.id) : null;
       return { task: { ...this.taskOut(t, !!responded && !responded.inquiry), ...this.customerCards(t.customer_id).get(t.customer_id),
-        reputation: this.reputation(t.customer_id, "customer") }, chatId: responded?.id ?? null, inquiry: !!responded?.inquiry, questionsEnabled: true };
+        customerStats:this.customerStats(t.customer_id), reputation: this.reputation(t.customer_id, "customer") }, chatId: responded?.id ?? null, inquiry: !!responded?.inquiry, questionsEnabled: true };
     }
     if ((p === "/tasks" || p === "/tasks/check") && M === "POST") {
       if (me.role !== "customer") throw new HttpError(403, "Задачи публикуют заказчики");
+      const previous=receipt(); if(previous)return JSON.parse(previous.result);
       this.burst(p + ":" + me.id, p==="/tasks/check"?30:10, 3600000);
       if (me.status !== "active") throw new HttpError(403, "Аккаунт на проверке");
       const title = String(b.title || "").trim().slice(0, 90); const descr = String(b.desc || "").trim().slice(0, 1200);
@@ -1314,7 +1382,12 @@ export class XorusDB {
       if (why) return { ok: false, blocked: true, reason: why };
       if (kv.severity) return { ok: false, blocked: true, reason: kv.rules.includes("contact") ? "В задаче не должно быть контактов и ссылок: всё общение — в чате XORUS" : "Задача не прошла автопроверку безопасности" };
       if(p==="/tasks/check") return {ok:true};
-      const id = this.run("INSERT INTO tasks(customer_id,title,descr,cat,price,days,created_at) VALUES(?,?,?,?,?,?,?)", me.id, title, descr, cat, price, days, Date.now());
+      const id=this.tx(()=>{
+        const taskId=this.run("INSERT INTO tasks(customer_id,title,descr,cat,price,days,created_at) VALUES(?,?,?,?,?,?,?)", me.id, title, descr, cat, price, days, Date.now());
+        remember({ok:true,id:taskId});
+        this.alertMatches(taskId,me,{title,desc:descr,cat,price,days});
+        return taskId;
+      });
       return { ok: true, id };
     }
     if (p === "/my/tasks") return { tasks: this.q("SELECT t.*, ? AS cust_name FROM tasks t WHERE customer_id=? ORDER BY id DESC", me.name, me.id).map((t) => this.taskOut(t, false)) };
@@ -1350,7 +1423,10 @@ export class XorusDB {
           return c;
         }
         if (ex) this.run("UPDATE chats SET inquiry=0 WHERE id=?", c);
-        if(bid) this.run("UPDATE chats SET bid_price=?,bid_days=? WHERE id=?",bid.amount,bid.days,c);
+        if(bid){
+          this.run("UPDATE chats SET bid_price=?,bid_days=? WHERE id=?",bid.amount,bid.days,c);
+          this.run("INSERT INTO chat_bids(chat_id,amount,days,at) VALUES(?,?,?,?)",c,bid.amount,bid.days,now);
+        }
         this.run("UPDATE tasks SET responses=responses+1 WHERE id=?", t.id);
         this.sys(c, "Отклик на задачу «" + t.title + "». Общайтесь и договаривайтесь только здесь — так работает защита XORUS.");
         return c;
@@ -1379,7 +1455,12 @@ export class XorusDB {
       const text = String(b.text || "").trim().slice(0, 2000); if (!text) throw bad("Пустое сообщение");
       this.burst("msg:" + me.id, 30, 60000);
       const reply=b.replyId==null ? null : this.visibleText(c.id,b.replyId).id;
-      const res = this.postMessage(me, c, text,reply);
+      const previous=receipt();
+      const res=previous?JSON.parse(previous.result):this.tx(()=>{
+        const sent=this.postMessage(me,c,text,reply);
+        remember(sent);
+        return sent;
+      });
       this.typing.delete(c.id+":"+me.id);
       return { ...res, chat: this.chatOut(me, this.one("SELECT * FROM chats WHERE id=?", c.id), +(b.after || 0)) };
     }
@@ -1391,6 +1472,7 @@ export class XorusDB {
     if ((r = m(/^\/chats\/(\d+)\/offers$/)) && M === "POST") {
       const c = this.chatFor(me, +r[1]);
       if (me.id !== c.customer_id) throw new HttpError(403, "Предложение отправляет заказчик");
+      const previous=receipt(); if(previous)return JSON.parse(previous.result);
       this.burst("offer:" + me.id, 20, 3600000);
       if (this.one("SELECT status FROM tasks WHERE id=?", c.task_id)?.status !== "open") throw bad("Задача уже закрыта");
       this.assertOpen(me, c);
@@ -1411,6 +1493,7 @@ export class XorusDB {
         const o = this.run("INSERT INTO offers(chat_id,task_id,customer_id,teen_id,amount,days,done_text,created_at,fee_percent) VALUES(?,?,?,?,?,?,?,?,?)", c.id, c.task_id, c.customer_id, c.teen_id, amount, days, done, now,pct);
         this.run("INSERT INTO messages(chat_id,sender_id,kind,body,shown,offer_id,created_at) VALUES(?,?,?,?,?,?,?)", c.id, me.id, "offer", "Предложение сделки", "Предложение сделки", o, now);
         this.run("UPDATE chats SET last_at=?1 WHERE id=?2 AND last_at IS NOT ?1", now, c.id);
+        remember({ok:true,offerId:o});
         return o;
       });
       this.notify(c.teen_id, "Новое предложение сделки: " + amount + " ₽", "chat:" + c.id);
@@ -1905,6 +1988,7 @@ export class XorusDB {
     return {
       id: c.id, task: { id: t.id, title: t.title, price: t.price, days: t.days, cat: t.cat }, role: isTeen ? "teen" : "customer",
       other: { reputation: view === "open" && !c.restricted ? this.reputation(other.id, other.role) : undefined, name: other.name, role: other.role, avatar: other.avatar_id ?? null, status: view === "open" && !c.restricted ? "active" : undefined },
+      bids:view==="open"&&!c.restricted?this.q("SELECT amount,days,at FROM chat_bids WHERE chat_id=? ORDER BY id",c.id):[],
       market:true, kupolVersion:4,blockedByMe,blocked,feePercent:this.platform().fee, bid:c.bid_price ? {amount:c.bid_price,days:c.bid_days} : null,
       negotiable:!c.inquiry && t.status==="open" && (!deal || deal.stage==="cancelled"),
       saved:!isTeen && !!this.one("SELECT 1 FROM favorite_people WHERE customer_id=? AND teen_id=?",me.id,c.teen_id),

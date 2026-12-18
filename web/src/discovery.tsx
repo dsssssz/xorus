@@ -1,5 +1,6 @@
-import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { toast, num, rub } from "./ui";
+import {beginner,skillPatterns,type MatchTask} from "../../shared/feed";
+import React, { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { num, rub } from "./ui";
 
 // Keep search in memory while navigating between the header, feed and drawer.
 let query = "";
@@ -16,38 +17,6 @@ export function useSearch() {
   }] as const;
 }
 
-function readList<T extends number | string>(key: string, type: "number" | "string"): T[] {
-  try {
-    const saved = JSON.parse(localStorage.getItem(key) || "[]");
-    return Array.isArray(saved) ? saved.filter(v => typeof v === type) : [];
-  } catch { return []; }
-}
-
-export function useList<T extends number | string>(key: string, type: "number" | "string") {
-  const [values, set] = useState(() => readList<T>(key, type));
-  useEffect(() => {
-    const sync = () => set(readList<T>(key, type));
-    sync();
-    window.addEventListener("storage", sync);
-    window.addEventListener("xorus-list", sync);
-    return () => {
-      window.removeEventListener("storage", sync);
-      window.removeEventListener("xorus-list", sync);
-    };
-  }, [key, type]);
-  function toggle(value: T) {
-    const current = readList<T>(key, type);
-    const next = current.includes(value) ? current.filter(v => v !== value) : [...current, value];
-    try {
-      localStorage.setItem(key, JSON.stringify(next));
-      window.dispatchEvent(new Event("xorus-list"));
-    } catch { toast("Браузер не разрешил сохранить выбор"); }
-  }
-  return [values, toggle] as const;
-}
-export function useFavorites(uid: number) {
-  return useList<number>("xorus-saved:" + uid, "number");
-}
 export function Bookmark({active, toggle}: {active: boolean; toggle: () => void}) {
   const title = active ? "Убрать из избранного" : "В избранное";
   return <button className="bookmark" title={title} aria-label={title} aria-pressed={active} onClick={(e) => {
@@ -89,20 +58,7 @@ export function ThemeSwitch() {
   </button>;
 }
 
-// Explicit selection by the publisher. These pilot examples were manually curated.
-export const beginnerPrefix = "Без опыта. ";
-const samples = new Set(["Проверить орфографию в реферате на 12 страниц", "Придумать 10 названий для школьного подкаста", "Расшифровать подкаст на 40 минут", "Пять коротких текстов для школьной выставки"]);
-export function beginner(t: { title: string; desc: string }) {
-  return t.desc.startsWith(beginnerPrefix) || samples.has(t.title);
-}
-type MatchTask = {id:number;cat:string;responded?:boolean;title?:string;desc?:string};
-export const skillPatterns:Record<string,RegExp>={
-  Figma:/figma|фигм/i,Canva:/canva|канв[аеу]/i,Photoshop:/photoshop|фотошоп/i,
-  Python:/python|питон|пайтон/i,JavaScript:/javascript|typescript|node\.js|\bjs\b/i,
-  "Монтаж видео":/монтаж|видеоролик|рилс|capcut|premiere/i,
-  "Английский":/английск|english/i,"Работа с текстом":/редактир|рерайт|копирайт|корректур|текст|субтитр/i,
-  "Таблицы":/excel|таблиц|sheets/i
-};
+export {beginner,beginnerPrefix,skillPatterns} from "../../shared/feed";
 export function recommendations(tasks: MatchTask[], interests: string[], saved: number[], experience:{cat:string;n:number}[]=[], novice=false,skills:string[]=[]) {
   const score=new Map(experience.map(x=>[x.cat,Math.min(x.n,5)*3]));
   for(const t of tasks) if(saved.includes(t.id)||t.responded) score.set(t.cat,(score.get(t.cat)||0)+(t.responded?2:1));

@@ -84,15 +84,19 @@ function Globe({active=false}:{active?:boolean}){
       }
     }
     function tick(now:number){
-      if(now-last>40){
-        angle+=Math.min(now-last,80)*(active ? .00058 : .00023);last=now;
-        x+=(rx-x)*.12;y+=(ry-y)*.12;
+      const dt=Math.min(48,now-last);
+      if(dt>=15){
+        last=now;
+        angle+=dt*(active ? .00058 : .00023);
+        const blend=1-Math.exp(-dt/180);
+        x+=(rx-x)*blend;y+=(ry-y)*blend;
         draw();
       }
       frame=requestAnimationFrame(tick);
     }
     function sync(){
       cancelAnimationFrame(frame);
+      last=performance.now();
       if(motion.matches) x=y=rx=ry=0;
       draw();
       if(visible && !motion.matches && !document.hidden) frame=requestAnimationFrame(tick);

@@ -90,7 +90,7 @@ const snapshot=(await route(history,parent)).messages;
 assert(snapshot.some((m:any)=>m.text==="Сделаю в срок"));
 assert(!/outsidefixture|@example|helpfixture/.test(JSON.stringify(snapshot)));
 // Upgrade an older grant. Messages not present at the time must never appear.
-api.sql.exec("ALTER TABLE schema_v7 RENAME TO schema_v4");
+api.sql.exec("ALTER TABLE schema_v8 RENAME TO schema_v4");
 api.sql.exec("DROP TABLE browser_keys");
 api.sql.exec("ALTER TABLE cases DROP COLUMN review_chat");
 api.sql.exec("ALTER TABLE cases DROP COLUMN review_snapshot");

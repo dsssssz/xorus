@@ -7,15 +7,32 @@ const KEY = "xorus-token-v1";
 export const auth = {
   get token() { try { return localStorage.getItem(KEY) || ""; } catch { return ""; } },
   set(t: string) {
+    if(t!==auth.token)writes.clear();
     try{if(t!==auth.token)for(const k of Object.keys(sessionStorage))if(k.startsWith("xorus-draft:"))sessionStorage.removeItem(k);}catch{}
     try { t ? localStorage.setItem(KEY, t) : localStorage.removeItem(KEY); syncFileCache(t); } catch {} },
 };
 export class ApiError extends Error { constructor(public status: number, msg: string) { super(msg); } }
-export async function call<T = any>(path: string, body?: unknown): Promise<T> {
-  const controller = new AbortController();
-  const timeout = body === undefined ? setTimeout(() => controller.abort(), 15000) : undefined;
-  try { return await requestJSON<T>(path, body, controller.signal); }
-  finally { clearTimeout(timeout); }
+// A failed connection may hide a successful write. Reuse its nonce on explicit retry.
+// Never retry POST automatically or retain credentials or bodies on disk.
+const writes=new Map<string,{id:string;promise?:Promise<any>}>();
+export function call<T = any>(path:string,body?:unknown):Promise<T>{
+  const protectedWrite=body!==undefined&&/^\/(tasks|chats\/\d+\/(messages|offers))$/.test(path);
+  const key=protectedWrite?JSON.stringify([path,body]):"";
+  const entry=writes.get(key)??{id:protectedWrite?crypto.randomUUID():""};
+  if(entry.promise)return entry.promise;
+  const controller=new AbortController();
+  const timeout=body===undefined||protectedWrite||path==="/preferences"?setTimeout(()=>controller.abort(),15000):undefined;
+  const request=requestJSON<T>(path,protectedWrite?{...body as object,requestId:entry.id}:body,controller.signal)
+    .then(result=>{if(writes.get(key)===entry)writes.delete(key);return result;})
+    .catch(error=>{
+      if(writes.get(key)===entry){
+        if(error instanceof ApiError&&error.status>0&&error.status<500)writes.delete(key);
+        else setTimeout(()=>{if(writes.get(key)===entry&&!entry.promise)writes.delete(key);},300000);
+      }
+      throw error;
+    }).finally(()=>{clearTimeout(timeout);entry.promise=undefined;});
+  if(protectedWrite){entry.promise=request;writes.set(key,entry);}
+  return request;
 }
 
 async function requestJSON<T>(path: string, body: unknown, signal: AbortSignal): Promise<T> {
@@ -48,7 +65,9 @@ async function requestJSON<T>(path: string, body: unknown, signal: AbortSignal):
 
 // A slow first connection can stall before the server sees the GET. Give a second
 // read a chance while the first is still pending. Both share the original deadline.
-export function readPublicFeed(signal: AbortSignal, retrying: () => void) {
+export function readFeed(signal: AbortSignal, retrying: () => void, guest:boolean) {
+  const path=guest?"/public/tasks":"/tasks";
+  const token=auth.token;
   const requests = new AbortController();
   const cancel = () => requests.abort();
   signal.addEventListener("abort", cancel, {once:true});
@@ -59,7 +78,7 @@ export function readPublicFeed(signal: AbortSignal, retrying: () => void) {
     async function read() {
       pending++;
       try {
-        const feed = await requestJSON<any>(second ? "/public/tasks?retry=1" : "/public/tasks", undefined, requests.signal);
+        const feed = await requestJSON<any>(second ? path+"?retry=1" : path, undefined, requests.signal);
         if (!Array.isArray(feed.tasks) || !feed.stats) throw new ApiError(502, "Не удалось загрузить список задач.");
         resolve(feed);
       } catch (error) {
@@ -74,6 +93,7 @@ export function readPublicFeed(signal: AbortSignal, retrying: () => void) {
     }
     function retry() {
       if (requests.signal.aborted || second) return;
+      if(!guest&&auth.token!==token){cancel();return;}
       second = true;
       retrying();
       void read();

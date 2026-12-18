@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { XEmblem, Icon, rub, num, dateShort, dateTime, plural } from "./ui";
+import { Icon, rub, dateShort, dateTime, plural } from "./ui";
 
 export type Offer = { feePercent?:number; id: number; amount: number; fee: number; total: number; payout: number; days: number; doneText: string; status: string; createdAt: number; decidedAt: number | null; dealId: number | null; dealStage: string | null; dueAt: number | null; deliveryNote: string | null };
 export type Deal = { review?: { score: number; note: string } | null; featured?: boolean; id: number; title: string; amount: number; fee: number; total: number; payout: number; days: number; doneText: string; stage: string; chatId: number; offerId: number; role: "teen" | "customer"; other: string; dueAt: number; deliveryNote: string | null; events: { type: string; note: string; at: number }[]; frozen: boolean; createdAt: number; overdue?: boolean; otherRole?: string; hold?: { caseId: number; type: string; status: string; banned: boolean; canAdd: boolean; decisionLabel: string | null; evidence: { id: number; text: string; fileId: number | null; at: number }[] } | null; photos?: { id: number; at: number }[]; deliveredAt?: number | null; noResponseAt?: number | null; noResponse?: boolean };
@@ -64,8 +64,8 @@ export type OfferHandlers = {
   onPay?: () => void; onCancel?: () => void; onDeliver?: (note: string) => void; onAcceptWork?: () => void; onDispute?: (reason: string) => void; onNoResponse?: () => void;
 };
 
-/** Карточка оффера — предложение сделки в виде «договора-билета». После принятия превращается в трекер сделки */
-export function OfferCard(p: { offer: Offer; deal?: Deal | null; role: "teen" | "customer"; title: string; customer: string; teen: string; frozen?: boolean; busy?: boolean; compact?: boolean; perfBg?: string } & OfferHandlers) {
+/** Предложение работы с краткими условиями. После принятия превращается в трекер сделки */
+export function OfferCard(p: { offer: Offer; deal?: Deal | null; role: "teen" | "customer"; title: string; customer: string; teen: string; frozen?: boolean; busy?: boolean; compact?: boolean } & OfferHandlers) {
   const o = p.offer; const stage = p.deal?.stage ?? o.dealStage; const signed = o.status === "accepted";
   const dead = o.status === "declined" || o.status === "withdrawn" || stage === "cancelled";
   const due = o.dueAt ?? (p.deal?.dueAt ?? null);
@@ -82,31 +82,25 @@ export function OfferCard(p: { offer: Offer; deal?: Deal | null; role: "teen" | 
     : stage ? NOW_TEXT[stage]?.[p.role] : null;
   const live = !p.frozen && !p.busy;
   return (
-    <article className={"offer" + (dead ? " dead" : "") + (signed ? " signed" : "") + (p.role === "customer" ? " mine" : "")} style={{ ["--perf-bg" as any]: p.perfBg ?? "#fff" }} aria-label={"Оффер на " + rub(o.amount)}>
-      <XEmblem h={130} className="o-mark" />
-      {signed && <div className="stamp">ПРИНЯТ<small>{o.decidedAt ? dateShort(o.decidedAt) : ""}</small></div>}
-      {o.status === "declined" && <div className="stamp">ОТКЛОНЁН</div>}
-      {o.status === "withdrawn" && <div className="stamp">ОТОЗВАН</div>}
-      {signed && stage === "cancelled" && <div className="stamp" style={{ top: 160 }}>ОТМЕНЁН</div>}
+    <article className={"offer proposal"+(dead?" dead":"")+(signed?" signed":"")+(p.role==="customer"?" mine":"")} aria-label={"Предложение на "+rub(o.amount)}>
       <div className="o-sec">
-        <div className="o-top"><span className="o-no">ОФФЕР № {String(o.id).padStart(4, "0")}</span><span className="tag test">ТЕСТ</span></div>
-        <div className="o-title">{p.title}</div>
-        <div className="o-amt"><b className="num">{num(o.amount)}</b><i>₽</i></div>
-        <div className="o-kv">
-          <div><label>Срок</label><b>{o.days} {plural(o.days, "день", "дня", "дней")}{due ? " · до " + dateShort(due) : ""}</b></div>
-          <div><label>Формат</label><b>Онлайн</b></div>
+        <div className="proposal-head">
+          <span>{stage==="cancelled"?"Сделка отменена":signed?"Предложение принято":o.status==="declined"?"Предложение отклонено":o.status==="withdrawn"?"Предложение отозвано":"Предложение работы"}</span>
+          <span className="tag test">Тест</span>
         </div>
-        <div className="o-done"><label>Готово, когда</label><p>{o.doneText}</p></div>
-      </div>
-      <div className="perf" />
-      <div className="o-sec">
-        <div className="ledger">
-          <div className="lr"><span>Цена работы</span><span className="dots" /><b className="num">{rub(o.amount)}</b></div>
-          <div className="lr"><span>Комиссия сервиса {o.feePercent??5}%</span><span className="dots" /><b className="num">+{rub(o.fee)}</b></div>
-          <div className="lr total"><span>{p.role === "customer" ? "Итого ты вносишь" : "Заказчик вносит"}</span><span className="dots" /><b className="num">{rub(o.total)}</b></div>
-          <div className="lr"><span>Исполнитель получит</span><span className="dots" /><b className="num">{rub(o.payout)}</b></div>
+        <div className="proposal-people">{p.customer} → {p.teen}</div>
+        <h3>{p.title}</h3>
+        <div className="proposal-terms">
+          <div><small>За работу</small><b>{rub(o.amount)}</b></div>
+          <div><small>{due?"Сдать до":"Срок"}</small><b>{due?dateShort(due):o.days+" "+plural(o.days,"день","дня","дней")}</b></div>
         </div>
-        <EscrowRail stage={dead ? null : stage} amount={o.total} payout={o.payout} />
+        <p className="proposal-result"><strong>Что сдать</strong>{o.doneText}</p>
+        <details className="proposal-money">
+          <summary>{p.role==="customer"?"К оплате с комиссией · "+rub(o.total):"Условия оплаты"}</summary>
+          <p>Исполнителю — {rub(o.payout)}. Заказчик вносит {rub(o.total)}, включая комиссию {o.feePercent??5}% ({rub(o.fee)}).</p>
+          <small>№ {o.id} · {dateTime(o.createdAt)}{o.decidedAt&&" · Решение "+dateTime(o.decidedAt)}</small>
+        </details>
+        {signed&&!dead&&<EscrowRail stage={stage} amount={o.total} payout={o.payout}/>}
         {signed && stage && (
           <div style={{ marginTop: 16 }}>
             <Tracker stage={stage} />
@@ -114,10 +108,6 @@ export function OfferCard(p: { offer: Offer; deal?: Deal | null; role: "teen" | 
             {p.deal?.deliveryNote && <div className="note" style={{ marginTop: 10 }}><b style={{ color: "var(--text)" }}>Что сдано:</b> {p.deal.deliveryNote}</div>}
           </div>
         )}
-        <div className="sigs">
-          <div className="sig"><b>{p.customer}</b>Заказчик · подписал</div>
-          <div className={"sig" + (signed ? "" : " blank")}><b>{signed ? p.teen : "—"}</b>{signed ? "Исполнитель · подписал" : "Исполнитель"}</div>
-        </div>
         {/* действия */}
         {o.status === "sent" && p.role === "teen" && live && (
           <div className="o-act">
@@ -171,20 +161,17 @@ export function OfferComposer(p: { feePercent?:number; price: number; days: numb
   const ok = a >= 300 && a <= 50000 && +days >= 1 && +days <= 30 && done.trim().length >= 5;
   return (
     <div>
-      <div className="eyebrow">Новый оффер</div>
+      <div className="eyebrow">Предложение работы</div>
       <div className="h2" style={{ margin: "4px 0 2px" }}>{p.title}</div>
       <div className="mut">Исполнитель увидит карточку в чате и сможет принять, обсудить или отклонить.</div>
       <div style={{ display: "grid", gridTemplateColumns: "1.4fr 1fr", gap: 10 }}>
         <label className="field"><span>Сумма, ₽</span><input className="input num" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, "").slice(0, 5))} /></label>
         <label className="field"><span>Срок, дней</span><input className="input num" inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value.replace(/\D/g, "").slice(0, 2))} /></label>
       </div>
-      <label className="field"><span>Что считается «готово»</span><textarea className="input" rows={3} maxLength={300} value={done} onChange={(e) => setDone(e.target.value)} placeholder="Например: два варианта в PNG 3000×3000, одна правка" /></label>
-      <div className="ledger note" style={{ background: "var(--card)" }}>
-        <div className="lr"><span>Цена работы</span><span className="dots" /><b className="num">{rub(a)}</b></div>
-        <div className="lr"><span>Комиссия сервиса {p.feePercent??5}%</span><span className="dots" /><b className="num">+{rub(fee)}</b></div>
-        <div className="lr total"><span>Итого ты внесёшь</span><span className="dots" /><b className="num">{rub(a + fee)}</b></div>
-        <div className="lr"><span>Исполнитель получит</span><span className="dots" /><b className="num">{rub(a)}</b></div>
-        <div style={{ marginTop: 6 }}><span className="tag test">ТЕСТОВЫЕ ДЕНЬГИ</span></div>
+      <label className="field"><span>Что нужно сдать</span><textarea className="input" rows={3} maxLength={300} value={done} onChange={(e) => setDone(e.target.value)} placeholder="Два варианта в PNG 3000×3000 и одна правка" /></label>
+      <div className="note">
+        <b>К оплате {rub(a+fee)} · тест</b>
+        <div>Исполнителю {rub(a)}. Комиссия {p.feePercent??5}% — {rub(fee)}.</div>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 14 }}>
         <button className="btn ghost" onClick={p.onClose}>Отмена</button>
