@@ -1832,7 +1832,7 @@ export class XorusDB {
       VALUES(?,?,?,?,?,?,(SELECT id FROM cases WHERE id=? AND status='open'))`, c.id, me.id, msgId, spam && v.severity!=="critical" ? "high" : v.severity, (spam ? "spam," : "") + v.rules.join(","), now,c.case_id??null);
     if (v.severity === "critical" && !isTeen) { this.openCase({ level: "critical", type: "kupol", chat: c, reason: "Купол: опасное сообщение взрослого", freeze: true, triggerMsg: msgId }); action = "frozen"; }
     else if (v.severity === "critical" && isTeen) { this.openCase({ level: "high", type: "kupol", chat: c, reason: "Купол: опасное сообщение в чате", freeze: true, triggerMsg: msgId }); action = "frozen"; }
-    else if (!isTeen && v.severity==="high" && this.patternCount(me.id)>=3){
+    else if (!isTeen && v.severity==="high" && this.patternCount(me.id,msgId)>=3){
       this.openCase({level:"high",type:"kupol",chat:c,reason:"Купол: опасные просьбы в разных чатах за сутки",freeze:true,triggerMsg:msgId});
       action="frozen";
     }
@@ -1846,16 +1846,19 @@ export class XorusDB {
     return { ok: true, id: msgId, kupol: action };
   }
 
-  /** Открыть или дополнить дело по паре. Защита (заморозка) — сразу, до любых вопросов */
-  patternCount(uid:number){
+  // Only the message currently being checked can count before a case is attached.
+  // Orphaned legacy signals have no reliable decision or appeal history.
+  patternCount(uid:number,currentMessage:number|null=null){
     return this.one(`SELECT COUNT(DISTINCT c.teen_id) AS n FROM signals s
       JOIN chats c ON c.id=s.chat_id LEFT JOIN cases x ON x.id=s.case_id
       LEFT JOIN appeals a ON a.case_id=s.case_id
       WHERE s.sender_id=? AND s.created_at>? AND s.severity IN ('high','critical')
+      AND (x.id IS NOT NULL OR s.message_id=?)
       AND COALESCE(x.decision,'') NOT IN ('close','false_report') AND COALESCE(a.outcome,'')<>'lift'`,
-      uid,Date.now()-DAY).n;
+      uid,Date.now()-DAY,currentMessage).n;
   }
 
+  /** Открыть или дополнить дело по паре. Защита (заморозка) — сразу, до любых вопросов */
   openCase(o: { level: string; type: string; chat?: any; deal?: any; task?: any; reporter?: number; reason: string; freeze: boolean; triggerMsg?: number }): number {
     const now = Date.now(); const c = o.chat;
     const rank = (l: string) => (l === "critical" ? 0 : l === "high" ? 1 : 2);
