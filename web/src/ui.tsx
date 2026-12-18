@@ -119,11 +119,14 @@ export function useWide() {
   useEffect(() => { const f = () => setW(get()); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
   return { w, wide: w >= 760, desk: w >= 1100 };
 }
-export function usePoll(fn: () => void, ms: number, deps: unknown[]) {
+export function usePoll(fn: () => void, ms: number, deps: unknown[],live=false) {
   useEffect(() => {
-    fn();
-    const id = setInterval(() => { if (document.visibilityState === "visible") fn(); }, ms);
-    return () => clearInterval(id);
+    let last=0;
+    const sync=()=>{if(!document.hidden){last=Date.now();fn();}};
+    fn();last=Date.now();
+    const id=setInterval(()=>{if(!live||document.documentElement.dataset.live!=="on"||Date.now()-last>=20000)sync();},ms);
+    if(live)window.addEventListener("xorus-sync",sync);
+    return ()=>{clearInterval(id);window.removeEventListener("xorus-sync",sync);};
   }, deps);
 }
 

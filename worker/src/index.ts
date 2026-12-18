@@ -1,8 +1,9 @@
+import {Live,validEndpoint} from "./live";
 import {contextRisk} from "../../shared/safety";
 import {badges} from "../../shared/reviews";
 import { listingWarning } from "../../shared/listing";
 import { check, checkTask, templateKey, rulesInfo, validRules, fold } from "./kupol";
-import { TestMoneyProvider, feeOf, withdrawFeeOf, WITHDRAW_MIN, WITHDRAW_RATE, type PaymentProvider } from "./payments";
+import { TestMoneyProvider, WITHDRAW_MIN, type PaymentProvider } from "./payments";
 import { feedback, type Reputation } from "../../shared/reviews";
 import { SEED_TASKS } from "./seed-tasks";
 
@@ -65,8 +66,11 @@ export default {
       if (req.method === "OPTIONS") return new Response(null, { headers: cors });
       const url = new URL(req.url);
       if (!url.pathname.startsWith("/api/")) return new Response("XORUS API", { status: 404, headers: cors });
+      if(req.headers.get("Upgrade")?.toLowerCase()==="websocket" &&
+         (url.pathname!=="/api/live" || !cors["Access-Control-Allow-Origin"]))return new Response(null,{status:403});
       const stub = env.DB.get(env.DB.idFromName("main"));
       const res: Response = await stub.fetch(req);
+      if (res.status===101)return res;
       if (res.status >= 500 && !(res.status === 502 && res.headers.get("Content-Type")?.startsWith("application/json"))) return unavailable(cors);
       const h = new Headers(res.headers);
       for (const [k, v] of Object.entries(cors)) h.set(k, v as string);
@@ -129,6 +133,8 @@ function isAdmin(req: Request, env: Env) {
 const json = (d: unknown, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { "Content-Type": "application/json; charset=utf-8" } });
 
 const SCHEMA = [
+  "CREATE TABLE IF NOT EXISTS platform(id INTEGER PRIMARY KEY,cats TEXT,fee INTEGER,withdraw INTEGER,notice TEXT,revision INTEGER)",
+  "CREATE TABLE IF NOT EXISTS blocks(owner INTEGER,peer INTEGER,chat_id INTEGER,created_at INTEGER,PRIMARY KEY(owner,peer))",
   "CREATE TABLE IF NOT EXISTS browser_keys(digest TEXT,user_id INTEGER,expires_at INTEGER,PRIMARY KEY(digest,user_id))",
   "CREATE TABLE IF NOT EXISTS reviews(deal_id INTEGER, author INTEGER, recipient INTEGER, score INTEGER CHECK(score BETWEEN 1 AND 5), note TEXT, created_at INTEGER, PRIMARY KEY(deal_id,author))",
   "CREATE INDEX IF NOT EXISTS recipient_reviews ON reviews(recipient,created_at)",
@@ -352,8 +358,11 @@ export class XorusDB {
     else { if (row.n >= max) throw new HttpError(429, "Слишком часто. Подожди немного и попробуй снова."); this.run("UPDATE rl SET n=n+1 WHERE k=?", key); }
   }
   sql: any; storage: any; env: Env; rules = ""; rulesAt = 0; pay: PaymentProvider; ready: Promise<void>;
+  live:Live;
+  rulesFresh=false;
   constructor(state: DurableObjectState, env: Env) {
     this.storage = state.storage; this.sql = state.storage.sql; this.env = env;
+    this.live=new Live(state,this.sql);
     this.pay = new TestMoneyProvider({ add: (u, d, t, a, n) => this.ledgerAdd(u, d, t, a, n) }, (u) => this.balance(u));
     this.ready = state.blockConcurrencyWhile(async () => {
       this.initSchema();
@@ -363,11 +372,11 @@ export class XorusDB {
   }
   // Bump the marker name whenever SCHEMA or migrate() changes.
   initSchema() {
-    if (this.one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_v6'")) return;
+    if (this.one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_v7'")) return;
     this.tx(() => {
       for (const stmt of SCHEMA) this.sql.exec(stmt);
       this.migrate();
-      this.sql.exec("CREATE TABLE schema_v6(version INTEGER)");
+      this.sql.exec("CREATE TABLE schema_v7(version INTEGER)");
     });
   }
   /** ежедневный бэкап в KV (03:00 МСК), хранится 7 дней */
@@ -380,7 +389,7 @@ export class XorusDB {
     this.sql.exec("DELETE FROM demo_logins WHERE rowid IN (SELECT rowid FROM demo_logins WHERE start <= ? LIMIT 100)", now - 3600000);
   }
   async backup(): Promise<{ key: string; bytes: number; withFiles: boolean }> {
-    const SKIP = new Set(["schema_v1", "schema_v2", "schema_v3", "schema_v4", "schema_v5", "schema_v6", "browser_keys", "sessions", "mfa_codes", "rl", "tg_tokens", "demo_logins", "file_chunks", "pw_resets", "errlog"]);
+    const SKIP = new Set(["schema_v1", "schema_v2", "schema_v3", "schema_v4", "schema_v5", "schema_v6", "schema_v7", "browser_keys", "sessions", "mfa_codes", "rl", "tg_tokens", "demo_logins", "file_chunks", "pw_resets", "errlog"]);
     const tables = this.q("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'").map((t) => t.name as string);
     const out: Record<string, any[]> = {};
     for (const t of tables) if (!SKIP.has(t)) out[t] = this.q("SELECT * FROM " + t);
@@ -415,6 +424,17 @@ export class XorusDB {
   /** Новые колонки в уже существующих таблицах (ALTER — не UPDATE, журналы только на добавление не страдают) */
   migrate() {
     const add = (t: string, c: string, def: string) => { if (!this.one("SELECT 1 AS x FROM pragma_table_info('" + t + "') WHERE name=?", c)) { this.sql.exec("ALTER TABLE " + t + " ADD COLUMN " + c + " " + def); return true; } return false; };
+    add("cases","quarantine_user","INTEGER");
+    add("cases","quarantine_until","INTEGER");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS case_quarantine ON cases(quarantine_user,status,quarantine_until)");
+    add("users","cover","TEXT DEFAULT 'none'");
+    add("offers","fee_percent","INTEGER DEFAULT 5");
+    add("sessions","seen_at","INTEGER");
+    add("sessions","confirmed","INTEGER DEFAULT 0");
+    add("sessions","live_id","TEXT");
+    add("sessions","push_url","TEXT");
+    add("parent_links","no_orders","INTEGER DEFAULT 0");
+    add("parent_links","no_photos","INTEGER DEFAULT 0");
     add("cases","review_chat","INTEGER");
     add("cases","review_snapshot","TEXT");
     this.sql.exec("CREATE INDEX IF NOT EXISTS signal_patterns ON signals(sender_id,created_at)");
@@ -488,14 +508,19 @@ export class XorusDB {
   async fetch(req: Request): Promise<Response> {
     try {
       await this.ready;
+      if(req.headers.get("Upgrade")?.toLowerCase()==="websocket")return this.live.upgrade(req);
       if (Date.now() - this.rulesAt > (this.rules?60000:5000)) {
         const next=await this.env.PRIV.get("kupol-rules").catch(()=>null);
-        if(validRules(next))this.rules=next;
+        this.rulesFresh=validRules(next);
+        if(this.rulesFresh)this.rules=next;
         this.rulesAt=Date.now();
       }
       const url = new URL(req.url);
       const body = await readBody(req, url.pathname);
       const out = await this.route(req, url, body as any);
+      if(req.method==="POST" && this.live.supported()){
+        try{this.liveChanges(url.pathname.slice(4),body,out);}catch{} // Delivery must never change a committed response.
+      }
       return out instanceof Response ? out : json(out);
     } catch (e: any) {
       if (e instanceof HttpError) return json({ error: e.message }, e.status);
@@ -504,10 +529,79 @@ export class XorusDB {
     }
   }
 
+  // Only short-lived, single-use tickets cross the WebSocket handshake.
+  webSocketMessage(ws:WebSocket){ws.close(1008,"read only");}
+  webSocketClose(ws:WebSocket){try{ws.close(1000);}catch{}}
+  webSocketError(ws:WebSocket){try{ws.close(1011);}catch{}}
+
+  platform(){
+    const row=this.one("SELECT * FROM platform WHERE id=1");
+    return row?{cats:JSON.parse(row.cats) as string[],fee:row.fee as number,withdraw:row.withdraw as number,
+      notice:String(row.notice),revision:row.revision as number}:{cats:CATS,fee:5,withdraw:3,notice:"",revision:0};
+  }
+  restrictedUntil(uid:number){
+    return this.one("SELECT MAX(quarantine_until) until_at FROM cases WHERE (adult_id=? OR teen_id=?) AND quarantine_user=? AND status='open' AND quarantine_until>?",uid,uid,uid,Date.now())?.until_at||0;
+  }
+  block(customer:number,teen:number){
+    return this.one("SELECT 1 FROM blocks WHERE (owner=? AND peer=?) OR (owner=? AND peer=?)",customer,teen,teen,customer);
+  }
+  peerId(me:any,c:any){return me.id===c.teen_id?c.customer_id:c.teen_id;}
+  liveChanges(path:string,b:any,out:any){
+    const chat=path.match(/^\/chats\/(\d+)\//);
+    const ref=path.match(/^\/(offers|deals|messages)\/(\d+)\//);
+    let id=chat?+chat[1]:path==="/files"&&b.kind==="chat"?integer(b.refId):
+      path==="/reports"?integer(b.chatId):out?.chatId;
+    if(ref)id=this.one("SELECT chat_id FROM "+ref[1]+" WHERE id=?",+ref[2])?.chat_id;
+    if(!id&&out?.case?.chatId)id=out.case.chatId;
+    if(!id||out?.privateHelp||out?.kupol==="held")return;
+    const c=this.one("SELECT customer_id,teen_id FROM chats WHERE id=?",id);
+    if(!c)return;
+    for(const uid of [c.customer_id,c.teen_id])this.live.emit(uid);
+  }
+  dashboard(me:any){
+    const now=Date.now();
+    const count=(query:string,...args:unknown[])=>this.one("SELECT COUNT(*) AS n FROM "+query,...args).n;
+    const breakdown=this.q("SELECT type,COUNT(*) n,SUM(status='open') pending FROM cases WHERE created_at>? GROUP BY type ORDER BY n DESC",now-7*DAY);
+    return {platform:this.platform(),editable:!!me.staff_confirmed&&!!me.s_mfa,
+      online:this.one("SELECT COUNT(DISTINCT user_id) n FROM sessions WHERE seen_at>? AND expires_at>?",now-120000,now).n,
+      daily:this.one("SELECT COUNT(DISTINCT user_id) n FROM sessions WHERE seen_at>? AND expires_at>?",now-DAY,now).n,
+      users:count("users WHERE status<>'deleted'"),tasks:count("tasks WHERE status='open' AND private_teen IS NULL"),
+      messages:count("messages WHERE kind='text' AND created_at>?",now-DAY),
+      deals:count("deals WHERE stage='paid' AND updated_at>?",now-DAY),
+      open:count("cases WHERE status='open'"),critical:count("cases WHERE status='open' AND level='critical'"),
+      quarantine:count("cases WHERE status='open' AND quarantine_until>?",now),
+      signals:count("signals WHERE created_at>?",now-7*DAY),
+      held:count("messages WHERE held=1 AND created_at>?",now-7*DAY),
+      reviewed:count("cases WHERE status='decided' AND decided_at>?",now-7*DAY),
+      lifted:count("appeals WHERE outcome='lift' AND decided_at>?",now-7*DAY),
+      errors:count("errlog WHERE src='api' AND created_at>?",now-DAY),
+      rules:validRules(this.rules),fresh:this.rulesFresh,ws:this.live.supported(),breakdown,now};
+  }
+  updatePlatform(me:any,b:any){
+    if(!me.staff_confirmed || !me.s_mfa)throw new HttpError(403,"Нужен подтверждённый аккаунт модератора вне деморежима");
+    const old=this.platform();
+    if(b.revision!==old.revision)throw new HttpError(409,"Настройки уже изменились. Обнови страницу.");
+    if(!Array.isArray(b.cats)||b.cats.length<1||b.cats.length>24||b.cats.some((x:unknown)=>typeof x!=="string"||!/^[-\p{L}\d +&]{2,28}$/u.test(x)||x.trim()!==x)||
+       new Set(b.cats.map((x:string)=>x.toLowerCase())).size!==b.cats.length)throw bad("Укажи от 1 до 24 разных категорий, по 2–28 символов");
+    if(![b.fee,b.withdraw].every(x=>Number.isInteger(x)&&x>=0&&x<=100))throw bad("Укажи целые проценты от 0 до 100");
+    if(!validRules(this.rules)||typeof b.notice!=="string"||b.notice.length>240||[b.notice,...b.cats].some(t=>t&&(listingWarning(t)||check(t,this.rules).severity)))throw bad("Проверь текст. До 240 символов, без контактов и ссылок.");
+    this.tx(()=>{
+      this.run("INSERT OR REPLACE INTO platform VALUES(1,?,?,?,?,?)",JSON.stringify(b.cats),b.fee,b.withdraw,b.notice.trim(),old.revision+1);
+      this.run("INSERT INTO case_log(actor_id,action,detail,created_at) VALUES(?,'platform',?,?)",me.id,
+        "Настройки № "+(old.revision+1)+". Комиссии "+old.fee+"% / "+old.withdraw+"% → "+b.fee+"% / "+b.withdraw+"%. Категории: "+b.cats.join(", ")+". Объявление: "+(b.notice.trim()||"снято"),Date.now());
+    });
+    return this.platform();
+  }
+
+  sessionId(me:any){
+    let id=this.one("SELECT live_id FROM sessions WHERE token=?",me.s_token).live_id;
+    if(!id){id=tokenStr();this.run("UPDATE sessions SET live_id=? WHERE token=?",id,me.s_token);}
+    return id;
+  }
   // ---------- auth ----------
   auth(req: Request, need = true): any {
     const t = bearer(req);
-    const s = t ? this.one("SELECT u.*, s.mfa AS s_mfa, s.token AS s_token FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires_at>?", t, Date.now()) : null;
+    const s = t ? this.one("SELECT u.*, s.mfa AS s_mfa, s.confirmed AS staff_confirmed, s.token AS s_token FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires_at>?", t, Date.now()) : null;
     if (!s && need) throw new HttpError(401, "Войди в аккаунт");
     if (s && s.role === "teen") {
       const pl = this.one("SELECT blocked_until FROM parent_links WHERE teen_id=?", s.id);
@@ -532,7 +626,7 @@ export class XorusDB {
     if (!u) return null;
     return { id: u.id, login: u.login, name: u.name, role: u.role, ageBand: u.age_band, consent: !!u.consent, status: u.status, avatar: u.avatar_id ?? null };
   }
-  notify(user: number, text: string, link = "") { this.run("INSERT INTO notifications(user_id,text,link,created_at) VALUES(?,?,?,?)", user, text, link, Date.now()); this.tgSend(user, text, link); }
+  notify(user: number, text: string, link = "") { this.run("INSERT INTO notifications(user_id,text,link,created_at) VALUES(?,?,?,?)", user, text, link, Date.now()); this.tgSend(user, text, link); this.live.emit(user,true); }
 
   // ---------- Telegram (отдельный бот XORUS; пока нет секретов — ничего не делает) ----------
   tgOn() { return !!(this.env.XORUS_TG_TOKEN && this.env.XORUS_TG_USERNAME && this.env.XORUS_TG_SECRET); }
@@ -555,6 +649,7 @@ export class XorusDB {
   tgMods(text: string, link = "") { if (!this.tgOn()) return 0; const ms = this.q("SELECT l.user_id FROM tg_links l JOIN users u ON u.id=l.user_id WHERE u.role='moderator'"); for (const m of ms) this.tgSend(m.user_id, text, link); return ms.length; }
   tgLast = new Map<string, number>();
   tgMsg(user: number, chat: any, title: string) {
+    this.live.emit(user,true);
     if (!this.tgOn()) return; const k = user + ":" + chat.id; const now = Date.now();
     if (now - (this.tgLast.get(k) || 0) < 180000) return; this.tgLast.set(k, now);
     if (this.tgLast.size > 3000) this.tgLast.clear();
@@ -611,7 +706,7 @@ export class XorusDB {
       }
     }
 
-    if (p === "/health") return { ok: !!this.one("SELECT 1 AS x"), version: VERSION, errors24h: this.one("SELECT COUNT(*) AS n FROM errlog WHERE src='api' AND created_at>?", Date.now() - DAY).n, market:true, registrationOpen: true, demoLogin: this.env.DEMO_LOGIN === "1", payments: this.pay.mode, kupolRules: validRules(this.rules), kupolVersion:3, tgAlerts: this.tgOn(), tg: this.tgOn() };
+    if (p === "/health") return { ok: !!this.one("SELECT 1 AS x"), version: VERSION, errors24h: this.one("SELECT COUNT(*) AS n FROM errlog WHERE src='api' AND created_at>?", Date.now() - DAY).n, market:true, registrationOpen: true, demoLogin: this.env.DEMO_LOGIN === "1", payments: this.pay.mode, kupolRules: validRules(this.rules), kupolVersion:4, realtime:this.live.supported(), tgAlerts: this.tgOn(), tg: this.tgOn() };
 
     // ---------- гостям: только чтение, без входа ----------
     // Видно: заголовок, описание, цена, срок, категория, ник заказчика, число его завершённых сделок, число откликов.
@@ -624,12 +719,12 @@ export class XorusDB {
       this.guestLimit(req, "pub", 60);
       const cat = url.searchParams.get("cat"); const qq = (url.searchParams.get("q") || "").toLowerCase().trim().slice(0, 60);
       let rows = this.q(TASK_SELECT + " WHERE t.private_teen IS NULL AND t.status='open' AND u.status='active' AND u.role='customer' ORDER BY t.created_at DESC LIMIT 100", Date.now());
-      if (cat && CATS.includes(cat)) rows = rows.filter((t) => t.cat === cat);
+      if (cat) rows = rows.filter((t) => t.cat === cat);
       if (qq) rows = rows.filter((t) => (t.title + " " + t.descr).toLowerCase().includes(qq));
       const avg = rows.reduce((sum, t) => sum + t.price, 0) / (rows.length || 1);
       const paid = this.one("SELECT COALESCE(SUM(amount),0) AS s FROM ledger WHERE type='release'").s;
       const deals = new Map<number, number>(this.q("SELECT customer_id AS c, COUNT(*) AS n FROM deals WHERE stage='paid' GROUP BY customer_id").map((x) => [x.c, x.n]));
-      return { market:true, tasks: rows.map((t) => this.publicTask(t, deals.get(t.customer_id) || 0)), cats: CATS, stats: { open: rows.length, avg: Math.round(avg), paid } };
+      return { market:true, tasks: rows.map((t) => this.publicTask(t, deals.get(t.customer_id) || 0)), cats:[...new Set([...this.platform().cats,...rows.map(t=>t.cat)])],platform:this.platform(),stats: { open: rows.length, avg: Math.round(avg), paid } };
     }
     if ((r = p.match(/^\/public\/tasks\/(\d+)$/)) && M === "GET") {
       this.guestLimit(req, "pubone", 120);
@@ -817,6 +912,8 @@ export class XorusDB {
     }
     if (p === "/auth/logout" && M === "POST") {
       const token = bearer(req);
+      const old=this.one("SELECT user_id,live_id FROM sessions WHERE token=?",token);
+      if(old?.live_id)this.live.close(old.user_id,old.live_id);
       const now = Date.now();
       this.tx(() => {
         this.sql.exec("UPDATE users SET last_logout=? WHERE role='customer' AND id=(SELECT user_id FROM sessions WHERE token=? AND expires_at>?)", now, token, now);
@@ -834,6 +931,57 @@ export class XorusDB {
 
     const me = this.auth(req);
     const isMod = me.role === "moderator";
+    if(p==="/live-ticket" && M==="POST"){
+      if(!this.live.supported())throw new HttpError(404,"Обычное обновление");
+      this.burst("live:"+me.id,40,60000);
+      return {ticket:this.live.ticket(me.id,this.sessionId(me))};
+    }
+    if(p==="/push" && M==="GET"){
+      return {key:await this.live.publicKey(),enabled:!!this.one("SELECT 1 FROM sessions WHERE token=? AND push_url IS NOT NULL",me.s_token)};
+    }
+    if(p==="/push" && M==="POST"){
+      this.burst("push:"+me.id,12,60000);
+      if(b.endpoint===null){this.run("UPDATE sessions SET push_url=NULL WHERE token=?",me.s_token);return {ok:true};}
+      if(!validEndpoint(b.endpoint))throw bad("Сервис уведомлений этого браузера пока не поддерживается");
+      this.sessionId(me);
+      this.tx(()=>{
+        this.run("UPDATE sessions SET push_url=NULL WHERE push_url=?",b.endpoint);
+        this.run("UPDATE sessions SET push_url=? WHERE token=?",b.endpoint,me.s_token);
+      });
+      return {ok:true};
+    }
+    if(p==="/blocks" && M==="GET"){
+      return {people:this.q("SELECT b.chat_id AS chatId,u.name FROM blocks b JOIN users u ON u.id=b.peer WHERE owner=? ORDER BY b.created_at DESC",me.id)};
+    }
+    if(p==="/blocks" && M==="POST"){
+      const c=this.chatFor(me,integer(b.chatId)),peer=this.peerId(me,c);
+      if(typeof b.block!=="boolean")throw bad("Выбери действие");
+      if(b.block)this.tx(()=>{
+        this.run("INSERT OR REPLACE INTO blocks VALUES(?,?,?,?)",me.id,peer,c.id,Date.now());
+        this.run("UPDATE service_orders SET state='declined' WHERE customer_id=? AND teen_id=? AND state='pending'",c.customer_id,c.teen_id);
+        this.run("UPDATE offers SET status='withdrawn',decided_at=? WHERE customer_id=? AND teen_id=? AND status='sent'",Date.now(),c.customer_id,c.teen_id);
+      });
+      else this.run("DELETE FROM blocks WHERE owner=? AND peer=?",me.id,peer);
+      return {chatId:c.id};
+    }
+    if(p==="/profile/cover" && M==="POST"){
+      if(!["none","orbit","grid","wave","facet"].includes(b.cover))throw bad("Выбери обложку");
+      this.run("UPDATE users SET cover=? WHERE id=?",b.cover,me.id);
+      return {ok:true};
+    }
+    if(p==="/parent/limits"&&M==="POST"&&me.role==="parent"){
+      if(typeof b.orders!=="boolean"||typeof b.photos!=="boolean")throw bad("Выбери ограничения");
+      if(!this.isParentOf(me.id,integer(b.teenId)))throw new HttpError(403,"Аккаунт не подключён");
+      this.run("UPDATE parent_links SET no_orders=?,no_photos=? WHERE parent_id=? AND teen_id=?",+!b.orders,+!b.photos,me.id,b.teenId);
+      this.notify(b.teenId,"Родитель обновил ограничения. Подробности в профиле.","profile");
+      return this.parentOverview(me);
+    }
+    const until=this.restrictedUntil(me.id);
+    if(M==="POST" && until && /^\/(?:tasks(?:\/check|\/\d+\/respond)?|services|service-orders(?:\/\d+\/accept)?|chats\/\d+\/(?:offers|messages|reaction|typing|bid)|offers\/\d+\/accept|deals\/\d+\/(?:pay|deliver)|me\/profile)$/.test(p))
+      throw new HttpError(423,"На время проверки новые заказы и общение приостановлены. Поддержка доступна.");
+    if(M==="POST"&&me.role==="teen"&&/^\/(?:tasks\/\d+\/respond|services|service-orders\/\d+\/accept|offers\/\d+\/accept)$/.test(p)
+       &&this.one("SELECT 1 FROM parent_links WHERE teen_id=? AND no_orders=1",me.id))throw new HttpError(403,"Родитель приостановил новые заказы.");
+
 
     if (p === "/auth/mfa/send" && M === "POST") {
       if (me.role !== "moderator" || me.s_mfa) return { ok: true, already: true };
@@ -862,10 +1010,11 @@ export class XorusDB {
         if (left <= 0) { this.run("DELETE FROM mfa_codes WHERE token=?", me.s_token); throw new HttpError(429, "Слишком много попыток. Запроси новый код"); }
         throw bad("Неверный код. Осталось попыток: " + left);
       }
-      this.tx(() => { this.run("DELETE FROM mfa_codes WHERE token=?", me.s_token); this.run("UPDATE sessions SET mfa=1 WHERE token=?", me.s_token); });
+      this.tx(() => { this.run("DELETE FROM mfa_codes WHERE token=?", me.s_token); this.run("UPDATE sessions SET mfa=1,confirmed=1 WHERE token=?", me.s_token); });
       return { ok: true };
     }
     if (p === "/me") {
+      if(M==="GET"&&url.searchParams.get("visible")==="1")this.run("UPDATE sessions SET seen_at=? WHERE token=? AND (seen_at IS NULL OR seen_at<?)",Date.now(),me.s_token,Date.now()-35000);
       if (M === "GET" && me.role === "customer" && me.status === "active" && url.searchParams.get("visible") === "1") {
         const now = Date.now();
         this.sql.exec("UPDATE sessions SET active_at=? WHERE token=? AND (active_at IS NULL OR active_at<=?)",
@@ -877,7 +1026,8 @@ export class XorusDB {
       const mfa = isMod && !me.s_mfa ? { required: true, tgLinked: !!this.one("SELECT 1 AS x FROM tg_links WHERE user_id=?", me.id), canLink: !me.tg_ever, bot: this.tgOn() ? this.env.XORUS_TG_USERNAME : null } : null;
       let parent: any = null;
       if (me.role === "teen") { const pl = this.one("SELECT consent, blocked_until FROM parent_links WHERE teen_id=?", me.id); parent = { linked: !!pl, consent: !!me.consent, blockedUntil: pl && pl.blocked_until > Date.now() ? pl.blocked_until : null }; }
-      return { market:true, user: this.pub(me), reputation: ["teen", "customer"].includes(me.role) ? this.reputation(me.id, me.role) : undefined, avatarPending: !!(me.avatar_id && this.one("SELECT 1 AS x FROM files WHERE id=? AND astatus='pending'", me.avatar_id)), balance: this.balance(me.id), unread, questions: qs, openCases, testMoney: this.pay.mode === "test", mfa, parent };
+      const limits=me.role==="teen"?this.one("SELECT no_orders,no_photos FROM parent_links WHERE teen_id=?",me.id):null;
+      return { market:true, platform:this.platform(),live:this.live.supported(),until,limits,cover:me.cover,user: this.pub(me), reputation: ["teen", "customer"].includes(me.role) ? this.reputation(me.id, me.role) : undefined, avatarPending: !!(me.avatar_id && this.one("SELECT 1 AS x FROM files WHERE id=? AND astatus='pending'", me.avatar_id)), balance: this.balance(me.id), unread, questions: qs, openCases, testMoney: this.pay.mode === "test", mfa, parent };
     }
 
     // Marketplace. A customer sends a structured request, never unsolicited free text.
@@ -910,7 +1060,7 @@ export class XorusDB {
       if(this.one("SELECT count(*) n FROM services WHERE teen_id=? AND active=1",me.id).n>=8) throw bad("Можно разместить до восьми услуг");
       const title=String(b.title||"").trim(), desc=String(b.desc||"").trim();
       const {amount,days}=this.terms(b.price,b.days);
-      if(!CATS.includes(b.cat)||title.length<5||title.length>90||desc.length<10||desc.length>1200) throw bad("Проверь название, категорию и описание");
+      if(!this.platform().cats.includes(b.cat)||title.length<5||title.length>90||desc.length<10||desc.length>1200) throw bad("Проверь название, категорию и описание");
       const reason=this.listingRisk(title,desc);
       if(reason) throw bad(reason);
       const id=this.run("INSERT INTO services(teen_id,title,descr,cat,price,days,created_at) VALUES(?,?,?,?,?,?,?)",me.id,title,desc,b.cat,amount,days,Date.now());
@@ -1128,13 +1278,17 @@ export class XorusDB {
     if (p === "/tasks" && M === "GET") {
       const cat = url.searchParams.get("cat"); const qq = (url.searchParams.get("q") || "").toLowerCase().trim();
       let rows = this.q(TASK_SELECT + " WHERE t.private_teen IS NULL AND t.status='open' AND u.status IN ('active','review') ORDER BY t.created_at DESC LIMIT 200", Date.now());
-      if (cat && CATS.includes(cat)) rows = rows.filter((t) => t.cat === cat);
+      if (cat) rows = rows.filter((t) => t.cat === cat);
       if (qq) rows = rows.filter((t) => (t.title + " " + t.descr).toLowerCase().includes(qq));
+      if(me.role==="teen"){
+        const excluded=new Set(this.q("SELECT peer AS uid FROM blocks WHERE owner=? UNION SELECT owner AS uid FROM blocks WHERE peer=?",me.id,me.id).map(x=>x.uid));
+        rows=rows.filter(t=>!excluded.has(t.customer_id));
+      }
       const mine = me.role === "teen" ? new Set(this.q("SELECT task_id FROM chats WHERE teen_id=? AND inquiry=0", me.id).map((x) => x.task_id)) : new Set();
       const avg = rows.reduce((sum, t) => sum + t.price, 0) / (rows.length || 1);
       const paid = this.one("SELECT COALESCE(SUM(amount),0) AS s FROM ledger WHERE type='release'").s;
       const people = this.customerCards();
-      return { market:true, experience:me.role==="teen"?this.experience(me.id):[], tasks: rows.map((t) => ({ ...this.taskOut(t, mine.has(t.id)), ...people.get(t.customer_id) })), cats: CATS, stats: { open: rows.length, avg: Math.round(avg), paid } };
+      return { market:true, experience:me.role==="teen"?this.experience(me.id):[], tasks: rows.map((t) => ({ ...this.taskOut(t, mine.has(t.id)), ...people.get(t.customer_id) })), cats:[...new Set([...this.platform().cats,...rows.map(t=>t.cat)])],platform:this.platform(),stats: { open: rows.length, avg: Math.round(avg), paid } };
     }
     if ((r = m(/^\/tasks\/(\d+)$/)) && M === "GET") {
       const t = this.one(TASK_SELECT + " WHERE t.id=?", Date.now(), +r[1]);
@@ -1148,7 +1302,7 @@ export class XorusDB {
       this.burst(p + ":" + me.id, p==="/tasks/check"?30:10, 3600000);
       if (me.status !== "active") throw new HttpError(403, "Аккаунт на проверке");
       const title = String(b.title || "").trim().slice(0, 90); const descr = String(b.desc || "").trim().slice(0, 1200);
-      const cat = CATS.includes(b.cat) ? b.cat : null; const price = integer(b.price); const days = integer(b.days);
+      const cat = this.platform().cats.includes(b.cat) ? b.cat : null; const price = integer(b.price); const days = integer(b.days);
       if (b.online === false || b.offline) throw bad("Офлайн-задачи в первой версии создать нельзя: только онлайн");
       if (title.length < 5) throw bad("Название — минимум 5 символов");
       if (descr.length < 10) throw bad("Опиши задачу подробнее");
@@ -1170,6 +1324,7 @@ export class XorusDB {
       if (me.status !== "active") throw new HttpError(403, "Аккаунт на проверке");
       const t = this.one("SELECT * FROM tasks WHERE id=? AND private_teen IS NULL AND status='open'", +r[1]); if (!t) throw new HttpError(404, "Задача уже закрыта");
       if (t.customer_id === me.id) throw new HttpError(403, "На свою задачу откликнуться нельзя");
+      if(this.block(t.customer_id,me.id)||this.restrictedUntil(t.customer_id))throw new HttpError(403,"Отклик сейчас недоступен");
       const question = b.question === true;
       const bid=!question && (b.amount!=null || b.days!=null) ? this.terms(b.amount,b.days) : null;
       const ex = this.one("SELECT * FROM chats WHERE task_id=? AND teen_id=?", t.id, me.id);
@@ -1211,7 +1366,7 @@ export class XorusDB {
       return { chats: rows.map((c) => {
         const otherId = c.teen_id === me.id ? c.customer_id : c.teen_id; const o = this.one("SELECT name, role, avatar_id FROM users WHERE id=?", otherId);
         const last = this.one("SELECT * FROM messages WHERE chat_id=? AND deleted=0 AND (held=0 OR sender_id=?) ORDER BY id DESC LIMIT 1", c.id, me.id);
-        return { id: c.id, title: c.title, other: o?.name, otherRole: o?.role, otherAvatar: o?.avatar_id ?? null, frozen: !!c.frozen, last: last ? (last.kind === "offer" ? "Предложение сделки" : last.kind === "image" ? "Фото" : last.held ? "Сообщение на проверке" : last.shown) : "", lastAt: c.last_at };
+        return {blocked:!!this.block(c.customer_id,c.teen_id), id: c.id, title: c.title, other: o?.name, otherRole: o?.role, otherAvatar: o?.avatar_id ?? null, frozen: !!c.frozen, last: last ? (last.kind === "offer" ? "Предложение сделки" : last.kind === "image" ? "Фото" : last.held ? "Сообщение на проверке" : last.shown) : "", lastAt: c.last_at };
       }) };
     }
     if ((r = m(/^\/chats\/(\d+)$/)) && M === "GET") {
@@ -1242,6 +1397,8 @@ export class XorusDB {
       if (this.one("SELECT id FROM offers WHERE chat_id=? AND status='sent'", c.id)) throw bad("Уже есть активное предложение. Отзови его, чтобы отправить новое.");
       if (this.one("SELECT id FROM deals WHERE chat_id=? AND stage NOT IN ('paid','refunded','cancelled','split')", c.id)) throw bad("По этому чату уже идёт сделка");
       const t = this.one("SELECT * FROM tasks WHERE id=?", c.task_id);
+      const pct=this.platform().fee;
+      if((b.feePercent??5)!==pct)throw new HttpError(409,"Комиссия изменилась. Открой оффер заново.");
       const amount = b.amount === undefined ? t.price : integer(b.amount); const days = b.days === undefined ? t.days : integer(b.days);
       const done = String(b.doneText || "").trim().slice(0, 300);
       if (!(amount >= 300 && amount <= 50000)) throw bad("Сумма от 300 до 50 000 ₽");
@@ -1251,7 +1408,7 @@ export class XorusDB {
       if (kv.severity) throw bad("В предложении не должно быть контактов, ссылок и личных просьб");
       const now = Date.now();
       const id = this.tx(() => {
-        const o = this.run("INSERT INTO offers(chat_id,task_id,customer_id,teen_id,amount,days,done_text,created_at) VALUES(?,?,?,?,?,?,?,?)", c.id, c.task_id, c.customer_id, c.teen_id, amount, days, done, now);
+        const o = this.run("INSERT INTO offers(chat_id,task_id,customer_id,teen_id,amount,days,done_text,created_at,fee_percent) VALUES(?,?,?,?,?,?,?,?,?)", c.id, c.task_id, c.customer_id, c.teen_id, amount, days, done, now,pct);
         this.run("INSERT INTO messages(chat_id,sender_id,kind,body,shown,offer_id,created_at) VALUES(?,?,?,?,?,?,?)", c.id, me.id, "offer", "Предложение сделки", "Предложение сделки", o, now);
         this.run("UPDATE chats SET last_at=?1 WHERE id=?2 AND last_at IS NOT ?1", now, c.id);
         return o;
@@ -1271,7 +1428,7 @@ export class XorusDB {
       if (me.status !== "active") throw new HttpError(423, "Аккаунт на проверке");
       if (this.one("SELECT status FROM tasks WHERE id=?", o.task_id)?.status !== "open") throw bad("Задача уже закрыта");
       const dealId = this.tx(() => {
-        const fee = feeOf(o.amount);
+        const fee = Math.round(o.amount*(o.fee_percent??5)/100);
         const d = this.run("INSERT INTO deals(offer_id,chat_id,task_id,customer_id,teen_id,amount,fee,payout,days,done_text,stage,created_at,updated_at,due_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)", o.id, o.chat_id, o.task_id, o.customer_id, o.teen_id, o.amount, fee, o.amount, o.days, o.done_text, "accepted", now, now, now + o.days * DAY);
         this.run("UPDATE offers SET status='accepted', decided_at=?, deal_id=? WHERE id=?", now, d, o.id);
         this.run("INSERT INTO deal_events(deal_id,actor_id,type,note,created_at) VALUES(?,?,?,?,?)", d, me.id, "accepted", "Исполнитель принял предложение", now);
@@ -1336,6 +1493,7 @@ export class XorusDB {
       } else if (act === "deliver") {
         if (me.id !== d.teen_id) throw new HttpError(403, "Сдаёт исполнитель");
         if (d.stage !== "held") throw bad(d.stage === "accepted" ? "Дождись, пока заказчик внесёт оплату на удержание" : "Работа уже сдана");
+        if(this.block(c.customer_id,c.teen_id))throw bad("Общение ограничено. Открой спор по сделке.");
         const note = String(b.note || "").trim().slice(0, 600); if (note.length < 3) throw bad("Коротко опиши, что сдаёшь");
         const kv = check(note, this.rules);
         if(kv.severity && kv.severity!=="low")throw bad("Проверь описание работы. Укажи только результат задачи.");
@@ -1347,7 +1505,7 @@ export class XorusDB {
         const nr = d.stage === "dispute" && d.case_id ? this.one("SELECT * FROM cases WHERE id=? AND type='no_response' AND status='open'", d.case_id) : null;
         if (d.stage !== "delivered" && !nr) throw bad("Принять можно только сданную работу");
         const res = this.tx(() => { const x = this.pay.release(d); stage("paid");
-          if (nr) { this.run("UPDATE cases SET status='decided', decision='pay_teen', decision_reason=?, decided_at=?, updated_at=? WHERE id=?", "Заказчик принял работу после жалобы «Заказчик не отвечает»", now, now, nr.id); this.caseLog(nr.id, me.id, "accepted_by_customer", "Заказчик принял работу — выплата исполнителю, дело закрыто"); } ev("paid", "Выплачено " + x.payout + " ₽ (комиссию сервиса " + x.fee + " ₽ оплатил заказчик)"); this.sys(d.chat_id, "Работа принята. Исполнителю выплачено " + x.payout + " ₽ (тест). Комиссию сервиса 5% (" + x.fee + " ₽) оплатил заказчик."); this.run("UPDATE tasks SET status='closed' WHERE id=? AND status IS NOT 'closed'", d.task_id); return x; });
+          if (nr) { this.run("UPDATE cases SET status='decided', decision='pay_teen', decision_reason=?, decided_at=?, updated_at=? WHERE id=?", "Заказчик принял работу после жалобы «Заказчик не отвечает»", now, now, nr.id); this.caseLog(nr.id, me.id, "accepted_by_customer", "Заказчик принял работу — выплата исполнителю, дело закрыто"); } ev("paid", "Выплачено " + x.payout + " ₽ (комиссию сервиса " + x.fee + " ₽ оплатил заказчик)"); this.sys(d.chat_id, "Работа принята. Исполнителю выплачено " + x.payout + " ₽ (тест). Комиссию сервиса (" + x.fee + " ₽) оплатил заказчик."); this.run("UPDATE tasks SET status='closed' WHERE id=? AND status IS NOT 'closed'", d.task_id); return x; });
         this.notify(d.teen_id, "Выплачено " + res.payout + " ₽ (тестовые деньги)", "deal:" + d.id);
       } else if (act === "no-response") {
         if (me.id !== d.teen_id) throw new HttpError(403, "Сообщить может только исполнитель");
@@ -1360,7 +1518,7 @@ export class XorusDB {
         this.notify(d.customer_id, "Исполнитель сообщил, что ты не отвечаешь после сдачи работы. Ты всё ещё можешь принять работу в сделке — тогда оплата уйдёт исполнителю. Если не ответишь, решит модератор.", "deal:" + d.id);
       } else if (act === "dispute") {
         if (!["held", "delivered"].includes(d.stage)) throw bad("Спор можно открыть, когда деньги на удержании");
-        if (d.stage === "held" && me.id === d.customer_id && Date.now() < d.due_at) throw bad("Спор до сдачи работы можно открыть, когда срок прошёл");
+        if (d.stage === "held" && me.id === d.customer_id && Date.now() < d.due_at && !this.block(c.customer_id,c.teen_id)) throw bad("Спор до сдачи работы можно открыть, когда срок прошёл");
         const reason = String(b.reason || "").trim().slice(0, 300) || "Спор по сделке";
         const caseId = this.openCase({ level: "normal", type: "dispute", chat: c, deal: d, reporter: me.id, reason, freeze: false });
         this.tx(() => { this.run("UPDATE deals SET stage='dispute', updated_at=?, case_id=? WHERE id=?", now, caseId, d.id); ev("dispute", "Открыт спор, дело №" + caseId); this.sys(d.chat_id, "Открыт спор. Деньги остаются на удержании, пока модератор не примет решение."); });
@@ -1373,7 +1531,7 @@ export class XorusDB {
       const rows = this.q("SELECT l.*, t.title FROM ledger l LEFT JOIN deals d ON d.id=l.deal_id LEFT JOIN tasks t ON t.id=d.task_id WHERE l.user_id=? ORDER BY l.id DESC LIMIT 50", me.id);
       const heldIn = me.role === "teen" ? this.one("SELECT COALESCE(SUM(payout),0) AS s FROM deals WHERE teen_id=? AND stage IN ('held','delivered','dispute')", me.id).s : 0;
       const heldOut = me.role === "customer" ? this.one("SELECT COALESCE(SUM(amount+fee),0) AS s FROM deals WHERE customer_id=? AND stage IN ('held','delivered','dispute')", me.id).s : 0;
-      return { balance: this.balance(me.id), heldIn, heldOut, test: true, withdraw: { rate: me.role === "teen" ? WITHDRAW_RATE : 0, min: WITHDRAW_MIN }, items: rows.map((l) => ({ id: l.id, type: l.type, amount: l.amount, note: l.note, title: l.title, at: l.created_at, test: !!l.test })) };
+      return { balance: this.balance(me.id), heldIn, heldOut, test: true, withdraw: { rate: me.role === "teen" ? this.platform().withdraw/100 : 0, min: WITHDRAW_MIN }, items: rows.map((l) => ({ id: l.id, type: l.type, amount: l.amount, note: l.note, title: l.title, at: l.created_at, test: !!l.test })) };
     }
     if (p === "/wallet/topup" && M === "POST") {
       if (me.role !== "customer") throw new HttpError(403, "Пополнять может заказчик");
@@ -1394,9 +1552,11 @@ export class XorusDB {
         ? last.type === "withdraw" && last.amount === -a
         : b.walletVersion !== last.id;
       if (stale) throw new HttpError(409, "Проверь последние операции и баланс перед выводом");
+      const rate=this.platform().withdraw/100;
+      if(me.role==="teen" && (b.rate??0.03)!==rate)throw new HttpError(409,"Комиссия изменилась. Проверь сумму заново.");
       this.limit("wd:" + me.id, 10, DAY);
-      const wf = me.role === "teen" ? withdrawFeeOf(a) : 0;
-      this.tx(() => { this.ledgerAdd(me.id, null, "withdraw", -a, "Вывод " + a + " ₽" + (wf ? ": комиссия " + wf + " ₽, к получению " + (a - wf) + " ₽" : "") + " (тест, деньги никуда не уходят)"); if (wf) this.ledgerAdd(-1, null, "withdraw_fee", wf, "Комиссия за вывод 3%"); });
+      const wf = me.role === "teen" ? Math.round(a*this.platform().withdraw/100) : 0;
+      this.tx(() => { this.ledgerAdd(me.id, null, "withdraw", -a, "Вывод " + a + " ₽" + (wf ? ": комиссия " + wf + " ₽, к получению " + (a - wf) + " ₽" : "") + " (тест, деньги никуда не уходят)"); if (wf) this.ledgerAdd(-1, null, "withdraw_fee", wf, "Комиссия за вывод "+this.platform().withdraw+"%"); });
       return { balance: this.balance(me.id), fee: wf, net: a - wf };
     }
 
@@ -1531,6 +1691,18 @@ export class XorusDB {
     // ---------- moderator ----------
     if (p.startsWith("/mod/")) {
       if (!isMod) throw new HttpError(403, "Только для модератора");
+      if(p==="/mod/dashboard" && M==="GET")return this.dashboard(me);
+      if(p==="/mod/platform" && M==="POST")return this.updatePlatform(me,b);
+      if(p==="/mod/quarantine" && M==="POST"){
+        if(!me.staff_confirmed || !me.s_mfa)throw new HttpError(403,"Нужен подтверждённый модератор");
+        const cs=this.one("SELECT * FROM cases WHERE id=? AND status='open'",integer(b.caseId));
+        if(!cs||this.isParty(cs,me)||!cs.adult_id||!["manual","report","task_report","kupol","spam","repeat","intervention"].includes(cs.type))
+          throw bad("Выбери открытое дело заказчика");
+        const reason=String(b.reason||"").trim().slice(0,300);
+        if(![0,1,6,24].includes(b.hours)||reason.length<5)throw bad("Укажи срок и причину");
+        this.quarantine(cs.id,cs.adult_id,b.hours,reason,me.id);
+        return {ok:true};
+      }
       if (p === "/mod/cases") {
         const st = url.searchParams.get("status") === "decided" ? "decided" : "open";
         const fc = Number(url.searchParams.get("chat") || 0), fd = Number(url.searchParams.get("deal") || 0);
@@ -1541,7 +1713,7 @@ export class XorusDB {
       if ((r = m(/^\/mod\/cases\/(\d+)$/))) {
         const c = this.one("SELECT * FROM cases WHERE id=?", +r[1]); if (!c) throw new HttpError(404, "Дело не найдено");
         if (this.isParty(c, me)) throw new HttpError(403, "Нельзя разбирать дело, где ты сторона");
-        return { case: this.caseFull(c), decisions: DECISIONS };
+        return { case: {...this.caseFull(c),canQuarantine:!!me.staff_confirmed&&!!c.adult_id&&["manual","report","task_report","kupol","spam","repeat","intervention"].includes(c.type)}, decisions: DECISIONS };
       }
       if ((r = m(/^\/mod\/cases\/(\d+)\/decide$/)) && M === "POST") return this.decide(me, +r[1], b);
       if ((r = m(/^\/mod\/cases\/(\d+)\/share-parent$/)) && M === "POST") {
@@ -1606,14 +1778,14 @@ export class XorusDB {
   }
   availableTeen(id:number) {
     return this.one(`SELECT 1 FROM users u WHERE u.id=? AND u.role='teen' AND u.status='active' AND u.consent=1
-      AND NOT EXISTS (SELECT 1 FROM parent_links WHERE teen_id=u.id AND blocked_until>?)`,id,Date.now());
+      AND NOT EXISTS (SELECT 1 FROM parent_links WHERE teen_id=u.id AND (blocked_until>? OR no_orders=1))`,id,Date.now());
   }
   blockedPair(customer:number,teen:number){
-    return this.one("SELECT 1 FROM chats WHERE customer_id=? AND teen_id=? AND (frozen=1 OR restricted=1)",customer,teen);
+    return this.block(customer,teen)||this.restrictedUntil(customer)||this.one("SELECT 1 FROM parent_links WHERE teen_id=? AND no_orders=1",teen)||this.one("SELECT 1 FROM chats WHERE customer_id=? AND teen_id=? AND (frozen=1 OR restricted=1)",customer,teen);
   }
   services(owner=0){
     return this.q(`SELECT s.*,u.name FROM services s JOIN users u ON u.id=s.teen_id WHERE s.active=1 AND u.status='active' AND u.consent=1
-      AND NOT EXISTS(SELECT 1 FROM parent_links WHERE teen_id=u.id AND blocked_until>?) ORDER BY s.teen_id=? DESC,s.id DESC LIMIT 100`,Date.now(),owner);
+      AND NOT EXISTS(SELECT 1 FROM parent_links WHERE teen_id=u.id AND (blocked_until>? OR (no_orders=1 AND u.id<>?))) ORDER BY s.teen_id=? DESC,s.id DESC LIMIT 100`,Date.now(),owner,owner);
   }
   serviceCard(s:any){
     return {id:s.id,title:s.title,desc:s.descr,cat:s.cat,price:s.price,days:s.days};
@@ -1644,7 +1816,7 @@ export class XorusDB {
   }
 
   reputation(id: number, role: string): Reputation | undefined {
-    const user = this.one("SELECT created_at, verified_by, consent FROM users WHERE id=? AND role=? AND status='active'", id, role);
+    const user = this.one("SELECT created_at, verified_by, consent,cover FROM users WHERE id=? AND role=? AND status='active'", id, role);
     if (!user) return;
     const customer = role === "customer";
     const stats = this.one("SELECT COUNT(*) AS count, ROUND(AVG(score),1) AS rating FROM reviews WHERE recipient=?", id);
@@ -1652,12 +1824,12 @@ export class XorusDB {
     const completed = this.one("SELECT COUNT(*) AS n FROM deals WHERE stage='paid' AND " + (customer ? "customer_id" : "teen_id") + "=?", id).n;
     const style=this.one("SELECT layout,badge FROM profile_style WHERE user_id=?",id);
     const badge=badges({...stats,completed}).find(x=>x.unlocked && x.label===style?.badge)?.label;
-    if (customer) return { ...stats, completed, recent, badge, since: user.created_at, verified: !!user.verified_by };
+    if (customer) return { ...stats, cover:user.cover, completed, recent, badge, since: user.created_at, verified: !!user.verified_by };
     // Never return the delivery, attachments, other party, payment amount or chat in a portfolio.
     const portfolio = user.consent ? this.q(`SELECT t.title,t.cat FROM showcase s JOIN deals d ON s.deal_id=d.id
       JOIN tasks t ON t.id=d.task_id JOIN chats c ON c.id=d.chat_id
       WHERE s.teen_id=? AND d.stage='paid' AND c.frozen=0 AND c.restricted=0 AND d.teen_id=s.teen_id ORDER BY s.added_at DESC LIMIT 12`, id) : [];
-    return { ...stats, completed, recent, portfolio, badge, layout:style?.layout };
+    return { ...stats, cover:user.cover, completed, recent, portfolio, badge, layout:style?.layout };
   }
 
   /** Гостям не передаём идентификаторы людей, аватары и контакты. */
@@ -1684,12 +1856,13 @@ export class XorusDB {
     return d;
   }
   assertOpen(me: any, c: any) {
+    if(this.block(c.customer_id,c.teen_id))throw new HttpError(423,"Общение между аккаунтами ограничено");
     if (c.frozen || c.restricted) throw new HttpError(423, "Чат на проверке");
     if (me.status !== "active") throw new HttpError(423, "Аккаунт на проверке");
   }
   offerOut(o: any) {
-    const fee = feeOf(o.amount); const d = o.deal_id ? this.one("SELECT * FROM deals WHERE id=?", o.deal_id) : null;
-    return { id: o.id, amount: o.amount, fee, total: o.amount + fee, payout: o.amount, days: o.days, doneText: o.done_text, status: o.status, createdAt: o.created_at, decidedAt: o.decided_at, dealId: o.deal_id, dealStage: d?.stage ?? null, dueAt: d?.due_at ?? null, deliveryNote: d?.delivery_note ?? null };
+    const fee = Math.round(o.amount*(o.fee_percent??5)/100); const d = o.deal_id ? this.one("SELECT * FROM deals WHERE id=?", o.deal_id) : null;
+    return { id: o.id,feePercent:o.fee_percent??5, amount: o.amount, fee, total: o.amount + fee, payout: o.amount, days: o.days, doneText: o.done_text, status: o.status, createdAt: o.created_at, decidedAt: o.decided_at, dealId: o.deal_id, dealStage: d?.stage ?? null, dueAt: d?.due_at ?? null, deliveryNote: d?.delivery_note ?? null };
   }
   deliveredAt(d: any): number { return d.delivered_at || this.one("SELECT created_at FROM deal_events WHERE deal_id=? AND type='delivered' ORDER BY id DESC", d.id)?.created_at || d.updated_at; }
   dealOut(d: any, me: any) {
@@ -1725,12 +1898,14 @@ export class XorusDB {
     // Подросток видит экран помощи, только если угроза исходит от взрослого или подросток сам пожаловался.
     // Если пожаловался заказчик, подросток видит нейтральное «Чат на проверке».
     const needsHelp = isTeen && frozen && this.teenNeedsHelp(c);
-    const view = frozen ? (isTeen ? (needsHelp ? "help" : "paused") : (reporterIsCustomer ? "paused" : "review")) : me.status === "review" ? "review" : "open";
-    const paused = view === "paused" ? { title: "Чат на проверке", text: isTeen ? "Переписка в этом чате ненадолго приостановлена: модератор смотрит, всё ли в порядке. Сообщения никуда не пропадут. Мы напишем, когда проверка закончится." : "Жалоба принята, переписка приостановлена. Мы разберёмся и напишем тебе. Другой стороне не показывается, кто пожаловался." } : null;
+    const blocked=!!this.block(c.customer_id,c.teen_id);
+    const blockedByMe=!!this.one("SELECT 1 FROM blocks WHERE owner=? AND peer=?",me.id,this.peerId(me,c));
+    const view = frozen ? (isTeen ? (needsHelp ? "help" : "paused") : (reporterIsCustomer ? "paused" : "review")) : blocked?"paused":me.status === "review" || this.restrictedUntil(me.id) ? "review" : "open";
+    const paused=blocked&&!frozen?{title:blockedByMe?"Собеседник заблокирован":"Общение недоступно",text:"Новые сообщения и заказы между этими аккаунтами отключены. По активной сделке можно открыть спор."}:view === "paused" ? { title: "Чат на проверке", text: isTeen ? "Переписка в этом чате ненадолго приостановлена: модератор смотрит, всё ли в порядке. Сообщения никуда не пропадут. Мы напишем, когда проверка закончится." : "Жалоба принята, переписка приостановлена. Мы разберёмся и напишем тебе. Другой стороне не показывается, кто пожаловался." } : null;
     return {
       id: c.id, task: { id: t.id, title: t.title, price: t.price, days: t.days, cat: t.cat }, role: isTeen ? "teen" : "customer",
       other: { reputation: view === "open" && !c.restricted ? this.reputation(other.id, other.role) : undefined, name: other.name, role: other.role, avatar: other.avatar_id ?? null, status: view === "open" && !c.restricted ? "active" : undefined },
-      market:true, kupolVersion:3, bid:c.bid_price ? {amount:c.bid_price,days:c.bid_days} : null,
+      market:true, kupolVersion:4,blockedByMe,blocked,feePercent:this.platform().fee, bid:c.bid_price ? {amount:c.bid_price,days:c.bid_days} : null,
       negotiable:!c.inquiry && t.status==="open" && (!deal || deal.stage==="cancelled"),
       saved:!isTeen && !!this.one("SELECT 1 FROM favorite_people WHERE customer_id=? AND teen_id=?",me.id,c.teen_id),
       typing:view==="open" && !c.restricted && (this.typing.get(c.id+":"+other.id)??0)>Date.now(),
@@ -1833,7 +2008,8 @@ export class XorusDB {
     if (v.severity === "critical" && !isTeen) { this.openCase({ level: "critical", type: "kupol", chat: c, reason: "Купол: опасное сообщение взрослого", freeze: true, triggerMsg: msgId }); action = "frozen"; }
     else if (v.severity === "critical" && isTeen) { this.openCase({ level: "high", type: "kupol", chat: c, reason: "Купол: опасное сообщение в чате", freeze: true, triggerMsg: msgId }); action = "frozen"; }
     else if (!isTeen && v.severity==="high" && this.patternCount(me.id,msgId)>=3){
-      this.openCase({level:"high",type:"kupol",chat:c,reason:"Купол: опасные просьбы в разных чатах за сутки",freeze:true,triggerMsg:msgId});
+      const caseId=this.openCase({level:"high",type:"kupol",chat:c,reason:"Купол: опасные просьбы в разных чатах за сутки",freeze:true,triggerMsg:msgId});
+      this.quarantine(caseId,me.id,1,"Повторные сигналы в разных чатах за сутки",null);
       action="frozen";
     }
     else if (spam) { this.openCase({ level: "high", type: "spam", chat: c, reason: "Купол: одна и та же заготовка отправлена 5+ подросткам", freeze: false, triggerMsg: msgId }); action = "held"; }
@@ -1858,6 +2034,13 @@ export class XorusDB {
       uid,Date.now()-DAY,currentMessage).n;
   }
 
+  quarantine(id:number,user:number,hours:number,reason:string,actor:number|null){
+    this.tx(()=>{
+      this.run("UPDATE cases SET quarantine_user=?,quarantine_until=? WHERE id=? AND status='open'",user,hours?Date.now()+hours*3600000:0,id);
+      this.caseLog(id,actor,"quarantine",(hours?"Ограничение на "+hours+" ч. ":"Ограничение снято. ")+reason);
+      this.notify(user,hours?"Временная проверка. Новые заказы и сообщения приостановлены на срок до "+hours+" ч. Поддержка доступна.":"Ограничение по делу № "+id+" снято.","profile");
+    });
+  }
   /** Открыть или дополнить дело по паре. Защита (заморозка) — сразу, до любых вопросов */
   openCase(o: { level: string; type: string; chat?: any; deal?: any; task?: any; reporter?: number; reason: string; freeze: boolean; triggerMsg?: number }): number {
     const now = Date.now(); const c = o.chat;
@@ -1989,6 +2172,8 @@ export class XorusDB {
     const STAGE: Record<string, string> = { accepted: "Ждёт оплаты", held: "Деньги на удержании", delivered: "Работа сдана", paid: "Выплачено", dispute: "На проверке", refunded: "Возврат заказчику", split: "Разделено 50/50", cancelled: "Отменена" };
     const LT: Record<string, string> = { payout: "Выплата за сделку", release: "Выплата за сделку", split: "Выплата (50/50)", withdraw: "Вывод", withdraw_fee: "Комиссия за вывод" };
     const teens = this.q("SELECT l.*, u.name, u.age_band, u.consent AS ucons FROM parent_links l JOIN users u ON u.id=l.teen_id WHERE l.parent_id=?", me.id).map((l) => ({
+      limits:{orders:!l.no_orders,photos:!l.no_photos},
+      alerts:this.q("SELECT id,level,created_at AS at,status FROM cases WHERE teen_id=? AND created_at>=? AND type IN ('report','kupol','image','intervention','spam') ORDER BY id DESC LIMIT 8",l.teen_id,l.created_at),
       insights:this.insights(l.teen_id), id: l.teen_id, name: l.name, ageBand: l.age_band, consent: !!l.ucons, blockedUntil: l.blocked_until > Date.now() ? l.blocked_until : null,
       deals: this.q("SELECT d.id, d.stage, d.amount, d.created_at, t.title, u.name AS cust FROM deals d JOIN tasks t ON t.id=d.task_id JOIN users u ON u.id=d.customer_id WHERE d.teen_id=? ORDER BY d.id DESC LIMIT 50", l.teen_id).map((d) => ({ id: d.id, title: d.title, customer: d.cust, amount: d.amount, stage: d.stage, status: STAGE[d.stage] || d.stage, at: d.created_at })),
       payouts: this.q("SELECT type, amount, note, created_at FROM ledger WHERE user_id=? ORDER BY id DESC LIMIT 50", l.teen_id).map((x) => ({ type: x.type, label: LT[x.type] || x.note || x.type, amount: x.amount, at: x.created_at })),
@@ -2097,6 +2282,12 @@ export class XorusDB {
     const kind = String(b.kind || ""); const refId = +b.refId || 0;
     if (me.status === "banned" && kind !== "appeal") throw new HttpError(403, "Аккаунт заблокирован");
     if((b.qr||b.photoContact)&&["chat","avatar","deal"].includes(kind))throw bad("Закрой QR-код и контакты на фото.");
+    if(["chat","deal","avatar"].includes(kind)){
+      if(this.restrictedUntil(me.id))throw bad("Загрузка приостановлена на время проверки");
+      const pair=kind==="chat"?this.chatFor(me,refId):kind==="deal"?this.dealFor(me,refId):null;
+      if(pair&&this.block(pair.customer_id,pair.teen_id))throw bad("Общение ограничено");
+      if(this.one("SELECT 1 FROM parent_links WHERE teen_id=? AND no_photos=1",pair?.teen_id??me.id))throw bad("Родитель ограничил фотографии");
+    }
     let bytes: Uint8Array;
     try { const bin = atob(String(b.data || "").replace(/^data:[^,]*,/, "")); bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); } catch { throw bad("Файл повреждён"); }
     if (bytes.length < 100) throw bad("Это не картинка");
@@ -2244,7 +2435,7 @@ export class XorusDB {
     const signals = c.chat_id ? this.q("SELECT severity, rules, created_at FROM signals WHERE case_id=? ORDER BY id", c.id) : [];
     const what = (c.type === "dispute" ? "Спор по сделке" : c.type === "no_response" ? "Заказчик не отвечает после сдачи" : c.type === "report" ? "Жалоба в чате" : c.type === "task_report" ? "Жалоба на задачу" : c.type === "spam" ? "Массовая рассылка" : c.type === "hold_ban" ? "Заказчик заблокирован, деньги на удержании" : c.type === "hold_ban_teen" ? "Исполнитель заблокирован, деньги на удержании" : c.type === "avatar" ? "Новое фото профиля" : c.type === "manual" ? "Дело по аккаунту (открыл модератор)" : c.type === "image" ? "Фото в чате до оплаты" : c.type === "selfharm" ? "Подростку может быть плохо" : c.type === "support" ? "Обращение в поддержку" : "Сигнал Купола") + (task ? " · «" + task.title + "»" : "");
     return {
-      ...this.caseBrief(c), what:c.type==="quiet"?"Тихая проверка":c.type==="repeat"?"Проверка регистрации":c.type==="intervention"?"Проверка модератором":what,
+      ...this.caseBrief(c),quarantineUntil:c.quarantine_until,what:c.type==="quiet"?"Тихая проверка":c.type==="repeat"?"Проверка регистрации":c.type==="intervention"?"Проверка модератором":what,
       review:c.type==="quiet"?JSON.parse(c.review_snapshot||"[]"):undefined,
       patternCount:c.adult_id?this.patternCount(c.adult_id):0,
       suggestionWhy: c.suggestion_why, decisionReason: c.decision_reason,

@@ -1,3 +1,4 @@
+import {Cover} from "./Platform";
 import {badges} from "../../shared/reviews";
 import React, { useState } from "react";
 import { feedback, type Reputation } from "../../shared/reviews";
@@ -14,6 +15,7 @@ export function History({ info, own = false, compact = false }: { info?: Reputat
     <button className="show-history" onClick={() => show(true)}>{compact ? (info.portfolio ? title : "Открыть отзывы") : title + " · " + summary}</button>
     <Sheet open={open} onClose={() => show(false)} label={title}>
       <div className="sect"><h2 className="h2">{title}</h2><button className="btn ghost sm" onClick={() => show(false)}>Закрыть</button></div>
+      <Cover name={info.cover}/>
       {info.badge && <p>★ {badges(info).find(x=>x.label===info.badge && x.unlocked)?.name}</p>}
       {info.verified && <p>✓ Профиль проверен модератором XORUS</p>}
       {info.since && <p>На XORUS с {new Date(info.since).toLocaleDateString("ru-RU", {month:"long",year:"numeric"})}</p>}

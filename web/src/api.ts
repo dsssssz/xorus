@@ -6,7 +6,9 @@ export const API = (qsApi || "https://xorus-api.pitlane-taksimaga.workers.dev") 
 const KEY = "xorus-token-v1";
 export const auth = {
   get token() { try { return localStorage.getItem(KEY) || ""; } catch { return ""; } },
-  set(t: string) { try { t ? localStorage.setItem(KEY, t) : localStorage.removeItem(KEY); syncFileCache(t); } catch {} },
+  set(t: string) {
+    try{if(t!==auth.token)for(const k of Object.keys(sessionStorage))if(k.startsWith("xorus-draft:"))sessionStorage.removeItem(k);}catch{}
+    try { t ? localStorage.setItem(KEY, t) : localStorage.removeItem(KEY); syncFileCache(t); } catch {} },
 };
 export class ApiError extends Error { constructor(public status: number, msg: string) { super(msg); } }
 export async function call<T = any>(path: string, body?: unknown): Promise<T> {

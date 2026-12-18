@@ -90,7 +90,7 @@ const snapshot=(await route(history,parent)).messages;
 assert(snapshot.some((m:any)=>m.text==="Сделаю в срок"));
 assert(!/outsidefixture|@example|helpfixture/.test(JSON.stringify(snapshot)));
 // Upgrade an older grant. Messages not present at the time must never appear.
-api.sql.exec("ALTER TABLE schema_v6 RENAME TO schema_v4");
+api.sql.exec("ALTER TABLE schema_v7 RENAME TO schema_v4");
 api.sql.exec("DROP TABLE browser_keys");
 api.sql.exec("ALTER TABLE cases DROP COLUMN review_chat");
 api.sql.exec("ALTER TABLE cases DROP COLUMN review_snapshot");
@@ -194,6 +194,11 @@ const past=(await route("/mod/cases/"+activeReview.id,mod)).case.pastAdult;
 assert.equal(past.find((c:any)=>c.id===warningCase.id).decision,"Мера снята");
 assert.equal((await route(chat,teen)).view,"open");
 assert.equal(api.one("SELECT status FROM users WHERE id=2").status,"active");
+
+assert((await route("/me",school)).until>Date.now());
+await route(chat+"/messages",school,{text:"Во время проверки"},423);
+await route("/mod/cases/"+activeReview.id+"/decide",mod,{action:"change",decision:"close",reason});
+assert.equal((await route("/me",school)).until,0);
 
 // Matching browser keys trigger a private review only. Never store raw keys or link by network.
 const browserKey="ab".repeat(32);

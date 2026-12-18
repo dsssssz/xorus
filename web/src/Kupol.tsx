@@ -253,7 +253,7 @@ function Protect({chat,done}:{chat:any;done:(id:number,emergency:boolean)=>void}
   </div>;
 }
 
-export function Kupol({market,uid,compact,chat,onReport,onPause}:{market?:boolean;uid:number;compact?:boolean;chat?:any;onReport?:()=>void;onPause?:()=>void}){
+export function Kupol({market,uid,compact,chat,onReport,onPause,onChange}:{onChange?:()=>void;market?:boolean;uid:number;compact?:boolean;chat?:any;onReport?:()=>void;onPause?:()=>void}){
   const risk=chat && concern(chat);
   const [receipt,received]=useState("");
   const done=(id:number,emergency:boolean)=>{
@@ -297,6 +297,10 @@ export function Kupol({market,uid,compact,chat,onReport,onPause}:{market?:boolea
           <div><b>{status(chat)[0]}</b><p>{status(chat)[1]}</p></div>
         </div>}
         {receipt&&chat?.view==="open"&&<div className="note" role="status">{receipt}</div>}
+        {chat?.kupolVersion>=4&&<button className="btn line wide" onClick={async()=>{
+          if(!chat.blockedByMe&&!confirm("Отключить общение и новые заказы во всех чатах с этим человеком? Предложения без ответа будут отозваны. Для действующих сделок остаётся доступен спор."))return;
+          try{await call("/blocks",{chatId:chat.id,block:!chat.blockedByMe});onChange?.();close();toast(chat.blockedByMe?"Блокировка снята":"Собеседник заблокирован");}catch(e){toast((e as Error).message);}
+        }}>{chat.blockedByMe?"Разблокировать":"Заблокировать собеседника"}</button>}
         {onReport&&chat&&<Protect chat={chat} done={done}/>}
         {onReport && <button className="btn text wide" onClick={()=>{close();onReport();}}><Icon n="flag" s={17}/>Выбрать причину жалобы</button>}
         <Phones/>

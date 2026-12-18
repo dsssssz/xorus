@@ -10,6 +10,7 @@ export const feedback = [
 export type Reputation = {
   layout?: "list"|"tiles";
   badge?: string;
+  cover?: string;
   completed: number;
   rating: number | null;
   count: number;
