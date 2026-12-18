@@ -53,3 +53,16 @@ for (const f of readdirSync(root + "/web/icons")) copyFileSync(root + "/web/icon
 writeFileSync(root + "/docs/manifest.webmanifest", JSON.stringify({ name: "XORUS", short_name: "XORUS", description: "Безопасные онлайн-задачи для подростков 14–17. Тестовый режим.", start_url: "./#/", scope: "./", display: "standalone", orientation: "portrait", background_color: "#ffffff", theme_color: "#ffffff", lang: "ru", icons: [{ src: "icons/icon-192.png", sizes: "192x192", type: "image/png" }, { src: "icons/icon-512.png", sizes: "512x512", type: "image/png" }, { src: "icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" }] }));
 writeFileSync(root + "/docs/404.html", '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="0;url=./"><title>XORUS</title></head><body style="font-family:-apple-system,system-ui,sans-serif;padding:32px"><p>Такой страницы нет. <a href="./">Открыть XORUS</a></p></body></html>');
 console.log("build", BUILD, js, css);
+
+// Same-origin OCR assets. Loaded only when a public photo is selected.
+const ocr=root+"/docs/assets/ocr";
+mkdirSync(ocr,{recursive:true});
+for(const [src,dest] of [
+  ["tesseract.js/dist/worker.min.js","worker.min.js"],
+  ["tesseract.js-core/tesseract-core-lstm.wasm.js","core.js"],
+
+  ["tesseract.js/dist/worker.min.js.LICENSE.txt","worker.min.js.LICENSE.txt"],
+  ...["eng","rus"].map(lang=>["@tesseract.js-data/"+lang+"/4.0.0_best_int/"+lang+".traineddata.gz",lang+".traineddata.gz"])
+])copyFileSync(root+"/node_modules/"+src,ocr+"/"+dest);
+writeFileSync(ocr+"/LICENSE.txt",(await Bun.file(root+"/node_modules/tesseract.js-core/LICENSE").text()).trimEnd()+"\n");
+writeFileSync(ocr+"/NOTICE.txt","Tesseract.js, Tesseract.js Core and Tesseract English and Russian language data (tessdata_fast). Apache License 2.0. https://github.com/naptha/tesseract.js and https://github.com/tesseract-ocr/tessdata_fast\n");

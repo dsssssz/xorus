@@ -116,3 +116,17 @@
 .profile-sheet .phone+.btn{margin-top:14px}
 .chat-safety .show-history{min-width:0}
 .guard-open{flex:none}
+.guard-summary,.risk-note,.scan-notice{display:flex;align-items:center;gap:12px;line-height:1.45;font-size:14px}
+.guard-summary{margin:0 0 14px;padding:12px;border-radius:20px;background:var(--card)}
+.guard-summary .kupol-orb{width:82px}
+.profile-sheet .guard-summary p,.profile-sheet .protect p{font-size:14px;line-height:1.45;margin:4px 0}
+.guard-open.attention{background:var(--text);color:var(--bg);border-radius:20px;padding:0 12px;min-height:34px}
+.risk-note{background:var(--card);border-radius:16px;padding:14px 16px;margin:12px 0}
+.risk-note svg,.scan-notice svg{flex:none}
+.risk-note div div{color:var(--sub)}
+.protect .btn{min-height:46px;height:auto;padding:12px 10px;font-size:15px;white-space:normal}
+.profile-sheet .protect p{margin:8px 0 14px}
+.quiet-form{border:1px solid var(--line);border-radius:18px;padding:14px}
+.quiet-form .sect{margin:10px 0 0;gap:8px;flex-wrap:wrap}
+.scan-notice{position:fixed;z-index:2500;bottom:calc(18px + var(--safe-b));left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:14px 18px;font-weight:600;border-radius:20px;width:max-content;max-width:92vw;pointer-events:none}
+@media(max-width:370px){.guard-summary .kupol-orb{width:58px}.profile-sheet .phone span{flex-basis:100%}}

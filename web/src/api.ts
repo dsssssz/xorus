@@ -1,3 +1,4 @@
+import {photoContact} from "../../shared/safety";
 // ?api= только для локальной разработки: иначе ссылка вида ?api=https://чужой-сервер увела бы пароль и вход
 const qsRaw = new URLSearchParams(location.search).get("api");
 const qsApi = qsRaw && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(qsRaw) && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? qsRaw : null;
@@ -126,18 +127,48 @@ export async function compressImage(f: File): Promise<string> {
   }
   throw new ApiError(400, "Фото слишком большое");
 }
-/** QR-код на фото: проверка на телефоне перед отправкой (jsQR). Сервер ей не доверяет вслепую, но по ней фото уходит модератору */
-async function hasQr(data: string): Promise<boolean> {
+// The image and recognized text stay on this device until preflight succeeds.
+async function scanPhoto(data:string){
+  const img=new Image();
+  img.src="data:image/jpeg;base64,"+data;
+  await img.decode();
+  const cv=document.createElement("canvas");
+  cv.width=img.naturalWidth; cv.height=img.naturalHeight;
+  const ctx=cv.getContext("2d")!;
+  ctx.drawImage(img,0,0);
+  const {default:jsQR}=await import("jsqr");
+  if(jsQR(ctx.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height,{inversionAttempts:"attemptBoth"}))
+    throw new ApiError(400,"На фото найден QR-код. Закрой его и выбери фото ещё раз.");
+  const {createWorker,OEM,PSM}=await import("tesseract.js");
+  const root=new URL("assets/ocr/",document.baseURI).href;
+  const worker=await createWorker(["rus","eng"],OEM.LSTM_ONLY,{
+    workerPath:root+"worker.min.js",workerBlobURL:false,corePath:root+"core.js",
+    langPath:root.slice(0,-1),cachePath:"xorus-ocr-v1",errorHandler:()=>{}
+  });
   try {
-    const img = await new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = data.startsWith("data:") ? data : "data:image/jpeg;base64," + data; });
-    const k = Math.min(1, 900 / Math.max(img.naturalWidth, img.naturalHeight)); const w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
-    const cv = document.createElement("canvas"); cv.width = w; cv.height = h; const ctx = cv.getContext("2d")!; ctx.drawImage(img, 0, 0, w, h);
-    const { default: jsQR } = await import("jsqr");
-    return !!jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: "attemptBoth" });
-  } catch { return false; }
+    await worker.setParameters({tessedit_pageseg_mode:PSM.SPARSE_TEXT});
+    const result=await worker.recognize(cv);
+    if(photoContact(result.data.text))throw new ApiError(400,"Похоже, на фото есть телефон, ссылка или ник. Закрой контакты перед отправкой.");
+  } finally {await worker.terminate();}
 }
+let scanning=false;
 export async function uploadPhoto(f: File, kind: "chat" | "deal" | "evidence" | "appeal" | "avatar", refId?: number, text?: string) {
-  const data = await compressImage(f);
-  const qr = kind === "evidence" || kind === "appeal" ? false : await hasQr(data);
-  return call<any>("/files", { kind, refId, data, text, ...(qr ? { qr: true } : {}) });
+  const token=auth.token;
+  const data=await compressImage(f);
+  if(kind!=="evidence" && kind!=="appeal"){
+    if(scanning)throw new ApiError(409,"Дождись проверки предыдущего фото.");
+    scanning=true;
+    const timeoutError=new ApiError(503,"Не удалось проверить фото. Оно не отправлено. Проверь подключение и повтори.");
+    let timeout:number|undefined;
+    window.dispatchEvent(new CustomEvent("xorus-scan",{detail:true}));
+    try{
+      await Promise.race([scanPhoto(data),new Promise<never>((_,reject)=>{timeout=window.setTimeout(()=>reject(timeoutError),45000);})]);
+    }catch(e){throw e instanceof ApiError?e:timeoutError;}
+    finally{
+      clearTimeout(timeout); scanning=false;
+      window.dispatchEvent(new CustomEvent("xorus-scan",{detail:false}));
+    }
+  }
+  if(auth.token!==token)throw new ApiError(400,"Аккаунт изменился. Выбери фото ещё раз.");
+  return call<any>("/files",{kind,refId,data,text});
 }
