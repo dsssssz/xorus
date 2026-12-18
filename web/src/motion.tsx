@@ -1,4 +1,4 @@
-import React, { useLayoutEffect } from "react";
+import React, { useLayoutEffect, useRef } from "react";
 
 const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -20,9 +20,9 @@ export function MagneticButton({children,className,...props}:React.ButtonHTMLAtt
 }
 
 let restoreY:number | undefined;
-let origin: {id:number; rect:DOMRect; time:number; scroll:number} | undefined;
-export function rememberCard(id:number,card:HTMLElement){
-  origin={id,rect:card.getBoundingClientRect(),time:performance.now(),scroll:window.scrollY};
+let origin: {id:number; rect:DOMRect; time:number; scroll:number; reply:boolean} | undefined;
+export function rememberCard(id:number,card:HTMLElement,reply=false){
+  origin={id,reply,rect:card.getBoundingClientRect(),time:performance.now(),scroll:window.scrollY};
 }
 
 // On mobile the feed is remounted. Restore only after the actual cards replace the placeholders.
@@ -39,10 +39,13 @@ export function useFeedReturn(loaded:boolean){
 // Clip the panel to the clicked card, then reveal it without stretching the text.
 // Direct links, history and browsers without Web Animations keep the regular transition.
 export function useTaskOpening(id:number, drawer:boolean){
+  const focusReply = useRef(false);
   useLayoutEffect(()=>{
     const from=origin;
     origin=undefined;
+    focusReply.current=false;
     if(!from || from.id!==id || performance.now()-from.time>1200) return;
+    focusReply.current=from.reply;
     const onLeave=()=>{
       if(!drawer && (!location.hash || location.hash==="#/")) restoreY=from.scroll;
     };
@@ -65,4 +68,5 @@ export function useTaskOpening(id:number, drawer:boolean){
     reveal.onfinish=clear;
     return ()=>{reveal.cancel();clear();onLeave();};
   },[id,drawer]);
+  return focusReply;
 }

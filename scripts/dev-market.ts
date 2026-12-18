@@ -55,7 +55,7 @@ Bun.serve({hostname:process.env.DEMO_HOST||"127.0.0.1",port:Number(process.env.D
  }
  const name=path==='/'?'/index.html':path;
  if(/^\/assets\/ocr\/(worker\.min\.js|core\.js|(?:rus|eng)\.traineddata\.gz)$/.test(name))return new Response(Bun.file(join(root,name)));
- if(!/^\/(index\.html|version\.json|manifest\.webmanifest|icons\/[\w.-]+\.png|assets\/[\w.-]+\.(js|css))$/.test(name))return new Response('404',{status:404});
+ if(!/^\/(index\.html|version\.json|manifest\.webmanifest|icons\/[\w.-]+\.png|assets\/[\w.-]+\.(js|css|png))$/.test(name))return new Response('404',{status:404});
  const file=Bun.file(join(root,name));
  if(!(await file.exists()))return new Response("404",{status:404});
  if(name.endsWith('.html'))return new Response((await file.text()).replace(/<script>if\("serviceWorker".*?<\/script>/,'').replace(/<link rel="preconnect".*>/,'').replace('<body>','<body><style>body:has(.convo) .demo-label{display:none}</style><div class="demo-label" style="background:#333;color:white;padding:6px;text-align:center;font-size:12px">Тестовый стенд · Только вымышленные данные · Войти → Тестовый вход</div>'),{headers:{'Content-Type':'text/html;charset=utf-8'}});
