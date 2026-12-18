@@ -9,9 +9,12 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
+    "@tesseract.js-data/eng": "1.0.0",
+    "@tesseract.js-data/rus": "1.0.0",
     "jsqr": "^1.4.0",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react-dom": "^19.1.0",
+    "tesseract.js": "6.0.1"
   },
   "devDependencies": {
     "@types/react": "^19.1.0",

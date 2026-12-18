@@ -1,6 +1,8 @@
+import {advice,contextRisk,type Concern} from "../../shared/safety";
+import {contactWarning,riskWarning} from "../../shared/listing";
 import {call} from "./api";
 import React, { useEffect, useRef, useState } from "react";
-import { Icon, Sheet } from "./ui";
+import { Icon, Sheet, toast } from "./ui";
 
 // An icosahedron with one subdivision. Draw the back of the shell first.
 function shell(){
@@ -32,15 +34,15 @@ function shell(){
   return {vertices,faces};
 }
 
-function Globe(){
+function Globe({active=false}:{active?:boolean}){
   const ref=useRef<HTMLCanvasElement>(null);
   useEffect(()=>{
     const canvas=ref.current!,ctx=canvas.getContext("2d");
     if(!ctx) return;
-    const area:HTMLElement=canvas.closest("button") || canvas;
+    const area:HTMLElement=canvas.closest("button") || canvas.parentElement || canvas;
     const motion=matchMedia("(prefers-reduced-motion: reduce)");
     const {vertices,faces}=shell();
-    let angle=.2,rx=0,ry=0,x=0,y=0,last=0,frame=0,visible=false;
+    let angle=active?1.1:.2,rx=0,ry=0,x=0,y=0,last=0,frame=0,visible=false;
     const glass=ctx.createRadialGradient(99,58,4,139,145,145);
     glass.addColorStop(0,"#ffffff");glass.addColorStop(.38,"#edf0f4");
     glass.addColorStop(.72,"#c1c6ce");glass.addColorStop(.91,"#737a85");
@@ -55,7 +57,11 @@ function Globe(){
       });
       ctx.clearRect(0,0,288,288);
       ctx.beginPath();ctx.arc(144,144,131,0,Math.PI*2);ctx.fillStyle=glass;ctx.fill();
-      ctx.lineWidth=1.6;
+      ctx.lineWidth=active?2.3:1.6;
+      if(active){
+        ctx.strokeStyle="#18191e";ctx.beginPath();
+        ctx.arc(144,144,139,a,a+Math.PI*1.52);ctx.stroke();
+      }
       for(const front of [false,true]){
         for(const [a,b,c] of faces){
           const p=points[a],q=points[b],r=points[c];
@@ -79,7 +85,7 @@ function Globe(){
     }
     function tick(now:number){
       if(now-last>40){
-        angle+=Math.min(now-last,80)*.00023;last=now;
+        angle+=Math.min(now-last,80)*(active ? .00058 : .00023);last=now;
         x+=(rx-x)*.12;y+=(ry-y)*.12;
         draw();
       }
@@ -108,7 +114,7 @@ function Globe(){
       area.removeEventListener("pointermove",move);area.removeEventListener("pointerleave",leave);
       motion.removeEventListener("change",sync);document.removeEventListener("visibilitychange",sync);
     };
-  },[]);
+  },[active]);
   return <span aria-hidden="true" className="kupol-orb">
     <canvas width={288} height={288} ref={ref}/>
     <span><Icon n="shield" s={26}/></span>
@@ -140,25 +146,134 @@ export function Warning({text}:{text:string}){
 }
 
 // Older servers return a receipt, but have no endpoint for listing cases.
-function receipts(uid:number):{id:number;createdAt:number}[]{
+function receipts(uid:number):{id:number;createdAt:number;quiet?:boolean}[]{
   try {
     const rows=JSON.parse(sessionStorage.getItem("xorus-reports:"+uid)||"[]");
     return Array.isArray(rows)?rows.filter(r=>Number.isSafeInteger(r?.id)&&Number.isFinite(r?.createdAt)):[];
   } catch{return [];}
 }
-export function rememberReport(uid:number,id:number){
+export function rememberReport(uid:number,id:number,quiet=false){
   if(!Number.isSafeInteger(id))return;
-  const rows=[{id,createdAt:Date.now()},...receipts(uid).filter(r=>r.id!==id)];
+  const rows=[{id,createdAt:Date.now(),quiet},...receipts(uid).filter(r=>r.id!==id)];
   try{sessionStorage.setItem("xorus-reports:"+uid,JSON.stringify(rows.slice(0,20)));}catch{}
 }
 
-export function Kupol({market,uid,compact,onReport}:{market?:boolean;uid:number;compact?:boolean;onReport?:()=>void}){
+export function ScanStatus(){
+  const [active,set]=useState(false);
+  useEffect(()=>{
+    const update=(e:Event)=>set((e as CustomEvent).detail);
+    window.addEventListener("xorus-scan",update);
+    return ()=>window.removeEventListener("xorus-scan",update);
+  },[]);
+  return active?<div className="scan-notice" role="status"><Icon n="shield" s={18}/>Купол проверяет фото на устройстве…</div>:null;
+}
+
+export function browserKey(){
+  try{
+    const key="xorus-browser-v1";
+    const saved=localStorage.getItem(key)?.split(".");
+    const id=saved && Number(saved[1])>Date.now() ? saved[0] :
+      Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,"0")).join("");
+    localStorage.setItem(key,id+"."+(Date.now()+30*86400000));
+    return id;
+  }catch{return undefined;}
+}
+
+function concern(chat:any){
+  const messages=(chat?.messages||[]).filter((m:any)=>!m.mine && m.kind==="text" && !m.pending && Date.now()-m.at<15*60000).slice(-6);
+  let risk:Concern|null=null;
+  for(let i=0;i<messages.length;i++){
+    const m=messages[i], text=m.text||"";
+    const match=contextRisk(messages.slice(0,i).map((x:any)=>x.text||""),text);
+    if(match==="threat")return match;
+    if(match)risk=match;
+    else if(!risk && (m.hint||contactWarning(text)))risk="contact";
+    else if(!risk && riskWarning(text))risk="request";
+  }
+  return risk;
+}
+
+const stages:Record<string,[string,string]>={
+  accepted:["Ждём оплаты","Перед началом работы дождись удержания денег в сделке."],
+  held:["На удержании","Тестовая сумма удерживается в XORUS. Сдавай работу через сделку."],
+  delivered:["На проверке у заказчика","Результат отправлен. При разногласиях открой спор в сделке."],
+  dispute:["Открыт спор","Сохрани переписку и приложи доказательства через сделку."],
+  paid:["Сделка завершена","Проверь тестовую выплату в истории операций."],
+  split:["Сумма разделена","Посмотри решение по спору и историю операций."],
+  refunded:["Сумма возвращена","Оплата возвращена заказчику. Не продолжай работу без новой сделки."],
+  cancelled:["Сделка отменена","Не начинай работу по отменённой сделке."]
+};
+function status(chat:any):[string,string]{
+  if(chat?.view!=="open")return ["Чат приостановлен","Писать сейчас нельзя. За помощью можно обратиться в поддержку."];
+  const risk=concern(chat);
+  if(risk)return ["Обрати внимание",advice(risk)];
+  return stages[chat?.deal?.stage]||["Без сделки","Согласуй условия в оффере. Дождись удержания денег и не переводи их напрямую."];
+}
+
+export function DealSafety({chat}:{chat:any}){
+  const [title,detail]=status(chat);
+  return <div className="risk-note"><Icon n="shield" s={19}/><div><b>Купол · {title}</b><div>{detail}</div></div></div>;
+}
+
+function Protect({chat,done}:{chat:any;done:(id:number,emergency:boolean)=>void}){
+  const [writing,write]=useState(false);
+  const [note,setNote]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const snapshot=chat.kupolVersion>=3;
+  async function send(emergency:boolean){
+    if(busy)return;
+    setBusy(true);setError("");
+    try{
+      if(emergency){
+        const r=await call("/reports",{chatId:chat.id,reason:"Мне небезопасно",note:"Срочная остановка чата"});
+        if(!r.frozen)throw Error("Остановка чата не подтверждена. Попробуй ещё раз.");
+        done(r.caseId,true);
+      }else{
+        const r=snapshot?await call("/safety/quiet",{chatId:chat.id,note}):
+          await call("/support",{topic:"Безопасность",text:"Тихая проверка чата № "+chat.id+". Прошу проверить общение без уведомления собеседника. "+note});
+        done(r.id,false);
+        setNote("");write(false);
+      }
+    }catch(e){setError((e as Error).message);}
+    finally{setBusy(false);}
+  }
+  return <div className="protect">
+    <button className="btn black wide" disabled={busy} onClick={()=>send(true)}><Icon n="flag" s={18}/>Остановить чат и пожаловаться</button>
+    <p>Остановит переписку для обоих сразу после подтверждения сервером.</p>
+    {!writing?<button className="btn line wide" disabled={busy} onClick={()=>write(true)}>Тихая проверка</button>:
+      <div className="quiet-form">
+        <b>Тихая проверка</b>
+        <p>Чат останется открытым. Собеседник не получит уведомления. {snapshot?"Модератор увидит комментарий и до 20 последних видимых текстовых сообщений. При опасности он может остановить чат.":"В поддержку уйдут номер чата и твой комментарий. Опиши, что тебя беспокоит."}</p>
+        <textarea className="input" rows={3} maxLength={400} value={note} onChange={e=>setNote(e.target.value)} aria-label="Комментарий для проверки" placeholder="Что произошло?"/>
+        <div className="sect"><button className="btn ghost sm" disabled={busy} onClick={()=>write(false)}>Отмена</button>
+        <button className="btn black sm" disabled={busy} onClick={()=>send(false)}>Попросить проверить</button></div>
+      </div>}
+    {error&&<p role="alert" className="err">{error}</p>}
+  </div>;
+}
+
+export function Kupol({market,uid,compact,chat,onReport,onPause}:{market?:boolean;uid:number;compact?:boolean;chat?:any;onReport?:()=>void;onPause?:()=>void}){
+  const risk=chat && concern(chat);
+  const [receipt,received]=useState("");
+  const done=(id:number,emergency:boolean)=>{
+    if(!market)rememberReport(uid,id,!emergency);
+    if(emergency){
+      window.dispatchEvent(new CustomEvent("xorus-chat-paused",{detail:chat.id}));
+      onPause?.();
+      toast("Чат остановлен. Жалоба"+(id?" № "+id:"")+" принята.");
+      close();
+    }else{
+      received("Запрос № "+id+" принят. Чат остаётся открытым.");
+      reload(x=>x+1);
+    }
+  };
   const [cases,set]=useState<any[]>();
   const [error,fail]=useState("");
-  const names:Record<string,string>={support:"Поддержка",report:"Жалоба на чат",task_report:"Жалоба на задачу",dispute:"Спор",no_response:"Нет ответа"};
+  const names:Record<string,string>={quiet:"Тихая проверка",support:"Поддержка",report:"Жалоба на чат",task_report:"Жалоба на задачу",dispute:"Спор",no_response:"Нет ответа"};
   const [open,setOpen]=useState(false);
   const [revision,reload]=useState(0);
-  const close=()=>setOpen(false);
+  const close=()=>{setOpen(false);received("");};
   useEffect(()=>{
     if(!open)return;
     if(!market){set(receipts(uid));return;}
@@ -168,27 +283,34 @@ export function Kupol({market,uid,compact,onReport}:{market?:boolean;uid:number;
     return ()=>{active=false;};
   },[uid,market,open,revision]);
   return <>
-    {compact ? <button className="guard-open" onClick={()=>setOpen(true)} aria-haspopup="dialog"><Icon n="shield" s={17}/>Купол</button> :
+    {compact ? <button className={"guard-open"+(risk?" attention":"")} onClick={()=>setOpen(true)} aria-haspopup="dialog"><Icon n="shield" s={17}/>Купол{risk?" · риск":""}</button> :
       <button className="kupol-panel" onClick={()=>setOpen(true)} aria-haspopup="dialog">
-        <Globe/>
+        <Globe active={!!receipt||!!cases?.some(c=>c.status==="open")}/>
         <span className="kupol-copy"><strong>Купол</strong><span>Мои обращения, помощь и защита в чате</span></span>
         <Icon n="chev" s={19}/>
       </button>}
     <Sheet open={open} onClose={close} label="Купол">
       <div className="profile-sheet">
         <div className="sect"><h2 className="h2">Купол</h2><button className="btn ghost sm" onClick={close}>Закрыть</button></div>
-        {onReport && <button className="btn black wide" onClick={()=>{close();onReport();}}><Icon n="flag" s={17}/>Пожаловаться на чат</button>}
+        {chat && <div className="guard-summary">
+          <Globe active={!!risk||!!receipt||chat.view!=="open"}/>
+          <div><b>{status(chat)[0]}</b><p>{status(chat)[1]}</p></div>
+        </div>}
+        {receipt&&chat?.view==="open"&&<div className="note" role="status">{receipt}</div>}
+        {onReport&&chat&&<Protect chat={chat} done={done}/>}
+        {onReport && <button className="btn text wide" onClick={()=>{close();onReport();}}><Icon n="flag" s={17}/>Выбрать причину жалобы</button>}
         <Phones/>
         <a className="btn line wide" href="#/help" onClick={close}>Написать в поддержку</a>
         <div className="sect"><h3>Мои обращения</h3>
           {market && <button className="btn ghost sm" disabled={!cases&&!error} onClick={()=>reload(v=>v+1)}>Обновить</button>}</div>
         {!cases && <p role="status">{error||"Загрузка…"}</p>}
         {market && cases?.length===0 && <p>Здесь появятся твои жалобы и обращения в поддержку.</p>}
-        {!market && <p>Здесь видны номера жалоб, отправленных из этой вкладки. Ответ ищи в уведомлениях.</p>}
+        {!market && <p>Здесь видны номера обращений, отправленных из этой вкладки. Ответ ищи в уведомлениях.</p>}
         <div className="safety-list">{cases?.map(c=><div className="logi" key={c.id}>
-          <b>{market?names[c.type]||"Обращение":"Жалоба"} № {c.id}</b>
+          <b>{market?names[c.type]||"Обращение":c.quiet?"Тихая проверка":"Жалоба"} № {c.id}</b>
           <p>{!market?"Отправлено":c.status==="open"?"На проверке":"Рассмотрено"} · {new Date(c.updatedAt||c.createdAt).toLocaleDateString("ru-RU")}</p>
         </div>)}</div>
+        <a className="btn line wide" href="#/appeal" onClick={close}>Решения и апелляции</a>
         <h3>Переписка и сделки</h3>
         <p>Купол может скрыть контакты или приостановить чат. Фильтр может ошибиться. Не отправляй коды, документы и деньги собеседнику.</p>
         <p>Начинай работу после оплаты и удержания денег в сделке. Если возник спор, открой его в сделке. Сейчас платежи тестовые.</p>

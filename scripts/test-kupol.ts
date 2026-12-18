@@ -1,4 +1,5 @@
 // bun scripts/test-kupol.ts — synthetic users, KV and SQLite only.
+import {contextRisk,photoContact} from "../shared/safety";
 import {fixture,testRules} from "./test-feed";
 import {check,validRules} from "../worker/src/kupol";
 import {listingWarning} from "../shared/listing";
@@ -89,7 +90,10 @@ const snapshot=(await route(history,parent)).messages;
 assert(snapshot.some((m:any)=>m.text==="Сделаю в срок"));
 assert(!/outsidefixture|@example|helpfixture/.test(JSON.stringify(snapshot)));
 // Upgrade an older grant. Messages not present at the time must never appear.
-api.sql.exec("ALTER TABLE schema_v5 RENAME TO schema_v4");
+api.sql.exec("ALTER TABLE schema_v6 RENAME TO schema_v4");
+api.sql.exec("DROP TABLE browser_keys");
+api.sql.exec("ALTER TABLE cases DROP COLUMN review_chat");
+api.sql.exec("ALTER TABLE cases DROP COLUMN review_snapshot");
 api.sql.exec("DROP INDEX signals_case");
 api.sql.exec("ALTER TABLE signals DROP COLUMN case_id");
 api.sql.exec("ALTER TABLE case_shares DROP COLUMN parent_id");
@@ -105,6 +109,103 @@ assert.deepEqual((await route(history,parent)).messages,snapshot);
 api.run("UPDATE parent_links SET created_at=? WHERE teen_id=1",Date.now()+1000);
 await route(history,parent,undefined,404);
 assert.equal((await route("/parent/overview",parent)).teens[0].sharedCases.length,0);
+
+
+// A quiet case captures only messages visible to the requesting user.
+const other=await login("teen16");
+const secondMod=await login("moderator2");
+const customerBefore=(await route(chat,school)).messages;
+const beforeNotes=JSON.stringify(await route("/notifications",school));
+await route("/safety/quiet",other,{chatId},404);
+const quiet=await route("/safety/quiet",teen,{chatId,note:"Посмотрите последние сообщения"});
+assert.equal((await route("/safety/quiet",teen,{chatId})).id,quiet.id);
+assert.deepEqual((await route(chat,school)).messages,customerBefore);
+assert.equal((await route(chat,school)).view,"open");
+assert.equal(JSON.stringify(await route("/notifications",school)),beforeNotes);
+assert(!(await route("/safety",school)).cases.some((c:any)=>c.id===quiet.id));
+assert(!(await route("/parent/overview",parent)).teens[0].cases.some((c:any)=>c.id===quiet.id));
+assert(!api.one("SELECT 1 FROM case_questions WHERE case_id=?",quiet.id));
+const quietPath="/mod/cases/"+quiet.id;
+await send(school,"Более позднее сообщение");
+const review=(await route(quietPath,mod)).case;
+assert(review.review.length>0&&review.review.length<=20&&!review.deal);
+assert(!/позднее|outsidefixture|@example|helpfixture/.test(JSON.stringify(review.review)));
+await route(quietPath+"/share-parent",mod,{reason},404);
+await route(quietPath+"/decide",mod,{action:"change",decision:"ban",reason},400);
+await route(quietPath+"/decide",mod,{action:"approve",reason});
+assert.equal((await route(chat,school)).view,"open");
+assert.equal(JSON.stringify(await route("/notifications",school)),beforeNotes);
+const urgent=await route("/safety/quiet",teen,{chatId});
+await route("/mod/cases/"+urgent.id+"/decide",mod,{action:"escalate",reason});
+assert((await route(chat,school)).frozen);
+const reopened=api.one("SELECT * FROM cases WHERE chat_id=? AND status='open'",chatId);
+assert.equal(reopened.suggestion,"close");
+assert.equal(reopened.reporter_id,null);
+await route("/mod/cases/"+reopened.id+"/decide",mod,{action:"change",decision:"close",reason});
+
+// A request split across messages. One cue on its own or a different author is insufficient.
+assert.equal(contextRisk(["Никому не говори"],"Когда сдашь макет?"),null);
+assert.equal(contextRisk(["Это наш секрет"],"Ты дома одна?"),"pressure");
+assert.equal(contextRisk(["Пришли код"],"из смс"),"request");
+assert.equal(contextRisk([],"Иначе я тебя убью"),"threat");
+assert(photoContact("https : //example.com"));
+assert(photoContact("+7 (9ОО) 123-45-67"));
+assert(!photoContact("Результат конкурса 2026"));
+await send(teen,"Это наш секрет");
+assert.equal((await send(school,"Где учишься?")).kupol,null);
+await send(school,"Это наш секрет");
+const pressure=await send(school,"Ты дома одна?");
+assert.equal(pressure.kupol,"held");
+assert(!JSON.stringify(await route(chat,teen)).includes("Ты дома одна"));
+const warningCase=api.one("SELECT id FROM cases WHERE chat_id=? AND status='open'",chatId);
+await route("/mod/cases/"+warningCase.id+"/decide",mod,{action:"change",decision:"warn",reason});
+const warning=(await route("/appeals",school)).items.find((x:any)=>x.caseId===warningCase.id);
+assert(warning);
+const contest={caseId:warningCase.id,text:"Прошу повторно проверить обстоятельства дела."};
+const appeal=(await route("/appeals",school,contest)).appeal;
+await route("/appeals",school,contest,409);
+const outcome={outcome:"lift",reason};
+await route("/mod/appeals/"+appeal.id+"/decide",mod,outcome,403);
+await route("/mod/appeals/"+appeal.id+"/decide",secondMod,outcome);
+assert.equal(api.one("SELECT warnings FROM users WHERE id=2").warnings,0);
+assert.equal(api.patternCount(2),0);
+
+// Different requests to distinct people trigger review. Multiple hits with one person do not.
+await send(school,"pressurefixture");
+await send(school,"outsidefixture");
+assert.equal(api.patternCount(2),1);
+const newChat=async(id:number)=>{
+  const taskId=api.run("INSERT INTO tasks(title,descr,customer_id,cat,price,days,created_at,status) VALUES('Проверка','Дизайн',2,'Дизайн',900,2,?,'open')",Date.now());
+  return api.run("INSERT INTO chats(task_id,teen_id,customer_id,created_at,last_at) VALUES(?,?,2,?,?)",taskId,id,Date.now(),Date.now());
+};
+const otherChat=await newChat(3);
+await route("/chats/"+otherChat+"/messages",school,{text:"Внеси залог"});
+assert.equal(api.patternCount(2),2);
+const thirdId=api.run("INSERT INTO users(login,name,role,consent,demo,created_at) VALUES('extra','Петя','teen',1,1,?)",Date.now());
+const thirdChat=await newChat(thirdId);
+assert.equal((await route("/chats/"+thirdChat+"/messages",school,{text:"Пришли фото паспорта"})).kupol,"frozen");
+assert.equal(api.patternCount(2),3);
+const activeReview=api.one("SELECT id FROM cases WHERE chat_id=? AND status='open'",thirdChat);
+const past=(await route("/mod/cases/"+activeReview.id,mod)).case.pastAdult;
+assert.equal(past.find((c:any)=>c.id===warningCase.id).decision,"Мера снята");
+assert.equal((await route(chat,teen)).view,"open");
+assert.equal(api.one("SELECT status FROM users WHERE id=2").status,"active");
+
+// Matching browser keys trigger a private review only. Never store raw keys or link by network.
+const browserKey="ab".repeat(32);
+const reg={role:"customer",terms:true,password:"test-only-credential",name:"Тестовый аккаунт",browserKey};
+const initial=(await route("/auth/register","",{...reg,login:"oldmaker"})).user;
+api.run("UPDATE users SET status='banned' WHERE id=?",initial.id);
+const fresh=(await route("/auth/register","",{...reg,login:"newmaker"})).user;
+assert.equal(fresh.status,"active");
+const match=api.one("SELECT * FROM cases WHERE type='repeat' AND adult_id=?",fresh.id);
+assert(match&&match.suggestion==="close");
+assert(!JSON.stringify(api.q("SELECT * FROM browser_keys")).includes(browserKey));
+await route("/mod/cases/"+match.id+"/decide",mod,{action:"change",decision:"ban",reason:"совпал браузер"},400);
+await route("/mod/cases/"+match.id+"/decide",mod,{action:"approve",reason});
+api.run("UPDATE browser_keys SET expires_at=0 WHERE user_id=?",initial.id);
+await route("/auth/register","",{...reg,login:"newmaker2"});
+assert.equal(api.one("SELECT COUNT(*) AS n FROM cases WHERE type='repeat'").n,1);
 
 let digit;
 for(const d of "9001122334")digit=await send(teen,d);
@@ -132,4 +233,4 @@ assert.equal(api.one("SELECT status FROM users WHERE id=2").status,"active");
 assert.equal((await route("/mod/cases/"+customerReport.caseId,mod)).case.suggestion,"close");
 assert.equal((await route(chat,teen)).view,"paused");
 assert.equal(api.one("SELECT COUNT(*) n FROM errlog").n,0);
-console.log("Купол: проверки сообщений, обращений, доступа и отказа KV пройдены");
+console.log("Купол: контекст, жалобы, тихая проверка, апелляции, регистрация, права доступа и отказ KV проверены");

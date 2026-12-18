@@ -1,10 +1,11 @@
+import {contextRisk} from "../../shared/safety";
 import {Finder,recordView,ShareTask,LoadingCards} from "./Finder";
 import {searchItems,type TaskHit} from "./taskSearch";
 import {Activity} from "./Activity";
 import {Services, Candidates, Terms, ChatTools, Bubble, PaidMark} from "./Market";
 import {listingWarning} from "../../shared/listing";
 import { WalletCard, ProfileStats } from "./ProfileOverview";
-import { Kupol, Warning, SafetyHelp, rememberReport } from "./Kupol";
+import { Kupol, Warning, SafetyHelp, rememberReport, ScanStatus, DealSafety, browserKey } from "./Kupol";
 import { MagneticButton, rememberCard, useFeedReturn, useTaskOpening } from "./motion";
 import { Sculpture } from "./Sculpture";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -59,8 +60,9 @@ function AuthForm(p: { signup?: boolean; customer?: boolean; onIn: (role?: strin
   const [e, setE] = useState(""); const [busy, setBusy] = useState(false); const [resetMode, setResetMode] = useState(false);
   const [demo, setDemo] = useState(false);
   const [legacy, setLegacy] = useState(false);
+  const [browserCheck,enableBrowserCheck]=useState(false);
   useEffect(() => {
-    call("/health").then(h => { setDemo(!!h.demoLogin); setLegacy(!h.registrationOpen); }).catch(() => {});
+    call("/health").then(h => { setDemo(!!h.demoLogin); setLegacy(!h.registrationOpen);enableBrowserCheck(h.kupolVersion>=3); }).catch(() => {});
   }, [mode]);
   const switchMode = (next: "in" | "up") => { setMode(next); setE(""); };
   const demoIn = async (role: string) => {
@@ -73,7 +75,7 @@ function AuthForm(p: { signup?: boolean; customer?: boolean; onIn: (role?: strin
     if (busy || (mode === "up" && (!f.terms || legacy))) return;
     setBusy(true); setE("");
     try {
-      const credentials = {login: f.login, password: f.password};
+      const credentials = {login: f.login, password: f.password,browserKey:browserCheck?browserKey():undefined};
       const r = mode === "in" ? await call("/auth/login", credentials) : await call("/auth/register", {
         ...credentials, role:f.role, name:f.name, terms:f.terms,
         ...(f.role === "teen" ? {parentContact:f.parentContact, ageBand:f.ageBand} : {}),
@@ -675,7 +677,9 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
   }
   const box = useRef<HTMLDivElement>(null); const input = useRef<HTMLInputElement>(null); const lastN = useRef(0);
   const [help,showHelp]=useState<any>();
-  const warning=listingWarning(text);
+  const previous=c?.messages.filter((m:any)=>m.mine&&m.kind==="text"&&Date.now()-m.at<900000).slice(-5).map((m:any)=>m.text)||[];
+  const warning=listingWarning(text) || (c?.role==="customer" && !(c.kupolVersion>=3) && contextRisk(previous,text) ?
+    "Похоже на давление или личную просьбу. Обсуждай только условия задачи." : "");
   const revision=useRef(0);
   const load=useCallback(()=>{
     const seq=revision.current;
@@ -731,7 +735,7 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
       </div>
       <div className="chat-safety">
         {c.view==="open" && <History info={c.other.reputation}/>}
-        <Kupol compact market={p.me.market} uid={p.me.user.id} onReport={c.view==="open"?()=>p.onReport({chatId:c.id}):undefined}/>
+        <Kupol compact chat={c} onPause={p.refreshMe} market={p.me.market} uid={p.me.user.id} onReport={c.view==="open"?()=>p.onReport({chatId:c.id}):undefined}/>
       </div>
       <SafetyHelp result={help} close={()=>showHelp(undefined)}/>
       <ChatTools c={c} refresh={load}/>
@@ -824,6 +828,7 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
   return (
     <div className="page view" style={{ maxWidth: 980 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "14px 0" }}><button className="iconbtn" aria-label="Назад" onClick={() => go("/deals")}><Icon n="back" /></button><div><div className="eyebrow">Сделка № {String(d.id).padStart(4, "0")}</div><h1 className="h2">{d.title}</h1></div></div>
+      <DealSafety chat={chat}/>
       {d.stage==="paid" && <PaidMark/>}
       <DealFeedback key={d.id} deal={d} reload={async () => { await load(); p.refreshMe(); }}/>
       {d.hold && d.hold.status === "open" && <HoldPanel d={d} onChanged={load} />}
@@ -1057,7 +1062,7 @@ function Report(p: { target: any; onClose: () => void; onDone: (r: any) => void 
 
 /* ---------------- moderator ---------------- */
 const LVL: Record<string, string> = { critical: "КРИТИЧЕСКОЕ", high: "ВЫСОКИЙ", normal: "ОБЫЧНЫЙ" };
-const TYPE: Record<string, string> = { report: "Жалоба в чате", task_report: "Жалоба на задачу", kupol: "Сигнал Купола", spam: "Массовая рассылка", dispute: "Спор по сделке", hold_ban: "Заказчик заблокирован · деньги", no_response: "Заказчик не отвечает", selfharm: "Подростку плохо" };
+const TYPE: Record<string, string> = { quiet:"Тихая проверка",intervention:"Проверка модератором",repeat:"Проверка регистрации",support:"Поддержка",report: "Жалоба в чате", task_report: "Жалоба на задачу", kupol: "Сигнал Купола", spam: "Массовая рассылка", dispute: "Спор по сделке", hold_ban: "Заказчик заблокирован · деньги", no_response: "Заказчик не отвечает", selfharm: "Подростку плохо" };
 const SLA: Record<string, number> = { critical: 15, high: 120, normal: 1440 };
 function CaseItem(p: { c: any; on: boolean }) {
   const c = p.c;
@@ -1071,7 +1076,7 @@ function CaseItem(p: { c: any; on: boolean }) {
   );
 }
 function CaseCard(p: { id: number; onChanged: () => void; wide: boolean }) {
-  const [d, setD] = useState<any>(null); const [mode, setMode] = useState<"" | "approve" | "change" | "more">(""); const [reason, setReason] = useState(""); const [dec, setDec] = useState(""); const [side, setSide] = useState<"teen" | "adult">("teen"); const [target, setTarget] = useState<"adult" | "teen">("adult"); const [busy, setBusy] = useState(false);
+  const [d, setD] = useState<any>(null); const [mode, setMode] = useState<"" | "approve" | "change" | "more" | "escalate">(""); const [reason, setReason] = useState(""); const [dec, setDec] = useState(""); const [side, setSide] = useState<"teen" | "adult">("teen"); const [target, setTarget] = useState<"adult" | "teen">("adult"); const [busy, setBusy] = useState(false);
   const [money, setMoney] = useState("");
   const selected = mode === "approve" ? d?.case.suggestion : dec;
   const needsMoney = (mode === "approve" || mode === "change") && d?.case.deal?.moneyHeld && !["pay_teen", "split", "refund"].includes(selected);
@@ -1079,6 +1084,7 @@ function CaseCard(p: { id: number; onChanged: () => void; wide: boolean }) {
   const load = useCallback(() => { call("/mod/cases/" + p.id).then(setD).catch((x) => toast(err(x))); }, [p.id]);
   useEffect(() => { setD(null); load(); }, [p.id]);
   const submit = async () => {
+    if(busy)return;
     setBusy(true);
     try { const r: any = await call("/mod/cases/" + p.id + "/decide", { action: mode, reason, decision: dec, money: needsMoney ? money : undefined, side, target: mode === "change" && ["warn", "hide_profile", "ban"].includes(dec) && target === "teen" ? "teen" : undefined }); toast(mode === "more" ? "Вопрос отправлен" : "Решение записано в журнал"); setMode(""); setReason(""); setD({ ...d, case: r.case }); p.onChanged(); }
     catch (x) { toast(err(x)); } finally { setBusy(false); }
@@ -1110,8 +1116,14 @@ function CaseCard(p: { id: number; onChanged: () => void; wide: boolean }) {
         <div className="eyebrow">Что случилось</div>
         <div style={{ fontWeight: 700, fontSize: 16.5, margin: "4px 0" }}>{c.what}</div>
         <div className="sub">{c.reason}</div>
-        {c.reporterSide && <div className="mut" style={{ marginTop: 8 }}>Пожаловался: {c.reporterSide} · ложных жалоб у него: <b style={{ color: "var(--text)" }}>{c.reporterFalse}</b> из {c.reporterTotal}. Другой стороне это не показывается.</div>}
+        {c.patternCount>=2 && <div className="note">За сутки Купол задержал подозрительные сообщения этого заказчика в чатах с разными исполнителями ({c.patternCount}). Проверь контекст каждого сигнала.</div>}
+        {c.type!=="quiet" && c.reporterSide && <div className="mut" style={{ marginTop: 8 }}>Пожаловался: {c.reporterSide} · ложных жалоб у него: <b style={{ color: "var(--text)" }}>{c.reporterFalse}</b> из {c.reporterTotal}. Другой стороне это не показывается.</div>}
       </div>
+      {c.type==="quiet"?<div className="card" style={{marginTop:12}}>
+        <b>На момент обращения</b><p className="mut">Автор просит проверить чат без уведомления собеседника.</p>
+        {c.review?.map((m:any)=><div className="ev" key={m.id}><small>{m.from} · {dateTime(m.at)}</small>{m.text}</div>)}
+        {!c.review?.length && <p>Доступных текстовых сообщений нет.</p>}
+      </div>:<>
       <div className="eyebrow" style={{ margin: "16px 0 8px" }}>Кто что сказал</div>
       <div className="cols">{QA("teen", "Подросток", c.teenInfo)}{QA("adult", "Заказчик", c.adultInfo)}</div>
       <div className="eyebrow" style={{ margin: "16px 0 8px", display: "flex", gap: 6, alignItems: "center" }}><Lock s={12} /> Доказательства · заблокированы от удаления</div>
@@ -1120,6 +1132,7 @@ function CaseCard(p: { id: number; onChanged: () => void; wide: boolean }) {
         {c.deal && <div style={{ marginTop: 10 }}><div className="eyebrow">Сделка № {c.deal.id} · {rub(c.deal.amount)} · {STAGE[c.deal.stage]}</div><div className="qa"><i>Готово, когда</i>{c.deal.doneText}</div>{c.deal.deliveryNote && <div className="qa"><i>Что сдано</i>{c.deal.deliveryNote}</div>}{c.deal.events.map((e: any, i: number) => <div key={i} className="mut">{dateTime(e.created_at)} · {e.note}</div>)}</div>}
         <div className="mut" style={{ marginTop: 10 }}>Прошлые дела: подросток — {c.pastTeen.length || "нет"}{c.pastTeen.length ? " (" + c.pastTeen.map((x: any) => x.decision).join(", ") + ")" : ""}; заказчик — {c.pastAdult.length || "нет"}{c.pastAdult.length ? " (" + c.pastAdult.map((x: any) => x.decision).join(", ") + ")" : ""}</div>
       </div>
+      </>}
       {(c.type === "hold_ban" || c.type === "dispute" || c.type === "no_response") && <><div className="eyebrow" style={{ margin: "16px 0 8px" }}>Доказательства исполнителя · нельзя править</div><div className="card">{c.evidenceFiles.length ? c.evidenceFiles.map((e: any, i: number) => <div key={e.id} className="evi"><small>№ {i + 1} · {dateTime(e.at)}</small>{e.fileId ? <AuthImg id={e.fileId} alt="Фото-доказательство" className="pimg" zoom /> : null}{e.text.split(/(https?:\/\/[^\s]+)/g).map((part: string, j: number) => /^https?:\/\//.test(part) ? <a key={j} href={part} target="_blank" rel="noopener noreferrer nofollow">{part}</a> : part)}</div>) : <div className="mut">Исполнитель пока ничего не добавил. Можно спросить кнопкой «Нужен ещё ответ».</div>}</div></>}
       {c.type==="selfharm" && !c.chatId && <div className="card">
         <b>Только для модератора</b>
@@ -1135,17 +1148,17 @@ function CaseCard(p: { id: number; onChanged: () => void; wide: boolean }) {
       </div>
       {open && (
         <div className="modbar">
-          <button className="btn black" onClick={() => setMode("approve")}>Утвердить</button>
-          {!(c.type==="selfharm"&&!c.chatId) && <><button className="btn line" onClick={() => { setDec(c.suggestion); setMode("change"); }}>Изменить решение</button>
-          <button className="btn ghost" onClick={() => setMode("more")}>Нужен ещё ответ</button></>}
+          <button className="btn black" onClick={() => setMode("approve")}>{c.type==="quiet"?"Ответить и закрыть":"Утвердить"}</button>
+          {c.type==="quiet"?<button className="btn line" onClick={()=>setMode("escalate")}>Остановить чат</button>:!(c.type==="selfharm"&&!c.chatId) && <><button className="btn line" onClick={() => { setDec(c.suggestion); setMode("change"); }}>Изменить решение</button>
+          {c.type!=="repeat"&&<button className="btn ghost" onClick={() => setMode("more")}>Нужен ещё ответ</button>}</>}
         </div>
       )}
       {c.type === "avatar" && c.fileId && <><div className="eyebrow" style={{ margin: "16px 0 8px" }}>Новое фото профиля</div><div className="card"><AuthImg id={c.fileId} alt="Новое фото профиля" className="pimg" zoom /></div></>}
       <div className="eyebrow" style={{ margin: "18px 0 6px" }}>Журнал дела · без права правки</div>
       <div className="card">{c.log.map((l: any, i: number) => <div key={i} className="logi"><b>{dateTime(l.at)}</b> · <Nick name={l.actor} role={l.actorRole} /> · {l.detail}</div>)}</div>
       <Sheet open={!!mode} onClose={() => setMode("")} label="Решение">
-        <h2 className="h2">{mode === "approve" ? "Утвердить: " + c.suggestionLabel : mode === "change" ? "Изменить решение" : "Нужен ещё ответ"}</h2>
-        {mode === "change" && <div className="chips" style={{ flexWrap: "wrap", margin: "12px 0" }}>{Object.entries(d.decisions).filter(([k]) => c.type === "avatar" ? k.startsWith("avatar_") : k.startsWith("avatar_") ? false : (c.type === "hold_ban" || c.type === "hold_ban_teen" || c.type === "no_response") ? ["pay_teen", "split", "refund"].includes(k) : (c.deal?.moneyHeld || !["pay_teen", "refund", "split"].includes(k))).map(([k, v]: any) => <button key={k} className={"chip" + (dec === k ? " on" : "")} onClick={() => setDec(k)}>{v}</button>)}</div>}
+        <h2 className="h2">{c.type==="quiet"?(mode==="escalate"?"Остановить чат и открыть дело":"Ответить и закрыть"):mode === "approve" ? "Утвердить: " + c.suggestionLabel : mode === "change" ? "Изменить решение" : "Нужен ещё ответ"}</h2>
+        {mode === "change" && <div className="chips" style={{ flexWrap: "wrap", margin: "12px 0" }}>{Object.entries(d.decisions).filter(([k]) => c.type==="repeat"?["close","warn","ban","hide_profile"].includes(k):c.type === "avatar" ? k.startsWith("avatar_") : k.startsWith("avatar_") ? false : (c.type === "hold_ban" || c.type === "hold_ban_teen" || c.type === "no_response") ? ["pay_teen", "split", "refund"].includes(k) : (c.deal?.moneyHeld || !["pay_teen", "refund", "split"].includes(k))).map(([k, v]: any) => <button key={k} className={"chip" + (dec === k ? " on" : "")} onClick={() => setDec(k)}>{v}</button>)}</div>}
         {mode === "change" && c.teenInfo && c.adultInfo && ["warn", "hide_profile", "ban"].includes(dec) && <div style={{ margin: "0 0 12px" }}><div className="mut" style={{ marginBottom: 6 }}>К кому применить меру</div><div className="seg"><button className={target === "adult" ? "on" : ""} onClick={() => setTarget("adult")}>Заказчик</button><button className={target === "teen" ? "on" : ""} onClick={() => setTarget("teen")}>Подросток</button></div>{target === "teen" && <div className="note" style={{ marginTop: 8 }}>Подросток сможет обжаловать решение. Другие сделки с деньгами на удержании проверит модератор.</div>}</div>}
         {needsMoney && <div style={{ marginBottom: 12 }}>
           <div className="mut">Куда пойдут деньги</div>
@@ -1155,7 +1168,7 @@ function CaseCard(p: { id: number; onChanged: () => void; wide: boolean }) {
           </div>
         </div>}
         {mode === "more" && <div className="seg" style={{ margin: "12px 0" }}><button className={side === "teen" ? "on" : ""} onClick={() => setSide("teen")}>Подросток</button><button className={side === "adult" ? "on" : ""} onClick={() => setSide("adult")} disabled={c.level === "critical" || c.type === "hold_ban"}>Заказчик</button></div>}
-        <label className="field"><span>Причина (обязательно, попадёт в журнал)</span><textarea className="input" rows={3} maxLength={400} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+        <label className="field"><span>{c.type==="quiet"?"Ответ автору обращения (будет отправлен)":c.type==="repeat"&&mode==="change"?"Подтверждения нарушения, помимо совпадения браузера":"Причина (обязательно, попадёт в журнал)"}</span><textarea className="input" rows={3} maxLength={400} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
         <button className="btn black wide" disabled={reason.trim().length < 3 || busy || (needsMoney && !money)} onClick={submit}>Записать</button>
       </Sheet>
     </div>
@@ -1351,7 +1364,7 @@ function Appeals(p: { onChanged: () => void }) {
   };
   if (!d) return <div className="empty">Загружаем…</div>;
   if (!d.items.length) return <div className="empty">Решений, которые можно обжаловать, нет</div>;
-  return (<>{d.items.map((it: any) => (
+  return (<><p className="note">Решение проверит другой модератор. По каждому делу можно подать одну апелляцию. Приложи важные детали до отправки.</p>{d.items.map((it: any) => (
     <div key={it.caseId} className="card" style={{ marginTop: 16 }}>
       <div className="eyebrow">Решение по делу № {it.caseId} · {dateShort(it.at)}</div>
       <div style={{ fontWeight: 800, fontSize: 19, margin: "4px 0" }}>{it.decisionLabel}</div>
@@ -1601,4 +1614,4 @@ document.addEventListener("keydown",e=>{
   if(input){e.preventDefault();input.focus();}
 });
 installErrorReporter();
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(<><App /><ScanStatus/></>);

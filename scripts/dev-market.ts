@@ -54,6 +54,7 @@ Bun.serve({hostname:process.env.DEMO_HOST||"127.0.0.1",port:Number(process.env.D
   return api.fetch(req);
  }
  const name=path==='/'?'/index.html':path;
+ if(/^\/assets\/ocr\/(worker\.min\.js|core\.js|(?:rus|eng)\.traineddata\.gz)$/.test(name))return new Response(Bun.file(join(root,name)));
  if(!/^\/(index\.html|version\.json|manifest\.webmanifest|icons\/[\w.-]+\.png|assets\/[\w.-]+\.(js|css))$/.test(name))return new Response('404',{status:404});
  const file=Bun.file(join(root,name));
  if(!(await file.exists()))return new Response("404",{status:404});

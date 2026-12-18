@@ -62,7 +62,7 @@ jobs:
         run: |
           for i in {1..12}; do
             if curl -fsS --max-time 10 "https://xorus-api.pitlane-taksimaga.workers.dev/api/health?release=$GITHUB_SHA-$i" |
-               jq -e '.ok == true and .market == true and .kupolRules == true' >/dev/null; then
+               jq -e '.ok == true and .market == true and .kupolRules == true and .kupolVersion == 3' >/dev/null; then
               echo "XORUS API is ready"
               exit 0
             fi
