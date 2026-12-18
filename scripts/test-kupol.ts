@@ -96,6 +96,9 @@ api.sql.exec("ALTER TABLE cases DROP COLUMN review_chat");
 api.sql.exec("ALTER TABLE cases DROP COLUMN review_snapshot");
 api.sql.exec("DROP INDEX signals_case");
 api.sql.exec("ALTER TABLE signals DROP COLUMN case_id");
+// A legacy trigger could precede creation of its case by a millisecond.
+// Without a reliable association it cannot be counted against the sender.
+api.run("UPDATE signals SET created_at=(SELECT created_at-1 FROM cases WHERE id=?) WHERE message_id=?",filed.caseId,held.id);
 api.sql.exec("ALTER TABLE case_shares DROP COLUMN parent_id");
 api.sql.exec("ALTER TABLE case_shares DROP COLUMN snapshot");
 api.run("UPDATE case_shares SET created_at=? WHERE case_id=?",Date.now()+1,filed.caseId);
@@ -103,6 +106,7 @@ api.initSchema();
 api.initSchema();
 assert.deepEqual((await route(history,parent)).messages,snapshot);
 await route(path+"/decide",mod,{action:"change",decision:"close",reason});
+assert.equal(api.patternCount(2),0,"Unlinked legacy signals must not count as repeat violations");
 assert.equal((await route(chat,school)).view,"open");
 await send(teen,"Позже пришлю новый вариант");
 assert.deepEqual((await route(history,parent)).messages,snapshot);
