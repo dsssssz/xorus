@@ -1,0 +1,88 @@
+import React, {useRef,useState} from "react";
+import {ago,CategoryIcon,Icon,plural,rub} from "./ui";
+import "./task-contract.css";
+
+type Brief={id:number;status:string;cat:string;title:string;desc:string;days:number;price:number;createdAt:number};
+const statuses:Record<string,string>={hidden:"Скрыт",open:"Открыт",assigned:"В работе",active:"В работе",in_progress:"В работе",work:"В работе",done:"Завершён",completed:"Завершён",closed:"Закрыт",cancelled:"Отменён",dispute:"Спор",review:"На проверке"};
+export function TaskContract({t,rates,beginner}:{t:Brief;rates?:{withdraw:number;fee:number};beginner:boolean}){
+  const age=ago(t.createdAt);
+  return <>
+    <header className="brief-head">
+      <div><code>КОНТРАКТ № {String(t.id).padStart(4,"0")}</code><b>{statuses[t.status]??t.status}</b></div>
+      <div><span><Icon n="shield" s={15}/>Сейф-сделка · 72ч</span>
+        <span><CategoryIcon name={t.cat} size={16}/>{t.cat}</span>
+        {beginner && <span>Без опыта</span>}
+        {age}{age!=="только что" && " назад"}</div>
+      <h1>{t.title}</h1>
+    </header>
+    <section className="brief-spec"><h2>Техническое задание</h2><p>{t.desc}</p></section>
+    <section className="brief-cost num">
+      <div><div>Бюджет<b>{rub(t.price)}</b></div><div>Срок<b>{t.days} {plural(t.days,"день","дня","дней")}</b></div></div>
+      <dl>
+        <dt>Чистыми на баланс исполнителя <small>0% при получении</small></dt><dd>{rub(t.price)}</dd>
+        {rates && <>
+          <dt>Вывод на СБП (−{rates.withdraw}%)</dt><dd>{rub(t.price-Math.round(t.price*rates.withdraw/100))}</dd>
+          <dt>К оплате заказчику (+{rates.fee}%)</dt><dd>{rub(t.price+Math.round(t.price*rates.fee/100))}</dd>
+        </>}
+        <dt>Автоприёмка</dt><dd>72 часа без спора</dd>
+        <dt>Защита</dt><dd>Эскроу-сейф XORUS</dd>
+      </dl>
+      <small>Тестовый режим · реальных выплат нет</small>
+    </section>
+  </>;
+}
+
+export function ContractSwipeAction({onConfirm}:{onConfirm:()=>Promise<boolean>}){
+  const track=useRef<HTMLButtonElement>(null),thumb=useRef<HTMLSpanElement>(null),fill=useRef<HTMLSpanElement>(null);
+  const gesture=useRef({id:-1,start:0,max:0,moved:false,pending:false});
+  const g=gesture.current;
+  const [status,setStatus]=useState<"ready"|"pending"|"sent">("ready");
+  function paint(x:number){
+    thumb.current!.style.transform=`translate3d(${x}px,0,0)`;
+    fill.current!.style.transform=`translate3d(${x-g.max}px,0,0)`;
+  }
+  async function confirm(){
+    if(g.pending)return;
+    g.pending=true;g.id=-1;
+    const node=track.current!;
+    node.classList.remove("dragging");
+    g.max=node.clientWidth-56;
+    paint(g.max);
+    setStatus("pending");
+    const sent=await onConfirm();
+    if(!track.current)return;
+    if(sent)setStatus("sent");
+    else {g.pending=false;paint(0);setStatus("ready");}
+  }
+  function cancel(){
+    g.id=-1;
+    track.current!.classList.remove("dragging");
+    if(!g.pending)paint(0);
+  }
+  return <button type="button" ref={track} className="brief-swipe" disabled={status!=="ready"}
+    onPointerDown={e=>{
+      if(!e.isPrimary || e.button!==0 || !(e.target instanceof Node && thumb.current?.contains(e.target)) || g.pending)return;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      Object.assign(g,{start:e.clientX,max:e.currentTarget.clientWidth-56,id:e.pointerId,moved:false});
+      e.currentTarget.classList.add("dragging");
+    }}
+    onPointerMove={e=>{
+      if(g.id!==e.pointerId)return;
+      const dx=e.clientX-g.start;
+      if(Math.abs(dx)>4)g.moved=true;
+      if(dx>g.max*.78)void confirm();
+      else paint(Math.max(0,dx));
+    }}
+    onPointerUp={e=>{
+      if(g.id!==e.pointerId)return;
+      if(!g.moved)void confirm();
+      else cancel();
+    }}
+    onPointerCancel={e=>{if(g.id===e.pointerId)cancel()}}
+    onLostPointerCapture={e=>{if(g.id===e.pointerId)cancel()}}
+    onClick={e=>{if(e.detail===0)void confirm()}}>
+    <span ref={fill} className="brief-fill"/>
+    <span aria-live="polite">{status==="ready"?"Потяни, чтобы откликнуться":status==="sent"?"✓ Отклик отправлен":"Отправляем…"}</span>
+    <span aria-hidden ref={thumb} className="brief-thumb">{status==="sent"?<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{pointerEvents:"none"}}><path d="M5 13l4 4L19 7"/></svg>:<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.15" strokeLinecap="round" strokeLinejoin="round" style={{pointerEvents:"none"}}><path d="M5 12h13.5"/><path d="M13 6.5 18.5 12 13 17.5"/></svg>}</span>
+  </button>;
+}
