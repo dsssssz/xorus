@@ -490,6 +490,22 @@ export class XorusDB {
     if (!cfg) return;
     if (this.one("SELECT 1 FROM users LIMIT 1")) {
       for (const u of cfg.users || []) this.sql.exec("UPDATE users SET demo=1 WHERE login=? AND demo IS NOT 1", u.login);
+      // Однократная замена демо-ленты: старые демо-задачи скрываются (обратимо), реальные данные не трогаются.
+      if (!(await this.storage.get("seed-tasks-v2"))) {
+        this.tx(() => {
+          const demo = this.q("SELECT id,name FROM users WHERE demo=1 AND role='customer' AND status='active' ORDER BY id");
+          if (!demo.length) return;
+          const byName: Record<string, number> = {};
+          for (const u of demo) byName[u.name] = u.id;
+          this.run("UPDATE tasks SET status='hidden' WHERE status='open' AND customer_id IN (SELECT id FROM users WHERE demo=1)");
+          const now = Date.now();
+          SEED_TASKS.forEach((t, i) => {
+            const cust = byName[t.cust] ?? demo[i % demo.length].id;
+            this.run("INSERT INTO tasks(customer_id,title,descr,cat,price,days,responses,created_at) VALUES(?,?,?,?,?,?,?,?)", cust, t.title, t.desc, t.cat, t.price, t.days, 0, now - (t.ago || 0) * 60000);
+          });
+        });
+        await this.storage.put("seed-tasks-v2", Date.now());
+      }
       return;
     }
     const hashes: Awaited<ReturnType<typeof hashPw>>[] = [];
