@@ -71,12 +71,14 @@ void main(){
   float t=R.y+.48*R.x+.18*p.x-.24*p.y;
   float l=.055+.68*smoothstep(-.26,.57,t)+.3*band(t,.47,.23)
     +.74*band(t,-.31,.18)+.18*band(t,-.53,.1)+.26*band(t,-.97,.14);
-  l+=.55*band(t,.08,.044)+.52*band(R.x+.24*R.y,.81,.1);
+  float bevel=1.-abs(N.z);
+  l+=(.55+.12*bevel)*band(t,.08,.039)+.52*band(R.x+.24*R.y,.81,.1);
   l*=.74+.26*smoothstep(-.8,.3,p.y);
-  l+=.38*pow(1.-abs(dot(N,V)),3.);
+  float grazing=1.-abs(dot(N,V));
+  l+=bevel*(.12*l-.10)+.43*grazing*grazing*grazing;
   // The travelling softbox reflects off the bevels as well as the front face.
   float strip = p.x-.38*p.y+.11*R.x-sweep;
-  l+=(.3*band(strip,0.,.11)+.13*band(strip,0.,.28))*(.45+.55*abs(N.z));
+  l+=(.27*band(strip,0.,.092)+.14*band(strip,0.,.31))*(1.-.49*bevel);
   gl_FragColor=vec4(vec3(.985,.993,1.)*l,1.);
 }`;
 

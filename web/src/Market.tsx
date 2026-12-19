@@ -1,7 +1,7 @@
 import {searchItems} from "./taskSearch";
 import React,{useEffect,useState} from "react";
 import {call} from "./api";
-import {CategoryIcon,Icon,Sheet,toast,rub,plural} from "./ui";
+import {XWatermark,XLoader,CategoryIcon,Icon,Sheet,toast,rub,plural} from "./ui";
 import {History} from "./reputation";
 import {listingWarning} from "../../shared/listing";
 
@@ -65,9 +65,9 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
       {teen && <button className="btn black sm" onClick={()=>consent?edit(true):toast("Для публикации нужно согласие родителя")}>+ Услуга</button>}
     </div>
     {error && <button className="note" onClick={reload}>{error} · Повторить</button>}
-    {!data&&!error && <p className="mut">Загружаем услуги…</p>}
+    {!data&&!error && <p className="empty"><XLoader />Загружаем услуги…</p>}
     {data && (mode==="Запросы" ? <>
-      {!data.orders.length && <p className="note">Здесь появятся запросы на услуги. До подтверждения чат не открывается.</p>}
+      {!data.orders.length && <p className="empty"><XWatermark />Здесь появятся запросы на услуги. До подтверждения чат не открывается.</p>}
       {data.orders.map((o:any)=><article className="card market-row" key={o.id}>
         <div><b>{o.title}</b><p>{o.other} · {rub(o.price)} · {daysText(o.days)}</p><span className="mut">{orderState[o.state]}</span></div>
         <div>{o.state==="pending" && (teen ? <>
@@ -77,7 +77,7 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
         {o.chatId && <a className="btn black sm" href={"#/chats/"+o.chatId}>В чат</a>}</div>
       </article>)}
     </> : mode==="Исполнители" ? <>
-      {!data.favorites.length && <p className="note">Нажми ☆ в чате или рядом с услугой, чтобы сохранить исполнителя.</p>}
+      {!data.favorites.length && <p className="empty"><XWatermark />Нажми ☆ в чате или рядом с услугой, чтобы сохранить исполнителя.</p>}
       {data.favorites.map((f:any,i:number)=><article className="card market-row" key={i}>
         <div><b>{f.name}</b><History info={f.reputation}/></div>
         <div>{f.repeat&&<button className="btn black sm" onClick={()=>confirm({title:f.repeat.title,price:f.repeat.amount,days:f.repeat.days,chatId:f.chatId})}>Заказать снова</button>}
@@ -86,7 +86,7 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
         <FavoritePerson favoriteId={f.favoriteId} saved refresh={reload}/></div>
       </article>)}
     </> : <div className="grid tgrid">
-      {!items.length&&<p className="note">{teen?"Опиши, что умеешь делать, укажи стоимость и срок.":"По этим условиям пока нет услуг."}</p>}
+      {!items.length&&<p className="empty"><XWatermark />{teen?"Опиши, что умеешь делать, укажи стоимость и срок.":"По этим условиям пока нет услуг."}</p>}
       {items.map(s=><article key={s.id} className="card service">
         <div className="trow"><span className="tag"><CategoryIcon name={s.cat} size={16}/>{s.cat}</span><b className="num">{rub(s.price)}</b></div>
         <h3>{s.title}</h3><p>{s.desc}</p>
@@ -125,7 +125,7 @@ export function Candidates({id}:{id:number}){
     <Sheet open={open} onClose={()=>show(false)} label="Сравнить отклики">
       <div className="sect"><h2 className="h2">Отклики · {rows.length}</h2><button className="btn ghost sm" onClick={()=>show(false)}>Закрыть</button></div>
       <div className="seg">{[["rating","Рейтинг"],["price","Цена"],["days","Срок"]].map(([key,title])=><button key={key} className={sort===key?"on":""} onClick={()=>choose(key)}>{title}</button>)}</div>
-      {!rows.length&&<p>Пока нет доступных откликов.</p>}
+      {!rows.length&&<p className="empty"><XWatermark />Пока нет доступных откликов.</p>}
       {sorted.map(x=><div className="candidate" key={x.chatId}>
         <div className="trow"><b>{x.name} · ★ {x.reputation?.rating??"—"}</b><FavoritePerson chatId={x.chatId} saved={x.saved} refresh={load}/></div>
         <div>{rub(x.price)} · {daysText(x.days)} · {x.bid?"Цена исполнителя":"По задаче"}</div>

@@ -14,7 +14,7 @@ import { Sculpture } from "./Sculpture";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { call, auth, ApiError, uploadPhoto, readPublicFeed, API } from "./api";
-import { CategoryIcon, Wordmark, XEmblem, Icon, Avatar, AuthImg, PhotoViewer, PhotoButton, Nick, Sheet, Toaster, toast, useWide, usePoll, rub, num, ago, time, dateTime, dateShort, plural } from "./ui";
+import { CategoryIcon, Wordmark, XLoader, XWatermark, Icon, Avatar, AuthImg, PhotoViewer, PhotoButton, Nick, Sheet, Toaster, toast, useWide, usePoll, rub, num, ago, time, dateTime, dateShort, plural } from "./ui";
 import { OfferCard, OfferComposer, Tracker, EscrowRail, Lock, type Offer, type Deal } from "./offer";
 import "./app.css";
 import "./discovery.css";
@@ -262,6 +262,7 @@ function CustomerPresence({ value }: { value?: Presence | null }) {
 }
 
 function TaskCard({ t, saved, toggle, skill }: { skill?: string; t: any; saved: boolean; toggle: () => void }) {
+  const fresh = Date.now() - Number(t.createdAt) < 48 * 3600 * 1000;
   return <article className="card tcard" onClick={(e) => {
     if (e.defaultPrevented || (e.target as Element).closest("a,button,input,select,textarea,[role=button],[role=link]")) return;
     rememberCard(t.id, e.currentTarget);
@@ -284,6 +285,7 @@ function TaskCard({ t, saved, toggle, skill }: { skill?: string; t: any; saved: 
       }} href={"#/task/" + t.id}>{t.title}</a>
       {t.desc && <p>{t.desc.replace(/^Без опыта\. /, "")}</p>}
       <div className="tcard-pills">
+        {fresh && <span className="tcard-pill fresh"><i aria-hidden="true" />Новое</span>}
         <span className="tcard-pill"><Icon n="shield" s={12} /> Автоприёмка 72 ч</span>
         {(skill || t.responded) && <span className="tcard-pill ok">{t.responded ? "Отклик отправлен" : skill}</span>}
       </div>
@@ -456,6 +458,7 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
       {data === null ? (down ? <DownNote big message={down} onRetry={load} loading={loading} network={network} /> : <LoadingCards/>) : list.length ? list.map((t) =>
         <TaskCard key={t.id} skill={mode==="Для тебя"?skills.find(k=>skillPatterns[k]?.test(t.title+" "+t.desc+" "+t.cat)):undefined} t={down ? {...t, customerPresence:null} : t} saved={saved.includes(t.id)} toggle={() => toggle(t.id)} />
       ) : <div className="empty" style={{gridColumn:"1 / -1"}}>
+        <XWatermark />
         {mode === "Избранное" && !saved.length ? "Нажми на закладку в карточке, чтобы сохранить задачу." : mode === "Для тебя" && !matches.size ? "Выбери другую категорию или добавь задачу в избранное." : "Подходящих задач пока нет."}
         <div><button className="btn line sm" style={{marginTop:12}} onClick={() => {reset(); change("Все");}}>Все задачи</button></div>
       </div>}
@@ -535,7 +538,7 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
     {refinements}
     <div className="results-bar">
       <b className="results-count num" role="status">
-        {data === null ? "Загружаем…" : total + " " + (services ? plural(total, "услуга", "услуги", "услуг") : plural(total, "задача", "задачи", "задач"))}{cat ? " · " + cat : ""}
+        {data === null ? <><XLoader h={14} />Загружаем…</> : total + " " + (services ? plural(total, "услуга", "услуги", "услуг") : plural(total, "задача", "задачи", "задач"))}{cat ? " · " + cat : ""}
       </b>
       <div className="sort-pills" role="group" aria-label="Быстрая сортировка">
         {(["new", "price", "cheap", "fast"] as const).map(k => (
@@ -626,7 +629,7 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
   const t = d?.task;
   const shareable=!!t && t.id===p.id && !t.privateOrder && (!p.me||t.status==="open");
   useEffect(()=>{if(shareable)recordView(uid,p.id);},[shareable,uid,p.id]);
-  const body = !t ? <div className="empty">{e || "Загружаем…"}</div> : (
+  const body = !t ? <div className="empty">{e || <><XLoader />Загружаем…</>}</div> : (
     <div className="view">
       <div className="task-tools">
         <button className="iconbtn" aria-label="Назад" onClick={() => history.length > 1 ? history.back() : go("/")}><Icon n={p.asDrawer ? "x" : "back"} /></button>
@@ -754,7 +757,7 @@ function HelpScreen(p: { help: any; onQuestions?: () => void; hasQuestions?: boo
   );
 }
 function ChatList(p: { chats: any[]; active?: number }) {
-  if (!p.chats.length) return <div className="empty">Чатов пока нет. Откликнись на задачу в ленте — чат появится здесь.</div>;
+  if (!p.chats.length) return <div className="empty"><XWatermark />Чатов пока нет. Откликнись на задачу в ленте — чат появится здесь.</div>;
   return (
     <div className="chatlist">
       {p.chats.map((c) => (
@@ -823,7 +826,7 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
     catch (x) { toast(err(x)); load(); } finally { setBusy(false); }
   };
   const sendPhoto = async (f: File) => { setBusy(true); try { await uploadPhoto(f, "chat", p.id); load(); } catch (x) { toast(err(x)); } finally { setBusy(false); } };
-  if (!c) return <div className="empty">{e || "Загружаем чат…"}</div>;
+  if (!c) return <div className="empty">{e || <><XLoader />Загружаем чат…</>}</div>;
   const isTeen = c.role === "teen";
   const names = { customer: isTeen ? c.other.name : p.me.user.name, teen: isTeen ? p.me.user.name : c.other.name };
   const offersById: Record<number, Offer> = {}; for (const o of c.offers) offersById[o.id] = o;
@@ -897,12 +900,12 @@ function Chats(p: { id?: number; me: Me; wide: boolean; desk: boolean; onReport:
   usePoll(() => { call("/chats").then((r: any) => { setList(r.chats); }).catch(() => {}); }, 10000, [p.id],true);
   if (!p.wide) {
     if (p.id) return <ChatView key={p.id} id={p.id} me={p.me} wide={false} desk={false} onReport={p.onReport} onQuestions={p.onQuestions} refreshMe={p.refreshMe} />;
-    return <div className="page view"><h1 className="h1" style={{ margin: "6px 0 14px" }}>Чаты</h1>{p.me.questions > 0 && <button className="qbanner" onClick={p.onQuestions}><Icon n="shield" s={22} /><span style={{ flex: 1 }}><b>Есть вопросы по проверке</b></span><Icon n="chev" s={18} /></button>}{list ? <ChatList chats={list} /> : <div className="empty">Загружаем…</div>}</div>;
+    return <div className="page view"><h1 className="h1" style={{ margin: "6px 0 14px" }}>Чаты</h1>{p.me.questions > 0 && <button className="qbanner" onClick={p.onQuestions}><Icon n="shield" s={22} /><span style={{ flex: 1 }}><b>Есть вопросы по проверке</b></span><Icon n="chev" s={18} /></button>}{list ? <ChatList chats={list} /> : <div className="empty"><XLoader />Загружаем…</div>}</div>;
   }
   return (
     <div className="chatpane view">
       <div className="chatlist"><h2 className="h2" style={{ margin: "8px 12px 12px" }}>Чаты</h2>{list ? <ChatList chats={list} active={p.id} /> : null}</div>
-      {p.id ? <ChatView key={p.id} id={p.id} me={p.me} wide desk={p.desk} onReport={p.onReport} onQuestions={p.onQuestions} refreshMe={p.refreshMe} /> : <div className="empty" style={{ alignSelf: "center" }}>Выбери чат слева</div>}
+      {p.id ? <ChatView key={p.id} id={p.id} me={p.me} wide desk={p.desk} onReport={p.onReport} onQuestions={p.onQuestions} refreshMe={p.refreshMe} /> : <div className="empty" style={{ alignSelf: "center" }}><XWatermark />Выбери чат слева</div>}
       {!p.id && p.desk && <aside className="dealside" />}
     </div>
   );
@@ -915,7 +918,7 @@ function Deals(p: { me: Me }) {
   return (
     <div className="page view" style={{ maxWidth: 980 }}>
       <h1 className="h1" style={{ margin: "14px 0" }}>Сделки</h1>
-      {!list ? <div className="empty">Загружаем…</div> : !list.length ? <div className="empty">Сделок пока нет. Сделка появляется, когда исполнитель принимает оффер.</div> : (
+      {!list ? <div className="empty"><XLoader />Загружаем…</div> : !list.length ? <div className="empty"><XWatermark />Сделок пока нет. Сделка появляется, когда исполнитель принимает оффер.</div> : (
         <div className="grid tgrid">
           {list.map((d) => (
             <a key={d.id} className="card tcard" href={"#/deal/" + d.id} style={{ textDecoration: "none" }}>
@@ -935,7 +938,7 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
   const load = useCallback(async () => { try { const r: any = await call("/deals/" + p.id); setD(r.deal); setChat(await call("/chats/" + r.deal.chatId)); } catch (x) { toast(err(x)); } }, [p.id]);
   usePoll(load, 5000, [p.id],true);
   const act = async (path: string, body: any, ok: string) => { setBusy(true); try { await call(path, body); toast(ok); load(); p.refreshMe(); } catch (x) { toast(err(x)); } finally { setBusy(false); } };
-  if (!d || !chat) return <div className="empty">Загружаем сделку…</div>;
+  if (!d || !chat) return <div className="empty"><XLoader />Загружаем сделку…</div>;
   const o: Offer = chat.offers.find((x: Offer) => x.id === d.offerId);
   const isTeen = d.role === "teen";
   return (
@@ -1208,7 +1211,7 @@ function CaseCard(p: { id: number; onChanged: () => void; wide: boolean }) {
     try { const r: any = await call("/mod/cases/" + p.id + "/decide", { action: mode, reason, decision: dec, money: needsMoney ? money : undefined, side, target: mode === "change" && ["warn", "hide_profile", "ban"].includes(dec) && target === "teen" ? "teen" : undefined }); toast(mode === "more" ? "Вопрос отправлен" : "Решение записано в журнал"); setMode(""); setReason(""); setD({ ...d, case: r.case }); p.onChanged(); }
     catch (x) { toast(err(x)); } finally { setBusy(false); }
   };
-  if (!d) return <div className="empty">Загружаем дело…</div>;
+  if (!d) return <div className="empty"><XLoader />Загружаем дело…</div>;
   const c = d.case; const open = c.status === "open";
   const sla = SLA[c.level]; const left = Math.round((c.createdAt + sla * 60000 - Date.now()) / 60000);
   const qBy = (s: string) => c.questions.filter((q: any) => q.side === s);
@@ -1303,7 +1306,7 @@ function ModCases(p: { id?: number; wide: boolean; refreshMe: () => void }) {
     <div className="modlist">
       <h1 className="h1" style={{ margin: "6px 0 12px" }}>Дела</h1><a className="btn line wide" style={{marginBottom:12}} href="#/mod/dashboard">Обзор платформы</a>
       <div className="seg" style={{ marginBottom: 12 }}><button className={tab === "open" ? "on" : ""} onClick={() => setTab("open")}>Открытые</button><button className={tab === "decided" ? "on" : ""} onClick={() => setTab("decided")}>Решённые</button></div>
-      {!list ? <div className="empty">Загружаем…</div> : !list.length ? <div className="empty">Дел нет</div> : (<>
+      {!list ? <div className="empty"><XLoader />Загружаем…</div> : !list.length ? <div className="empty">Дел нет</div> : (<>
         {night.length > 0 && <div className="eyebrow" style={{ margin: "6px 0 8px" }}>Вне смены — первыми</div>}
         {night.map((c) => <CaseItem key={c.id} c={c} on={p.id === c.id} />)}
         {night.length > 0 && day.length > 0 && <div className="eyebrow" style={{ margin: "14px 0 8px" }}>Остальные</div>}
@@ -1369,7 +1372,7 @@ function ParentHome() {
   usePoll(load, 20000, []);
   const act = async (path: string, body: any, ok: string, confirmText?: string) => { if (confirmText && !confirm(confirmText)) return; setBusy(true); try { setD(await call(path, body)); toast(ok); } catch (x) { toast(err(x)); } finally { setBusy(false); } };
   const openChat = async (id: number) => { try { setChat(await call("/parent/cases/" + id)); } catch (x) { toast(err(x)); } };
-  if (!d) return <div className="empty">Загружаем…</div>;
+  if (!d) return <div className="empty"><XLoader />Загружаем…</div>;
   if (!d.teens.length) return <div className="page view"><div className="empty">Пока нет подключённых аккаунтов. Попроси подростка прислать ссылку из профиля XORUS.</div></div>;
   return (
     <div className="page view" style={{ maxWidth: 760 }}>
@@ -1483,7 +1486,7 @@ function Appeals(p: { onChanged: () => void }) {
       toast("Апелляция отправлена"); load(); p.onChanged();
     } catch (x) { toast(err(x)); } finally { setBusy(false); }
   };
-  if (!d) return <div className="empty">Загружаем…</div>;
+  if (!d) return <div className="empty"><XLoader />Загружаем…</div>;
   if (!d.items.length) return <div className="empty">Решений, которые можно обжаловать, нет</div>;
   return (<><p className="note">Решение проверит другой модератор. По каждому делу можно подать одну апелляцию. Приложи важные детали до отправки.</p>{d.items.map((it: any) => (
     <div key={it.caseId} className="card" style={{ marginTop: 16 }}>
@@ -1515,7 +1518,7 @@ function AppealCard(p: { id: number; onChanged: () => void; wide: boolean }) {
   const [a, setA] = useState<any>(null); const [out, setOut] = useState(""); const [to, setTo] = useState(""); const [reason, setReason] = useState(""); const [busy, setBusy] = useState(false);
   const load = useCallback(() => { call("/mod/appeals/" + p.id).then((r: any) => setA(r.appeal)).catch((x) => toast(err(x))); }, [p.id]);
   useEffect(() => { setA(null); setOut(""); setTo(""); setReason(""); load(); }, [p.id]);
-  if (!a) return <div className="empty">Загружаем…</div>;
+  if (!a) return <div className="empty"><XLoader />Загружаем…</div>;
   const SEV: Record<string, number> = { ban: 3, police: 3, hide_profile: 2, warn: 1 };
   const softer = [["hide_profile", "Скрыть профиль"], ["warn", "Предупреждение"]].filter(([k]) => SEV[k] < (SEV[a.decision] || 0));
   const decide = async () => { setBusy(true); try { await call("/mod/appeals/" + a.id + "/decide", { outcome: out, reduceTo: out === "reduce" ? to : undefined, reason: reason.trim() }); toast("Апелляция рассмотрена"); load(); p.onChanged(); } catch (x) { toast(err(x)); } finally { setBusy(false); } };
@@ -1552,7 +1555,7 @@ function ModAppeals(p: { id?: number; wide: boolean }) {
     <div className="modlist">
       <h1 className="h1" style={{ margin: "6px 0 12px" }}>Апелляции</h1>
       <div className="seg" style={{ marginBottom: 12 }}><button className={tab === "open" ? "on" : ""} onClick={() => setTab("open")}>Ждут</button><button className={tab === "decided" ? "on" : ""} onClick={() => setTab("decided")}>Рассмотрены</button></div>
-      {!list ? <div className="empty">Загружаем…</div> : !list.length ? <div className="empty">Апелляций нет</div> : list.map((a) => (
+      {!list ? <div className="empty"><XLoader />Загружаем…</div> : !list.length ? <div className="empty">Апелляций нет</div> : list.map((a) => (
         <a key={a.id} className={"casei" + (p.id === a.id ? " on" : "")} href={"#/mod/appeals/" + a.id} style={{ display: "block", textDecoration: "none" }}>
           <div className="eyebrow">№ {a.id} · {ago(a.createdAt)}</div>
           <b><Nick name={a.user?.name || "—"} role={a.user?.role} /></b> <span className="mut">· {a.decisionLabel}</span>
@@ -1645,7 +1648,7 @@ function App() {
     else if (i.kind === "post" && role === "teen") { toast("Задачи публикуют заказчики. Выбирай задачу в ленте."); go("/"); }
     else if (i.kind === "report") toast("Ты вошёл. Нажми «Пожаловаться» ещё раз.");
   }, [me]);
-  if (!ready) return <div style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center" }}><XEmblem h={28} color="#111" /></div>;
+  if (!ready) return <div style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center" }}><XLoader /></div>;
   const legalSeg = route.split("/").filter(Boolean)[0] || "";
   if (["terms", "privacy", "rules"].includes(legalSeg)) return <><LegalPage kind={legalSeg} standalone={!me} /><Toaster /></>;
   if (legalSeg === "help") return <><HelpPage loggedIn={!!me} standalone /><Toaster /></>;

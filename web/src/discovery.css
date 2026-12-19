@@ -43,7 +43,7 @@
  .refine label{min-width:0}
  .refine .btn{grid-column:span 2}
 }
-@media(max-width:899px){.topnav .wm span{display:none}.topnav .search{padding:0 8px}.topnav .search input{font-size:13px}}
+@media(max-width:899px){.topnav .wm > span:last-of-type{display:none}.topnav .search{padding:0 8px}.topnav .search input{font-size:13px}}
 @media(max-width:550px){.discovery-tabs{gap:15px;margin-bottom:12px}.discovery-tabs button{font-size:14px}.tcard{padding:14px}.tcard .tprice{font-size:18px}.mhead{gap:6px}}
 @media(max-width:360px){.discovery-tabs{gap:10px}.discovery-tabs button{font-size:13px}.trow{gap:6px}.tcard .tprice{font-size:16px}}
 .presence{display:flex;align-items:center;gap:5px;color:var(--mut);font-size:12px;line-height:1.5}
@@ -58,7 +58,7 @@
  .topnav:has(.guest-actions) .btn.sm{padding-inline:7px}
  .topnav:has(.guest-actions) nav{gap:8px!important}
 }
-@media(max-width:359px){.mhead:has(.guest-actions) .wm span{display:none}}
+@media(max-width:359px){.mhead:has(.guest-actions) .wm > span:last-of-type{display:none}}
 .deadline{border:0;margin:0;padding:0;min-width:0}
 .deadline legend{padding:0;width:100%;margin-bottom:9px;font-weight:650}
 .deadline legend span{float:right;color:var(--sub);font-weight:500;font-size:13px}
