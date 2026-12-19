@@ -506,6 +506,16 @@ export class XorusDB {
         });
         await this.storage.put("seed-tasks-v2", Date.now());
       }
+      // Демо-задачи не должны висеть на «школьных» демо-заказчиках.
+      if (!(await this.storage.get("seed-tasks-v3"))) {
+        this.tx(() => {
+          const ok = this.q("SELECT id FROM users WHERE demo=1 AND role='customer' AND status='active' AND name NOT LIKE '%Школ%' ORDER BY id");
+          if (!ok.length) return;
+          const bad = this.q("SELECT t.id FROM tasks t JOIN users u ON u.id=t.customer_id WHERE u.demo=1 AND u.name LIKE '%Школ%' AND t.status='open' AND t.responses=0 AND NOT EXISTS (SELECT 1 FROM chats c WHERE c.task_id=t.id) ORDER BY t.id");
+          bad.forEach((t, i) => this.run("UPDATE tasks SET customer_id=? WHERE id=?", ok[i % ok.length].id, t.id));
+        });
+        await this.storage.put("seed-tasks-v3", Date.now());
+      }
       return;
     }
     const hashes: Awaited<ReturnType<typeof hashPw>>[] = [];
