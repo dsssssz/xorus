@@ -445,35 +445,52 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
   }, [options]);
   const [serviceCount,setServiceCount]=useState(0);
   const total=services ? serviceCount : list.length;
+  const beginnerCount = useMemo(() => all.filter(beginner).length, [all]);
+  const filterModeBubble = useSlidingBubble<HTMLDivElement>(".on", [mode, services, options]);
+  const filterDaysBubble = useSlidingBubble<HTMLDivElement>("label.on", [days, options]);
+  const filterBudgetBubble = useSlidingBubble<HTMLDivElement>('button[aria-pressed="true"]', [budget, options]);
+  const filterSortBubble = useSlidingBubble<HTMLDivElement>(".on", [sort, options]);
   const refinements = <dialog ref={panel} className="filter-panel" aria-label="Фильтры"
     onCancel={()=>showOptions(false)} onClick={e=>{if(e.target===panel.current)showOptions(false)}}>
     <div className="refine">
     <header>Фильтры<button aria-label="Закрыть" onClick={()=>showOptions(false)}><Icon n="x"/></button></header>
     {!services && <fieldset className="filter-modes">
       <legend>Подборка</legend>
-      <div className="seg">
+      <div className="seg has-bubble" ref={filterModeBubble.ref}>
+        <span className="sliding-bubble" aria-hidden="true" style={filterModeBubble.style} />
         {(["Все","Для тебя","Избранное"] as const).map(v => <button key={v} type="button" className={mode===v?"on":""} aria-pressed={mode===v} onClick={()=>change(v)}>{v}</button>)}
       </div>
     </fieldset>}
     <fieldset className="deadline">
       <legend>Срок <span>{deadlineName(days)}</span></legend>
-      <div>{[0, 1, 3, 7, 14].map(n => <label key={n}>
-        <input type="radio" name="deadline" aria-label={deadlineName(n)} checked={days === n} onChange={() => setDays(n)} />
-        <span>{n || "Все"}</span>
-      </label>)}</div>
+      <div className="has-bubble" ref={filterDaysBubble.ref}>
+        <span className="sliding-bubble" aria-hidden="true" style={filterDaysBubble.style} />
+        {[0, 1, 3, 7, 14].map(n => <label key={n} className={days === n ? "on" : ""}>
+          <input type="radio" name="deadline" aria-label={deadlineName(n)} checked={days === n} onChange={() => setDays(n)} />
+          <span>{n || "Все"}</span>
+        </label>)}
+      </div>
     </fieldset>
       <fieldset className="dock-budget">
         <legend>Бюджет</legend>
-        <div>{BUDGETS.map((b) => <button key={b.k} title={b.l} aria-pressed={budget === b.k} onClick={() => setBudget(b.k)}>
-          {b.compact ?? b.l}
-        </button>)}</div>
+        <div className="has-bubble" ref={filterBudgetBubble.ref}>
+          <span className="sliding-bubble" aria-hidden="true" style={filterBudgetBubble.style} />
+          {BUDGETS.map((b) => <button key={b.k} type="button" title={b.l} aria-pressed={budget === b.k} onClick={() => setBudget(b.k)}>
+            {b.compact ?? b.l}
+          </button>)}
+        </div>
       </fieldset>
       {!services && <fieldset className="dock-budget"><legend>Опыт</legend>
-        <label className="simple-check">Без опыта · {starters}<input type="checkbox" disabled={!starters&&!easy} role="switch" checked={easy} onChange={e=>setEasy(e.target.checked)}/></label>
+        <label className="simple-check filter-toggle">
+          <span className="filter-toggle-label">Без опыта{beginnerCount > 0 && <small className="num"> · {beginnerCount}</small>}</span>
+          <input type="checkbox" disabled={!beginnerCount && !easy} role="switch" checked={easy} onChange={e=>setEasy(e.target.checked)}/>
+        </label>
       </fieldset>}
       <fieldset className="dock-budget"><legend>Сортировка</legend>
-      <div className="seg" role="group" aria-label="Сортировка">
-        {(["new","price","cheap","fast"] as const).map(k => <button key={k} className={sort===k?"on":""} aria-pressed={sort===k} onClick={()=>setSort(k)}>{k==="new"?"Новые":k==="price"?"Дороже":k==="cheap"?"Дешевле":"Сначала короткие"}</button>)}
+      <div className="seg has-bubble" ref={filterSortBubble.ref} role="group" aria-label="Сортировка">
+        <span className="sliding-bubble" aria-hidden="true" style={filterSortBubble.style} />
+        {(["new","price","cheap","fast"] as const).map(k => <button key={k} type="button" className={sort===k?"on":""} aria-pressed={sort===k} onClick={()=>setSort(k)}>{k==="new"?"Новые":k==="price"?"Дороже":k==="cheap"?"Дешевле":"Сначала короткие"}</button>)}
+
       </div>
       </fieldset>
     <button className="btn ghost sm" onClick={reset}>Сбросить фильтры</button>
@@ -522,6 +539,8 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
   const catsList = data?.cats || data?.platform?.cats || CATS;
   const catBubble = useSlidingBubble<HTMLDivElement>(".chip.on", [cat, services, data?.cats?.length, count]);
   const marketBubble = useSlidingBubble<HTMLElement>('[aria-current="page"]', [services, market]);
+  const sortBubble = useSlidingBubble<HTMLDivElement>(".sort-pill.on", [sort, services, count]);
+  const modeBubble = useSlidingBubble<HTMLDivElement>('[aria-pressed="true"]', [mode, services]);
   return <main className="page feed">
     {banner}
     {!!uid && !services && <GuestBookmarks key={uid} uid={uid}/>}
@@ -544,8 +563,9 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
           <a href="#/" aria-current={!services ? "page" : undefined}><Icon n="case" s={16} />Задачи</a>
           <a href="#/services" aria-current={services ? "page" : undefined}><Icon n="grid" s={16} />Услуги</a>
         </nav>}
-        {!services && <div className="discovery-tabs">
-          {["Все", "Для тебя", "Избранное"].map(v => <button key={v} aria-pressed={mode === v} onClick={() => change(v)}>{v}</button>)}
+        {!services && <div className="discovery-tabs has-bubble" ref={modeBubble.ref}>
+          <span className="sliding-bubble" aria-hidden="true" style={modeBubble.style} />
+          {["Все", "Для тебя", "Избранное"].map(v => <button key={v} type="button" aria-pressed={mode === v} onClick={() => change(v)}>{v}</button>)}
         </div>}
       </div>
       {browsing && <div className="feed-tools">
@@ -572,12 +592,15 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
         {data === null ? <><XLoader h={14} />Загружаем…</> : total + " " + (services ? plural(total, "услуга", "услуги", "услуг") : plural(total, "задача", "задачи", "задач"))}{cat ? " · " + cat : ""}
       </b>
       <div className="sort-pills" role="group" aria-label="Быстрая сортировка">
-        {(["new", "price", "cheap", "fast"] as const).map(k => (
-          <button key={k} className={"sort-pill" + (sort === k ? " on" : "")} aria-pressed={sort === k} onClick={() => setSort(k)}>
-            {k === "new" ? "Новые" : k === "price" ? "Дороже" : k === "cheap" ? "Дешевле" : "Сначала короткие"}
-          </button>
-        ))}
-        {chips.length > 0 && <button className="sort-reset" onClick={reset}>Сбросить</button>}
+        <div className="sort-track has-bubble" ref={sortBubble.ref}>
+          <span className="sliding-bubble" aria-hidden="true" style={sortBubble.style} />
+          {(["new", "price", "cheap", "fast"] as const).map(k => (
+            <button key={k} type="button" className={"sort-pill" + (sort === k ? " on" : "")} aria-pressed={sort === k} onClick={() => setSort(k)}>
+              {k === "new" ? "Новые" : k === "price" ? "Дороже" : k === "cheap" ? "Дешевле" : "Сначала короткие"}
+            </button>
+          ))}
+        </div>
+        {chips.length > 0 && <button type="button" className="sort-reset" onClick={reset}>Сбросить</button>}
       </div>
     </div>
     {chips.length > 0 && <div className="applied-filters">
@@ -977,44 +1000,171 @@ function Deals(p: { me: Me }) {
     </div>
   );
 }
+const DEAL_STEPS = [
+  { key: "accepted", label: "Договорённость" },
+  { key: "held", label: "На удержании" },
+  { key: "delivered", label: "Работа сдана" },
+  { key: "paid", label: "Выплата" },
+] as const;
+
+function dealStepIndex(stage: string) {
+  switch (stage) {
+    case "accepted": return 0;
+    case "held": return 1;
+    case "delivered":
+    case "dispute": return 2;
+    case "paid":
+    case "split":
+    case "refunded": return 3;
+    default: return 0;
+  }
+}
+
+function dealStageBadge(stage: string): { label: string; tone: "neutral" | "warn" | "ok" } {
+  switch (stage) {
+    case "accepted": return { label: "Ожидает оплаты", tone: "neutral" };
+    case "held": return { label: "На удержании", tone: "neutral" };
+    case "delivered": return { label: "Проверка 72 ч", tone: "neutral" };
+    case "paid": return { label: "Выплачено", tone: "ok" };
+    case "dispute": return { label: "Спор на проверке", tone: "warn" };
+    case "cancelled": return { label: "Сделка отменена", tone: "warn" };
+    case "refunded": return { label: "Возврат средств", tone: "warn" };
+    case "split": return { label: "Разделено 50/50", tone: "neutral" };
+    default: return { label: stage, tone: "neutral" };
+  }
+}
+
+function formatAutoAccept(deliveredAt: number | null | undefined, nowMs: number) {
+  if (!deliveredAt) return null;
+  const totalMs = 72 * 3600 * 1000;
+  const elapsed = Math.max(0, nowMs - deliveredAt);
+  const left = Math.max(0, totalMs - elapsed);
+  const pct = Math.min(100, Math.round((elapsed / totalMs) * 100));
+  if (left <= 0) return { text: "Срок 72 ч истёк — готова к автоприёмке", pct: 100 };
+  const h = Math.floor(left / 3600000);
+  const m = Math.floor((left % 3600000) / 60000);
+  return { text: `Автоприёмка через ${h} ч ${m} мин`, pct };
+}
+
 function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
   const [d, setD] = useState<Deal | null>(null); const [chat, setChat] = useState<any>(null); const [busy, setBusy] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const load = useCallback(async () => { try { const r: any = await call("/deals/" + p.id); setD(r.deal); setChat(await call("/chats/" + r.deal.chatId)); } catch (x) { toast(err(x)); } }, [p.id]);
   usePoll(load, 5000, [p.id],true);
+  useEffect(() => {
+    const t = setInterval(() => setNowMs(Date.now()), 60000);
+    return () => clearInterval(t);
+  }, []);
   const act = async (path: string, body: any, ok: string) => { setBusy(true); try { await call(path, body); toast(ok); load(); p.refreshMe(); } catch (x) { toast(err(x)); } finally { setBusy(false); } };
   if (!d || !chat || d.id!==p.id || !chat.offers.some((o:Offer)=>o.id===d.offerId)) return <div className="empty"><XLoader />Загружаем сделку…</div>;
   const o: Offer = chat.offers.find((x: Offer) => x.id === d.offerId);
   const isTeen = d.role === "teen";
+  const activeStep = dealStepIndex(d.stage);
+  const isCompleted = d.stage === "paid" || d.stage === "split";
+  const isInterrupted = d.stage === "dispute" || d.stage === "cancelled" || d.stage === "refunded";
+  const badge = dealStageBadge(d.stage);
+  const deliveredAt = d.deliveredAt || [...d.events].reverse().find((e) => e.type === "delivered")?.at || null;
+  const countdown = d.stage === "delivered" ? formatAutoAccept(deliveredAt, nowMs) : null;
+  const dealTotal = o?.total ?? d.total;
+  const dealPayout = o?.payout ?? d.payout;
+  const dealFee = o?.fee ?? d.fee;
+  const feePct = o?.feePercent ?? 5;
   return (
-    <div className="page view" style={{ maxWidth: 980 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "14px 0" }}><button className="iconbtn" aria-label="Назад" onClick={() => go("/deals")}><Icon n="back" /></button><div><div className="eyebrow">Сделка № {String(d.id).padStart(4, "0")}</div><h1 className="h2">{d.title}</h1></div></div>
+    <div className="page view deal-page" style={{ maxWidth: 980 }}>
+      <div className="deal-head">
+        <button className="iconbtn" aria-label="Назад" onClick={() => go("/deals")}><Icon n="back" /></button>
+        <div className="deal-head-main">
+          <div className="eyebrow">Сделка № {String(d.id).padStart(4, "0")}</div>
+          <h1 className="h2">{d.title}</h1>
+        </div>
+        <span className={"deal-status-pill " + badge.tone}>{badge.label}</span>
+      </div>
+
+      <section className="card deal-stepper-card" aria-label="Этапы сделки">
+        <ol className="deal-stepper">
+          {DEAL_STEPS.map((st, idx) => {
+            const done = isCompleted ? idx <= 3 : idx < activeStep;
+            const current = !isCompleted && !isInterrupted && idx === activeStep;
+            const paused = isInterrupted && idx === activeStep;
+            return (
+              <li key={st.key} className={"deal-step" + (done ? " done" : "") + (current ? " current" : "") + (paused ? " paused" : "")}>
+                <span className="deal-step-dot" aria-hidden="true">
+                  {done ? <Icon n="check" s={13} sw={2.6} /> : <span>{idx + 1}</span>}
+                </span>
+                <span className="deal-step-label">{st.label}</span>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+
       <DealSafety chat={chat}/>
       {chat.blocked&&["held","delivered","accepted"].includes(d.stage)&&<div className="card ops-hold">Общение ограничено. {d.stage==="accepted"?<button className="btn line" disabled={busy} onClick={()=>act("/deals/"+d.id+"/cancel",{},"Сделка отменена")}>Отменить сделку</button>:<button className="btn line" disabled={busy} onClick={()=>{if(confirm("Передать сделку модератору? Деньги останутся на удержании."))act("/deals/"+d.id+"/dispute",{reason:"Общение между участниками сделки ограничено"},"Спор открыт");}}>Открыть спор</button>}</div>}
       {d.stage==="paid" && <PaidMark/>}
       <DealFeedback key={d.id} deal={d} reload={async () => { await load(); p.refreshMe(); }}/>
       {d.hold && d.hold.status === "open" && <HoldPanel d={d} onChanged={load} />}
-      <div style={{ display: "grid", gap: 20, gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,300px),1fr))", alignItems: "start" }}>
-        <div style={{ display: "flex", justifyContent: "center" }}>
+      <div className="deal-layout">
+        <div className="deal-col-main">
           <OfferCard compact key={d.id} offer={o} deal={d} role={d.role} title={d.title} customer={isTeen ? d.other : p.me.user.name} teen={isTeen ? p.me.user.name : d.other} frozen={d.frozen||chat.blocked} busy={busy}
             onPay={() => act("/deals/" + d.id + "/pay", {}, "Деньги на удержании (тест)")} onCancel={() => act("/deals/" + d.id + "/cancel", {}, "Сделка отменена")} onDeliver={(note,files) => act("/deals/" + d.id + "/deliver", { note,files }, "Работа сдана")}
             onAcceptWork={() => act("/deals/" + d.id + "/accept", {}, "Работа принята")} onDispute={(reason) => act("/deals/" + d.id + "/dispute", { reason }, "Спор открыт")} onNoResponse={() => act("/deals/" + d.id + "/no-response", {}, "Передано модератору. Заказчик получил уведомление")} />
         </div>
-        <div>
+        <div className="deal-col-side">
+          <section className="card deal-escrow" aria-label="Безопасная сделка">
+            <div className="deal-escrow-top">
+              <div>
+                <div className="eyebrow">Безопасная сделка</div>
+                <div className="deal-escrow-amount num">{rub(dealTotal)}</div>
+              </div>
+              <span className={"deal-escrow-state " + badge.tone}><Lock open={d.stage === "accepted" || d.stage === "paid" || d.stage === "refunded"} s={13} /> {badge.label}</span>
+            </div>
+            <div className="deal-escrow-grid">
+              <div className="deal-escrow-row"><span>Исполнителю</span><b className="num">{rub(dealPayout)}</b></div>
+              <div className="deal-escrow-row"><span>Комиссия сервиса ({feePct}%)</span><b className="num">{rub(dealFee)}</b></div>
+              <div className="deal-escrow-row"><span>Защита сделки</span><b>72 ч на проверку</b></div>
+            </div>
+            {countdown && (
+              <div className="deal-countdown" role="status">
+                <div className="deal-countdown-head">
+                  <span>{countdown.text}</span>
+                  <span className="num">{countdown.pct}%</span>
+                </div>
+                <div className="deal-countdown-bar"><span style={{ width: countdown.pct + "%" }} /></div>
+              </div>
+            )}
+          </section>
+
           {d.hold && d.hold.status !== "open" && <HoldPanel d={d} onChanged={load} />}
           {(d.photos?.length || (isTeen && ["held", "delivered", "dispute"].includes(d.stage))) ? (
-            <div className="card" style={{ marginBottom: 12 }}>
+            <div className="card">
               <div className="eyebrow" style={{ marginBottom: 8 }}>Фото результата</div>
               {d.photos?.length ? <div className="pgrid">{d.photos.map((ph) => <AuthImg key={ph.id} id={ph.id} alt="Фото результата" className="pimg" zoom />)}</div> : <div className="mut" style={{ fontSize: 14 }}>Пока нет фото. Покажи заказчику, что получилось.</div>}
               {!chat.blocked && isTeen && ["held", "delivered", "dispute"].includes(d.stage) && <PhotoButton className="btn line wide" style={{ marginTop: 10 }} label="Добавить фото результата" disabled={busy} onPick={async (f) => { setBusy(true); try { await uploadPhoto(f, "deal", d.id); toast("Фото добавлено"); load(); } catch (x) { toast(err(x)); } finally { setBusy(false); } }}><Icon n="camera" s={18} /> Добавить фото</PhotoButton>}
               <div className="mut" style={{ marginTop: 8, fontSize: 12.5 }}>Видят только участники сделки и модератор. Геометка и данные камеры удаляются.</div>
             </div>
           ) : null}
-          <div className="card">
-            <div className="eyebrow" style={{ marginBottom: 8 }}>История сделки</div>
-            {d.events.map((e, i) => <div key={i} className="logi"><b>{e.note}</b><br/><span className="mut">{dateTime(e.at)}</span></div>)}
+          <section className="card deal-timeline-card" aria-label="История сделки">
+            <div className="eyebrow" style={{ marginBottom: 12 }}>История сделки</div>
+            {d.events.length ? <ol className="deal-timeline">
+              {d.events.map((e, i) => {
+                const isLatest = i === d.events.length - 1;
+                return (
+                  <li key={i} className={"deal-tl-item" + (isLatest ? " latest" : "")}>
+                    <span className="deal-tl-dot" aria-hidden="true" />
+                    <div className="deal-tl-body">
+                      <time className="deal-tl-time num">{dateTime(e.at)}</time>
+                      <div className="deal-tl-note">{e.note}</div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol> : <div className="mut" style={{ fontSize: 13.5 }}>События по сделке появятся здесь по мере выполнения этапов.</div>}
+          </section>
+
+          <div className="deal-actions">
+            <a className="btn line wide" style={{ textDecoration: "none" }} href={"#/chats/" + d.chatId}><Icon n="chat" s={18} /> Открыть чат сделки</a>
           </div>
-          <a className="btn ghost wide" style={{ marginTop: 12, textDecoration: "none" }} href={"#/chats/" + d.chatId}><Icon n="chat" s={18} /> Открыть чат</a>
-          <div className="note" style={{ marginTop: 12 }}><b style={{ color: "var(--text)" }}>Тестовые деньги.</b> Платёжный сервис (ЮKassa или Т-Банк «Безопасная сделка») подключим к пилоту. Сейчас удержание и выплата только записываются в журнал.</div>
+          <div className="note"><b style={{ color: "var(--text)" }}>Тестовые деньги.</b> Платёжный сервис (ЮKassa или Т-Банк «Безопасная сделка») подключим к пилоту. Сейчас удержание и выплата только записываются в журнал.</div>
         </div>
       </div>
     </div>

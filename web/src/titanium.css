@@ -791,3 +791,621 @@ body:has(.filter-panel[open]) {overflow:hidden}
  .sliding-bubble,.drawer,.scrim,.sheet.task-sheet,.tabbar .tab .ti,.topnav .navlink::after{transition:none!important}
  .cmdk-box,.cmdk-backdrop{animation:none!important}
 }
+
+
+/* ==========================================================================
+   Controls Polish: Unified tactile chips/tags, Light Sliding Bubbles, Deal View
+   ========================================================================== */
+
+/* 1. Unified tactile chips, skill buttons & category tags */
+.feed .category-scroll .chip,
+.match-box .chips .chip,
+.chips .chip,
+.tcard-pill {
+  transition: background-color .18s var(--ease-emil), border-color .18s var(--ease-emil), color .18s ease, transform .18s var(--ease-emil), box-shadow .18s var(--ease-emil);
+}
+.match-box .chips .chip,
+.chips .chip {
+  background: #F6F7FA;
+  border: 1px solid rgba(14,16,20,.09);
+  color: var(--sub);
+  border-radius: 999px;
+}
+.match-box .chips .chip.on,
+.chips .chip.on {
+  background: #EEF0F5 !important;
+  border-color: rgba(14,16,20,.22) !important;
+  color: #0E1014 !important;
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(14,16,20,.06), inset 0 1px 0 rgba(255,255,255,.85);
+}
+@media (hover: hover) and (pointer: fine) {
+  .feed .category-scroll .chip:not(.on):hover {
+    background: rgba(14,16,20,.04) !important;
+    color: #0E1014;
+    transform: translateY(-1px);
+  }
+  .match-box .chips .chip:hover,
+  .chips .chip:hover {
+    background: #ECEEF3;
+    border-color: rgba(14,16,20,.18);
+    color: #0E1014;
+    transform: translateY(-1px);
+    box-shadow: 0 3px 10px -4px rgba(14,16,20,.12);
+  }
+  .match-box .chips .chip.on:hover,
+  .chips .chip.on:hover {
+    background: #E6E9F0 !important;
+    border-color: rgba(14,16,20,.26) !important;
+    color: #0E1014 !important;
+  }
+  .tcard-pill:hover {
+    background: #ECEEF3;
+    border-color: rgba(14,16,20,.14);
+    transform: translateY(-1px);
+  }
+}
+:is(.btn,.filters-button,.sort-pill,.sort-reset,.kbd-btn,.feed .category-scroll .chip,.match-box .chips .chip,.chips .chip,.filter-panel .seg button,.filter-panel .dock-budget button,.filter-panel .deadline label):active {
+  transform: scale(.97) !important;
+  transition-duration: .11s;
+  transition-timing-function: var(--ease-emil);
+}
+
+/* 2. Clean LIGHT sliding bubble for Quick Sort bar (.sort-track) */
+.sort-track.has-bubble {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  background: #F3F4F7;
+  border: 1px solid rgba(14,16,20,.07);
+}
+.sort-track.has-bubble .sliding-bubble {
+  border-radius: 9px;
+  background: #FFFFFF;
+  border: 1px solid rgba(14,16,20,.08);
+  box-shadow: 0 2px 8px -2px rgba(14,16,20,.10), inset 0 1px 0 rgba(255,255,255,.95);
+}
+.sort-track.has-bubble .sort-pill {
+  position: relative;
+  z-index: 1;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: var(--sub);
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 9px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .sort-track.has-bubble .sort-pill:not(.on):hover {
+    color: #0E1014;
+    background: rgba(14,16,20,.035) !important;
+  }
+}
+.sort-track.has-bubble .sort-pill.on {
+  background: transparent !important;
+  border: 0 !important;
+  color: #0E1014 !important;
+  font-weight: 620;
+  box-shadow: none !important;
+}
+
+/* 3. Clean LIGHT sliding bubbles inside Filter Drawer (.filter-panel) */
+.filter-panel .has-bubble {
+  position: relative;
+  background: #F3F4F7;
+  border: 1px solid rgba(14,16,20,.07);
+  border-radius: 14px;
+  padding: 4px;
+}
+.filter-panel .has-bubble .sliding-bubble {
+  border-radius: 10px;
+  background: #FFFFFF;
+  border: 1px solid rgba(14,16,20,.08);
+  box-shadow: 0 2px 8px -2px rgba(14,16,20,.10), inset 0 1px 0 rgba(255,255,255,.95);
+}
+.filter-panel .seg.has-bubble {
+  gap: 2px;
+}
+.filter-panel .seg.has-bubble button {
+  position: relative;
+  z-index: 1;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: var(--sub);
+  min-height: 40px;
+  border-radius: 10px;
+  transition: color .18s ease, background-color .16s ease, transform .12s var(--ease-emil);
+}
+.filter-panel .seg.has-bubble button.on {
+  background: transparent !important;
+  color: #0E1014 !important;
+  font-weight: 620;
+}
+.filter-panel .deadline > .has-bubble {
+  display: grid;
+  grid-template-columns: 1.32fr repeat(4, 1fr);
+  gap: 3px;
+}
+.filter-panel .deadline > .has-bubble label {
+  position: relative;
+  z-index: 1;
+  border-radius: 10px;
+}
+.filter-panel .deadline > .has-bubble label span {
+  background: transparent !important;
+  border: 0 !important;
+  color: var(--sub);
+  box-shadow: none !important;
+  border-radius: 10px;
+  min-height: 40px;
+  transition: color .18s ease, background-color .16s ease;
+}
+.filter-panel .deadline > .has-bubble label.on span,
+.filter-panel .deadline > .has-bubble input:checked + span {
+  background: transparent !important;
+  color: #0E1014 !important;
+  font-weight: 640;
+}
+.filter-panel .dock-budget > .has-bubble {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+.filter-panel .dock-budget > .has-bubble button {
+  position: relative;
+  z-index: 1;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: var(--sub);
+  border-radius: 10px;
+  min-height: 44px;
+  transition: color .18s ease, background-color .16s ease, transform .12s var(--ease-emil);
+}
+.filter-panel .dock-budget > .has-bubble button[aria-pressed="true"] {
+  background: transparent !important;
+  color: #0E1014 !important;
+  font-weight: 640;
+}
+@media (hover: hover) and (pointer: fine) {
+  .filter-panel .seg.has-bubble button:not(.on):hover,
+  .filter-panel .dock-budget > .has-bubble button[aria-pressed="false"]:hover {
+    color: #0E1014;
+    background: rgba(14,16,20,.035) !important;
+  }
+  .filter-panel .deadline > .has-bubble label:not(.on):hover span {
+    color: #0E1014;
+    background: rgba(14,16,20,.035) !important;
+  }
+}
+
+/* Crisp "Без опыта" switch inside Filter Drawer */
+.filter-panel .simple-check.filter-toggle {
+  justify-content: space-between;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: #F6F7FA;
+  border: 1px solid rgba(14,16,20,.08);
+  min-height: 48px;
+  transition: background-color .16s ease, border-color .16s ease;
+}
+.filter-panel .simple-check.filter-toggle:hover {
+  background: #F0F2F6;
+  border-color: rgba(14,16,20,.14);
+}
+.filter-toggle-label {
+  font-size: 14.5px;
+  font-weight: 560;
+  color: #0E1014;
+}
+.filter-toggle-label small {
+  color: var(--mut);
+  font-weight: 520;
+  font-size: 13px;
+}
+.filter-panel .simple-check input {
+  appearance: none;
+  flex: none;
+  width: 46px;
+  height: 26px;
+  border-radius: 999px;
+  background: #DFE3EB;
+  border: 1px solid rgba(14,16,20,.1);
+  margin: 0;
+  padding: 2px;
+  cursor: pointer;
+  transition: background-color .22s var(--ease-emil), border-color .22s ease;
+}
+.filter-panel .simple-check input::before {
+  content: "";
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(14,16,20,.22);
+  transition: transform .22s var(--ease-emil);
+}
+.filter-panel .simple-check input:checked {
+  background: #0E1014;
+  border-color: #0E1014;
+}
+.filter-panel .simple-check input:checked::before {
+  transform: translateX(20px);
+  background: #FFFFFF;
+}
+
+/* 4. Deal View: Stepper, Escrow Summary Card, Vertical Timeline */
+.deal-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0 16px;
+  flex-wrap: wrap;
+}
+.deal-head-main {
+  flex: 1;
+  min-width: 180px;
+}
+.deal-head-main .h2 {
+  margin: 2px 0 0;
+}
+.deal-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  background: #F3F4F7;
+  border: 1px solid rgba(14,16,20,.08);
+  color: #0E1014;
+  white-space: nowrap;
+}
+.deal-status-pill.ok {
+  background: #ECF8F1;
+  border-color: rgba(16,120,66,.18);
+  color: #0F6A3B;
+}
+.deal-status-pill.warn {
+  background: #FFF6EB;
+  border-color: rgba(180,98,10,.22);
+  color: #9A4D08;
+}
+
+.deal-stepper-card {
+  padding: 16px 18px;
+  margin-bottom: 18px;
+  background: #FFFFFF;
+  border: 1px solid rgba(14,16,20,.08);
+  border-radius: 14px;
+}
+.deal-stepper {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  position: relative;
+}
+.deal-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 7px;
+  min-width: 0;
+}
+.deal-step::before {
+  content: "";
+  position: absolute;
+  top: 13px;
+  left: calc(-50% + 16px);
+  right: calc(50% + 16px);
+  height: 2px;
+  background: rgba(14,16,20,.10);
+  border-radius: 2px;
+}
+.deal-step:first-child::before { display: none; }
+.deal-step.done::before,
+.deal-step.current::before {
+  background: #0E1014;
+}
+.deal-step-dot {
+  position: relative;
+  z-index: 1;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  background: #F4F5F8;
+  border: 1.5px solid rgba(14,16,20,.14);
+  color: var(--mut);
+  transition: background-color .2s ease, border-color .2s ease, color .2s ease, box-shadow .2s ease;
+}
+.deal-step.done .deal-step-dot {
+  background: #0E1014;
+  border-color: #0E1014;
+  color: #FFFFFF;
+}
+.deal-step.current .deal-step-dot {
+  background: #FFFFFF;
+  border-color: #0E1014;
+  color: #0E1014;
+  box-shadow: 0 0 0 4px rgba(14,16,20,.08);
+}
+.deal-step.paused .deal-step-dot {
+  background: #FFF6EB;
+  border-color: #C76A12;
+  color: #9A4D08;
+  box-shadow: 0 0 0 4px rgba(199,106,18,.12);
+}
+.deal-step-label {
+  font-size: 12.5px;
+  font-weight: 540;
+  color: var(--mut);
+  line-height: 1.25;
+}
+.deal-step.done .deal-step-label,
+.deal-step.current .deal-step-label {
+  color: #0E1014;
+  font-weight: 620;
+}
+
+.deal-layout {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  align-items: start;
+}
+.deal-col-main {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+.deal-col-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.deal-escrow {
+  padding: 18px;
+  background: #FFFFFF;
+  border: 1px solid rgba(14,16,20,.08);
+  border-radius: 14px;
+}
+.deal-escrow-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.deal-escrow-amount {
+  font-size: 28px;
+  font-weight: 760;
+  letter-spacing: -.03em;
+  line-height: 1.1;
+  color: #0E1014;
+  margin-top: 4px;
+}
+.deal-escrow-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #F4F5F8;
+  border: 1px solid rgba(14,16,20,.08);
+  color: #0E1014;
+  white-space: nowrap;
+}
+.deal-escrow-state.ok { background: #ECF8F1; border-color: rgba(16,120,66,.18); color: #0F6A3B; }
+.deal-escrow-state.warn { background: #FFF6EB; border-color: rgba(180,98,10,.22); color: #9A4D08; }
+.deal-escrow-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(14,16,20,.07);
+}
+.deal-escrow-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13.5px;
+  color: var(--sub);
+}
+.deal-escrow-row b {
+  color: #0E1014;
+  font-weight: 620;
+}
+.deal-countdown {
+  margin-top: 14px;
+  padding: 11px 12px;
+  border-radius: 10px;
+  background: #F7F8FA;
+  border: 1px solid rgba(14,16,20,.07);
+}
+.deal-countdown-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #0E1014;
+  margin-bottom: 7px;
+}
+.deal-countdown-bar {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(14,16,20,.09);
+  overflow: hidden;
+}
+.deal-countdown-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #0E1014;
+  transition: width .35s var(--ease-emil);
+}
+
+.deal-timeline-card {
+  padding: 18px;
+  border-radius: 14px;
+}
+.deal-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.deal-tl-item {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  padding-bottom: 14px;
+}
+.deal-tl-item:last-child { padding-bottom: 0; }
+.deal-tl-item::before {
+  content: "";
+  position: absolute;
+  left: 4.5px;
+  top: 14px;
+  bottom: 0;
+  width: 1.5px;
+  background: rgba(14,16,20,.10);
+}
+.deal-tl-item:last-child::before { display: none; }
+.deal-tl-dot {
+  position: relative;
+  z-index: 1;
+  width: 10px;
+  height: 10px;
+  margin-top: 4px;
+  border-radius: 50%;
+  flex: none;
+  background: #D6DAE3;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 0 0 1px rgba(14,16,20,.12);
+}
+.deal-tl-item.latest .deal-tl-dot {
+  background: #0E1014;
+  box-shadow: 0 0 0 3px rgba(14,16,20,.10);
+}
+.deal-tl-body {
+  flex: 1;
+  min-width: 0;
+}
+.deal-tl-time {
+  display: block;
+  font-size: 12px;
+  color: var(--mut);
+  margin-bottom: 2px;
+}
+.deal-tl-note {
+  font-size: 13.5px;
+  line-height: 1.42;
+  color: #0E1014;
+}
+.deal-actions .btn {
+  min-height: 44px;
+}
+
+@media (max-width: 780px) {
+  .deal-layout {
+    grid-template-columns: 1fr;
+  }
+  .deal-stepper-card {
+    padding: 14px 12px;
+  }
+  .deal-step-label {
+    font-size: 11.5px;
+  }
+  .sort-track.has-bubble .sort-pill {
+    min-height: 40px !important;
+    padding: 0 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.feed .category-scroll .chip,.match-box .chips .chip,.chips .chip,.tcard-pill,.btn,.filters-button,.sort-pill,.sort-reset,.filter-panel .seg button,.filter-panel .dock-budget button,.filter-panel .deadline label):hover,
+  :is(.feed .category-scroll .chip,.match-box .chips .chip,.chips .chip,.tcard-pill,.btn,.filters-button,.sort-pill,.sort-reset,.filter-panel .seg button,.filter-panel .dock-budget button,.filter-panel .deadline label):active {
+    transform: none !important;
+  }
+  .deal-countdown-bar > span { transition: none !important; }
+}
+
+
+/* Fix stray native fieldset border on .filter-modes + light sliding bubble on .discovery-tabs */
+.filter-panel .filter-modes {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.filter-panel .filter-modes legend {
+  padding: 0;
+  width: 100%;
+  font-weight: 650;
+}
+.feed .discovery-tabs.has-bubble {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: #F3F4F7;
+  border: 1px solid rgba(14,16,20,.07);
+}
+.feed .discovery-tabs.has-bubble .sliding-bubble {
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1px solid rgba(14,16,20,.08);
+  box-shadow: 0 2px 8px -2px rgba(14,16,20,.10), inset 0 1px 0 rgba(255,255,255,.95);
+}
+.feed .discovery-tabs.has-bubble button {
+  position: relative;
+  z-index: 1;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border-radius: 999px;
+  padding: 0 14px;
+  min-height: 36px;
+  color: var(--sub);
+  font-weight: 540;
+  transition: color .18s ease, transform .12s var(--ease-emil);
+}
+.feed .discovery-tabs.has-bubble button::after {
+  display: none !important;
+}
+.feed .discovery-tabs.has-bubble button[aria-pressed="true"] {
+  color: #0E1014 !important;
+  font-weight: 620;
+}
+@media (hover: hover) and (pointer: fine) {
+  .feed .discovery-tabs.has-bubble button[aria-pressed="false"]:hover {
+    color: #0E1014;
+  }
+}

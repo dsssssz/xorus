@@ -81,8 +81,9 @@ document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#FF
 
 // Explicit selection by the publisher. These pilot examples were manually curated.
 export const beginnerPrefix = "Без опыта. ";
+const beginnerPattern = /\bбез\s+опыта\b|для\s+новичк/i;
 export function beginner(t: { title: string; desc: string }) {
-  return t.desc.startsWith(beginnerPrefix);
+  return t.desc.startsWith(beginnerPrefix) || beginnerPattern.test(`${t.title} ${t.desc}`);
 }
 type MatchTask = {id:number;cat:string;responded?:boolean;title?:string;desc?:string};
 export const skillPatterns:Record<string,RegExp>={
@@ -142,14 +143,18 @@ export function useSlidingBubble<T extends HTMLElement>(activeSelector: string, 
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
+    let frame = 0;
     const measure = (animate: boolean) => {
       const target = el.querySelector<HTMLElement>(activeSelector);
       if (!target) return;
+      const w = target.offsetWidth;
+      const h = target.offsetHeight;
+      if (w === 0 || h === 0) return;
       const next = {
         x: target.offsetLeft,
         y: target.offsetTop,
-        w: target.offsetWidth,
-        h: target.offsetHeight,
+        w,
+        h,
       };
       setBox((prev) => {
         if (prev.ready && prev.x === next.x && prev.y === next.y && prev.w === next.w && prev.h === next.h) return prev;
@@ -158,6 +163,7 @@ export function useSlidingBubble<T extends HTMLElement>(activeSelector: string, 
     };
     measure(mounted.current);
     mounted.current = true;
+    frame = requestAnimationFrame(() => measure(false));
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => measure(false)) : null;
     ro?.observe(el);
     const onResize = () => measure(false);
@@ -166,6 +172,7 @@ export function useSlidingBubble<T extends HTMLElement>(activeSelector: string, 
     document.fonts?.ready?.then(() => { if (alive) measure(false); });
     return () => {
       alive = false;
+      cancelAnimationFrame(frame);
       ro?.disconnect();
       window.removeEventListener("resize", onResize);
     };
