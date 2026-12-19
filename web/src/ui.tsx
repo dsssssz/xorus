@@ -28,11 +28,21 @@ export function XEmblem(p: { h: number; color?: string; style?: React.CSSPropert
     </svg>
   );
 }
+export function XWatermark(p: { h?: number }) {
+  return <XEmblem h={p.h ?? 30} className="x-watermark" />;
+}
+
+export function XLoader(p: { h?: number }) {
+  return <XEmblem h={p.h ?? 26} className="x-loader" />;
+}
+
 export function Wordmark(p: { size?: number; weight?: number; onClick?: () => void }) {
   const s = p.size ?? 24;
   return (
     <a className="wm" href="#/" onClick={p.onClick} role="img" aria-label="XORUS" style={{ fontSize: s, fontWeight: p.weight ?? 800 }}>
-      <XEmblem h={Math.round(s * 0.72 * 100) / 100} color="currentColor" style={{ marginRight: Math.round(s * 0.06 * 100) / 100 }} />
+      <span className="wm-mark" style={{ marginRight: Math.round(s * 0.06 * 100) / 100 }}>
+        <XEmblem h={Math.round(s * 0.72 * 100) / 100} />
+      </span>
       <span>ORUS</span>
     </a>
   );
