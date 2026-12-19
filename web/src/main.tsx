@@ -1,4 +1,6 @@
 import { HeroPassCarousel } from "./HeroPassCarousel";
+import { DealEscrowTracker, DealPayoutOverlay } from "./DealEscrowScene";
+import { MobileTopShowcase } from "./MobileTopShowcase";
 import { CommandPalette, type SortKey } from "./CommandPalette";
 import {useLive,useDraft,PushControl,BlockList,FamilySafety,CoverPicker,Quarantine,Dashboard,type Platform} from "./Platform";
 import { skillPatterns, useSlidingBubble } from "./discovery";
@@ -620,6 +622,19 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
         </div>
       </div>}
     </section>
+    {!p.wide && browsing && (!services || svcMode === "Каталог") && !!passAll.length && (
+      <MobileTopShowcase
+        items={passAll}
+        services={services}
+        onOpen={(id) => {
+          if (!services) go("/task/" + id);
+          else {
+            const hit = passAll.find((x) => x.id === id);
+            if (hit) setQ(hit.title);
+          }
+        }}
+      />
+    )}
     <div className="feed-controls">
       <div className="feed-modes">
         {market && <nav className="market-switch has-bubble" ref={marketBubble.ref} aria-label="Раздел ленты">
@@ -1113,13 +1128,14 @@ function formatAutoAccept(deliveredAt: number | null | undefined, nowMs: number)
 function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
   const [d, setD] = useState<Deal | null>(null); const [chat, setChat] = useState<any>(null); const [busy, setBusy] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [payoutOpen, setPayoutOpen] = useState(false);
   const load = useCallback(async () => { try { const r: any = await call("/deals/" + p.id); setD(r.deal); setChat(await call("/chats/" + r.deal.chatId)); } catch (x) { toast(err(x)); } }, [p.id]);
   usePoll(load, 5000, [p.id],true);
   useEffect(() => {
     const t = setInterval(() => setNowMs(Date.now()), 60000);
     return () => clearInterval(t);
   }, []);
-  const act = async (path: string, body: any, ok: string) => { setBusy(true); try { await call(path, body); toast(ok); load(); p.refreshMe(); } catch (x) { toast(err(x)); } finally { setBusy(false); } };
+  const act = async (path: string, body: any, ok: string) => { setBusy(true); try { await call(path, body); toast(ok); await load(); p.refreshMe(); return true; } catch (x) { toast(err(x)); return false; } finally { setBusy(false); } };
   if (!d || !chat || d.id!==p.id || !chat.offers.some((o:Offer)=>o.id===d.offerId)) return <div className="empty"><XLoader />Загружаем сделку…</div>;
   const o: Offer = chat.offers.find((x: Offer) => x.id === d.offerId);
   const isTeen = d.role === "teen";
@@ -1144,23 +1160,16 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
         <span className={"deal-status-pill " + badge.tone}>{badge.label}</span>
       </div>
 
-      <section className="card deal-stepper-card" aria-label="Этапы сделки">
-        <ol className="deal-stepper">
-          {DEAL_STEPS.map((st, idx) => {
-            const done = isCompleted ? idx <= 3 : idx < activeStep;
-            const current = !isCompleted && !isInterrupted && idx === activeStep;
-            const paused = isInterrupted && idx === activeStep;
-            return (
-              <li key={st.key} className={"deal-step" + (done ? " done" : "") + (current ? " current" : "") + (paused ? " paused" : "")}>
-                <span className="deal-step-dot" aria-hidden="true">
-                  {done ? <Icon n="check" s={13} sw={2.6} /> : <span>{idx + 1}</span>}
-                </span>
-                <span className="deal-step-label">{st.label}</span>
-              </li>
-            );
-          })}
-        </ol>
-      </section>
+      <DealEscrowTracker
+        deal={d}
+        total={dealTotal}
+        payout={dealPayout}
+        fee={dealFee}
+        feePct={feePct}
+        deliveredAt={deliveredAt}
+        nowMs={nowMs}
+        onReplayPayout={() => setPayoutOpen(true)}
+      />
 
       <DealSafety chat={chat}/>
       {chat.blocked&&["held","delivered","accepted"].includes(d.stage)&&<div className="card ops-hold">Общение ограничено. {d.stage==="accepted"?<button className="btn line" disabled={busy} onClick={()=>act("/deals/"+d.id+"/cancel",{},"Сделка отменена")}>Отменить сделку</button>:<button className="btn line" disabled={busy} onClick={()=>{if(confirm("Передать сделку модератору? Деньги останутся на удержании."))act("/deals/"+d.id+"/dispute",{reason:"Общение между участниками сделки ограничено"},"Спор открыт");}}>Открыть спор</button>}</div>}
@@ -1171,33 +1180,9 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
         <div className="deal-col-main">
           <OfferCard compact key={d.id} offer={o} deal={d} role={d.role} title={d.title} customer={isTeen ? d.other : p.me.user.name} teen={isTeen ? p.me.user.name : d.other} frozen={d.frozen||chat.blocked} busy={busy}
             onPay={() => act("/deals/" + d.id + "/pay", {}, "Деньги на удержании (тест)")} onCancel={() => act("/deals/" + d.id + "/cancel", {}, "Сделка отменена")} onDeliver={(note,files) => act("/deals/" + d.id + "/deliver", { note,files }, "Работа сдана")}
-            onAcceptWork={() => act("/deals/" + d.id + "/accept", {}, "Работа принята")} onDispute={(reason) => act("/deals/" + d.id + "/dispute", { reason }, "Спор открыт")} onNoResponse={() => act("/deals/" + d.id + "/no-response", {}, "Передано модератору. Заказчик получил уведомление")} />
+            onAcceptWork={async () => { if (await act("/deals/" + d.id + "/accept", {}, "Работа принята")) setPayoutOpen(true); }} onDispute={(reason) => act("/deals/" + d.id + "/dispute", { reason }, "Спор открыт")} onNoResponse={() => act("/deals/" + d.id + "/no-response", {}, "Передано модератору. Заказчик получил уведомление")} />
         </div>
         <div className="deal-col-side">
-          <section className="card deal-escrow" aria-label="Безопасная сделка">
-            <div className="deal-escrow-top">
-              <div>
-                <div className="eyebrow">Безопасная сделка</div>
-                <div className="deal-escrow-amount num">{rub(dealTotal)}</div>
-              </div>
-              <span className={"deal-escrow-state " + badge.tone}><Lock open={d.stage === "accepted" || d.stage === "paid" || d.stage === "refunded"} s={13} /> {badge.label}</span>
-            </div>
-            <div className="deal-escrow-grid">
-              <div className="deal-escrow-row"><span>Исполнителю</span><b className="num">{rub(dealPayout)}</b></div>
-              <div className="deal-escrow-row"><span>Комиссия сервиса ({feePct}%)</span><b className="num">{rub(dealFee)}</b></div>
-              <div className="deal-escrow-row"><span>Защита сделки</span><b>72 ч на проверку</b></div>
-            </div>
-            {countdown && (
-              <div className="deal-countdown" role="status">
-                <div className="deal-countdown-head">
-                  <span>{countdown.text}</span>
-                  <span className="num">{countdown.pct}%</span>
-                </div>
-                <div className="deal-countdown-bar"><span style={{ width: countdown.pct + "%" }} /></div>
-              </div>
-            )}
-          </section>
-
           {d.hold && d.hold.status !== "open" && <HoldPanel d={d} onChanged={load} />}
           {(d.photos?.length || (isTeen && ["held", "delivered", "dispute"].includes(d.stage))) ? (
             <div className="card">
@@ -1231,6 +1216,15 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
           <div className="note"><b style={{ color: "var(--text)" }}>Тестовые деньги.</b> Платёжный сервис (ЮKassa или Т-Банк «Безопасная сделка») подключим к пилоту. Сейчас удержание и выплата только записываются в журнал.</div>
         </div>
       </div>
+      <DealPayoutOverlay
+        open={payoutOpen}
+        onClose={() => setPayoutOpen(false)}
+        payoutAmount={d.settlement?.paid ?? dealPayout}
+        currentBalance={Math.max(p.me.balance, d.settlement?.paid ?? dealPayout)}
+        holderName={isTeen ? p.me.user.name : d.other}
+        dealId={d.id}
+        dealTitle={d.title}
+      />
     </div>
   );
 }

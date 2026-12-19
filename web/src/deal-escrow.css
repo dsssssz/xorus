@@ -1,0 +1,220 @@
+.card.deal-vault {
+  container-type: inline-size;
+  min-width: 0;
+  padding: clamp(16px, 3vw, 26px);
+  background: #fff;
+  color: #141414;
+  box-shadow: inset 0 0 0 1px #dedede;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.vault-head, .vault-receipt, .vault-clock > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.vault-head {
+  color: #606060;
+  font-size: 13px;
+}
+
+.vault-badge, .payout-credit {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: #171717;
+  color: white;
+  font-weight: 650;
+}
+
+.vault-amounts {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+  margin: 22px 0 0;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #e6e6e6;
+}
+
+.vault-amounts dt { color: #606060; font-size: 13px; }
+.vault-amounts dd {
+  margin: 4px 0 0;
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -.025em;
+}
+
+.vault-amounts > div:first-child { margin-right: auto; }
+.vault-amounts > div:first-child dd {
+  font-size: clamp(30px, 5cqw, 40px);
+  line-height: 1.15;
+  letter-spacing: -.045em;
+}
+
+.vault-path { position: relative; margin-top: 22px; }
+.vault-path ol {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.vault-path li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  text-align: center;
+  text-wrap: balance;
+  color: #707070;
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.vault-path li span {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid #ccc;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 0 0 4px white;
+}
+
+.vault-path li:is([data-done=true], [aria-current]) { color: #141414; }
+.vault-path [data-done=true] span { background: #171717; color: white; border-color: #171717; }
+.vault-path [aria-current] span { border: 2px solid; font-weight: 750; }
+
+.vault-track { height: 2px; background: #e6e6e6; }
+.vault-path .vault-track { position: absolute; inset: 13px 12.5% auto; }
+.vault-track span {
+  display: block;
+  height: 100%;
+  background: #171717;
+  transform-origin: left;
+  transition: transform .6s var(--ease);
+}
+
+.vault-clock, .vault-receipt {
+  margin-top: 22px;
+  background: #f5f5f5;
+  border-radius: 14px;
+  padding: 14px;
+}
+
+.vault-clock strong { font-size: 20px; }
+.vault-clock .vault-track { margin-top: 10px; height: 3px; }
+.vault-clock .vault-track span { transition: transform 1s linear; }
+.vault-receipt .btn {
+  min-height: 44px;
+  height: auto;
+  padding: 10px 16px;
+  border: 1px solid #d5d5d5;
+  background: white;
+  font-size: 14px;
+  border-radius: 12px;
+  white-space: normal;
+}
+
+@container (max-width: 540px) {
+  .vault-amounts { display: grid; gap: 8px; }
+  .vault-amounts > div:not(:first-child) {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .vault-amounts > div:not(:first-child) dd { margin: 0; font-size: 15px; }
+  .vault-path { margin-inline: -8px; }
+  .vault-path li { font-size: 12px; }
+  .vault-receipt .btn { width: 100%; }
+}
+
+body:has(.deal-payout[open]) { overflow: hidden; }
+dialog.deal-payout {
+  width: min(100%, 520px);
+  max-width: 100%;
+  max-height: 100dvh;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+}
+
+.deal-payout::backdrop {
+  background: radial-gradient(ellipse at 50% 43%, #333 0%, #161616 48%, #080808 100%);
+}
+
+.payout-scene {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(24px, 5vh, 42px);
+  padding: max(28px, var(--safe-t)) 6% max(28px, var(--safe-b));
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.payout-credit {
+  max-width: 100%;
+  padding: 10px 24px;
+  background: linear-gradient(165deg, white, #d6d6d6);
+  color: #131313;
+  font-size: clamp(24px, 6vw, 32px);
+  letter-spacing: -.035em;
+}
+
+.payout-stage {
+  width: 100%;
+  aspect-ratio: 1.586;
+  perspective: 1000px;
+  touch-action: none;
+  cursor: grab;
+}
+
+.payout-stage:active { cursor: grabbing; }
+.payout-card {
+  position: relative;
+  height: 100%;
+  transform-style: preserve-3d;
+  pointer-events: none;
+  text-align: left;
+}
+
+.payout-reference { width: 100%; font-size: 15px; }
+.payout-reference .eyebrow { color: #bbb; margin-bottom: 7px; }
+.deal-payout .btn { width: min(100%, 320px); min-height: 48px; color: #111; background: white; }
+.deal-payout .btn:focus-visible { outline-color: white; }
+.vault-receipt .btn:hover, .deal-payout .btn:hover { background: #ededed; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .payout-card {
+    transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+    transition: transform .42s cubic-bezier(.18,.88,.28,1.12);
+  }
+  .payout-stage:active .payout-card { transition-duration: .12s; }
+  .payout-stage { animation: payout-arrive .8s var(--ease); }
+  .payout-credit { animation: payout-arrive .48s .12s var(--ease) backwards; }
+  .payout-card .xcard-sweep { animation: xcardMetallicSweep .85s .28s var(--ease) forwards; }
+}
+
+@keyframes payout-arrive {
+  from { opacity: 0; transform: perspective(900px) translateY(18px) rotateX(-12deg) rotateY(8deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deal-vault .vault-track span, .deal-vault .btn, .deal-payout .btn { transition: none; }
+  .payout-stage { cursor: default; touch-action: auto; }
+}
