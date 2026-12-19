@@ -13,7 +13,7 @@ const html = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#ECE9E2">
+<meta name="theme-color" content="#FFFFFF">
 <meta name="build" content="${BUILD}">
 <meta name="robots" content="noindex">
 <meta name="description" content="XORUS — площадка, где подростки 14–17 берут оплачиваемые онлайн-задачи. Тестовый режим.">
