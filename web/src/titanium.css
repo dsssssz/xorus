@@ -717,3 +717,23 @@ body:has(.filter-panel[open]) {overflow:hidden}
   .feed .tgrid .tcard:hover:not(:active) {transform:none}
   .feed *,.feed *::before {transition:none!important;animation:none!important}
 }
+
+/* Motion: route, feed, overlays (Emil easing) */
+.route-view{animation:xr-route .22s cubic-bezier(.22,1,.36,1) both}
+@keyframes xr-route{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.feed-swap{animation:xr-swap .18s cubic-bezier(.22,1,.36,1) both}
+@keyframes xr-swap{from{opacity:.45;transform:translateY(5px)}to{opacity:1;transform:none}}
+.sliding-bubble{transition-duration:.26s!important;transition-timing-function:cubic-bezier(.22,1,.36,1)!important}
+.topnav .navlink::after{transition:transform .26s cubic-bezier(.22,1,.36,1),opacity .2s ease}
+.tabbar .tab .ti{transition:transform .22s cubic-bezier(.22,1,.36,1),opacity .2s ease,background-color .2s ease}
+.tabbar .tab:active .ti{transform:scale(.94)}
+.drawer{transition:transform .26s cubic-bezier(.22,1,.36,1),opacity .22s ease!important;will-change:transform}
+.scrim{transition:opacity .22s ease,visibility .22s!important}
+.sheet.task-sheet{transition:transform .28s cubic-bezier(.22,1,.36,1)!important;will-change:transform}
+.cmdk-box{animation-duration:.22s}
+.cmdk-backdrop{animation-duration:.2s}
+@media(prefers-reduced-motion:reduce){
+ .route-view,.feed-swap{animation:none!important}
+ .sliding-bubble,.drawer,.scrim,.sheet.task-sheet,.tabbar .tab .ti,.topnav .navlink::after{transition:none!important}
+ .cmdk-box,.cmdk-backdrop{animation:none!important}
+}
