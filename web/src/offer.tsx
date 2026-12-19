@@ -68,13 +68,7 @@ export type OfferHandlers = {
   onPay?: () => void; onCancel?: () => void; onDeliver?: (note: string, files:DeliveryFile[]) => void; onAcceptWork?: () => void; onDispute?: (reason: string) => void; onNoResponse?: () => void;
 };
 
-/** Условия, итог и действия в чате и на странице сделки */
-export function OfferCard(p: { offer: Offer; deal?: Deal | null; role: "teen" | "customer"; title: string; customer: string; teen: string; frozen?: boolean; busy?: boolean; compact?: boolean; perfBg?: string } & OfferHandlers) {
-  const o = p.offer; const stage = p.deal?.stage ?? o.dealStage; const signed = o.status === "accepted";
-  const dead = o.status === "declined" || o.status === "withdrawn" || stage === "cancelled";
-  const due = o.dueAt ?? (p.deal?.dueAt ?? null);
-  const [mode, setMode] = useState<"" | "deliver" | "dispute">("");
-  const [txt, setTxt] = useState("");
+export function useDeliveryFiles(){
   const [files,attach]=useState<DeliveryFile[]>([]);
   const [reading,read]=useState(false);
   async function pick(input:HTMLInputElement){
@@ -93,6 +87,17 @@ export function OfferCard(p: { offer: Offer; deal?: Deal | null; role: "teen" | 
     }catch{toast("Проверь формат, размер и кодировку UTF-8. До 5 файлов по 64 КБ.")}
     finally{read(false)}
   }
+  return {files,attach,reading,pick};
+}
+
+/** Условия, итог и действия в чате и на странице сделки */
+export function OfferCard(p: { offer: Offer; deal?: Deal | null; role: "teen" | "customer"; title: string; customer: string; teen: string; frozen?: boolean; busy?: boolean; compact?: boolean; perfBg?: string } & OfferHandlers) {
+  const o = p.offer; const stage = p.deal?.stage ?? o.dealStage; const signed = o.status === "accepted";
+  const dead = o.status === "declined" || o.status === "withdrawn" || stage === "cancelled";
+  const due = o.dueAt ?? (p.deal?.dueAt ?? null);
+  const [mode, setMode] = useState<"" | "deliver" | "dispute">("");
+  const [txt, setTxt] = useState("");
+  const {files,attach,reading,pick}=useDeliveryFiles();
   useEffect(()=>{setMode("");setTxt("");attach([])},[stage,o.id]);
   const heldBan = stage === "dispute" && p.deal?.hold?.banned && p.deal.hold.status === "open";
   const noResp = stage === "dispute" && !!p.deal?.noResponse && p.deal.hold?.status === "open";

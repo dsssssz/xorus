@@ -1,0 +1,73 @@
+.convo:has(.cd-bar) { min-width: 0; overflow-wrap: anywhere }
+.convo:has(.cd-bar) :is(input,textarea) { font-size: 16px; min-width: 0 }
+.cd {
+  min-width: 0;
+  background: #fff;
+  color: #141414;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.cd * { min-width: 0 }
+.cd svg { flex: none }
+.cd button, .cd a, .cd input::file-selector-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 13px;
+  font: inherit;
+  font-weight: 650;
+  color: #141414;
+  background: #fff;
+  border: 1px solid #dedede;
+  border-radius: 14px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.cd a { padding-inline: 3px; border: 0 }
+.cd button.cd-primary { background: #141414; color: white; border-color: #141414 }
+.cd button:disabled { opacity: .5; cursor: default }
+.cd :is(button,a):focus-visible { outline: 2px solid #141414; outline-offset: 2px }
+.cd textarea, .cd input { width: 100%; font: inherit; font-size: 16px }
+.cd textarea { padding: 12px; border: 1px solid #dedede; border-radius: 14px; resize: vertical; color: #141414; background: white }
+.cd input { margin-top: 6px }
+.cd-bar {
+  /* Only .msgs scrolls. Keep this sibling at its intrinsic height. */
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid #e6e6e6;
+  font-size: 13px;
+}
+.cd-summary, .cd-row, .cd-actions, .cd strong, .cd-info, .cd-pill { display: flex; align-items: center; gap: 8px }
+.cd-summary { flex: 1 1 240px; justify-content: space-between }
+.cd-title { flex: 1 }
+.cd-title span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #606060; margin-top: 2px }
+.cd-amount { text-align: right; color: #606060; font-size: 12px }
+.cd-amount b { display: block; color: #141414; font-size: 17px }
+.cd-actions { flex: 1 1 auto; flex-wrap: wrap }
+.cd-pill { background: #f5f5f5; border-radius: 20px; padding: 6px 9px; gap: 5px; font-size: 12px; font-weight: 600 }
+.cd-actions .cd-pill { margin-right: auto }
+.cd-track { display: flex; gap: 4px; width: 100% }
+.cd-track i { flex: 1; background: #e6e6e6; height: 3px; border-radius: 2px }
+.cd-track .filled { background: #171717 }
+.cd-info { font-size: 13px; color: #404040; line-height: 1.45 }
+.cd [role=timer] { font-weight: 650; white-space: nowrap }
+.cd-card, .cd-sheet { display: grid; gap: 12px; grid-template-columns: minmax(0,1fr) }
+.cd-card { align-self: center; width: min(100%,520px); margin-block: 6px; border: 1px solid #dedede; border-radius: 20px; padding: 16px }
+.cd-row { flex-wrap: wrap; justify-content: space-between }
+.cd-row button { flex: auto }
+.cd-row a { margin-left: auto }
+.cd-row > span:not(.cd-pill), .cd-card time, .cd-sheet > span { color: #606060; font-size: 13px; line-height: 1.5 }
+.cd-card time { margin-top: -6px }
+.cd-note { white-space: pre-wrap; font-size: 15px; line-height: 1.5 }
+.cd-card .cd-info { border-top: 1px solid #e6e6e6; padding-top: 12px }
+@media (max-width: 767px) {
+  .cd-bar { padding-inline: 14px }
+}

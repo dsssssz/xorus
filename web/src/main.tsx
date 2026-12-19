@@ -1,3 +1,4 @@
+import { ChatDealBar, ChatDeliveryCard, ChatDeliverSheet } from "./ChatDealBar";
 import {TaskContract, ContractSwipeAction} from "./TaskContract";
 import { HeroPassCarousel } from "./HeroPassCarousel";
 import { DealEscrowTracker, DealPayoutOverlay } from "./DealEscrowScene";
@@ -932,6 +933,8 @@ function ChatList(p: { chats: any[]; active?: number }) {
 }
 function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onReport: (x: { chatId: number; messageId?:number }) => void; onQuestions: () => void; refreshMe: () => void }) {
   const [c, setC] = useState<any>(null); const [text, setText] = useDraft<string>(p.me.user.id,"chat:"+p.id,""); const [busy, setBusy] = useState(false); const [compose, setCompose] = useState(false); const [e, setE] = useState("");
+  const [deliveryId, setDeliveryId] = useState<number>();
+  const [payout, setPayout] = useState<Deal>();
   const [replyId,reply]=useState<number>();
   const ping=useRef(0);
   const quoted=replyId && c?.messages?.find((x:any)=>x.id===replyId && x.interactive && x.kind==="text");
@@ -972,7 +975,14 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
     return ()=>clearTimeout(timer);
   },[c]);
   useEffect(() => { const n = c?.messages?.length || 0; if (n !== lastN.current) { lastN.current = n; requestAnimationFrame(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight; }); } }, [c]);
-  const act = async (path: string, body: any = {}, ok?: string) => { setBusy(true); try { await call(path, body); if (ok) toast(ok); load(); p.refreshMe(); } catch (x) { toast(err(x)); load(); } finally { setBusy(false); } };
+  const act = async (path: string, body: any = {}, ok?: string) => { setBusy(true); try {
+    const result = await call(path, body);
+    if (result.deal) setC((old: any) => old?.deal?.id === result.deal.id ? { ...old, deal: result.deal } : old);
+    if (ok) toast(ok);
+    load();
+    p.refreshMe();
+    return result;
+  } catch (x) { toast(err(x)); load(); } finally { setBusy(false); } };
   const send = async () => {
     const t = text.trim(); if (!t || busy || warning || c.view!=="open") return; setBusy(true);
     try { const r: any = await call("/chats/" + p.id + "/messages", { text: t,replyId:quoted?.id });
@@ -986,6 +996,19 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
   if (!c) return <div className="empty">{e || <><XLoader />Загружаем чат…</>}</div>;
   const isTeen = c.role === "teen";
   const names = { customer: isTeen ? c.other.name : p.me.user.name, teen: isTeen ? p.me.user.name : c.other.name };
+  const deal: Deal | null = c.deal;
+  const active = c.view === "open" && !c.frozen && !c.blocked && !deal?.frozen;
+  const acceptWork = async (id: number) => {
+    const result = await act("/deals/" + id + "/accept");
+    if (result?.deal) setPayout(result.deal);
+  };
+  const lastDelivery = deal && [...c.messages].reverse().find(m =>
+    m.kind === "system" && typeof m.text === "string" && m.text.startsWith("Работа сдана") &&
+    !(m.at < deal.createdAt));
+  const deliveryCard = deal && (lastDelivery || deal.deliveryNote || ["delivered", "paid", "dispute"].includes(deal.stage)) &&
+    <ChatDeliveryCard key={"delivery-" + deal.id} deal={deal} at={lastDelivery?.at} active={active} busy={busy}
+      onAccept={() => acceptWork(deal.id)}
+      onDispute={reason => act("/deals/" + deal.id + "/dispute", { reason }, "Спор открыт")} />;
   const offersById: Record<number, Offer> = {}; for (const o of c.offers) offersById[o.id] = o;
   const latest: Offer | undefined = c.offers[c.offers.length - 1];
   const canOffer = !isTeen && c.view === "open" && !c.offers.some((o: Offer) => o.status === "sent") && !(c.deal && !["paid", "refunded", "split", "cancelled"].includes(c.deal.stage));
@@ -994,7 +1017,7 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
       onAccept={() => act("/offers/" + o.id + "/accept", {}, "Сделка заключена")} onDecline={() => act("/offers/" + o.id + "/decline", {}, "Предложение отклонено")}
       onDiscuss={() => { setText("По предложению: "); input.current?.focus(); }} onWithdraw={() => act("/offers/" + o.id + "/withdraw", {}, "Предложение отозвано")}
       onPay={() => act("/deals/" + o.dealId + "/pay", {}, "Деньги на удержании (тест)")} onCancel={() => act("/deals/" + o.dealId + "/cancel", {}, "Сделка отменена")} onDeliver={(note,files) => act("/deals/" + o.dealId + "/deliver", { note,files }, "Работа сдана")}
-      onAcceptWork={() => act("/deals/" + o.dealId + "/accept", {}, "Работа принята, выплата отправлена")} onDispute={(reason) => act("/deals/" + o.dealId + "/dispute", { reason }, "Спор открыт")} onNoResponse={() => act("/deals/" + o.dealId + "/no-response", {}, "Передано модератору. Заказчик получил уведомление")} />
+      onAcceptWork={() => o.dealId && acceptWork(o.dealId)} onDispute={(reason) => act("/deals/" + o.dealId + "/dispute", { reason }, "Спор открыт")} onNoResponse={() => act("/deals/" + o.dealId + "/no-response", {}, "Передано модератору. Заказчик получил уведомление")} />
   );
   const convo = (
     <div className="convo" style={p.wide ? undefined : { height: "100dvh" }}>
@@ -1005,6 +1028,7 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
         {canOffer && <button className="btn black sm" onClick={() => setCompose(true)}>Оффер</button>}
         {c.view === "open" && <button className="iconbtn" aria-label="Пожаловаться" onClick={() => p.onReport({ chatId: c.id })}><Icon n="flag" s={19} /></button>}
       </div>
+      {deal && <ChatDealBar deal={deal} active={active} busy={busy} onDeliver={() => setDeliveryId(deal.id)} />}
       <div className="chat-safety">
         {c.view==="open" && <History info={c.other.reputation}/>}
         <Kupol compact chat={c} onChange={load} onPause={p.refreshMe} market={p.me.market} uid={p.me.user.id} onReport={c.view==="open"||c.blocked?()=>p.onReport({chatId:c.id}):undefined}/>
@@ -1013,7 +1037,7 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
       {!c.blocked&&<ChatTools c={c} refresh={load}/>}
       {c.blocked&&c.deal&&<a className="btn line wide" href={"#/deal/"+c.deal.id}>Открыть сделку</a>}
       <div className="msgs" ref={box} style={p.wide ? undefined : { padding: "14px 14px" }}>
-        {c.messages.map((m: any) => m.kind === "system" ? <div key={m.id} className="sysmsg">{m.text}</div>
+        {c.messages.map((m: any) => m === lastDelivery ? deliveryCard : m.kind === "system" ? <div key={m.id} className="sysmsg">{m.text}</div>
           : m.kind === "offer" ? (offersById[m.offerId] ? card(offersById[m.offerId], "#fff") : null)
           : (<React.Fragment key={m.id}>
               {m.kind === "image" && m.fileId ? <div className={"bub pic " + (m.mine ? "me" : "them")}><GuardedImg id={m.fileId} pre={!!m.pre} /><div className="tm">{time(m.at)}</div></div>
@@ -1022,6 +1046,7 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
                 <div className="hint"><Icon n="shield" s={14}/> Не передавай контакты, коды и деньги собеседнику. Общайся в XORUS.
                   </div>}
             </React.Fragment>))}
+        {!lastDelivery && deliveryCard}
         {c.view==="open" && c.deal?.stage==="paid" && <PaidMark/>}
         {c.view === "help" && c.help && <HelpScreen help={c.help} hasQuestions={p.me.questions > 0} onQuestions={p.onQuestions} />}
         {c.view === "help" && c.deal && ["held", "delivered", "dispute"].includes(c.deal.stage) && <a className="btn line wide" style={{ marginTop: 10 }} href={"#/deal/" + c.deal.id}>Что с деньгами по сделке</a>}
@@ -1042,6 +1067,14 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
   );
   return (<>
     {convo}
+    {active && deal?.role === "teen" && deal.stage === "held" && deliveryId === deal.id &&
+      <ChatDeliverSheet busy={busy} close={() => setDeliveryId(undefined)} submit={async (note, files) => {
+        if (await act("/deals/" + deal.id + "/deliver", { note, files }, "Работа сдана")) setDeliveryId(undefined);
+      }} />}
+    {payout && <DealPayoutOverlay open onClose={() => setPayout(undefined)}
+      payoutAmount={payout.settlement?.paid ?? payout.payout}
+      currentBalance={Math.max(p.me.balance, payout.settlement?.paid ?? payout.payout)}
+      holderName={names.teen} dealId={payout.id} dealTitle={payout.title} />}
     {p.desk && (
       <aside className="dealside">
         <div className="eyebrow" style={{ marginBottom: 10 }}>Сделка по задаче</div>
