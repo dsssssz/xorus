@@ -53,6 +53,8 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
   const items=mode==="Мои услуги"?services.filter(s=>s.mine):searchItems(services.filter(s=>
     (!cat||cat===s.cat)&&(!days||s.days<=days)&&(!budget||(budget==="lt1"?s.price<1000:budget==="gt3"?s.price>=3000:s.price>=1000&&s.price<3000))),q);
   if(sort==="price")items.sort((a,b)=>b.price-a.price);
+  if(sort==="cheap")items.sort((a,b)=>a.price-b.price);
+  if(sort==="fast")items.sort((a,b)=>a.days-b.days);
   useEffect(()=>onCount(items.length),[items.length,onCount]);
   const pending=data?.orders?.filter((o:any)=>o.state==="pending").length;
   const warning=listingWarning(form.title+" "+form.desc);

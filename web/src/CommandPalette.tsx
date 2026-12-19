@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { CategoryIcon, Icon, plural, rub } from "./ui";
 import { searchItems, type TaskHit } from "./taskSearch";
 
-export type SortKey = "new" | "price" | "fast";
+export type SortKey = "new" | "price" | "cheap" | "fast";
 
 type CmdItem = {
   id: string;
@@ -84,9 +84,17 @@ export function CommandPalette(p: {
         run: () => { p.onSort("price"); p.onClose(); },
       },
       {
+        id: "sort-cheap",
+        group: "Действия",
+        label: "Сортировка: Дешевле",
+        meta: p.sort === "cheap" ? "Выбрано" : "От 500 ₽ и выше",
+        icon: "spark",
+        run: () => { p.onSort("cheap"); p.onClose(); },
+      },
+      {
         id: "sort-fast",
         group: "Действия",
-        label: "Сортировка: Быстрее срок",
+        label: "Сортировка: Срочные",
         meta: p.sort === "fast" ? "Выбрано" : "Короткие сроки первыми",
         icon: "spark",
         run: () => { p.onSort("fast"); p.onClose(); },

@@ -10,7 +10,7 @@ api.env.PRIV.get=async(key:string)=>key==="kupol-rules"?JSON.stringify({
 const now=Date.now();
 
 api.run("UPDATE users SET verified_by=4 WHERE id=2");
-const job=api.run("INSERT INTO tasks(title,descr,customer_id,cat,price,days,created_at,status) VALUES('Постер для школьного конкурса','Постер',2,'Дизайн',990,2,?,'closed')",now);
+const job=api.run("INSERT INTO tasks(title,descr,customer_id,cat,price,days,created_at,status) VALUES('Превью для YouTube-ролика','Постер',2,'Превью и дизайн',990,2,?,'closed')",now);
 const c=api.run("INSERT INTO chats(task_id,teen_id,customer_id,created_at,last_at) VALUES(?,1,2,?,?)",job,now,now);
 const o=api.run("INSERT INTO offers(chat_id,task_id,customer_id,teen_id,amount,days,done_text,status,created_at,deal_id) VALUES(?,?,2,1,990,2,'Макет постера','accepted',?,1)",c,job,now);
 api.run("INSERT INTO deals(id,chat_id,offer_id,task_id,customer_id,teen_id,stage,amount,payout,fee,days,done_text,created_at,updated_at,due_at) VALUES(1,?,?,?,2,1,'paid',990,990,50,2,'Макет постера',?,?,?)",c,o,job,now,now,now);
@@ -31,14 +31,14 @@ const account=async(path:string,body:any,token="")=>{
 const teen=(await account("/auth/demo",{role:"teen14"})).token;
 const other=(await account("/auth/demo",{role:"teen16"})).token;
 const customer=(await account("/auth/demo",{role:"customer"})).token;
-const task=await account("/tasks",{title:"Обложка для нового подкаста",cat:"Дизайн",price:2400,days:4,desc:"Нужна квадратная обложка для подкаста о школьной музыке. Подготовить два цветовых варианта."},customer);
+const task=await account("/tasks",{title:"Обложка для нового подкаста",cat:"Превью и дизайн",price:2400,days:4,desc:"Нужна квадратная обложка для YouTube-подкаста про авто и игры. Подготовить два цветовых варианта."},customer);
 for(const [token,title,desc,cat,price,days] of [
- [teen,"Нарисую афишу","Сделаю два эскиза и подготовлю макет для печати в формате PDF.","Дизайн",1600,3],
+ [teen,"Нарисую афишу","Сделаю два эскиза и подготовлю макет для печати в формате PDF.","Превью и дизайн",1600,3],
  [other,"Добавлю субтитры к видео","Расставлю таймкоды и оформлю титры для ролика до пяти минут.","Монтаж",900,1],
- [teen,"Соберу презентацию","Оформлю до десяти слайдов по готовому тексту. Включена одна правка.","Дизайн",2100,4],
+ [teen,"Соберу презентацию","Оформлю до десяти слайдов по готовому тексту. Включена одна правка.","Превью и дизайн",2100,4],
  [other,"Смонтирую короткий ролик","Соберу видео до минуты, подберу переходы и выровняю громкость.","Монтаж",1800,2],
  [teen,"Проверю текст статьи","Исправлю опечатки и пунктуацию в тексте до трёх страниц.","Тексты",600,1],
- [other,"Напишу музыкальную заставку","Сделаю короткую инструментальную тему для подкаста.","Музыка",3500,7]
+ [other,"Соберу Telegram-бота для канала","Бот приёма заявок, меню и автоответы на Python или Node.js.","ТГ-боты",3500,4]
 ] as const) await account("/services",{title,desc,cat,price,days},token);
 await account("/tasks/"+task.id+"/respond",{text:"Подготовлю два эскиза и финальный макет.",amount:2100,days:3},teen);
 await account("/tasks/"+task.id+"/respond",{text:"Могу сделать завтра.",amount:2500,days:1},other);

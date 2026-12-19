@@ -16,7 +16,7 @@ const api=await fixture();
   const teen=await login("teen14"), other=await login("teen16"), school=await login("customer");
 const parent=await login("parent");
 api.run("INSERT INTO parent_links(parent_id,teen_id,consent,created_at) VALUES(6,1,1,?)",Date.now());
-const item={title:"Сверстаю афишу",desc:"Подготовлю два варианта для конкурса",price:"1700",days:"3",cat:"Дизайн"};
+const item={title:"Сверстаю афишу",desc:"Подготовлю два варианта для конкурса",price:"1700",days:"3",cat:"Превью и дизайн"};
 const bad={...item,desc:"Нужно внести залог перед работой"};
 assert((await route("/public/tasks")).market);
 assert((await route("/tasks/check",school,bad)).blocked);

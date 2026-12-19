@@ -2,10 +2,12 @@
 // Настоящий провайдер (ЮKassa «Безопасная сделка» или Т-Банк) подключается позже
 // реализацией этого же интерфейса, без изменения логики сделок.
 //
-// Модель денег (решение Маги, 15.12.2026):
+// Модель денег (правки Founder Pack, 19.12.2026):
+//  • минимальный заказ и минимальный вывод — 500 ₽ (выплаты через СБП);
 //  • заказчик платит цену + комиссию сервиса 5% сверху (fee = round(price × 0.05));
 //  • исполнитель получает цену целиком;
-//  • при выводе исполнитель платит ровно 3% от суммы вывода (без потолка); минимальный вывод 100 ₽.
+//  • при выводе через СБП исполнитель платит ровно 3% от суммы вывода;
+//  • автоприёмка срабатывает через 72 часа после сдачи работы, если заказчик не ответил и не открыл спор.
 export interface LedgerWriter {
   add(userId: number, dealId: number | null, type: string, amount: number, note: string): void;
 }
@@ -20,7 +22,11 @@ export interface PaymentProvider {
   refund(deal: D, sum?: number): number;
 }
 export const FEE_RATE = 0.05;
-export const WITHDRAW_RATE = 0.03; export const WITHDRAW_MIN = 100;
+export const WITHDRAW_RATE = 0.03;
+export const WITHDRAW_MIN = 500;
+export const TASK_MIN = 500;
+export const AUTO_ACCEPT_HOURS = 72;
+export const AUTO_ACCEPT_MS = AUTO_ACCEPT_HOURS * 3600000;
 export function feeOf(amount: number) { return Math.round(amount * FEE_RATE); }
 export function totalOf(amount: number) { return amount + feeOf(amount); }
 export function withdrawFeeOf(amount: number) { return Math.round(amount * WITHDRAW_RATE); }

@@ -1,6 +1,6 @@
 import { CommandPalette, type SortKey } from "./CommandPalette";
 import {useLive,useDraft,PushControl,BlockList,FamilySafety,CoverPicker,Quarantine,Dashboard,type Platform} from "./Platform";
-import { skillPatterns, useSlidingBubble } from "./discovery";
+import { skillPatterns } from "./discovery";
 import {contextRisk} from "../../shared/safety";
 import {Finder,recordView,ShareTask,LoadingCards} from "./Finder";
 import {searchItems} from "./taskSearch";
@@ -9,7 +9,7 @@ import {Services, Candidates, Terms, ChatTools, Bubble, PaidMark} from "./Market
 import {listingWarning} from "../../shared/listing";
 import { WalletCard, ProfileStats } from "./ProfileOverview";
 import { Kupol, Warning, SafetyHelp, rememberReport, ScanStatus, DealSafety, browserKey } from "./Kupol";
-import { MagneticButton, rememberCard, useFeedReturn, useTaskOpening } from "./motion";
+import { rememberCard, useFeedReturn, useTaskOpening } from "./motion";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { call, auth, ApiError, uploadPhoto, readPublicFeed, API } from "./api";
@@ -38,7 +38,7 @@ function useRoute() {
 const err = (e: unknown) => (e instanceof ApiError ? e.message : "Что-то пошло не так");
 const ROLE: Record<string, string> = { teen: "Исполнитель", customer: "Заказчик", moderator: "Модератор", parent: "Родитель" };
 const UST: Record<string, string> = { active: "активен", review: "на проверке", hidden: "профиль скрыт", banned: "заблокирован" };
-const AGE: Record<string, string> = { "14-15": "14–15 лет", "16-17": "16–17 лет", "18+": "18+" };
+const AGE: Record<string, string> = { under18: "до 18 лет", "18+": "18 и старше", "14-15": "до 18 лет", "16-17": "до 18 лет" };
 const STAGE: Record<string, string> = { accepted: "Ждёт оплаты", held: "На удержании", delivered: "Сдано, на проверке", dispute: "Спор", paid: "Выплачено", split: "Решено 50/50", refunded: "Возврат", cancelled: "Отменена" };
 const REPORT_REASONS = ["Просят фото или встречу", "Просят личные данные", "Зовут в другой мессенджер", "Просят платить вне XORUS", "Угрозы или шантаж", "Оскорбления или давление", "Неподходящий контент (18+)", "Обман или подозрительная задача", "Другое"];
 
@@ -58,7 +58,7 @@ const INTENT_TEXT: Record<Intent["kind"], [string, string]> = {
 };
 function AuthForm(p: { signup?: boolean; customer?: boolean; onIn: (role?: string) => void; title?: string; lead?: string }) {
   const [mode, setMode] = useState<"in" | "up">(p.signup ? "up" : "in");
-  const [f, setF] = useState<any>({ login: "", password: "", name: "", role: p.customer ? "customer" : "teen", ageBand: "16-17", parentContact: "", terms: false });
+  const [f, setF] = useState<any>({ login: "", password: "", name: "", role: p.customer ? "customer" : "teen", ageBand: "18+", terms: false });
   const [e, setE] = useState(""); const [busy, setBusy] = useState(false); const [resetMode, setResetMode] = useState(false);
   const [demo, setDemo] = useState(false);
   const [legacy, setLegacy] = useState(false);
@@ -79,8 +79,7 @@ function AuthForm(p: { signup?: boolean; customer?: boolean; onIn: (role?: strin
     try {
       const credentials = {login: f.login, password: f.password,browserKey:browserCheck?browserKey():undefined};
       const r = mode === "in" ? await call("/auth/login", credentials) : await call("/auth/register", {
-        ...credentials, role:f.role, name:f.name, terms:f.terms,
-        ...(f.role === "teen" ? {parentContact:f.parentContact, ageBand:f.ageBand} : {}),
+        ...credentials, role: f.role, name: f.name, terms: f.terms, ageBand: f.ageBand,
       });
       auth.set(r.token); p.onIn(r.user?.role);
     } catch (x) {
@@ -103,10 +102,10 @@ function AuthForm(p: { signup?: boolean; customer?: boolean; onIn: (role?: strin
             <button className={f.role === "teen" ? "on" : ""} onClick={() => {set("role", "teen"); setE("");}}>Исполнитель</button>
             <button className={f.role === "customer" ? "on" : ""} onClick={() => {set("role", "customer"); setE("");}}>Заказчик</button>
           </div></div>
-          {f.role === "teen" ? (
-            <><div className="field"><span>Возраст</span><div className="seg"><button className={f.ageBand === "14-15" ? "on" : ""} onClick={() => set("ageBand", "14-15")}>14–15</button><button className={f.ageBand === "16-17" ? "on" : ""} onClick={() => set("ageBand", "16-17")}>16–17</button></div></div>
-            <label className="field"><span>Контакт родителя</span><input className="input" value={f.parentContact} onChange={(x) => set("parentContact", x.target.value)} maxLength={80} placeholder="parent@example.test" /><small className="mut" style={{ display: "block", marginTop: 4, fontSize: 12.5 }}>В тесте укажи вымышленный контакт. После регистрации в профиле появится ссылка для согласия родителя.</small></label></>
-          ) : null}
+          <div className="field"><span>Возраст</span><div className="seg">
+            <button type="button" className={f.ageBand === "under18" ? "on" : ""} onClick={() => set("ageBand", "under18")}>до 18 лет</button>
+            <button type="button" className={f.ageBand === "18+" ? "on" : ""} onClick={() => set("ageBand", "18+")}>18 и старше</button>
+          </div></div>
           <label className="field"><span>Имя или псевдоним</span><input className="input" value={f.name} onChange={(x) => set("name", x.target.value)} maxLength={40} /></label>
         </>)}
         <label className="field"><span>Логин</span><input className="input" autoComplete="username" placeholder={mode === "up" ? "3–24 символа латиницей или цифрами" : ""} value={f.login} autoCapitalize="none" autoCorrect="off" onChange={(x) => set("login", x.target.value)} /></label>
@@ -156,8 +155,9 @@ function DownNote(p: { message: string; onRetry: () => void; big?: boolean; netw
 }
 function GuestActions() {
   return <div className="guest-actions">
-    <button className="btn ghost sm" onClick={() => askAuth({ kind: "generic" })}>Войти</button>
-    <MagneticButton className="btn satin sm" onClick={() => askAuth({ kind: "generic", signup: true })}>Начать</MagneticButton>
+    <button className="btn black sm" onClick={() => askAuth({ kind: "post", route: "/new" })}><Icon n="plus" s={15} /> Разместить</button>
+    <button className="btn line sm" onClick={() => askAuth({ kind: "generic" })}>Войти</button>
+    <button className="btn ghost sm guest-reg-btn" onClick={() => askAuth({ kind: "generic", signup: true })}>Регистрация</button>
   </div>;
 }
 function GuestHead() {
@@ -173,12 +173,18 @@ function GuestNav(p: { route: string }) {
   const B = (kind: Intent["kind"], label: string) => <button className="navlink" onClick={() => askAuth({ kind, route: kind === "chats" ? "/chats" : kind === "deals" ? "/deals" : "/profile" })}>{label}</button>;
   return (
     <header className="topnav">
-      <Wordmark size={22} />
-      <nav style={{ display: "flex", gap: 18, marginLeft: 12 }}>
-        <a className={"navlink" + (r === "/" || r === "/services" || r.startsWith("/task") ? " on" : "")} href="#/">Лента</a>{B("deals", "Сделки")}{B("chats", "Чаты")}{B("profile", "Профиль")}
-      </nav>
-      <div style={{flex:1}}/>
-      <GuestActions />
+      <div className="topnav-inner">
+        <div className="topnav-left">
+          <Wordmark size={21} />
+          <nav className="topnav-links">
+            <a className={"navlink" + (r === "/" || r === "/services" || r.startsWith("/task") ? " on" : "")} href="#/">Лента</a>{B("deals", "Сделки")}{B("chats", "Чаты")}{B("profile", "Профиль")}
+          </nav>
+        </div>
+        <div className="topnav-search">
+          <Finder uid={0} route={r === "/services" ? "/services" : "/"} mobile={false} onCommand={() => window.dispatchEvent(new CustomEvent("xorus-cmd"))} />
+        </div>
+        <GuestActions />
+      </div>
     </header>
   );
 }
@@ -202,24 +208,34 @@ function TopNav(p: { me: Me; route: string; chats: number; onBell: () => void })
   const L = (path: string, label: string, on: boolean, count?: number) => <a className={"navlink" + (on ? " on" : "")} href={"#" + path}>{label}{count ? <span className="navcount">{count}</span> : null}</a>;
   return (
     <header className="topnav">
-      <Wordmark size={22} />
-      <nav style={{ display: "flex", gap: 18, marginLeft: 12 }}>
-        {role === "parent" ? (<>{L("/", "Ребёнок", r === "/")}{L("/profile", "Профиль", r === "/profile")}</>) : role === "moderator" ? (<>
-          {L("/mod", "Дела", r === "/" || r.startsWith("/mod/case") || r === "/mod", p.me.openCases)}
-          {L("/mod/appeals", "Апелляции", r.startsWith("/mod/appeals"))}
-          {L("/mod/log", "Журнал", r === "/mod/log")}
-          {L("/mod/users", "Аккаунты", r === "/mod/users")}
-        </>) : (<>
-          {L("/", "Лента", r === "/" || r === "/services" || r.startsWith("/task"))}
-          {L("/deals", "Сделки", r.startsWith("/deal"))}
-          {L("/chats", "Чаты", r.startsWith("/chats"), p.chats)}
-          {L("/profile", "Профиль", r === "/profile")}
-        </>)}
-      </nav>
-      <div style={{ flex: 1 }} />
-      <button className="iconbtn" style={{ width: 40, height: 40 }} aria-label="Уведомления" onClick={p.onBell}><Icon n="bell" s={19} />{p.me.unread ? <span className="badge">{p.me.unread}</span> : null}</button>
-      {role === "customer" && <MagneticButton className="btn black sm create-task" onClick={() => go("/new")}><Icon n="plus" s={18} /> Создать задачу</MagneticButton>}
-      <a href="#/profile" aria-label="Профиль"><Avatar name={p.me.user.name} size={38} img={p.me.user.avatar} /></a>
+      <div className="topnav-inner">
+        <div className="topnav-left">
+          <Wordmark size={21} />
+          <nav className="topnav-links">
+            {role === "parent" ? (<>{L("/", "Ребёнок", r === "/")}{L("/profile", "Профиль", r === "/profile")}</>) : role === "moderator" ? (<>
+              {L("/mod", "Дела", r === "/" || r.startsWith("/mod/case") || r === "/mod", p.me.openCases)}
+              {L("/mod/appeals", "Апелляции", r.startsWith("/mod/appeals"))}
+              {L("/mod/log", "Журнал", r === "/mod/log")}
+              {L("/mod/users", "Аккаунты", r === "/mod/users")}
+            </>) : (<>
+              {L("/", "Лента", r === "/" || r === "/services" || r.startsWith("/task"))}
+              {L("/deals", "Сделки", r.startsWith("/deal"))}
+              {L("/chats", "Чаты", r.startsWith("/chats"), p.chats)}
+              {L("/profile", "Профиль", r === "/profile")}
+            </>)}
+          </nav>
+        </div>
+        {role !== "moderator" && role !== "parent" && (
+          <div className="topnav-search">
+            <Finder uid={p.me.user.id} route={r === "/services" ? "/services" : "/"} mobile={false} onCommand={() => window.dispatchEvent(new CustomEvent("xorus-cmd"))} />
+          </div>
+        )}
+        <div className="topnav-right">
+          {role === "customer" && <button className="btn black sm create-task" onClick={() => go("/new")}><Icon n="plus" s={15} /> Разместить</button>}
+          <button className="iconbtn" style={{ width: 36, height: 36 }} aria-label="Уведомления" onClick={p.onBell}><Icon n="bell" s={18} />{p.me.unread ? <span className="badge">{p.me.unread}</span> : null}</button>
+          <a href="#/profile" aria-label="Профиль"><Avatar name={p.me.user.name} size={34} img={p.me.user.avatar} /></a>
+        </div>
+      </div>
     </header>
   );
 }
@@ -260,46 +276,44 @@ function CustomerPresence({ value }: { value?: Presence | null }) {
   return <span className={"presence" + (value.online ? " online" : "")}>{label}</span>;
 }
 
-function TaskCard({ t, saved, toggle, skill, spotlight }: { skill?:string; t: any; saved: boolean; toggle: () => void; spotlight?: boolean }) {
-  return <article className={"card tcard" + (spotlight ? " tcard-spotlight" : "")} onClick={(e) => {
+function TaskCard({ t, saved, toggle, skill }: { skill?: string; t: any; saved: boolean; toggle: () => void }) {
+  return <article className="ut-row tcard" onClick={(e) => {
     if (e.defaultPrevented || (e.target as Element).closest("a,button,input,select,textarea,[role=button],[role=link]")) return;
-    rememberCard(t.id,e.currentTarget);
+    rememberCard(t.id, e.currentTarget);
     go("/task/" + t.id);
   }}>
-    {t.coverUrl && <img className="task-cover" alt="" src={t.coverUrl} loading="lazy"/>}
-    <div className="tcard-top">
-      <div className="tcard-meta">
-        <span className="tcard-cat"><CategoryIcon name={t.cat} size={14}/>{t.cat}</span>
-        <span className="tcard-tag num">{t.days} {plural(t.days,"день","дня","дней")}</span>
-        {beginner(t) && <span className="tcard-tag accent">Без опыта</span>}
-      </div>
-      <Bookmark active={saved} toggle={toggle}/>
-    </div>
-    <div className="tcard-main">
-      <a className="ttitle task-link" onClick={(e) => {
-        e.stopPropagation();
-        if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.defaultPrevented)
-          rememberCard(t.id,e.currentTarget.closest("article")!);
-      }} href={"#/task/" + t.id}>{t.title}</a>
-      {t.desc && <p>{t.desc.replace(/^Без опыта\. /,"")}</p>}
-      {(skill || t.responded) && <small className="tcard-note">{t.responded ? "Отклик отправлен" : skill}</small>}
-    </div>
-    <div className="tcard-bottom">
-      <div className="tprice num">{rub(t.price)}</div>
-      <div className="tcard-author">
-        <div className="who">
-          <Avatar name={t.customer} size={26} img={t.customerAvatar} />
-          {t.customerPresence?.online && <i className="online-dot" title="Онлайн"/>}
-          <span className="author-name">{t.customer}{t.verified && " ✓"}</span>
-        </div>
-        {spotlight ? (
-          <a className="btn satin sm tcard-cta" href={"#/task/" + t.id} onClick={(e) => {
-            e.stopPropagation();
+    <div className="ut-col-main">
+      <div className="ut-row-head">
+        <span className="ut-cat">{t.cat}</span>
+        <a className="ut-title task-link" onClick={(e) => {
+          e.stopPropagation();
+          if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.defaultPrevented)
             rememberCard(t.id, e.currentTarget.closest("article")!);
-          }}>Откликнуться ↗</a>
-        ) : (
-          <span className="tcard-arrow" aria-hidden="true">↗</span>
-        )}
+        }} href={"#/task/" + t.id}>{t.title}</a>
+      </div>
+      {t.desc && <p className="ut-desc">{t.desc.replace(/^Без опыта\. /, "")}</p>}
+      <div className="ut-meta">
+        <span className="ut-tag num">Срок: {t.days} {plural(t.days, "день", "дня", "дней")}</span>
+        {beginner(t) && <span className="ut-tag ok">Без опыта</span>}
+        <span className="ut-tag">Автоприёмка 72 ч</span>
+        {(skill || t.responded) && <span className="ut-tag ok">{t.responded ? "Отклик отправлен" : skill}</span>}
+      </div>
+    </div>
+    <div className="ut-col-cust">
+      <div className="ut-cust-name">
+        {t.customerPresence?.online && <i className="ut-online-dot" title="Онлайн" />}
+        <span>{t.customer}{t.verified && " ✓"}</span>
+      </div>
+      <div className="ut-cust-sub">{ago(t.createdAt)}{ago(t.createdAt) !== "только что" ? " назад" : ""}</div>
+    </div>
+    <div className="ut-col-price">
+      <div className="ut-price num">{rub(t.price)}</div>
+      <div className="ut-row-actions">
+        <a className="ut-open-link" href={"#/task/" + t.id} onClick={(e) => {
+          e.stopPropagation();
+          rememberCard(t.id, e.currentTarget.closest("article")!);
+        }}>Открыть</a>
+        <Bookmark active={saved} toggle={toggle} />
       </div>
     </div>
   </article>;
@@ -386,6 +400,7 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
     if (easy) l = l.filter(beginner);
     if (budget === "lt1") l = l.filter((t) => t.price < 1000); if (budget === "1-3") l = l.filter((t) => t.price >= 1000 && t.price < 3000); if (budget === "gt3") l = l.filter((t) => t.price >= 3000);
     if (sort === "price") l = [...l].sort((a, b) => b.price - a.price);
+    if (sort === "cheap") l = [...l].sort((a, b) => a.price - b.price);
     if (sort === "fast") l = [...l].sort((a, b) => a.days - b.days);
     return l;
   }, [all, cat, q, budget, sort, days, easy, mode, saved, matches]);
@@ -402,7 +417,7 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
     {label:days?deadlineName(days):"",remove:()=>setDays(0)},
     {label:budget?BUDGETS.find(b=>b.k===budget)?.l:"",remove:()=>setBudget("")},
     {label:mode!=="Все"?mode:"",remove:()=>change("Все")},
-    {label:sort==="price"?"Выше бюджет":sort==="fast"?"Быстрее срок":"",remove:()=>setSort("new")}
+    {label:sort==="price"?"Дороже":sort==="cheap"?"Дешевле":sort==="fast"?"Срочные":"",remove:()=>setSort("new")}
   ].filter(x=>x.label);
   const panel = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -441,7 +456,7 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
       </fieldset>}
       <fieldset className="dock-budget"><legend>Сортировка</legend>
       <div className="seg" role="group" aria-label="Сортировка">
-        {(["new","price","fast"] as const).map(k => <button key={k} className={sort===k?"on":""} aria-pressed={sort===k} onClick={()=>setSort(k)}>{k==="new"?"Новые":k==="price"?"Дороже":"Быстрее"}</button>)}
+        {(["new","price","cheap","fast"] as const).map(k => <button key={k} className={sort===k?"on":""} aria-pressed={sort===k} onClick={()=>setSort(k)}>{k==="new"?"Новые":k==="price"?"Дороже":k==="cheap"?"Дешевле":"Срочные"}</button>)}
       </div>
       </fieldset>
     <button className="btn ghost sm" onClick={reset}>Сбросить фильтры</button>
@@ -456,10 +471,17 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
       <div className="chips">{Object.keys(skillPatterns).map(k=><button key={k} aria-pressed={skills.includes(k)} className={"chip"+(skills.includes(k)?" on":"")} onClick={()=>pick(k)}>{k}</button>)}</div></div>}
     {mode === "Избранное" && <p className="mut">Здесь открытые задачи, сохранённые в этом браузере{!uid && " без входа"}.</p>}
     {retrying && !data && !down && <div role="status" className="note" style={{marginBottom:12}}>Лента загружается дольше обычного. Пробуем ещё раз…</div>}
-    <div className="grid tgrid">
-      {data === null ? (down ? <DownNote big message={down} onRetry={load} loading={loading} network={network} /> : <LoadingCards/>) : list.length ? list.map((t, idx) =>
-        <TaskCard key={t.id} spotlight={p.wide && idx === 0 && list.length >= 2} skill={mode==="Для тебя"?skills.find(k=>skillPatterns[k]?.test(t.title+" "+t.desc+" "+t.cat)):undefined} t={down ? {...t, customerPresence:null} : t} saved={saved.includes(t.id)} toggle={() => toggle(t.id)} />
-      ) : <div className="empty" style={{gridColumn:"1 / -1"}}>
+    <div className="ut-list tgrid">
+      {p.wide && list.length > 0 && (
+        <div className="ut-list-head" aria-hidden="true">
+          <span>Задача / категория</span>
+          <span>Заказчик</span>
+          <span style={{ textAlign: "right" }}>Бюджет</span>
+        </div>
+      )}
+      {data === null ? (down ? <DownNote big message={down} onRetry={load} loading={loading} network={network} /> : <LoadingCards/>) : list.length ? list.map((t) =>
+        <TaskCard key={t.id} skill={mode==="Для тебя"?skills.find(k=>skillPatterns[k]?.test(t.title+" "+t.desc+" "+t.cat)):undefined} t={down ? {...t, customerPresence:null} : t} saved={saved.includes(t.id)} toggle={() => toggle(t.id)} />
+      ) : <div className="empty">
         {mode === "Избранное" && !saved.length ? "Нажми на закладку в карточке, чтобы сохранить задачу." : mode === "Для тебя" && !matches.size ? "Выбери другую категорию или добавь задачу в избранное." : "Подходящих задач пока нет."}
         <div><button className="btn line sm" style={{marginTop:12}} onClick={() => {reset(); change("Все");}}>Все задачи</button></div>
       </div>}
@@ -481,109 +503,57 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  const topTask = useMemo(() => {
-    if (!all.length) return null;
-    return all.reduce((best, t) => (t.price > best.price ? t : best), all[0]);
-  }, [all]);
-  const fastCount = useMemo(() => all.filter(t => beginner(t) || t.days <= 1).length, [all]);
-  const avgBudget = useMemo(() => all.length ? Math.round(all.reduce((s, t) => s + t.price, 0) / all.length) : 0, [all]);
-  const catBubble = useSlidingBubble<HTMLDivElement>(".chip.on", [cat, services, data?.cats?.length, count]);
-  const marketBubble = useSlidingBubble<HTMLElement>('[aria-current="page"]', [services, market]);
+  useEffect(() => {
+    const onCmd = () => setCmdOpen(true);
+    window.addEventListener("xorus-cmd", onCmd);
+    return () => window.removeEventListener("xorus-cmd", onCmd);
+  }, []);
+  const catsList = data?.cats || data?.platform?.cats || CATS;
   return <main className="page feed">
     {banner}
-    {p.wide ? (
-      <section className="bento-hero" aria-label="Обзор ленты">
-        <div className="bento-main">
-          <div className="bento-copy">
-            <h1>{services ? "Услуги исполнителей" : u ? "Привет, " + first : "Онлайн-задачи без лишнего шума"}</h1>
-            <p>{services ? "Выбирай готовое предложение по бюджету, сроку и рейтингу." : "Выбирай задачу по силам, обсуждай детали в чате и получай оплату через безопасную сделку."}</p>
-          </div>
-          <div className="bento-command-row">
-            <Finder uid={uid} route={services?"/services":"/"} mobile={false} hits={data?list:undefined} onCommand={()=>setCmdOpen(true)}/>
-            <MagneticButton className="btn satin hero-post-btn" onClick={()=>{ if (u) go("/new"); else askAuth({kind:"post",route:"/new"}); }}>
-              <Icon n="plus" s={16}/>Разместить задачу
-            </MagneticButton>
-          </div>
-        </div>
-        <div className="bento-side">
-          {topTask ? (
-            <button type="button" className="bento-tile bento-top" onClick={() => go("/task/" + topTask.id)}>
-              <div className="bento-tile-head">
-                <span className="bento-label">Топ-бюджет сейчас</span>
-                <span className="bento-cat">{topTask.cat}</span>
-              </div>
-              <div className="bento-top-price num">{rub(topTask.price)}</div>
-              <div className="bento-top-foot">
-                <span className="bento-top-title">{topTask.title}</span>
-                <span className="bento-go" aria-hidden="true">Открыть ↗</span>
-              </div>
-            </button>
-          ) : (
-            <div className="bento-tile bento-top bento-placeholder">
-              <span className="bento-label">Топ-бюджет сейчас</span>
-              <div className="bento-top-price num">—</div>
-            </div>
-          )}
-          <div className="bento-mini-row">
-            <button type="button" className={"bento-tile bento-mini" + (easy || days === 1 ? " active" : "")} onClick={() => { if (services) go("/"); setEasy(!easy); }}>
-              <span className="bento-label">Быстрый старт</span>
-              <strong className="bento-stat num">{fastCount}</strong>
-              <span className="bento-sub">без опыта / 1 день</span>
-            </button>
-            <button type="button" className="bento-tile bento-mini" onClick={() => { reset(); change("Все"); }}>
-              <span className="bento-label">Всего в ленте</span>
-              <strong className="bento-stat num">{count}</strong>
-              <span className="bento-sub num">{avgBudget ? "в среднем " + rub(avgBudget) : "обновляется"}</span>
-            </button>
-          </div>
-        </div>
-      </section>
-    ) : (
-      <section className="bento-mobile-hero" aria-label="Поиск и быстрый доступ">
-        <div className="bento-mobile-search">
-          <Finder uid={uid} route={services?"/services":"/"} mobile={true} hits={data?list:undefined} onCommand={()=>setCmdOpen(true)}/>
-          <button className={"filters-button" + (chips.length > 0 ? " has-active" : "")} aria-label="Фильтры" aria-expanded={options} onClick={() => showOptions(true)}>
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M2 7h5m5 0h10M2 17h11m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
-            {chips.length > 0 && <em className="filter-badge num">{chips.length}</em>}
-          </button>
-        </div>
-        {!services && (
-          <div className="bento-mobile-strip">
-            {topTask && (
-              <button type="button" className="bento-strip-tile" onClick={() => go("/task/" + topTask.id)}>
-                <span className="bento-strip-k">Топ-бюджет</span>
-                <strong className="num">{rub(topTask.price)} ↗</strong>
-              </button>
-            )}
-            <button type="button" className={"bento-strip-tile" + (days === 1 ? " active" : "")} onClick={() => setDays(days === 1 ? 0 : 1)}>
-              <span className="bento-strip-k">За 1 день</span>
-              <strong className="num">{fastCount} {plural(fastCount, "задача", "задачи", "задач")}</strong>
-            </button>
-          </div>
-        )}
-      </section>
+    {!p.wide && (
+      <div className="ut-mobile-search">
+        <Finder uid={uid} route={services ? "/services" : "/"} mobile={true} hits={data ? list : undefined} onCommand={() => setCmdOpen(true)} />
+        <button className={"filters-button" + (chips.length > 0 ? " has-active" : "")} aria-label="Фильтры" aria-expanded={options} onClick={() => showOptions(true)}>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M2 7h5m5 0h10M2 17h11m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
+          {chips.length > 0 && <em className="filter-badge num">{chips.length}</em>}
+        </button>
+      </div>
     )}
-    <div className="feed-bar">
-      {market && <nav className="market-switch has-bubble" ref={marketBubble.ref} aria-label="Раздел ленты">
-        <span className="sliding-bubble" aria-hidden="true" style={marketBubble.style}/>
-        <a href="#/" aria-current={!services?"page":undefined}><Icon n="case" s={15}/>Задачи</a>
-        <a href="#/services" aria-current={services?"page":undefined}><Icon n="grid" s={15}/>Услуги</a>
-      </nav>}
-      <div className="category-scroll">
-        <div className="category-track" ref={catBubble.ref}>
-          <span className="sliding-bubble" aria-hidden="true" style={catBubble.style}/>
-          {["",...(data?.cats || data?.platform?.cats || CATS)].map(c=>
-            <button key={c} className={"chip"+(cat===c?" on":"")} aria-pressed={cat===c} onClick={()=>setCat(cat===c?"":c)}>
-              <CategoryIcon name={c||undefined}/>{c||"Все"} <span>{c?counts[c]||0:count}</span>
-            </button>)}
+    <div className="ut-toolbar">
+      <div className="ut-toolbar-row">
+        {market && (
+          <nav className="ut-seg" aria-label="Раздел ленты">
+            <a href="#/" aria-current={!services ? "page" : undefined}>Задачи</a>
+            <a href="#/services" aria-current={services ? "page" : undefined}>Услуги</a>
+          </nav>
+        )}
+        <div className="ut-cats" role="tablist" aria-label="Категории">
+          {["", ...catsList].map((c) => (
+            <button key={c} role="tab" aria-selected={cat === c} className={"ut-cat-tab" + (cat === c ? " on" : "")} onClick={() => setCat(cat === c ? "" : c)}>
+              {c || "Все"} <span className="num">{c ? counts[c] || 0 : count}</span>
+            </button>
+          ))}
+        </div>
+        <div className="ut-toolbar-right">
+          <label className="ut-sort-wrap">
+            <span className="sr-only">Сортировка</span>
+            <select className="ut-sort" aria-label="Сортировка" value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
+              <option value="new">Новые</option>
+              <option value="price">Дороже</option>
+              <option value="cheap">Дешевле</option>
+              <option value="fast">Срочные</option>
+            </select>
+          </label>
+          {p.wide && (
+            <button className={"ut-filter-btn" + (chips.length > 0 ? " has-active" : "")} aria-label="Фильтры" aria-expanded={options} onClick={() => showOptions(true)}>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M2 7h5m5 0h10M2 17h11m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
+              <span>Фильтры</span>{chips.length > 0 && <em className="filter-badge num">{chips.length}</em>}
+            </button>
+          )}
+          <span className="ut-total num">{total} {services ? plural(total, "услуга", "услуги", "услуг") : plural(total, "объявление", "объявления", "объявлений")}</span>
         </div>
       </div>
-      {p.wide && (
-        <button className={"filters-button"+(chips.length>0?" has-active":"")} aria-label="Фильтры" aria-expanded={options} onClick={()=>showOptions(true)}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M2 7h5m5 0h10M2 17h11m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
-          <span>Фильтры</span>{chips.length>0 && <em className="filter-badge num">{chips.length}</em>}
-        </button>
-      )}
     </div>
     {refinements}
     {chips.length>0 && <div className="applied-filters">
@@ -608,7 +578,7 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
     {services ?
       <Services onCount={setServiceCount} onCatalog={setCatalog} role={u?.role} consent={u?.consent} cats={data?.platform?.cats||CATS} {...{q,cat,budget,days,sort}} login={()=>askAuth({kind:"post",route:"/services"})}/>
     : grid}
-    <footer className="feed-footer">XORUS · безопасная сделка · тестовый режим</footer>
+    <footer className="feed-footer">XORUS · безопасная сделка · мин. заказ и вывод 500 ₽ (СБП) · автоприёмка 72 ч</footer>
   </main>;
 }
 
@@ -676,7 +646,10 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
         <div className="stat"><b className="num" style={{ fontSize: 28 }}>{rub(t.price)}</b><span>бюджет</span></div>
         <div className="stat"><b className="num" style={{ fontSize: 28 }}>{t.days} {plural(t.days, "день", "дня", "дней")}</b><span>срок</span></div>
       </div>
-      <p style={{ fontSize: 16, lineHeight: 1.55, whiteSpace: "pre-wrap" }}>{t.desc}</p>
+      <p style={{ fontSize: 15, lineHeight: 1.55, whiteSpace: "pre-wrap", color: "var(--text)" }}>{t.desc}</p>
+      <div className="ut-escrow-note">
+        <b>Безопасная сделка</b> · автоприёмка через 72 ч при молчании заказчика · комиссия +5% заказчик / 3% вывод через СБП (от 500 ₽).
+      </div>
       <div className="card fill" style={{ display: "flex", alignItems: "center", gap: 12, margin: "16px 0" }}><Avatar name={t.customer} size={44} img={t.customerAvatar}/><div><b>{t.customer}{t.verified ? " ✓" : ""}</b><CustomerPresence value={t.customerPresence}/><History info={t.reputation}/><div className="mut">Заказчик · {t.responses} {plural(t.responses, "отклик", "отклика", "откликов")}{t.customerDeals > 0 ? " · " + t.customerDeals + " " + plural(t.customerDeals, "завершённая сделка", "завершённые сделки", "завершённых сделок") : ""}</div></div></div>
       <div className="note"><Icon n="shield" s={15} style={{ verticalAlign: -3 }} /> Оплата — через безопасную сделку: деньги ждут на удержании, пока работа не принята. Общайся только в чате XORUS.</div>
       {p.me?.market && p.me.user.role==="customer" && t.customerId===uid && !t.privateOrder && <Candidates id={p.id}/>}
@@ -712,7 +685,7 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
   return body;
 }
 
-const CATS = ["Дизайн", "Монтаж", "Боты", "Тексты", "Репетиторство", "Музыка"];
+const CATS = ["ТГ-боты", "Превью и дизайн", "Монтаж", "Игры и Discord", "Оформление", "Тексты"];
 function CreateTask({market,uid,cats}:{market?:boolean;uid:number;cats:string[]}) {
   const [f, setF,clear] = useDraft<any>(uid,"task",{ title: "", desc: "", beginner: false, cat: cats[0]||"Дизайн", price: "2000", days: "3" });
   const [e, setE] = useState(""); const [busy, setBusy] = useState(false);
@@ -1057,7 +1030,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
   const earned = w?.items.reduce((sum:number,entry:{type:string;amount:number}) => entry.type==="release" ? sum+entry.amount : sum,0);
   const topup = async () => { try { await call("/wallet/topup", { amount: 5000 }); toast("+5 000 тестовых ₽"); load(); p.refreshMe(); } catch (x) { toast(err(x)); } };
   const [wOpen, setWOpen] = useState(false); const [wAmt, setWAmt] = useState("");
-  const wa = Math.round(+wAmt || 0); const wRate = w?.withdraw?.rate ?? 0; const wMin = w?.withdraw?.min ?? 100;
+  const wa = Math.round(+wAmt || 0); const wRate = w?.withdraw?.rate ?? 0; const wMin = w?.withdraw?.min ?? 500;
   const wFee = wRate ? Math.round(wa * Math.round(100*wRate)/100) : 0;
   const wOk = w && wa >= wMin && wa <= w.balance;
   const withdraw = async () => { try { const r: any = await call("/wallet/withdraw", { amount: wa, rate:wRate, walletVersion: w.items[0].id }); toast("Вывод записан: к получению " + rub(r.net) + " (тест)"); setWOpen(false); setWAmt(""); load(); p.refreshMe(); } catch (x) { load(); toast(err(x)); } };
@@ -1127,7 +1100,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
           {wRate > 0 && <div className="lr"><span>Комиссия за вывод {Math.round(wRate*100)}%</span><span className="dots" /><b className="num">{wOk ? "−" + rub(wFee) : "—"}</b></div>}
           <div className="lr total"><span>Придёт тебе</span><span className="dots" /><b className="num">{wOk ? rub(wa - wFee) : "—"}</b></div>
         </div>
-        <div id="wnote" className="mut" style={{ margin: "8px 0 12px" }}>{w && wAmt !== "" && wa < wMin ? "Минимум " + rub(wMin) + ". " : w && wa > w.balance ? "Больше баланса вывести нельзя. " : ""}От {rub(wMin)} до {w ? rub(w.balance) : "—"}. Тестовые деньги никуда не уходят — вывод только записывается.</div>
+        <div id="wnote" className="mut" style={{ margin: "8px 0 12px" }}>{w && wAmt !== "" && wa < wMin ? "Минимум " + rub(wMin) + ". " : w && wa > w.balance ? "Больше баланса вывести нельзя. " : ""}Вывод через СБП от {rub(wMin)} до {w ? rub(w.balance) : "—"} (комиссия 3%). В тестовом режиме вывод только записывается.</div>
         <button className="btn black wide" disabled={!wOk} onClick={withdraw}>Вывести {wOk ? rub(wa - wFee) : ""}</button>
       </Sheet>
       <div className="mut" style={{ textAlign: "center", margin: "18px 0" }}>XORUS · тестовый режим · версия {BUILD}</div>
@@ -1674,7 +1647,7 @@ function App() {
         {wide ? <GuestNav route={route}/> : <GuestHead />}
         <div key={gtid ? "feed" : gseg[0] || "feed"}>{gscreen}</div>
         {wide ? (<>
-          <div className={"scrim" + (gtid ? " on" : "")} style={{ top: 64, zIndex: 39 }} onClick={() => go("/")} />
+          <div className={"scrim" + (gtid ? " on" : "")} style={{ top: 56, zIndex: 39 }} onClick={() => go("/")} />
           <aside className={"drawer" + (gtid ? " on" : "")} aria-hidden={!gtid}>{gtid ? <TaskDetail id={gtid} me={null} onReport={() => {}} asDrawer /> : null}</aside>
         </>) : (<>
           <div className={"scrim" + (gtid ? " on" : "")} style={{ zIndex: 59 }} onClick={() => go("/")} />
