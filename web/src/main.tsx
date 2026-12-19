@@ -1,5 +1,5 @@
 import {useLive,useDraft,PushControl,BlockList,FamilySafety,CoverPicker,Quarantine,Dashboard,type Platform} from "./Platform";
-import {skillPatterns} from "./discovery";
+import { skillPatterns, useSlidingBubble } from "./discovery";
 import {contextRisk} from "../../shared/safety";
 import {Finder,recordView,ShareTask,LoadingCards} from "./Finder";
 import {searchItems} from "./taskSearch";
@@ -446,6 +446,8 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
     </div>
   </>;
   const count=entries?.length ?? 0;
+  const catBubble = useSlidingBubble<HTMLDivElement>(".chip.on", [cat, services, data?.cats?.length, count]);
+  const marketBubble = useSlidingBubble<HTMLElement>('[aria-current="page"]', [services, market]);
   return <main className="page feed">
     {banner}
     <section className="feed-hero">
@@ -462,7 +464,8 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
     </section>
     <div className="feed-controls">
     <div className="feed-modes">
-    {market && <nav className="market-switch" aria-label="Раздел ленты">
+    {market && <nav className="market-switch has-bubble" ref={marketBubble.ref} aria-label="Раздел ленты">
+      <span className="sliding-bubble" aria-hidden="true" style={marketBubble.style}/>
       <a href="#/" aria-current={!services?"page":undefined}><Icon n="case" s={16}/>Задачи</a>
       <a href="#/services" aria-current={services?"page":undefined}><Icon n="grid" s={16}/>Услуги</a>
     </nav>}
@@ -479,10 +482,13 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
     </div>
     </div>
     <div className="category-scroll">
-      {["",...(data?.cats || data?.platform?.cats || CATS)].map(c=>
-        <button key={c} className={"chip"+(cat===c?" on":"")} aria-pressed={cat===c} onClick={()=>setCat(cat===c?"":c)}>
-          <CategoryIcon name={c||undefined}/>{c||"Все"} <span>{c?counts[c]||0:count}</span>
-        </button>)}
+      <div className="category-track" ref={catBubble.ref}>
+        <span className="sliding-bubble" aria-hidden="true" style={catBubble.style}/>
+        {["",...(data?.cats || data?.platform?.cats || CATS)].map(c=>
+          <button key={c} className={"chip"+(cat===c?" on":"")} aria-pressed={cat===c} onClick={()=>setCat(cat===c?"":c)}>
+            <CategoryIcon name={c||undefined}/>{c||"Все"} <span>{c?counts[c]||0:count}</span>
+          </button>)}
+      </div>
     </div>
     {refinements}
     {chips.length>0 && <div className="applied-filters">

@@ -73,7 +73,7 @@ export function Bookmark({active, toggle}: {active: boolean; toggle: () => void}
 document.documentElement.classList.remove("dark");
 document.documentElement.dataset.theme = "light";
 try { localStorage.removeItem("xorus-dark"); } catch {}
-document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#ECE9E2");
+document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#FFFFFF");
 
 // Explicit selection by the publisher. These pilot examples were manually curated.
 export const beginnerPrefix = "Без опыта. ";
@@ -127,4 +127,56 @@ export function FeedNumber({value, money=false}:{value:number | undefined; money
   return <span className="feed-number num">
     <i ref={meter} aria-hidden="true"/><b>{value===undefined ? "—" : format(value)}</b>
   </span>;
+}
+
+export function useSlidingBubble<T extends HTMLElement>(activeSelector: string, deps: unknown[]) {
+  const ref = useRef<T>(null);
+  const [box, setBox] = useState<{ x: number; y: number; w: number; h: number; ready: boolean; animate: boolean }>({
+    x: 0, y: 0, w: 0, h: 0, ready: false, animate: false,
+  });
+  const mounted = useRef(false);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = (animate: boolean) => {
+      const target = el.querySelector<HTMLElement>(activeSelector);
+      if (!target) return;
+      const next = {
+        x: target.offsetLeft,
+        y: target.offsetTop,
+        w: target.offsetWidth,
+        h: target.offsetHeight,
+      };
+      setBox((prev) => {
+        if (prev.ready && prev.x === next.x && prev.y === next.y && prev.w === next.w && prev.h === next.h) return prev;
+        return { ...next, ready: true, animate: animate && prev.ready };
+      });
+    };
+    measure(mounted.current);
+    mounted.current = true;
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => measure(false)) : null;
+    ro?.observe(el);
+    const onResize = () => measure(false);
+    window.addEventListener("resize", onResize);
+    let alive = true;
+    document.fonts?.ready?.then(() => { if (alive) measure(false); });
+    return () => {
+      alive = false;
+      ro?.disconnect();
+      window.removeEventListener("resize", onResize);
+    };
+  }, deps);
+
+  const style: React.CSSProperties = box.ready
+    ? {
+        transform: `translate3d(${box.x}px, ${box.y}px, 0)`,
+        width: box.w,
+        height: box.h,
+        opacity: 1,
+        transition: box.animate ? undefined : "none",
+      }
+    : { opacity: 0, transition: "none" };
+
+  return { ref, style };
 }
