@@ -2239,19 +2239,121 @@ body:has(.filter-panel[open]) {overflow:hidden}
   }
 }
 
-/* Orbital 3D Physics Carousel + Weighty 3D Metal Flip */
+/* Orbital 3D Physics Carousel + Polished Titanium + 3-Layer 60fps Flip */
 @media (min-width: 1100px) {
-  .vx5-orbit .vx5-card-tilt {
+  /* Layer 1: Gentle idle levitation */
+  .hero-pass-float {
+    position: relative;
     z-index: 10;
-    transform:
-      translateZ(26px)
-      rotateY(calc(-8deg + var(--rx, 0) * 9deg))
-      rotateX(calc(5deg - var(--ry, 0) * 7deg));
+    width: clamp(292px, 19.2vw, 318px);
+    height: 188px;
+    transform-style: preserve-3d;
+    animation: heroPassLevitate 5.2s ease-in-out infinite;
+    will-change: transform;
   }
-  .vx5-orbit.has-hover .vx5-card-tilt {
-    opacity: 0.92;
-    transform: translateZ(6px) rotateY(-4deg) rotateX(2deg) scale(0.965);
+  .vx5-scene.dragging .hero-pass-float,
+  .vx5-scene.has-hover .hero-pass-float,
+  .hero-pass-float:hover {
+    animation-play-state: paused;
   }
+  @keyframes heroPassLevitate {
+    0%, 100% { transform: translate3d(0, -3px, 0); }
+    50% { transform: translate3d(0, 3px, 0); }
+  }
+
+  /* Layer 2: rAF-driven cursor tilt + live gyroscopic spin coupling */
+  .hero-pass-tilt.vx5-card-tilt {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    z-index: 10;
+    transform-style: preserve-3d;
+    transition: opacity 220ms ease;
+    will-change: transform;
+  }
+  .vx5-orbit.has-hover .hero-pass-tilt.vx5-card-tilt {
+    opacity: 0.94;
+  }
+
+  /* Layer 3: Pure 60fps GPU-composited 180deg flip */
+  .hero-pass-flipper.vx5-flipper {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+    transition: transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+    transform: rotateY(0deg);
+  }
+  .hero-pass-flipper.vx5-flipper.flipped {
+    transform: rotateY(180deg);
+  }
+
+  /* Polished Brushed Titanium faces (strict translateZ(1px) + backface-visibility) */
+  .hero-pass-face.vx5-metal {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    transition: none;
+    will-change: auto;
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+    background:
+      radial-gradient(ellipse at 28% 12%, rgba(255, 255, 255, 0.14) 0%, transparent 58%),
+      repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.026) 0 1px, transparent 1px 3px),
+      linear-gradient(135deg, #262B36 0%, #171A22 50%, #232834 100%);
+    border: 1px solid rgba(255, 255, 255, 0.26);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.36),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.55),
+      0 26px 56px -18px rgba(15, 18, 28, 0.42),
+      0 6px 18px -6px rgba(15, 18, 28, 0.22);
+  }
+  .vx5-scene:has(.vx5-glass:hover) .hero-pass-face.vx5-metal {
+    opacity: 1;
+  }
+  .hero-pass-face-front.vx5-metal {
+    transform: translateZ(1px);
+  }
+  .hero-pass-face-back.vx5-metal {
+    transform: rotateY(180deg) translateZ(1px);
+    padding: 0;
+    justify-content: flex-start;
+  }
+
+  /* Pure alpha-composited sheen & foil (zero mix-blend-mode -> zero 3D flip stutter) */
+  .hero-pass-face .vx5-foil {
+    mix-blend-mode: normal;
+    opacity: 0.75;
+    background: linear-gradient(
+      125deg,
+      transparent 22%,
+      rgba(165, 214, 255, 0.16) 38%,
+      rgba(218, 186, 255, 0.14) 49%,
+      rgba(168, 245, 224, 0.13) 60%,
+      transparent 74%
+    );
+    transform: translate3d(var(--foil-x, 0px), var(--foil-y, 0px), 0);
+    transition: none;
+  }
+  .hero-pass-face .vx5-sheen {
+    background:
+      radial-gradient(250px circle at var(--card-gx, 28%) var(--card-gy, 18%), rgba(255, 255, 255, 0.26) 0%, rgba(196, 220, 255, 0.10) 38%, transparent 70%),
+      linear-gradient(118deg, transparent 30%, rgba(255, 255, 255, 0.14) 48%, rgba(255, 255, 255, 0.03) 57%, transparent 70%);
+  }
+
+  /* Smooth value/category fade when hovering neighbor tickets */
+  .hero-pass-val-fade {
+    animation: heroPassValIn 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @keyframes heroPassValIn {
+    from { opacity: 0.25; transform: translateY(2px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Orbital glass cards */
   .vx5-orbit-card {
     transition: box-shadow 220ms ease, border-color 180ms ease, background-color 180ms ease;
     will-change: transform, opacity;
@@ -2262,24 +2364,8 @@ body:has(.filter-panel[open]) {overflow:hidden}
     box-shadow: inset 0 1px 0 #fff, 0 26px 46px -14px rgba(17, 19, 24, 0.28);
     transition: transform 240ms cubic-bezier(.22,1,.36,1), box-shadow 220ms ease, border-color 180ms ease;
   }
-  .vx5-flipper.did-flip.flipped {
-    animation: vx5FlipToBack 680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  }
-  .vx5-flipper.did-flip:not(.flipped) {
-    animation: vx5FlipToFront 680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  }
-  @keyframes vx5FlipToBack {
-    0% { transform: rotateY(0deg) translateZ(0px) scale(1); }
-    48% { transform: rotateY(94deg) translateZ(36px) scale(1.045); }
-    100% { transform: rotateY(180deg) translateZ(0px) scale(1); }
-  }
-  @keyframes vx5FlipToFront {
-    0% { transform: rotateY(180deg) translateZ(0px) scale(1); }
-    48% { transform: rotateY(86deg) translateZ(36px) scale(1.045); }
-    100% { transform: rotateY(0deg) translateZ(0px) scale(1); }
-  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .vx5-flipper.did-flip.flipped,
-  .vx5-flipper.did-flip:not(.flipped) { animation: none; }
+  .hero-pass-float { animation: none; }
+  .hero-pass-flipper.vx5-flipper { transition: transform 200ms ease; }
 }
