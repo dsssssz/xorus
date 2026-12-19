@@ -1,3 +1,4 @@
+import {TaskContract, ContractSwipeAction} from "./TaskContract";
 import { HeroPassCarousel } from "./HeroPassCarousel";
 import { DealEscrowTracker, DealPayoutOverlay } from "./DealEscrowScene";
 import { MobileTopShowcase } from "./MobileTopShowcase";
@@ -758,9 +759,29 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
   }, [uid, p.id]);
   const warning=listingWarning(text);
   const [help,showHelp]=useState<any>();
-  const respond = async () => { if(warning||busy)return; setBusy(true); setE(""); try { const r: any = await call("/tasks/" + p.id + "/respond", { text: text.trim(), question, ...(!question && bid ? bid : {}) });
-    if(r.kupol==="help"){showHelp(r);setText("");return;}
-    go("/chats/" + r.chatId); } catch (x) { setE(err(x)); } finally { setBusy(false); } };
+  const [submitted,setSubmitted]=useState<{id:number;uid:number;chatId:number}|null>(null);
+  useEffect(()=>{
+    if(!submitted)return;
+    if(submitted.id!==p.id || submitted.uid!==uid){setSubmitted(null);return;}
+    const timer=setTimeout(()=>{
+      setD((current:any)=>current && {...current,chatId:submitted.chatId,inquiry:false});
+      setSubmitted(null);
+    },700);
+    return ()=>clearTimeout(timer);
+  },[submitted,p.id,uid]);
+  const respond = async () => {
+    if(warning || busy || submitted)return false;
+    setBusy(true); setE("");
+    try {
+      const message=text.trim() || (question ? "" : "Готов выполнить задачу в срок. Давайте обсудим детали в чате.");
+      const r:any=await call("/tasks/"+p.id+"/respond",{text:message,question,...(!question && bid ? bid : {})});
+      if(r.kupol==="help"){showHelp(r);setText("");return false;}
+      if(question)go("/chats/"+r.chatId);
+      else setSubmitted({id:p.id,uid,chatId:r.chatId});
+      return true;
+    } catch(x){setE(err(x));return false;}
+    finally {setBusy(false);}
+  };
   const t = d?.task;
   const field=useRef<HTMLTextAreaElement>(null);
   useEffect(()=>{
@@ -773,33 +794,19 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
   const shareable=!!t && t.id===p.id && !t.privateOrder && (!p.me||t.status==="open");
   useEffect(()=>{if(shareable)recordView(uid,p.id);},[shareable,uid,p.id]);
   const body = !t ? <div className="empty">{e || <><XLoader />Загружаем…</>}</div> : (
-    <div className="view">
+    <div className="view brief-contract">
       <div className="task-tools">
         <button className="iconbtn" aria-label="Назад" onClick={() => history.length > 1 ? history.back() : go("/")}><Icon n={p.asDrawer ? "x" : "back"} /></button>
         <Bookmark active={saved.includes(t.id)} toggle={() => toggle(t.id)} />
         {shareable && <ShareTask task={t}/>}
         {!p.me || p.me.user.role !== "customer" || t.customerId !== p.me.user.id ? <button className="btn text sm" onClick={() => p.me ? p.onReport({ taskId: t.id }) : askAuth({ kind: "report", route: "/task/" + t.id })}><Icon n="flag" s={16} /> Пожаловаться</button> : t.status === "open" ? <button className="btn text sm" onClick={async () => { if (!confirm("Снять задачу с публикации? Исполнители больше не смогут откликнуться.")) return; try { await call("/tasks/" + t.id + "/close", {}); toast("Задача снята"); go("/profile"); } catch (x) { toast(err(x)); } }}>Снять задачу</button> : null}
       </div>
-      <div className="tmeta" style={{ marginTop: 16 }}><span className="tag" style={{ color: "var(--text)" }}><CategoryIcon name={t.cat} size={16}/>{t.cat}</span>{beginner(t) && <span className="tag out">Без опыта</span>}<span className="tag out">{ago(t.createdAt)}{ago(t.createdAt) !== "только что" && " назад"}</span></div>
-      <h1 className="h1" style={{ fontSize: 26 }}>{t.title}</h1>
-      <div style={{ display: "flex", gap: 24, margin: "14px 0" }}>
-        <div className="stat"><b className="num" style={{ fontSize: 28 }}>{rub(t.price)}</b><span>бюджет</span></div>
-        <div className="stat"><b className="num" style={{ fontSize: 28 }}>{t.days} {plural(t.days, "день", "дня", "дней")}</b><span>срок</span></div>
-      </div>
-      <p style={{ fontSize: 15, lineHeight: 1.55, whiteSpace: "pre-wrap", color: "var(--text)" }}>{t.desc}</p>
-      <div className="escrow-strip">
-        <div className="escrow-strip-head"><Icon n="shield" s={16} /> <b>Тестовый режим · реальных выплат нет</b></div>
-        <div className="escrow-strip-grid num">
-          <span>Исполнителю на баланс: <b>{rub(t.price)}</b></span>
-          {d.rates && <span>Тестовый вывод (−{d.rates.withdraw}%): <b>{rub(t.price - Math.round(t.price * d.rates.withdraw / 100))}</b></span>}
-          {d.rates && <span>Заказчику (+{d.rates.fee}%): <b>{rub(t.price + Math.round(t.price * d.rates.fee / 100))}</b></span>}
-        </div>
-        <small>Деньги на удержании до приёмки. Через 72 ч после сдачи без спора работа принимается автоматически.</small>
-      </div>
+      <TaskContract t={t} rates={d.rates} beginner={beginner(t)}/>
       <div className="card fill" style={{ display: "flex", alignItems: "center", gap: 12, margin: "16px 0" }}><Avatar name={t.customer} size={44} img={t.customerAvatar}/><div><b>{t.customer}{t.verified ? " ✓" : ""}</b><CustomerPresence value={t.customerPresence}/><History info={t.reputation}/><div className="mut">Заказчик · {t.responses} {plural(t.responses, "отклик", "отклика", "откликов")}{t.customerDeals > 0 ? " · " + t.customerDeals + " " + plural(t.customerDeals, "завершённая сделка", "завершённые сделки", "завершённых сделок") : ""}</div></div></div>
       <div className="note"><Icon n="shield" s={15} style={{ verticalAlign: -3 }} /> Оплата — через безопасную сделку: деньги ждут на удержании, пока работа не принята. Общайся только в чате XORUS.</div>
       {p.me?.market && p.me.user.role==="customer" && t.customerId===uid && !t.privateOrder && <Candidates id={p.id}/>}
       {(!p.me || isTeen) && <>
+        {d.chatId && !d.inquiry && <div className="brief-confirmed">✓ Вы откликнулись на контракт</div>}
         {d.chatId && <button className="btn line wide" style={{marginTop:16}} onClick={() => go("/chats/" + d.chatId)}>Открыть чат</button>}
         {unsupportedResult(t.desc) && <p className="note">Уточни формат у заказчика. {deliveryHelp}</p>}
         {(!d.chatId || d.inquiry) && <>
@@ -813,7 +820,7 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
           <SafetyHelp result={help} close={()=>showHelp(undefined)}/>
           {e && <div className="err">{e}</div>}
           {!p.me ? <>
-            <button className="btn black wide" disabled={unsupportedResult(t.desc)} onClick={() => askAuth({ kind: "respond", route: "/task/" + p.id, taskId: p.id, text })}>Откликнуться</button>
+            <button className="btn black wide" disabled={unsupportedResult(t.desc)} onClick={() => askAuth({ kind: "respond", route: "/task/" + p.id, taskId: p.id, text })}>Войти и откликнуться</button>
             <button className="btn ghost wide" style={{ marginTop: 8 }} onClick={() => askAuth({ kind: "write", route: "/task/" + p.id, taskId: p.id, text: text === defaultReply ? "" : text })}>Задать вопрос</button>
             <p className="mut">Войди, чтобы отправить сообщение. Текст сохранится.</p>
           </> : <>
@@ -822,8 +829,12 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
               {bid && <Terms price={bid.amount} days={bid.days} change={(amount,days)=>setBid({amount,days})}/>}
             </>}
             {question && <p className="mut">{d.questionsEnabled ? "Вопрос не засчитывается как отклик. Позже можно вернуться к задаче и откликнуться." : "В этой версии сервера вопрос откроет чат и будет учтён как отклик."}</p>}
-            <button className="btn black wide" disabled={busy || !!warning || !p.me.user.consent || !text.trim() || (!question && unsupportedResult(t.desc))} onClick={respond}>{!p.me.user.consent ? "Нужно согласие родителя" : question ? "Отправить вопрос" : "Откликнуться"}</button>
-            {!d.chatId && <button className="btn ghost wide" style={{marginTop:8}} onClick={() => setQuestion(!question)}>{question ? "Перейти к отклику" : "Задать вопрос"}</button>}
+            {p.me.user.consent && !question && !warning && !unsupportedResult(t.desc)
+              ? <ContractSwipeAction key={t.id} onConfirm={respond}/>
+              : <button className="btn black wide" disabled={busy || !!warning || !p.me.user.consent || !question || !text.trim()} onClick={respond}>
+                {!p.me.user.consent ? "Нужно согласие родителя" : question ? "Отправить вопрос" : "Отклик недоступен"}
+              </button>}
+            {!d.chatId && <button className="btn ghost wide" style={{marginTop:8}} disabled={busy || !!submitted} onClick={() => setQuestion(!question)}>{question ? "Перейти к отклику" : "Задать вопрос"}</button>}
           </>}
         </>}
       </>}
