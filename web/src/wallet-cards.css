@@ -19,11 +19,11 @@
 }
 
 .xcard-face-front {
-  transform: translateZ(1px);
+  transform: rotateY(0deg) translateZ(1.5px);
 }
 
 .xcard-face-back {
-  transform: rotateY(180deg) translateZ(1px);
+  transform: rotateY(180deg) translateZ(1.5px);
   background: var(--xc-back-bg);
 }
 
@@ -68,12 +68,50 @@
 
 .xcard-sheen {
   position: absolute;
-  inset: -25%;
+  inset: -45%;
   pointer-events: none;
   z-index: 3;
+  will-change: transform;
+  transform: translate3d(-12%, -10%, 0);
   background:
-    radial-gradient(230px circle at var(--card-gx, 26%) var(--card-gy, 18%), var(--xc-sheen-hi) 0%, var(--xc-sheen-glow) 44%, transparent 72%),
-    linear-gradient(118deg, transparent 36%, var(--xc-sheen-hi) 48%, transparent 62%);
+    radial-gradient(240px circle at 50% 50%, var(--xc-sheen-hi) 0%, var(--xc-sheen-glow) 42%, transparent 70%),
+    linear-gradient(118deg, transparent 38%, var(--xc-sheen-hi) 50%, transparent 62%);
+}
+
+.xcard-sweep {
+  position: absolute;
+  inset: -20% -60%;
+  pointer-events: none;
+  z-index: 6;
+  opacity: 0;
+  transform: translate3d(-75%, 0, 0) skewX(-20deg);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.04) 32%,
+    rgba(255, 255, 255, 0.28) 50%,
+    rgba(255, 255, 255, 0.04) 68%,
+    transparent 100%
+  );
+  will-change: transform, opacity;
+}
+
+.xwallet-deck.is-sweeping .xcard-sweep {
+  animation: xcardMetallicSweep 580ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes xcardMetallicSweep {
+  0% {
+    opacity: 0;
+    transform: translate3d(-75%, 0, 0) skewX(-20deg);
+  }
+  22% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(78%, 0, 0) skewX(-20deg);
+  }
 }
 
 .xcard-top {
@@ -377,6 +415,7 @@
   width: 100%;
   padding: 6px 0 4px;
   perspective: 1200px;
+  -webkit-perspective: 1200px;
 }
 
 .xwallet-float {
@@ -385,37 +424,26 @@
   max-width: 432px;
   aspect-ratio: 318 / 196;
   transform-style: preserve-3d;
-  animation: xwalletLevitate 5.4s ease-in-out infinite;
-  will-change: transform;
-}
-
-.xwallet-float:hover,
-.xwallet-deck.is-flipped .xwallet-float {
-  animation-play-state: paused;
-}
-
-@keyframes xwalletLevitate {
-  0%, 100% { transform: translate3d(0, -2.5px, 0); }
-  50% { transform: translate3d(0, 2.5px, 0); }
+  -webkit-transform-style: preserve-3d;
 }
 
 .xwallet-tilt {
   position: relative;
   width: 100%;
   height: 100%;
-  cursor: pointer;
+  cursor: grab;
+  touch-action: pan-y;
   transform-style: preserve-3d;
-  will-change: transform;
+  -webkit-transform-style: preserve-3d;
   outline: none;
   border-radius: 20px;
-  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
-  transform:
-    rotateY(var(--rx, 0deg))
-    rotateX(var(--ry, 0deg));
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.xwallet-tilt.is-tracking {
-  transition: none;
+.xwallet-tilt:active {
+  cursor: grabbing;
 }
 
 .xwallet-tilt:focus-visible {
@@ -423,44 +451,66 @@
   outline-offset: 5px;
 }
 
+/* Single GPU-composited layer driven exclusively by 60fps rAF spring-damper */
 .xwallet-flipper {
   position: relative;
   width: 100%;
   height: 100%;
   transform-style: preserve-3d;
-  transition: transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
+  -webkit-transform-style: preserve-3d;
   will-change: transform;
-  transform: rotateY(0deg);
-}
-
-.xwallet-flipper.flipped {
-  transform: rotateY(180deg);
+  transform: translate3d(0, 0, 0) rotateY(0deg);
 }
 
 .xwallet-flip-btn {
+  position: relative;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   min-height: 44px;
-  padding: 0 12px;
+  padding: 0 14px;
   margin: -10px -8px -10px 0;
   border-radius: 999px;
-  border: 0;
-  background: transparent;
-  color: var(--mut);
+  border: 1px solid rgba(14, 16, 20, 0.08);
+  background: linear-gradient(180deg, #FFFFFF 0%, #F5F6F9 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 1px 3px rgba(14, 16, 20, 0.06);
+  color: var(--text);
   font-family: inherit;
   font-size: 12.5px;
-  font-weight: 550;
+  font-weight: 580;
   cursor: pointer;
-  transition: color 150ms ease, background-color 150ms ease;
+  transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
 }
 
-.xwallet-flip-btn:hover {
-  color: var(--text);
-  background: var(--card2);
+.xwallet-flip-icon {
+  display: inline-block;
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Skin Selector Row */
+.xwallet-flip-btn[aria-pressed="true"] .xwallet-flip-icon {
+  transform: rotate(180deg);
+}
+
+.xwallet-flip-btn:active {
+  transform: scale(0.955);
+  transition-duration: 90ms;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .xwallet-flip-btn:hover {
+    border-color: rgba(14, 16, 20, 0.18);
+    box-shadow: inset 0 1px 0 #FFFFFF, 0 3px 10px -3px rgba(14, 16, 20, 0.12);
+  }
+  .xwallet-flip-btn:hover .xwallet-flip-icon {
+    transform: rotate(45deg);
+  }
+  .xwallet-flip-btn[aria-pressed="true"]:hover .xwallet-flip-icon {
+    transform: rotate(225deg);
+  }
+}
+
+/* Skin Selector Row with Liquid Ceramic Sliding Plate */
 .xwallet-picker {
   display: flex;
   flex-direction: column;
@@ -470,7 +520,7 @@
 
 .xwallet-picker-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
@@ -496,37 +546,52 @@
 }
 
 .xwallet-swatches {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 18px;
+  background: #F3F4F7;
+  border: 1px solid rgba(14, 16, 20, 0.06);
+}
+
+.xwallet-swatches .sliding-bubble.xwallet-swatch-bubble {
+  border-radius: 14px;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F8F9FB 100%);
+  border: 1px solid rgba(14, 16, 20, 0.10);
+  box-shadow:
+    0 4px 12px -3px rgba(14, 16, 20, 0.12),
+    0 1px 2px rgba(14, 16, 20, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
 }
 
 .xwallet-swatch {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  padding: 5px 4px 6px;
+  padding: 6px 4px 7px;
   min-height: 44px;
   border-radius: 14px;
-  border: 1.5px solid transparent;
+  border: 0;
   background: transparent;
   cursor: pointer;
   font-family: inherit;
   color: var(--mut);
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms ease, background-color 160ms ease, color 160ms ease;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1), color 180ms ease;
 }
 
-.xwallet-swatch:hover {
-  background: var(--card2);
-  color: var(--text);
-  transform: translateY(-1px);
+.xwallet-swatch:active {
+  transform: scale(0.95);
+  transition-duration: 90ms;
 }
 
 .xwallet-swatch[aria-pressed="true"] {
-  border-color: var(--swatch-ring, #111318);
-  background: var(--card2);
-  color: var(--text);
+  color: #0E1014;
 }
 
 .xwallet-swatch-card {
@@ -536,11 +601,49 @@
   border-radius: 8px;
   background: var(--swatch-bg);
   border: 1px solid var(--swatch-border);
-  box-shadow: 0 4px 10px -4px rgba(10, 12, 18, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  box-shadow: 0 4px 10px -4px rgba(10, 12, 18, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.28);
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
+  transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 220ms ease;
+}
+
+.xwallet-swatch[aria-pressed="true"] .xwallet-swatch-card {
+  transform: translateY(-1.5px) scale(1.03);
+  box-shadow:
+    0 8px 16px -6px rgba(10, 12, 18, 0.42),
+    0 0 0 1.5px var(--swatch-ring, #111318),
+    inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+
+.xwallet-swatch-shine {
+  position: absolute;
+  inset: -30%;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(-60%, 0, 0) skewX(-18deg);
+  background: linear-gradient(90deg, transparent 20%, rgba(255, 255, 255, 0.36) 50%, transparent 80%);
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+}
+
+.xwallet-swatch[aria-pressed="true"] .xwallet-swatch-shine {
+  opacity: 0.55;
+  transform: translate3d(55%, 0, 0) skewX(-18deg);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .xwallet-swatch:not([aria-pressed="true"]):hover {
+    color: var(--text);
+  }
+  .xwallet-swatch:not([aria-pressed="true"]):hover .xwallet-swatch-card {
+    transform: translateY(-2px) scale(1.02);
+    box-shadow: 0 7px 14px -5px rgba(10, 12, 18, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  }
+  .xwallet-swatch:hover .xwallet-swatch-shine {
+    opacity: 0.7;
+    transform: translate3d(60%, 0, 0) skewX(-18deg);
+  }
 }
 
 .xwallet-swatch-card::before {
@@ -572,10 +675,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 100%;
+  font-variation-settings: "wght" 580;
 }
 
 .xwallet-swatch[aria-pressed="true"] .xwallet-swatch-label {
-  font-weight: 700;
+  font-variation-settings: "wght" 660;
 }
 
 /* Wallet actions bar */
@@ -621,11 +725,16 @@
     gap: 14px;
   }
   .xwallet-swatches {
-    gap: 5px;
+    gap: 4px;
+    padding: 3px;
+    border-radius: 15px;
+  }
+  .xwallet-swatches .sliding-bubble.xwallet-swatch-bubble {
+    border-radius: 12px;
   }
   .xwallet-swatch {
-    padding: 4px 2px 5px;
-    border-radius: 11px;
+    padding: 5px 2px 6px;
+    border-radius: 12px;
   }
   .xwallet-swatch-label {
     font-size: 10px;
@@ -640,7 +749,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .xwallet-float { animation: none; }
-  .xwallet-flipper { transition: transform 200ms ease; }
-  .xwallet-tilt { transform: none !important; }
+  .xwallet-deck.is-sweeping .xcard-sweep { animation: none; }
+  .xwallet-swatch,
+  .xwallet-swatch-card,
+  .xwallet-flip-btn,
+  .xwallet-flip-icon { transition: none; }
 }

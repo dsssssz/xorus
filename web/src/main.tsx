@@ -2,6 +2,8 @@ import { HeroPassCarousel } from "./HeroPassCarousel";
 import { CommandPalette, type SortKey } from "./CommandPalette";
 import {useLive,useDraft,PushControl,BlockList,FamilySafety,CoverPicker,Quarantine,Dashboard,type Platform} from "./Platform";
 import { skillPatterns, useSlidingBubble } from "./discovery";
+import { initTactileSurface } from "./tactile";
+initTactileSurface();
 import {contextRisk} from "../../shared/safety";
 import {Finder,recordView,ShareTask,LoadingCards} from "./Finder";
 import {searchItems} from "./taskSearch";

@@ -95,12 +95,12 @@ export function HeroPassCarousel({ tasks, count, maxPrice, tone, onOpenTask, onH
     tilt.style.transform = `translateZ(${tz}px) rotateY(${rotY.toFixed(2)}deg) rotateX(${rotX.toFixed(2)}deg) rotateZ(${rotZ.toFixed(2)}deg) scale(${sc})`;
 
     const orbitSweep = ((st.pos * 38) % 100 + 100) % 100;
-    const gx = clamp(28 + st.smoothPtrX * 22 + clamp(-st.vel * 4.5, -24, 24) + Math.sin((orbitSweep / 100) * Math.PI * 2) * 14, 6, 94);
-    const gy = clamp(18 + st.smoothPtrY * 18, 8, 86);
-    tilt.style.setProperty("--card-gx", gx.toFixed(1) + "%");
-    tilt.style.setProperty("--card-gy", gy.toFixed(1) + "%");
-    tilt.style.setProperty("--foil-x", ((gx - 50) * 0.5).toFixed(1) + "px");
-    tilt.style.setProperty("--foil-y", ((gy - 50) * 0.25).toFixed(1) + "px");
+    const gx = clamp(-10 + st.smoothPtrX * 18 + clamp(-st.vel * 3.8, -20, 20) + Math.sin((orbitSweep / 100) * Math.PI * 2) * 10, -28, 28);
+    const gy = clamp(-8 + st.smoothPtrY * 14, -22, 22);
+    const sheens = tilt.querySelectorAll<HTMLElement>(".xcard-sheen");
+    for (let i = 0; i < sheens.length; i++) {
+      sheens[i].style.transform = `translate3d(${gx.toFixed(2)}%, ${gy.toFixed(2)}%, 0)`;
+    }
   };
 
   const applyPoses = () => {
