@@ -1463,3 +1463,778 @@ body:has(.filter-panel[open]) {overflow:hidden}
     margin-right: 1%;
   }
 }
+
+/* Concept VX5-v2: Polished Apple Card / Revolut Metal XORUS PASS + Wide VisionOS Tickets + Hairline Ticker (desktop >= 1100px) */
+.vx5-watermark, .vx5-center, .vx5-hairline { display: none; }
+.vx5-stage { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 24px; }
+@media (min-width: 1100px) {
+  .page.feed .feed-hero--vx5 {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 20px 0 0;
+    gap: 10px;
+    border-bottom: 0;
+    overflow: hidden;
+  }
+  .vx5-watermark {
+    position: absolute;
+    inset: 0 0 38px 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: clamp(148px, 16vw, 256px);
+    font-weight: 800;
+    letter-spacing: -0.055em;
+    line-height: 0.94;
+    background: linear-gradient(180deg, rgba(17, 19, 24, 0.048) 0%, rgba(17, 19, 24, 0.010) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    user-select: none;
+    pointer-events: none;
+    z-index: 0;
+    white-space: nowrap;
+  }
+  .vx5-stage {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: minmax(240px, 290px) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: clamp(12px, 1.8vw, 28px);
+  }
+  @media (min-width: 1280px) {
+    .vx5-stage {
+      grid-template-columns: minmax(260px, 320px) minmax(0, 1fr) auto;
+    }
+  }
+  .page.feed .feed-hero--vx5 .feed-hero-copy {
+    max-width: 320px;
+  }
+  .page.feed .feed-hero--vx5 h1 {
+    font-size: clamp(36px, 2.9vw, 48px);
+    letter-spacing: -0.036em;
+    line-height: 1.04;
+  }
+  .page.feed .feed-hero--vx5 p.test-status {
+    font-size: 14px;
+    color: var(--mut);
+    margin: 9px 0 14px;
+    max-width: none;
+  }
+  .page.feed .feed-hero--vx5 .feed-stats {
+    font-size: 13px;
+    gap: 4px 10px;
+  }
+  .vx5-center {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .vx5-scene {
+    position: relative;
+    width: clamp(560px, 44vw, 760px);
+    max-width: 100%;
+    height: 214px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    perspective: 1150px;
+    transform-style: preserve-3d;
+  }
+  .vx5-metal {
+    position: relative;
+    z-index: 5;
+    width: clamp(288px, 19vw, 314px);
+    height: 186px;
+    padding: 18px 20px 15px;
+    border-radius: 20px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    color: #fff;
+    overflow: hidden;
+    background:
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.024) 0 1px, transparent 1px 3px),
+      linear-gradient(135deg, #232834 0%, #0D0F14 48%, #1A202D 100%);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.24),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.65),
+      3px 5px 0 #0B0D12,
+      4px 6px 0 rgba(255, 255, 255, 0.06),
+      0 32px 64px -20px rgba(10, 12, 18, 0.50);
+    transform:
+      translateZ(20px)
+      rotateY(calc(-8deg + var(--rx, 0) * 9deg))
+      rotateX(calc(5deg - var(--ry, 0) * 7deg));
+    transition: transform 260ms cubic-bezier(.22,1,.36,1), opacity 260ms ease;
+    will-change: transform;
+  }
+  .vx5-scene:has(.vx5-glass:hover) .vx5-metal {
+    opacity: 0.88;
+    transform: translateZ(0px) rotateY(-4deg) rotateX(2deg) scale(0.96);
+  }
+  .vx5-sheen {
+    position: absolute;
+    inset: -32%;
+    pointer-events: none;
+    background:
+      radial-gradient(260px circle at var(--gx, 26%) var(--gy, 20%), rgba(255, 255, 255, 0.28) 0%, rgba(186, 214, 255, 0.10) 36%, transparent 68%),
+      linear-gradient(118deg, transparent 28%, rgba(255, 255, 255, 0.15) 46%, rgba(255, 255, 255, 0.04) 55%, transparent 68%);
+  }
+  .vx5-laser-x {
+    position: absolute;
+    right: -18px;
+    bottom: -24px;
+    opacity: 0.065;
+    pointer-events: none;
+    transform: rotate(-8deg);
+  }
+  .vx5-laser-x svg {
+    filter: brightness(0) invert(1);
+    display: block;
+  }
+  .vx5-m-top, .vx5-m-mid, .vx5-m-foot {
+    position: relative;
+    z-index: 1;
+  }
+  .vx5-m-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .vx5-m-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    color: rgba(255, 255, 255, 0.94);
+  }
+  .vx5-m-brand svg {
+    filter: brightness(0) invert(1);
+    opacity: 0.95;
+  }
+  .vx5-m-pass {
+    font-style: normal;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.48);
+    letter-spacing: 0.14em;
+  }
+  .vx5-m-sbp {
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.09);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: rgba(255, 255, 255, 0.84);
+  }
+  .vx5-m-mid {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .vx5-emv {
+    flex: none;
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+  }
+  .vx5-m-nums {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+  .vx5-m-val {
+    font-size: 25px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.04;
+    font-variant-numeric: tabular-nums;
+    background: linear-gradient(180deg, #FFFFFF 0%, #CBD5E1 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    white-space: nowrap;
+  }
+  .vx5-m-sub {
+    font-size: 11.5px;
+    color: rgba(255, 255, 255, 0.62);
+    white-space: nowrap;
+  }
+  .vx5-m-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.09);
+  }
+  .vx5-m-id {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.10em;
+    color: rgba(255, 255, 255, 0.44);
+  }
+  .vx5-m-holo {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    padding: 2px 8px;
+    border-radius: 999px;
+    color: #E2E8F0;
+    background: linear-gradient(135deg, rgba(147, 197, 253, 0.22), rgba(196, 181, 253, 0.18), rgba(255, 255, 255, 0.12));
+    border: 1px solid rgba(255, 255, 255, 0.24);
+  }
+  .vx5-glass {
+    position: absolute;
+    z-index: 2;
+    width: clamp(190px, 13.8vw, 222px);
+    min-height: 116px;
+    padding: 13px 15px;
+    border-radius: 17px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+    text-align: left;
+    font: inherit;
+    color: #0E1014;
+    cursor: pointer;
+    background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(17, 19, 24, 0.10);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.98),
+      0 18px 36px -16px rgba(17, 19, 24, 0.20),
+      0 2px 6px rgba(17, 19, 24, 0.04);
+    transition: transform 280ms cubic-bezier(.22,1,.36,1), box-shadow 240ms ease, border-color 200ms ease;
+    will-change: transform;
+  }
+  .vx5-glass-a {
+    --tx: calc(-1 * clamp(216px, 16.4vw, 282px));
+    transform:
+      translate3d(calc(var(--tx) + var(--rx, 0) * -9px), calc(-16px + var(--ry, 0) * -7px), 4px)
+      rotateY(10deg)
+      rotateZ(-3.5deg);
+  }
+  .vx5-glass-b {
+    --tx: clamp(216px, 16.4vw, 282px);
+    transform:
+      translate3d(calc(var(--tx) + var(--rx, 0) * 9px), calc(18px + var(--ry, 0) * 7px), 4px)
+      rotateY(-10deg)
+      rotateZ(3.5deg);
+  }
+  .vx5-glass:hover {
+    z-index: 20;
+    background: rgba(255, 255, 255, 0.96);
+    border-color: rgba(17, 19, 24, 0.22);
+    box-shadow: inset 0 1px 0 #fff, 0 26px 46px -14px rgba(17, 19, 24, 0.28);
+  }
+  .vx5-glass-a:hover {
+    transform: translate3d(calc(var(--tx) + 36px), -20px, 72px) rotateY(0deg) rotateZ(0deg) scale(1.05);
+  }
+  .vx5-glass-b:hover {
+    transform: translate3d(calc(var(--tx) - 36px), 10px, 72px) rotateY(0deg) rotateZ(0deg) scale(1.05);
+  }
+  .vx5-g-cat {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--mut);
+    white-space: nowrap;
+  }
+  .vx5-dot {
+    width: 6.5px;
+    height: 6.5px;
+    border-radius: 50%;
+    flex: none;
+  }
+  .vx5-g-title {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.26;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .vx5-g-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .vx5-g-price {
+    font-size: 16.5px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  .vx5-g-arrow {
+    font-size: 13px;
+    color: var(--mut);
+    transition: transform 160ms ease, color 160ms ease;
+  }
+  .vx5-glass:hover .vx5-g-arrow {
+    color: #0E1014;
+    transform: translateX(2px);
+  }
+  .vx5-pager {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 3px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.86);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(17, 19, 24, 0.08);
+    box-shadow: 0 3px 12px -6px rgba(17, 19, 24, 0.14);
+  }
+  .vx5-pager button {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 0;
+    background: transparent;
+    color: #0E1014;
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .vx5-pager button:hover { background: rgba(17, 19, 24, 0.07); }
+  .vx5-pager span {
+    font-size: 11.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--mut);
+    padding: 0 3px;
+  }
+  .vx5-sculp {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-bottom: 8px;
+  }
+  .vx5-sculp::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 66%;
+    height: 16px;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at center, rgba(14, 16, 20, 0.13) 0%, rgba(14, 16, 20, 0) 72%);
+    pointer-events: none;
+  }
+  .page.feed .feed-hero--vx5 .sculpture {
+    width: clamp(200px, 15.5vw, 266px);
+    margin-right: 0;
+  }
+  /* Ultra-clean hairline typographic ticker (no pill capsules!) */
+  .vx5-hairline {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    height: 36px;
+    overflow: hidden;
+    border-top: 1px solid rgba(17, 19, 24, 0.06);
+    border-bottom: 1px solid rgba(17, 19, 24, 0.06);
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
+  }
+  .vx5-hairline-track {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: max-content;
+    animation: vx5Hairline 54s linear infinite;
+    will-change: transform;
+  }
+  .vx5-hairline:hover .vx5-hairline-track {
+    animation-play-state: paused;
+  }
+  @keyframes vx5Hairline {
+    from { transform: translate3d(0, 0, 0); }
+    to { transform: translate3d(-50%, 0, 0); }
+  }
+  .vx5-hl-task {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 2px;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    font-size: 12.5px;
+    color: #0E1014;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: opacity 150ms ease;
+  }
+  .vx5-hl-task:hover { opacity: 0.68; }
+  .vx5-hl-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    flex: none;
+  }
+  .vx5-hl-title {
+    max-width: 230px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 500;
+  }
+  .vx5-hl-dash { color: var(--mut); }
+  .vx5-hl-task strong {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .vx5-hl-fact {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--mut);
+    white-space: nowrap;
+  }
+  .vx5-hl-sep {
+    color: rgba(17, 19, 24, 0.22);
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vx5-hairline-track { animation: none; }
+}
+
+/* Concept VX5-Ultimate: 180° 3D Flip, Iridescent Titanium Foil, Back Face, Full-Scene Category Sync */
+@media (min-width: 1100px) {
+  .vx5-card-tilt {
+    position: relative;
+    z-index: 5;
+    width: clamp(292px, 19.2vw, 318px);
+    height: 188px;
+    cursor: pointer;
+    transform-style: preserve-3d;
+    transform:
+      translateZ(22px)
+      rotateY(calc(-8deg + var(--rx, 0) * 9deg))
+      rotateX(calc(5deg - var(--ry, 0) * 7deg));
+    transition: transform 260ms cubic-bezier(.22,1,.36,1), opacity 260ms ease;
+    will-change: transform;
+    outline: none;
+  }
+  .vx5-card-tilt:focus-visible {
+    outline: 2px solid #0E1014;
+    outline-offset: 5px;
+    border-radius: 22px;
+  }
+  .vx5-scene:has(.vx5-glass:hover) .vx5-card-tilt {
+    opacity: 0.92;
+    transform: translateZ(0px) rotateY(-4deg) rotateX(2deg) scale(0.965);
+  }
+  .vx5-flipper {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+    transition: transform 680ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .vx5-flipper.flipped {
+    transform: rotateY(180deg);
+  }
+  .vx5-face {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transform: none !important;
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+  }
+  .vx5-face-back {
+    transform: rotateY(180deg) !important;
+    padding: 0;
+    justify-content: flex-start;
+  }
+  .vx5-filament {
+    position: absolute;
+    top: 0;
+    left: 16px;
+    right: 16px;
+    height: 2px;
+    border-radius: 0 0 2px 2px;
+    background: linear-gradient(90deg, transparent, var(--sync-tone, #2563EB) 28%, var(--sync-tone, #2563EB) 72%, transparent);
+    box-shadow: 0 0 12px 1px var(--sync-tone, #2563EB);
+    opacity: 0;
+    transition: opacity 240ms ease;
+    pointer-events: none;
+    z-index: 4;
+  }
+  .vx5-card-tilt.synced .vx5-filament {
+    opacity: 1;
+  }
+  .vx5-foil {
+    position: absolute;
+    inset: -35%;
+    pointer-events: none;
+    z-index: 0;
+    background: linear-gradient(
+      125deg,
+      transparent 20%,
+      rgba(160, 210, 255, 0.24) 37%,
+      rgba(214, 178, 255, 0.22) 48%,
+      rgba(165, 245, 220, 0.20) 58%,
+      transparent 74%
+    );
+    transform: translate3d(calc((var(--rx, 0)) * 18px), calc((var(--ry, 0)) * 12px), 0);
+    transition: transform 240ms ease-out;
+    mix-blend-mode: screen;
+  }
+  /* Back face realistic Revolut Metal / Apple Titanium details */
+  .vx5-magstripe {
+    width: 100%;
+    height: 34px;
+    margin-top: 14px;
+    flex: none;
+    background:
+      linear-gradient(108deg, rgba(168, 180, 255, 0.14) 0%, transparent 32%, rgba(255, 255, 255, 0.08) 54%, transparent 72%),
+      #050609;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .vx5-back-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 11px 16px 12px;
+    gap: 8px;
+  }
+  .vx5-sig-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .vx5-sig-strip {
+    flex: 1;
+    height: 22px;
+    border-radius: 4px;
+    padding: 0 9px;
+    display: flex;
+    align-items: center;
+    background:
+      repeating-linear-gradient(-45deg, rgba(255,255,255,0.06) 0 2px, transparent 2px 5px),
+      rgba(255, 255, 255, 0.10);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+  }
+  .vx5-sig-strip span {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    color: rgba(255, 255, 255, 0.56);
+  }
+  .vx5-cvv {
+    flex: none;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 4px;
+    display: inline-flex;
+    align-items: center;
+    background: rgba(255, 255, 255, 0.14);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: #fff;
+  }
+  .vx5-guarantees {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .vx5-guarantees > div {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 4px;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+  }
+  .vx5-guarantees strong {
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.1;
+    color: #fff;
+    font-variant-numeric: tabular-nums;
+  }
+  .vx5-guarantees span {
+    font-size: 9.5px;
+    color: rgba(255, 255, 255, 0.58);
+    margin-top: 2px;
+    white-space: nowrap;
+  }
+  .vx5-back-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .vx5-best-btn {
+    height: 24px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    background: rgba(255, 255, 255, 0.94);
+    color: #0E1014;
+    font: inherit;
+    font-size: 10.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 150ms ease, transform 150ms ease;
+  }
+  .vx5-best-btn:hover {
+    background: #fff;
+    transform: translateX(1px);
+  }
+  /* Unified glass control capsule with flip button */
+  .vx5-pager {
+    padding: 2px 4px;
+    gap: 5px;
+  }
+  .vx5-pager-div {
+    width: 1px;
+    height: 14px;
+    background: rgba(17, 19, 24, 0.12);
+    margin: 0 2px;
+  }
+  .vx5-pager .vx5-flip-btn {
+    width: auto;
+    height: 24px;
+    padding: 0 9px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #0E1014;
+    white-space: nowrap;
+  }
+  /* Category-synced ambient halo behind 3D-X */
+  .vx5-sculp::before {
+    content: "";
+    position: absolute;
+    inset: -12% -14%;
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 52%, var(--sync-tone, #2563EB) 0%, transparent 66%);
+    filter: blur(26px);
+    opacity: 0;
+    transform: scale(0.92);
+    transition: opacity 320ms cubic-bezier(.22,1,.36,1), transform 320ms cubic-bezier(.22,1,.36,1);
+    pointer-events: none;
+    z-index: 0;
+  }
+  .vx5-sculp.glowing::before {
+    opacity: 0.16;
+    transform: scale(1.04);
+  }
+  .vx5-sculp .sculpture {
+    position: relative;
+    z-index: 1;
+    transition: transform 320ms cubic-bezier(.22,1,.36,1);
+  }
+  .vx5-sculp.glowing .sculpture {
+    transform: scale(1.025) translateY(-2px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vx5-flipper { transition: transform 200ms ease; }
+  .vx5-sculp.glowing .sculpture { transform: none; }
+}
+
+/* Concept VX5-Gestures: Pure physical drag/swipe + double-click flip, zero buttons */
+@media (min-width: 1100px) {
+  .vx5-scene {
+    cursor: grab;
+    user-select: none;
+    touch-action: pan-y;
+  }
+  .vx5-scene.dragging {
+    cursor: grabbing;
+  }
+  .vx5-scene.dragging .vx5-card-tilt,
+  .vx5-scene.dragging .vx5-glass {
+    transition: none;
+  }
+  .vx5-card-tilt {
+    transform:
+      translateZ(22px)
+      translateX(calc(var(--drag-x, 0) * 0.22px))
+      rotateY(calc(-8deg + var(--rx, 0) * 9deg + var(--drag-x, 0) * 0.16deg))
+      rotateX(calc(5deg - var(--ry, 0) * 7deg));
+  }
+  .vx5-glass-a {
+    transform:
+      translate3d(calc(var(--tx) + var(--rx, 0) * -9px + var(--drag-x, 0) * 0.48px), calc(-16px + var(--ry, 0) * -7px), 4px)
+      rotateY(10deg)
+      rotateZ(-3.5deg);
+  }
+  .vx5-glass-b {
+    transform:
+      translate3d(calc(var(--tx) + var(--rx, 0) * 9px + var(--drag-x, 0) * 0.48px), calc(18px + var(--ry, 0) * 7px), 4px)
+      rotateY(-10deg)
+      rotateZ(3.5deg);
+  }
+  .vx5-gesture-meta {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 8px;
+    min-height: 16px;
+    pointer-events: none;
+  }
+  .vx5-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .vx5-dots i {
+    display: block;
+    width: 4px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(17, 19, 24, 0.18);
+    transition: width 240ms cubic-bezier(.22,1,.36,1), background-color 240ms ease;
+  }
+  .vx5-dots i.on {
+    width: 14px;
+    background: rgba(17, 19, 24, 0.54);
+  }
+  .vx5-hint-text {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: -0.005em;
+    color: rgba(17, 19, 24, 0.34);
+    white-space: nowrap;
+    transition: opacity 320ms ease;
+  }
+  .vx5-hint-text.gone {
+    opacity: 0;
+  }
+}
