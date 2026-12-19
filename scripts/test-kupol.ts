@@ -1,6 +1,6 @@
 // bun scripts/test-kupol.ts — synthetic users, KV and SQLite only.
 import {contextRisk,photoContact} from "../shared/safety";
-import {fixture,testRules} from "./test-feed";
+import {moderatorSession,fixture,testRules} from "./test-feed";
 import {check,validRules} from "../worker/src/kupol";
 import {listingWarning} from "../shared/listing";
 import assert from "node:assert/strict";
@@ -29,10 +29,11 @@ async function route(path:string,token="",body?:unknown,status=200){
   assert.equal(res.status,status,path+" "+JSON.stringify(data).slice(0,200));
   return data;
 }
+for (const role of ["moderator", "moderator2"]) await route("/auth/demo", "", {role}, 403);
 const login=async(role:string)=>(await route("/auth/demo","",{role})).token;
-const teen=await login("teen14"),school=await login("customer"),mod=await login("moderator"),parent=await login("parent");
+const teen=await login("teen14"),school=await login("customer"),mod=moderatorSession(api),parent=await login("parent");
 api.run("INSERT INTO parent_links(parent_id,teen_id,consent,created_at) VALUES(6,1,1,?)",Date.now());
-const item={title:"Подготовить афишу",desc:"Подготовить два варианта для конкурса",price:1700,days:3,cat:"Дизайн"};
+const item={title:"Подготовить афишу",desc:"Подготовить два варианта для конкурса",price:1700,days:3,cat:"Превью и дизайн"};
 const task="/tasks/"+(await route("/tasks",school,item)).id;
 const respond=task+"/respond";
 await route(respond,teen,{text:"outsidefixture"},400);
@@ -117,7 +118,7 @@ assert.equal((await route("/parent/overview",parent)).teens[0].sharedCases.lengt
 
 // A quiet case captures only messages visible to the requesting user.
 const other=await login("teen16");
-const secondMod=await login("moderator2");
+const secondMod=moderatorSession(api, "moder2");
 const customerBefore=(await route(chat,school)).messages;
 const beforeNotes=JSON.stringify(await route("/notifications",school));
 await route("/safety/quiet",other,{chatId},404);

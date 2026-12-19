@@ -121,7 +121,7 @@ function AuthForm(p: { signup?: boolean; customer?: boolean; onIn: (role?: strin
             <div className="demo-head"><span className="eyebrow" style={{ color: "var(--text)" }}>Тестовый вход</span><span className="tag test">ТЕСТ</span></div>
             <div className="mut" style={{ margin: "2px 0 10px" }}>Войти одной кнопкой, без логина и пароля. Аккаунты выдуманные.</div>
             <div className="demo-grid">
-              {([["teen14", "Подросток 14–15", "Даша"], ["teen16", "Подросток 16–17", "Кирилл"], ["customer", "Заказчик", "Школа №14"], ["moderator", "Модератор", "Nord · дела"], ["moderator2", "Модератор 2", "Vega · апелляции"], ["parent", "Родитель", "Ирина · мама Даши"]] as const).map(([r, a, b]) => (
+              {([["teen14", "Подросток 14–15", "Даша"], ["teen16", "Подросток 16–17", "Кирилл"], ["customer", "Заказчик", "Школа №14"], ["parent", "Родитель", "Ирина · мама Даши"]] as const).map(([r, a, b]) => (
                 <button key={r} className="demo-btn" disabled={busy} onClick={() => demoIn(r)} data-demo={r}><b>{a}</b><span>{b}</span></button>
               ))}
             </div>
@@ -1752,3 +1752,7 @@ function App() {
 /* CommandPalette handles ⌘K and / shortcuts inside Feed */
 installErrorReporter();
 createRoot(document.getElementById("root")!).render(<><App /><ScanStatus/></>);
+
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}

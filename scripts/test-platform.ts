@@ -1,5 +1,5 @@
 // Disposable SQLite only. No external notifications or real accounts.
-import {fixture} from "./test-feed";
+import {moderatorSession,fixture} from "./test-feed";
 import {validEndpoint} from "../worker/src/live";
 import {listingWarning} from "../shared/listing";
 import assert from "node:assert/strict";
@@ -13,10 +13,11 @@ async function route(path:string,token="",body?:unknown,status=200){
   assert.equal(res.status,status,path+" "+JSON.stringify(data).slice(0,200));
   return data;
 }
+for (const role of ["moderator", "moderator2"]) await route("/auth/demo", "", {role}, 403);
 const login=async(role:string)=>(await route("/auth/demo","",{role})).token;
-const teen=await login("teen14"),school=await login("customer"),mod=await login("moderator"),parent=await login("parent");
+const teen=await login("teen14"),school=await login("customer"),mod=moderatorSession(api),parent=await login("parent");
 api.run("INSERT INTO parent_links(parent_id,teen_id,consent,created_at) VALUES(6,1,1,?)",Date.now());
-const item={title:"Подготовить афишу",desc:"Подготовить два варианта для конкурса",price:1700,days:3,cat:"Дизайн"};
+const item={title:"Подготовить афишу",desc:"Подготовить два варианта для конкурса",price:1700,days:3,cat:"Превью и дизайн"};
 assert(!validEndpoint("https://example.test/notify"));
 assert(validEndpoint("https://web.push.apple.com/example"));
 assert(!validEndpoint("https://web.push.apple.com.invalid/example"));
