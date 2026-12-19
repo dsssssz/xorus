@@ -135,58 +135,165 @@ export function FeedNumber({value, money=false}:{value:number | undefined; money
 
 export function useSlidingBubble<T extends HTMLElement>(activeSelector: string, deps: unknown[]) {
   const ref = useRef<T>(null);
-  const [box, setBox] = useState<{ x: number; y: number; w: number; h: number; ready: boolean; animate: boolean }>({
-    x: 0, y: 0, w: 0, h: 0, ready: false, animate: false,
+  const phys = useRef({
+    ready: false,
+    x: 0, y: 0, w: 0, h: 0,
+    vx: 0, vy: 0, vw: 0, vh: 0,
+    tx: 0, ty: 0, tw: 0, th: 0,
+    raf: 0,
+    lastT: 0,
   });
-  const mounted = useRef(false);
 
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    let frame = 0;
+    const bubble = el.querySelector<HTMLElement>(":scope > .sliding-bubble");
+    if (!bubble) return;
+
+    const s = phys.current;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+    const applyStatic = () => {
+      bubble.style.transform = `translate3d(${s.x.toFixed(2)}px, ${s.y.toFixed(2)}px, 0) scale(1, 1)`;
+      bubble.style.width = `${s.w.toFixed(2)}px`;
+      bubble.style.height = `${s.h.toFixed(2)}px`;
+      bubble.setAttribute("data-ready", "1");
+    };
+
+    const stopLoop = () => {
+      if (s.raf) {
+        cancelAnimationFrame(s.raf);
+        s.raf = 0;
+      }
+      bubble.classList.remove("is-gliding");
+    };
+
+    const startSpring = () => {
+      if (s.raf) return;
+      s.lastT = performance.now();
+      bubble.classList.add("is-gliding");
+      const tick = (now: number) => {
+        const dt = Math.min(0.032, Math.max(0.001, (now - s.lastT) / 1000));
+        s.lastT = now;
+
+        // Snappy liquid ceramic spring (iOS 26 / VisionOS stretch-and-settle)
+        const kPos = 390;
+        const dPos = 27.5;
+        const kSize = 360;
+        const dSize = 29;
+
+        const ax = (s.tx - s.x) * kPos - s.vx * dPos;
+        const ay = (s.ty - s.y) * kPos - s.vy * dPos;
+        const aw = (s.tw - s.w) * kSize - s.vw * dSize;
+        const ah = (s.th - s.h) * kSize - s.vh * dSize;
+
+        s.vx += ax * dt;
+        s.vy += ay * dt;
+        s.vw += aw * dt;
+        s.vh += ah * dt;
+
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        s.w += s.vw * dt;
+        s.h += s.vh * dt;
+
+        const speedX = Math.abs(s.vx);
+        const speedY = Math.abs(s.vy);
+        const stretchX = 1 + Math.min(0.072, speedX * 0.00009) - Math.min(0.025, speedY * 0.00003);
+        const squashY = 1 - Math.min(0.038, speedX * 0.000048) + Math.min(0.055, speedY * 0.00007);
+
+        bubble.style.transform = `translate3d(${s.x.toFixed(2)}px, ${s.y.toFixed(2)}px, 0) scale(${stretchX.toFixed(4)}, ${squashY.toFixed(4)})`;
+        bubble.style.width = `${Math.max(0, s.w).toFixed(2)}px`;
+        bubble.style.height = `${Math.max(0, s.h).toFixed(2)}px`;
+        bubble.setAttribute("data-ready", "1");
+
+        const settled =
+          Math.abs(s.tx - s.x) < 0.25 &&
+          Math.abs(s.ty - s.y) < 0.25 &&
+          Math.abs(s.tw - s.w) < 0.25 &&
+          Math.abs(s.th - s.h) < 0.25 &&
+          Math.abs(s.vx) < 1.5 &&
+          Math.abs(s.vy) < 1.5 &&
+          Math.abs(s.vw) < 1.5 &&
+          Math.abs(s.vh) < 1.5;
+
+        if (settled) {
+          s.x = s.tx; s.y = s.ty; s.w = s.tw; s.h = s.th;
+          s.vx = 0; s.vy = 0; s.vw = 0; s.vh = 0;
+          applyStatic();
+          stopLoop();
+          return;
+        }
+        s.raf = requestAnimationFrame(tick);
+      };
+      s.raf = requestAnimationFrame(tick);
+    };
+
     const measure = (animate: boolean) => {
       const target = el.querySelector<HTMLElement>(activeSelector);
       if (!target) return;
       const w = target.offsetWidth;
       const h = target.offsetHeight;
       if (w === 0 || h === 0) return;
-      const next = {
-        x: target.offsetLeft,
-        y: target.offsetTop,
-        w,
-        h,
-      };
-      setBox((prev) => {
-        if (prev.ready && prev.x === next.x && prev.y === next.y && prev.w === next.w && prev.h === next.h) return prev;
-        return { ...next, ready: true, animate: animate && prev.ready };
-      });
+      const nx = target.offsetLeft;
+      const ny = target.offsetTop;
+
+      if (!s.ready || !animate || reduced.matches) {
+        stopLoop();
+        s.ready = true;
+        s.x = s.tx = nx;
+        s.y = s.ty = ny;
+        s.w = s.tw = w;
+        s.h = s.th = h;
+        s.vx = s.vy = s.vw = s.vh = 0;
+        applyStatic();
+        return;
+      }
+
+      if (Math.abs(s.tx - nx) < 0.5 && Math.abs(s.ty - ny) < 0.5 && Math.abs(s.tw - w) < 0.5 && Math.abs(s.th - h) < 0.5) {
+        return;
+      }
+      s.tx = nx;
+      s.ty = ny;
+      s.tw = w;
+      s.th = h;
+      startSpring();
     };
-    measure(mounted.current);
-    mounted.current = true;
-    frame = requestAnimationFrame(() => measure(false));
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => measure(false)) : null;
+
+    const wasReady = s.ready;
+    measure(wasReady);
+    let initFrame = 0;
+    if (!wasReady) {
+      initFrame = requestAnimationFrame(() => measure(false));
+    }
+    let lastW = el.offsetWidth;
+    let lastH = el.offsetHeight;
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            if (el.offsetWidth !== lastW || el.offsetHeight !== lastH || !s.ready) {
+              lastW = el.offsetWidth;
+              lastH = el.offsetHeight;
+              measure(false);
+            }
+          })
+        : null;
     ro?.observe(el);
     const onResize = () => measure(false);
     window.addEventListener("resize", onResize);
     let alive = true;
     document.fonts?.ready?.then(() => { if (alive) measure(false); });
+
     return () => {
       alive = false;
-      cancelAnimationFrame(frame);
+      cancelAnimationFrame(initFrame);
+      stopLoop();
       ro?.disconnect();
       window.removeEventListener("resize", onResize);
     };
   }, deps);
 
-  const style: React.CSSProperties = box.ready
-    ? {
-        transform: `translate3d(${box.x}px, ${box.y}px, 0)`,
-        width: box.w,
-        height: box.h,
-        opacity: 1,
-        transition: box.animate ? undefined : "none",
-      }
-    : { opacity: 0, transition: "none" };
-
+  // Return undefined style so React never overwrites imperative rAF transforms
+  const style: React.CSSProperties | undefined = undefined;
   return { ref, style };
 }

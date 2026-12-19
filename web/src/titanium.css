@@ -777,7 +777,7 @@ body:has(.filter-panel[open]) {overflow:hidden}
 @keyframes xr-route{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .feed-swap{animation:xr-swap .18s cubic-bezier(.22,1,.36,1) both}
 @keyframes xr-swap{from{opacity:.45;transform:translateY(5px)}to{opacity:1;transform:none}}
-.sliding-bubble{transition-duration:.26s!important;transition-timing-function:cubic-bezier(.22,1,.36,1)!important}
+.sliding-bubble{transition:opacity .16s ease!important}
 .topnav .navlink::after{transition:transform .26s cubic-bezier(.22,1,.36,1),opacity .2s ease}
 .tabbar .tab .ti{transition:transform .22s cubic-bezier(.22,1,.36,1),opacity .2s ease,background-color .2s ease}
 .tabbar .tab:active .ti{transform:scale(.94)}
@@ -1392,7 +1392,7 @@ body:has(.filter-panel[open]) {overflow:hidden}
   box-shadow: none !important;
   border-radius: 999px;
   padding: 0 14px;
-  min-height: 36px;
+  min-height: 44px;
   color: var(--sub);
   font-weight: 540;
   transition: color .18s ease, transform .12s var(--ease-emil);
@@ -2584,3 +2584,217 @@ body:has(.filter-panel[open]) {overflow:hidden}
     transform: translateY(-0.5px);
   }
 }
+
+
+/* ==========================================================================
+   Tactile Liquid Pill (60fps rAF Spring + Stretch-and-Settle) &
+   Specular Mechanical Buttons (Studio-Light Ceramic, NEVER black pill)
+   ========================================================================== */
+
+:root {
+  --ease-spring-press: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-tactile-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* Base sliding liquid pill — driven purely by 60fps rAF spring */
+.sliding-bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;
+  border-radius: 999px;
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: center center;
+  will-change: transform, width, height;
+  transition: opacity 150ms ease !important;
+  overflow: hidden;
+}
+
+.sliding-bubble[data-ready="1"] {
+  opacity: 1;
+}
+
+/* Luminous studio-light ceramic pill across all segmented switches */
+.feed .market-switch .sliding-bubble,
+.feed .discovery-tabs.has-bubble .sliding-bubble,
+.sort-track.has-bubble .sliding-bubble,
+.filter-panel .has-bubble .sliding-bubble,
+.market-tabs.has-bubble .sliding-bubble {
+  background: linear-gradient(180deg, #FFFFFF 0%, #F7F8FA 100%);
+  border: 1px solid rgba(14, 16, 20, 0.10);
+  box-shadow:
+    0 4px 12px -3px rgba(14, 16, 20, 0.12),
+    0 1px 2px rgba(14, 16, 20, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 0 -1px 0 rgba(14, 16, 20, 0.04);
+}
+
+/* Categories track on #FFFFFF: crisp studio-light frosted ceramic pill (NEVER black) */
+.category-track .sliding-bubble {
+  background: linear-gradient(180deg, #FFFFFF 0%, #F1F3F7 100%);
+  border: 1px solid rgba(14, 16, 20, 0.12);
+  box-shadow:
+    0 3px 10px -3px rgba(14, 16, 20, 0.10),
+    0 1px 2px rgba(14, 16, 20, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+/* Subtle glass shimmer while the liquid pill glides between options */
+.sliding-bubble::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    105deg,
+    transparent 18%,
+    rgba(255, 255, 255, 0.85) 50%,
+    transparent 82%
+  );
+  opacity: 0;
+  transform: translate3d(-40%, 0, 0);
+  transition: opacity 180ms ease, transform 320ms var(--ease-tactile-out);
+  pointer-events: none;
+}
+
+.sliding-bubble.is-gliding::after {
+  opacity: 0.7;
+  transform: translate3d(40%, 0, 0);
+}
+
+/* Refined tracks for Задачи/Услуги, Всё/Для тебя/Избранное, Неделя/Месяц/Год */
+.feed .market-switch,
+.feed .discovery-tabs.has-bubble,
+.market-tabs.has-bubble {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ECEEF2 0%, #F3F4F7 100%);
+  border: 1px solid rgba(14, 16, 20, 0.07);
+  box-shadow: inset 0 1px 2px rgba(14, 16, 20, 0.05);
+}
+
+/* Zero width-jitter across all segmented switches (consistent font-weight + crisp contrast) */
+.feed .market-switch a,
+.feed .discovery-tabs.has-bubble button,
+.feed .category-scroll .chip,
+.sort-track.has-bubble .sort-pill,
+.market-tabs.has-bubble button {
+  position: relative;
+  z-index: 1;
+  font-weight: 560 !important;
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    color 180ms ease,
+    transform 240ms var(--ease-spring-press) !important;
+}
+
+.market-tabs.has-bubble button {
+  border: 0 !important;
+  border-radius: 999px;
+  padding: 0 14px;
+  min-height: 44px;
+  color: var(--sub);
+  cursor: pointer;
+}
+
+.feed .market-switch a[aria-current="page"],
+.feed .discovery-tabs.has-bubble button[aria-pressed="true"],
+.feed .category-scroll .chip.on,
+.sort-track.has-bubble .sort-pill.on,
+.market-tabs.has-bubble button[aria-pressed="true"] {
+  color: #0E1014 !important;
+  text-shadow: 0 0 0.01px rgba(14, 16, 20, 0.65);
+}
+
+/* Crisp spring press on every switch & tab item */
+.feed .market-switch a:active,
+.feed .discovery-tabs.has-bubble button:active,
+.feed .category-scroll .chip:active,
+.sort-track.has-bubble .sort-pill:active,
+.market-tabs.has-bubble button:active {
+  transform: scale(0.955) !important;
+  transition-duration: 85ms !important;
+  transition-timing-function: ease-out !important;
+}
+
+/* Tactile mechanical buttons with specular top rim + spring rebound */
+.btn,
+.filters-button,
+.sort-reset,
+.tcard-cta {
+  position: relative;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 180ms var(--ease-tactile-out),
+    border-color 180ms var(--ease-tactile-out),
+    box-shadow 180ms var(--ease-tactile-out),
+    color 160ms ease,
+    transform 260ms var(--ease-spring-press) !important;
+}
+
+.btn.black {
+  background: linear-gradient(180deg, #1B1E26 0%, #0E1014 100%);
+  border: 1px solid #0E1014;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.45),
+    0 3px 10px -2px rgba(14, 16, 20, 0.26),
+    0 1px 2px rgba(14, 16, 20, 0.14);
+}
+
+.btn.line,
+.filters-button {
+  background: linear-gradient(180deg, #FFFFFF 0%, #F7F8FA 100%);
+  border: 1px solid rgba(14, 16, 20, 0.13);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 2px 6px -2px rgba(14, 16, 20, 0.08),
+    0 1px 1px rgba(14, 16, 20, 0.04);
+}
+
+.btn.ghost {
+  background: linear-gradient(180deg, #F6F7FA 0%, #EFF1F5 100%);
+  border: 1px solid rgba(14, 16, 20, 0.07);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+/* Tactile press detent (desktop & iPhone) */
+.btn:active,
+.filters-button:active,
+.sort-reset:active,
+.tcard-cta:active {
+  transform: translateY(0.5px) scale(0.966) !important;
+  transition-duration: 80ms !important;
+  transition-timing-function: ease-out !important;
+}
+
+.btn.black:active {
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.35),
+    0 1px 3px rgba(14, 16, 20, 0.18);
+}
+
+.btn.line:active,
+.filters-button:active {
+  box-shadow:
+    inset 0 1px 2px rgba(14, 16, 20, 0.08),
+    0 1px 2px rgba(14, 16, 20, 0.04);
+}
+
+/* Micro-motion for icons inside buttons & switches */
+.btn svg,
+.filters-button svg,
+.feed .market-switch a svg {
+  transition: transform 240ms var(--ease-spring-press);
+}
+
+/* Specular cursor light — desktop fine pointer only (never sticks on iOS) */

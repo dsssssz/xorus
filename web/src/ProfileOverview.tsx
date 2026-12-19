@@ -1,5 +1,6 @@
 import {badges} from "../../shared/reviews";
 import {call} from "./api";
+import {useSlidingBubble} from "./discovery";
 import {toast} from "./ui";
 import React, { useEffect, useId, useRef, useState } from "react";
 import type { Reputation } from "../../shared/reviews";
@@ -88,6 +89,7 @@ export function ProfileStats({info,uid,market,refresh}:{info:Reputation;uid:numb
   const key="xorus-style:"+uid;
   const [local,set]=useState(()=>{try{return JSON.parse(localStorage.getItem(key)||"{}")||{};}catch{return {};}});
   const badge=market?info.badge:local.badge,layout=market?info.layout:local.layout;
+  const layoutBubble=useSlidingBubble<HTMLDivElement>('[aria-pressed="true"]',[layout]);
   const pinned=awards.find(a=>a.label===badge&&a.unlocked);
   const selectedAward=awards[selected];
   async function save(next:{layout?:string;badge?:string}){
@@ -107,9 +109,10 @@ export function ProfileStats({info,uid,market,refresh}:{info:Reputation;uid:numb
       <div><b>{info.count}</b>Отзывы</div>
     </div>
     <History own info={{...info,layout,badge}} compact/>
-    {info.portfolio && <div className="market-tabs"><small>Портфолио</small>
+    {info.portfolio && <div className="market-row" style={{marginTop:10}}><small className="mut">Портфолио</small><div className="market-tabs has-bubble" ref={layoutBubble.ref}>
+      <span className="sliding-bubble" aria-hidden="true" />
       <button disabled={busy} aria-pressed={layout!=="tiles"} onClick={()=>save({layout:"list"})}>Список</button>
-      <button disabled={busy} aria-pressed={layout==="tiles"} onClick={()=>save({layout:"tiles"})}>Плитки</button></div>}
+      <button disabled={busy} aria-pressed={layout==="tiles"} onClick={()=>save({layout:"tiles"})}>Плитки</button></div></div>}
     <button className="awards-button" onClick={()=>show(true)} aria-haspopup="dialog">
       <span>{pinned?"★ "+pinned.name:"Награды"} <small>{awards.filter(a=>a.unlocked).length} из {awards.length}</small></span>
       <span>{awards.map(a=><Medal key={a.name} {...a}/>)}</span>

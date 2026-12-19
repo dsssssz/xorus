@@ -1,6 +1,14 @@
-import React, { useId, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { CARD_SKINS, CARD_SKIN_ORDER, useCardSkin, type CardSkin } from "./cardSkins";
+import { useSlidingBubble } from "./discovery";
 import { rub } from "./ui";
+
+// Preload Centurion botanical artwork once so skin switching never flickers
+if (typeof window !== "undefined" && typeof Image !== "undefined") {
+  const img = new Image();
+  img.decoding = "async";
+  img.src = "./img/xorus-botanical.webp";
+}
 import "./wallet-cards.css";
 
 function CardFrameSvg({ id, skin }: { id: string; skin: CardSkin }) {
@@ -137,6 +145,8 @@ export function XorusCardVisual({
               <img
                 className="xcard-botanical"
                 src="./img/xorus-botanical.webp"
+                loading="eager"
+                decoding="async"
                 alt=""
                 aria-hidden="true"
                 draggable={false}
@@ -147,6 +157,7 @@ export function XorusCardVisual({
           {showFilament && <div className="vx5-filament" aria-hidden="true" />}
           <CardFrameSvg id={uid + "gf"} skin={skin} />
           <div className="xcard-sheen" aria-hidden="true" />
+          <div className="xcard-sweep" aria-hidden="true" />
 
           {/* Top center monumental XORUS wordmark */}
           <div className="xcard-top">
@@ -264,6 +275,7 @@ export function XorusCardVisual({
         <div className="xcard-inner">
           <CardFrameSvg id={uid + "gb"} skin={skin} />
           <div className="xcard-sheen" aria-hidden="true" />
+          <div className="xcard-sweep" aria-hidden="true" />
           <div className="xcard-magstripe" aria-hidden="true" />
           <div className="xcard-back-body">
             <div className="xcard-sig-row">
@@ -309,6 +321,8 @@ type WalletCardProps = {
   children: React.ReactNode;
 };
 
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
 export function XorusWalletCard({
   balance,
   held,
@@ -319,9 +333,37 @@ export function XorusWalletCard({
 }: WalletCardProps) {
   const [skinId, setSkinId] = useCardSkin();
   const [flipped, setFlipped] = useState(false);
-  const tiltRef = useRef<HTMLDivElement>(null);
-  const rafRef = useRef(0);
+  const [sweeping, setSweeping] = useState(false);
+  const flipperRef = useRef<HTMLDivElement>(null);
+  const sweepTimerRef = useRef<number>(0);
   const lastTapRef = useRef(0);
+  const swatchBubble = useSlidingBubble<HTMLDivElement>('[aria-pressed="true"]', [skinId]);
+
+  const phys = useRef({
+    rx: 0,
+    ry: 0,
+    vx: 0,
+    vy: 0,
+    targetRx: 0,
+    targetRy: 0,
+    flip: 0,
+    vFlip: 0,
+    targetFlip: 0,
+    glareX: -12,
+    glareY: -10,
+    targetGlareX: -12,
+    targetGlareY: -10,
+    scale: 1,
+    vScale: 0,
+    targetScale: 1,
+    dragging: false,
+    dragStartX: 0,
+    dragStartY: 0,
+    dragMoved: false,
+    dragDx: 0,
+    raf: 0,
+    lastT: 0,
+  });
 
   const skin = CARD_SKINS[skinId];
   const hasHeld = (held ?? 0) > 0;
@@ -330,65 +372,276 @@ export function XorusWalletCard({
   const heldText = held == null ? "—" : rub(held);
   const serial = `XR · 2026 · ${String(userId || 1).padStart(4, "0")}`;
 
-  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType !== "mouse") return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const el = tiltRef.current;
+  const applyTransform = useCallback(() => {
+    const el = flipperRef.current;
     if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const px = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-    const py = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+    const s = phys.current;
+    const totalY = s.flip + s.rx;
+    el.style.transform = `translate3d(0, 0, 0) rotateX(${s.ry.toFixed(3)}deg) rotateY(${totalY.toFixed(3)}deg) scale(${s.scale.toFixed(4)})`;
 
-    cancelAnimationFrame(rafRef.current);
-    rafRef.current = requestAnimationFrame(() => {
-      el.classList.add("is-tracking");
-      el.style.setProperty("--rx", (px * 9).toFixed(2) + "deg");
-      el.style.setProperty("--ry", (-py * 7).toFixed(2) + "deg");
-      el.style.setProperty("--card-gx", (50 + px * 32).toFixed(1) + "%");
-      el.style.setProperty("--card-gy", (50 + py * 32).toFixed(1) + "%");
+    const sheens = el.querySelectorAll<HTMLElement>(".xcard-sheen");
+    const gx = s.glareX.toFixed(2);
+    const gy = s.glareY.toFixed(2);
+    for (let i = 0; i < sheens.length; i++) {
+      sheens[i].style.transform = `translate3d(${gx}%, ${gy}%, 0)`;
+    }
+  }, []);
+
+  const startLoop = useCallback(() => {
+    const s = phys.current;
+    if (s.raf) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) {
+      s.rx = 0;
+      s.ry = 0;
+      s.vx = 0;
+      s.vy = 0;
+      s.flip = s.targetFlip;
+      s.vFlip = 0;
+      s.scale = 1;
+      s.vScale = 0;
+      s.glareX = s.targetGlareX;
+      s.glareY = s.targetGlareY;
+      applyTransform();
+      return;
+    }
+
+    s.lastT = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(0.032, Math.max(0.001, (now - s.lastT) / 1000));
+      s.lastT = now;
+
+      // Smooth critically-damped tilt spring
+      const kTilt = 185;
+      const dTilt = 22.5;
+      s.vx += ((s.targetRx - s.rx) * kTilt - s.vx * dTilt) * dt;
+      s.vy += ((s.targetRy - s.ry) * kTilt - s.vy * dTilt) * dt;
+      s.rx += s.vx * dt;
+      s.ry += s.vy * dt;
+
+      // Luxurious metallic 180deg flip spring (interruptible mid-flight)
+      const kFlip = 128;
+      const dFlip = 19.2;
+      s.vFlip += ((s.targetFlip - s.flip) * kFlip - s.vFlip * dFlip) * dt;
+      s.flip += s.vFlip * dt;
+
+      // Tactile press/impulse scale spring
+      const kScale = 320;
+      const dScale = 24;
+      s.vScale += ((s.targetScale - s.scale) * kScale - s.vScale * dScale) * dt;
+      s.scale += s.vScale * dt;
+
+      // Silky exponential glare follow (pure GPU translate3d)
+      const gk = Math.min(1, dt * 11);
+      s.glareX += (s.targetGlareX - s.glareX) * gk;
+      s.glareY += (s.targetGlareY - s.glareY) * gk;
+
+      applyTransform();
+
+      const settled =
+        !s.dragging &&
+        Math.abs(s.targetRx - s.rx) < 0.02 &&
+        Math.abs(s.targetRy - s.ry) < 0.02 &&
+        Math.abs(s.vx) < 0.05 &&
+        Math.abs(s.vy) < 0.05 &&
+        Math.abs(s.targetFlip - s.flip) < 0.04 &&
+        Math.abs(s.vFlip) < 0.08 &&
+        Math.abs(s.targetScale - s.scale) < 0.0005 &&
+        Math.abs(s.vScale) < 0.002 &&
+        Math.abs(s.targetGlareX - s.glareX) < 0.08 &&
+        Math.abs(s.targetGlareY - s.glareY) < 0.08;
+
+      if (settled) {
+        s.rx = s.targetRx;
+        s.ry = s.targetRy;
+        s.vx = 0;
+        s.vy = 0;
+        s.flip = s.targetFlip;
+        s.vFlip = 0;
+        s.scale = s.targetScale;
+        s.vScale = 0;
+        s.glareX = s.targetGlareX;
+        s.glareY = s.targetGlareY;
+        applyTransform();
+        s.raf = 0;
+        return;
+      }
+      s.raf = requestAnimationFrame(tick);
+    };
+    s.raf = requestAnimationFrame(tick);
+  }, [applyTransform]);
+
+  useEffect(() => {
+    applyTransform();
+    return () => {
+      if (phys.current.raf) {
+        cancelAnimationFrame(phys.current.raf);
+        phys.current.raf = 0;
+      }
+      if (sweepTimerRef.current) window.clearTimeout(sweepTimerRef.current);
+    };
+  }, [applyTransform]);
+
+  const toggleFlip = useCallback(() => {
+    setFlipped((prev) => {
+      const next = !prev;
+      const s = phys.current;
+      s.targetFlip = next ? 180 : 0;
+      s.targetRx = 0;
+      s.targetRy = 0;
+      s.targetGlareX = next ? 10 : -12;
+      s.targetGlareY = -10;
+      startLoop();
+      return next;
     });
+  }, [startLoop]);
+
+  const handleSkinPick = useCallback(
+    (nextId: (typeof CARD_SKIN_ORDER)[number]) => {
+      if (nextId === skinId) return;
+      const prevIdx = CARD_SKIN_ORDER.indexOf(skinId);
+      const nextIdx = CARD_SKIN_ORDER.indexOf(nextId);
+      const dir = nextIdx > prevIdx ? 1 : -1;
+
+      setSkinId(nextId);
+
+      // Tactile metallic micro-impulse + light-wave sweep
+      const s = phys.current;
+      s.vx += dir * 115;
+      s.vy += -28;
+      s.vScale += 0.22;
+      s.glareX = -dir * 22;
+      s.targetGlareX = dir * 8;
+      startLoop();
+
+      if (sweepTimerRef.current) window.clearTimeout(sweepTimerRef.current);
+      setSweeping(false);
+      requestAnimationFrame(() => {
+        setSweeping(true);
+        sweepTimerRef.current = window.setTimeout(() => setSweeping(false), 620);
+      });
+    },
+    [skinId, setSkinId, startLoop]
+  );
+
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest(".xcard-plaque-btn")) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    const s = phys.current;
+    s.dragging = true;
+    s.dragStartX = e.clientX;
+    s.dragStartY = e.clientY;
+    s.dragMoved = false;
+    s.dragDx = 0;
+    s.targetScale = 0.985;
+    startLoop();
+  };
+
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const s = phys.current;
+    const el = e.currentTarget;
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+
+    if (s.dragging) {
+      const dx = e.clientX - s.dragStartX;
+      const dy = e.clientY - s.dragStartY;
+      s.dragDx = dx;
+      if (!s.dragMoved && (Math.abs(dx) > 8 || Math.abs(dy) > 10)) {
+        if (Math.abs(dx) >= Math.abs(dy) * 0.85) {
+          s.dragMoved = true;
+          try {
+            el.setPointerCapture(e.pointerId);
+          } catch {}
+        } else if (e.pointerType === "touch") {
+          // Let vertical page scroll win on mobile
+          s.dragging = false;
+          s.targetScale = 1;
+          s.targetRx = 0;
+          s.targetRy = 0;
+          startLoop();
+          return;
+        }
+      }
+      if (s.dragMoved) {
+        s.targetRx = clamp(dx * 0.24, -28, 28);
+        s.targetRy = clamp(-dy * 0.12, -10, 10);
+        s.targetGlareX = clamp(dx * 0.18, -28, 28);
+        s.targetGlareY = clamp(dy * 0.12, -18, 18);
+        startLoop();
+      }
+      return;
+    }
+
+    if (e.pointerType !== "mouse") return;
+    const px = clamp(((e.clientX - rect.left) / rect.width) * 2 - 1, -1, 1);
+    const py = clamp(((e.clientY - rect.top) / rect.height) * 2 - 1, -1, 1);
+    s.targetRx = px * 9.5;
+    s.targetRy = -py * 7;
+    s.targetGlareX = px * 22;
+    s.targetGlareY = py * 16;
+    startLoop();
+  };
+
+  const onPointerUpOrCancel = (e: React.PointerEvent<HTMLDivElement>) => {
+    const s = phys.current;
+    const wasMoved = s.dragMoved;
+    const dx = s.dragDx;
+    s.dragging = false;
+    s.dragMoved = false;
+    s.targetScale = 1;
+    s.targetRx = 0;
+    s.targetRy = 0;
+    s.targetGlareX = flipped ? 10 : -12;
+    s.targetGlareY = -10;
+
+    if (wasMoved && Math.abs(dx) > 62) {
+      toggleFlip();
+      return;
+    }
+    startLoop();
+
+    if (e.type === "pointerup" && e.pointerType === "touch" && !wasMoved) {
+      if ((e.target as HTMLElement).closest(".xcard-plaque-btn")) return;
+      const now = Date.now();
+      if (now - lastTapRef.current < 320) {
+        lastTapRef.current = 0;
+        toggleFlip();
+      } else {
+        lastTapRef.current = now;
+      }
+    }
   };
 
   const onPointerLeave = () => {
-    cancelAnimationFrame(rafRef.current);
-    const el = tiltRef.current;
-    if (!el) return;
-    el.classList.remove("is-tracking");
-    el.style.setProperty("--rx", "0deg");
-    el.style.setProperty("--ry", "0deg");
-    el.style.setProperty("--card-gx", "26%");
-    el.style.setProperty("--card-gy", "18%");
+    const s = phys.current;
+    if (s.dragging) return;
+    s.targetRx = 0;
+    s.targetRy = 0;
+    s.targetScale = 1;
+    s.targetGlareX = flipped ? 10 : -12;
+    s.targetGlareY = -10;
+    startLoop();
   };
-
-  const toggleFlip = () => setFlipped((f) => !f);
 
   return (
     <section className="wallet-stage xwallet-stage" aria-label="Кошелёк XORUS">
-      <div className={"xwallet-deck" + (flipped ? " is-flipped" : "")}>
+      <div className={"xwallet-deck" + (flipped ? " is-flipped" : "") + (sweeping ? " is-sweeping" : "")}>
         <div className="xwallet-float">
           <div
-            ref={tiltRef}
             className="xwallet-tilt"
             role="button"
             tabIndex={0}
             aria-pressed={flipped}
-            aria-label={`Карта XORUS ${skin.name}. Двойной клик — перевернуть`}
+            aria-label={`Карта XORUS ${skin.name}. Свайп или двойной клик — перевернуть`}
+            onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
+            onPointerUp={onPointerUpOrCancel}
+            onPointerCancel={onPointerUpOrCancel}
             onPointerLeave={onPointerLeave}
             onDoubleClick={(e) => {
               if ((e.target as HTMLElement).closest(".xcard-plaque-btn")) return;
               toggleFlip();
-            }}
-            onPointerUp={(e) => {
-              if (e.pointerType !== "touch") return;
-              if ((e.target as HTMLElement).closest(".xcard-plaque-btn")) return;
-              const now = Date.now();
-              if (now - lastTapRef.current < 320) {
-                lastTapRef.current = 0;
-                toggleFlip();
-              } else {
-                lastTapRef.current = now;
-              }
             }}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {
@@ -397,7 +650,7 @@ export function XorusWalletCard({
               }
             }}
           >
-            <div className={"xwallet-flipper" + (flipped ? " flipped" : "")}>
+            <div ref={flipperRef} className={"xwallet-flipper" + (flipped ? " flipped" : "")}>
               <XorusCardVisual
                 skin={skin}
                 variant="wallet"
@@ -435,11 +688,12 @@ export function XorusWalletCard({
             onClick={toggleFlip}
             aria-pressed={flipped}
           >
-            <span aria-hidden="true">↻</span> {flipped ? "Лицевая" : "Оборот"}
+            <span className="xwallet-flip-icon" aria-hidden="true">↻</span> {flipped ? "Лицевая" : "Оборот"}
           </button>
         </div>
 
-        <div className="xwallet-swatches">
+        <div className="xwallet-swatches has-bubble" ref={swatchBubble.ref}>
+          <span className="sliding-bubble xwallet-swatch-bubble" aria-hidden="true" />
           {CARD_SKIN_ORDER.map((id) => {
             const s = CARD_SKINS[id];
             const active = id === skinId;
@@ -457,9 +711,10 @@ export function XorusWalletCard({
                   "--swatch-frame": s.frameStroke,
                   "--swatch-oval-bg": s.medBg[1],
                 } as React.CSSProperties}
-                onClick={() => setSkinId(id)}
+                onClick={() => handleSkinPick(id)}
               >
                 <span className="xwallet-swatch-card" aria-hidden="true">
+                  <span className="xwallet-swatch-shine" />
                   <span className="xwallet-swatch-oval">
                     <svg width="9" height="9" viewBox="0 0 1000 1000" fill="none">
                       <polygon points="57,804 265,804 890,179 682,179" fill={s.medXGrad[0]} />
