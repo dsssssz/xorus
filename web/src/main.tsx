@@ -28,7 +28,6 @@ import "./market.css";
 import "./finder.css";
 import "./titanium.css";
 import "./audit.css";
-import "./liquid-glass.css";
 import { TASK_MIN,deliveryHelp,unsupportedResult } from "../../shared/delivery";
 import { History, DealFeedback } from "./reputation";
 import type { Reputation } from "../../shared/reviews";
