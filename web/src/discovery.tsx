@@ -1,20 +1,5 @@
-import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast, num, rub } from "./ui";
-
-// Keep search in memory while navigating between the header, feed and drawer.
-let query = "";
-const listeners = new Set<() => void>();
-function subscribe(change: () => void) {
-  listeners.add(change);
-  return () => { listeners.delete(change); };
-}
-export function useSearch() {
-  const value = useSyncExternalStore(subscribe, () => query);
-  return [value, (next: string) => {
-    query = next;
-    listeners.forEach(change => change());
-  }] as const;
-}
 
 function readList<T extends number | string>(key: string, type: "number" | "string"): T[] {
   try {
@@ -48,6 +33,25 @@ export function useList<T extends number | string>(key: string, type: "number" |
 export function useFavorites(uid: number) {
   return useList<number>("xorus-saved:" + uid, "number");
 }
+export function GuestBookmarks({uid}:{uid:number}) {
+  const [guest]=useFavorites(0);
+  const [dismissed,skip]=useState(false);
+  if(!guest.length || dismissed)return null;
+  function merge(){
+    try{
+      const key="xorus-saved:"+uid;
+      const all=new Set([...readList<number>(key,"number"),...guest]);
+      localStorage.setItem(key,JSON.stringify([...all]));
+      localStorage.removeItem("xorus-saved:0");
+      window.dispatchEvent(new Event("xorus-list"));
+      toast("Избранное перенесено в этом браузере");
+    }catch{toast("Не удалось перенести избранное")}
+  }
+  return <div className="note import-saved">Перенести избранное гостя в этот профиль на устройстве? ({guest.length})
+    <button className="btn black sm" onClick={merge}>Перенести</button>
+    <button className="btn text sm" onClick={()=>skip(true)}>Позже</button>
+  </div>;
+}
 export function Bookmark({active, toggle}: {active: boolean; toggle: () => void}) {
   const title = active ? "Убрать из избранного" : "В избранное";
   return <button className="bookmark" title={title} aria-label={title} aria-pressed={active} onClick={(e) => {
@@ -77,9 +81,8 @@ document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#FF
 
 // Explicit selection by the publisher. These pilot examples were manually curated.
 export const beginnerPrefix = "Без опыта. ";
-const samples = new Set(["Проверить орфографию в реферате на 12 страниц", "Придумать 10 названий для школьного подкаста", "Расшифровать подкаст на 40 минут", "Пять коротких текстов для школьной выставки"]);
 export function beginner(t: { title: string; desc: string }) {
-  return t.desc.startsWith(beginnerPrefix) || samples.has(t.title);
+  return t.desc.startsWith(beginnerPrefix);
 }
 type MatchTask = {id:number;cat:string;responded?:boolean;title?:string;desc?:string};
 export const skillPatterns:Record<string,RegExp>={

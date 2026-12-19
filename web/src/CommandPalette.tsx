@@ -25,6 +25,7 @@ export function CommandPalette(p: {
   onSelectCat: (c: string) => void;
   onSort: (s: SortKey) => void;
   onOpenFilters: () => void;
+  canCreate:boolean;
   onCreateTask: () => void;
 }) {
   const [q, setQ] = useState("");
@@ -94,13 +95,14 @@ export function CommandPalette(p: {
       {
         id: "sort-fast",
         group: "Действия",
-        label: "Сортировка: Срочные",
+        label: "Сортировка: Сначала короткие",
         meta: p.sort === "fast" ? "Выбрано" : "Короткие сроки первыми",
         icon: "spark",
         run: () => { p.onSort("fast"); p.onClose(); },
       },
     ];
 
+    if(!p.canCreate)actions.splice(actions.findIndex(item=>item.id==="act-create"),1);
     const catItems: CmdItem[] = ["", ...p.cats].map((c) => ({
       id: "cat-" + (c || "all"),
       group: "Категории" as const,
@@ -131,7 +133,7 @@ export function CommandPalette(p: {
       ...actions.filter(matchText),
       ...catItems.filter(matchText),
     ];
-  }, [q, p.tasks, p.cats, p.services, p.sort]);
+  }, [q, p.tasks, p.cats, p.services, p.sort, p.canCreate]);
 
   useEffect(() => {
     setIdx((prev) => (items.length ? Math.min(prev, items.length - 1) : 0));

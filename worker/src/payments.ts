@@ -24,7 +24,7 @@ export interface PaymentProvider {
 export const FEE_RATE = 0.05;
 export const WITHDRAW_RATE = 0.03;
 export const WITHDRAW_MIN = 500;
-export const TASK_MIN = 500;
+export { TASK_MIN } from "../../shared/delivery";
 export const AUTO_ACCEPT_HOURS = 72;
 export const AUTO_ACCEPT_MS = AUTO_ACCEPT_HOURS * 3600000;
 export function feeOf(amount: number) { return Math.round(amount * FEE_RATE); }
