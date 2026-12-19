@@ -1,3 +1,4 @@
+import {matchesFormat,type WorkFormat} from "./FeedChoices";
 import {searchItems} from "./taskSearch";
 import React,{useEffect,useState} from "react";
 import {call} from "./api";
@@ -23,7 +24,7 @@ export function FavoritePerson({chatId,serviceId,favoriteId,saved,refresh}:{favo
 }
 
 const orderState:Record<string,string>={pending:"Ожидает ответа",accepted:"Запрос принят",declined:"Отклонён",cancelled:"Отменён"};
-export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatalog,onCount}:{onCount:(n:number)=>void;onCatalog:(list:{price:number;cat:string}[])=>void;role?:string;consent?:boolean;cats:string[];q:string;cat:string;budget:string;days:number;sort:string;login:()=>void}){
+export function Services({role,consent,cats,q,cat,budget,days,sort,format,login,onCatalog,onCount}:{format:WorkFormat;onCount:(n:number)=>void;onCatalog:(list:{price:number;cat:string}[])=>void;role?:string;consent?:boolean;cats:string[];q:string;cat:string;budget:string;days:number;sort:string;login:()=>void}){
   const [data,set]=useState<any>(),[error,fail]=useState(""),[busy,wait]=useState(false);
   const [mode,tab]=useState("Каталог"),[open,edit]=useState(false);
   const [order,confirm]=useState<any>();
@@ -51,7 +52,7 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
   }
   const services:any[]=data?.services||[];
   const items=mode==="Мои услуги"?services.filter(s=>s.mine):searchItems(services.filter(s=>
-    (!cat||cat===s.cat)&&(!days||s.days<=days)&&(!budget||(budget==="lt1"?s.price<1000:budget==="gt3"?s.price>=3000:s.price>=1000&&s.price<3000))),q);
+    matchesFormat(s,format)&&(!cat||cat===s.cat)&&(!days||s.days<=days)&&(!budget||(budget==="lt1"?s.price<1000:budget==="gt3"?s.price>=3000:s.price>=1000&&s.price<3000))),q);
   if(sort==="price")items.sort((a,b)=>b.price-a.price);
   useEffect(()=>onCount(items.length),[items.length,onCount]);
   const pending=data?.orders?.filter((o:any)=>o.state==="pending").length;

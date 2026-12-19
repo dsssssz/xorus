@@ -22,6 +22,14 @@
 
 [До](phone-before-feed.png) · [После](phone-after-panel.png)
 
+### Фильтры
+
+| До | После |
+|---|---|
+| ![До](phone-before-filters.png) | ![После](phone-after-filters.png) |
+
+[До](phone-before-filters.png) · [После](phone-after-filters.png)
+
 ### Услуги
 
 | До | После |
@@ -71,6 +79,14 @@
 ![После · Узкая панель](desktop-after-panel.png)
 
 [До](desktop-before-feed.png) · [После](desktop-after-panel.png)
+
+### Фильтры
+
+![До · Фильтры](desktop-before-filters.png)
+
+![После · Фильтры](desktop-after-filters.png)
+
+[До](desktop-before-filters.png) · [После](desktop-after-filters.png)
 
 ### Услуги
 

@@ -1,3 +1,4 @@
+import {FeedChoices, budgets, deadlineName, matchesFormat, type WorkFormat} from "./FeedChoices";
 import {useLive,useDraft,PushControl,BlockList,FamilySafety,CoverPicker,Quarantine,Dashboard,type Platform} from "./Platform";
 import {skillPatterns} from "./discovery";
 import {contextRisk} from "../../shared/safety";
@@ -306,17 +307,16 @@ function TaskCard({ t, saved, toggle,skill,customer }: { skill?:string; t: any; 
     </div>
   </article>;
 }
-const BUDGETS = [{ k: "", l: "Любой бюджет", compact: "Любой" }, { k: "lt1", l: "Меньше 1 000 ₽", compact: "< 1 000 ₽" }, { k: "1-3", l: "1 000 – 2 999 ₽", compact: "1 000–2 999 ₽" }, { k: "gt3", l: "от 3 000 ₽" }];
-const defaults={q:"",cat:"",budget:"",days:0,easy:false,mode:"Все",sort:"new" as "new"|"price"};
+const defaults={format:"all" as WorkFormat,q:"",cat:"",budget:"",days:0,easy:false,mode:"Все",sort:"new" as "new"|"price"};
 function useFeedFilters(uid:number,services:boolean){
   const key="xorus-view:"+uid+(services?":services":":tasks");
   const [views,setViews]=useState<Record<string,typeof defaults>>({});
   const initial=useMemo(()=>{
     try{
       const data=JSON.parse(sessionStorage.getItem(key)||"null");
-      if(data&&typeof data.q==="string"&&typeof data.cat==="string"&&BUDGETS.some(b=>b.k===data.budget)
+      if(data&&typeof data.q==="string"&&typeof data.cat==="string"&&budgets.some(b=>b.value===data.budget)
          &&[0,1,3,7,14].includes(data.days)&&["Все","Для тебя","Избранное"].includes(data.mode)
-         &&["new","price"].includes(data.sort)&&typeof data.easy==="boolean")return data as typeof defaults;
+         &&["new","price"].includes(data.sort)&&typeof data.easy==="boolean")return {...data,format:data.format==="online"?"online":"all"} as typeof defaults;
     }catch{}
     return defaults;
   },[key]);
@@ -325,14 +325,13 @@ function useFeedFilters(uid:number,services:boolean){
     setViews(prev=>({...prev,[key]:{...(prev[key]??initial),...patch}}));
   }
   useEffect(()=>{try{sessionStorage.setItem(key,JSON.stringify(view));}catch{}},[key,view]);
-  return {...view,setQ:(q:string)=>update({q}),setCat:(cat:string)=>update({cat}),setDays:(days:number)=>update({days}),
+  return {...view,setFormat:(format:WorkFormat)=>update({format}),setQ:(q:string)=>update({q}),setCat:(cat:string)=>update({cat}),setDays:(days:number)=>update({days}),
     setBudget:(budget:string)=>update({budget}),setEasy:(easy:boolean)=>update({easy}),change:(mode:string)=>update({mode}),
     setSort:(sort:"new"|"price")=>update({sort}),reset:()=>update(defaults)};
 }
-const deadlineName = (n: number) => !n ? "Любой срок" : n === 1 ? "За день" : "До " + n + " дней";
 function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wide: boolean; onQuestions: () => void }) {
   const [data, setData] = useState<any>(null);
-  const {q,setQ}=p.filters;
+  const {q,setQ,format,setFormat}=p.filters;
   const {desk}=useWide();
   const {cat, setCat, budget, setBudget, sort, setSort, mode, change, days, setDays, easy, setEasy} = p.filters;
   const [options, showOptions] = useState(false);
@@ -399,12 +398,13 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
         l.sort((a,b)=>rank.get(a.id)!-rank.get(b.id)!);
       }
     }
+    if (format==="online") l = l.filter(t=>matchesFormat(t,format));
     if (days) l = l.filter(t => t.days <= days);
     if (easy) l = l.filter(beginner);
     if (budget === "lt1") l = l.filter((t) => t.price < 1000); if (budget === "1-3") l = l.filter((t) => t.price >= 1000 && t.price < 3000); if (budget === "gt3") l = l.filter((t) => t.price >= 3000);
     if (sort === "price") l = [...l].sort((a, b) => b.price - a.price);
     return l;
-  }, [all, cat, q, budget, sort, days, easy, mode, saved, matches]);
+  }, [all, cat, q, budget, sort, days, easy, mode, saved, matches, format]);
   const entries=services ? catalog:all;
   const counts = useMemo(() => { const c: Record<string, number> = {}; for (const t of entries||[]) c[t.cat] = (c[t.cat] || 0) + 1; return c; }, [entries]);
   const u = p.me?.user;
@@ -414,9 +414,10 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
   </>);
   const chips=[
     {label:q.trim()?"«"+q.trim()+"»":"",remove:()=>setQ("")},
+    {label:format==="online"?"Онлайн":"",remove:()=>setFormat("all")},
     {label:!services && easy?"Без опыта":"",remove:()=>setEasy(false)},
     {label:days?deadlineName(days):"",remove:()=>setDays(0)},
-    {label:budget?BUDGETS.find(b=>b.k===budget)?.l:"",remove:()=>setBudget("")},
+    {label:budget?budgets.find(b=>b.value===budget)?.label:"",remove:()=>setBudget("")},
     {label:sort==="price"?"Сначала дороже":"",remove:()=>setSort("new")}
   ].filter(x=>x.label);
   const panel = useRef<HTMLDialogElement>(null);
@@ -431,28 +432,7 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
   const total=services ? serviceCount : list.length;
   const settings=<div className="refine">
     {!desk&&<header>Фильтры<button aria-label="Закрыть" onClick={()=>showOptions(false)}><Icon n="x"/></button></header>}
-    <div className="format-label">Формат <span>Онлайн</span></div>
-    <fieldset className="deadline">
-      <legend>Срок <span>{deadlineName(days)}</span></legend>
-      <div>{[0, 1, 3, 7, 14].map(n => <label key={n}>
-        <input type="radio" name="deadline" aria-label={deadlineName(n)} checked={days === n} onChange={() => setDays(n)} />
-        <span>{n || "Все"}</span>
-      </label>)}</div>
-    </fieldset>
-      <fieldset className="dock-budget">
-        <legend>Бюджет</legend>
-        <div>{BUDGETS.map((b) => <button key={b.k} title={b.l} aria-pressed={budget === b.k} onClick={() => setBudget(b.k)}>
-          {b.compact ?? b.l}
-        </button>)}</div>
-      </fieldset>
-      {!services && <fieldset className="dock-budget"><legend>Опыт</legend>
-        <label className="simple-check">Без опыта<input type="checkbox" role="switch" checked={easy} onChange={e=>setEasy(e.target.checked)}/></label>
-      </fieldset>}
-      <fieldset className="dock-budget"><legend>Сортировка</legend>
-      <div className="seg" role="group" aria-label="Сортировка">
-        {(["new","price"] as const).map(k => <button key={k} className={sort===k?"on":""} aria-pressed={sort===k} onClick={()=>setSort(k)}>{k==="new"?"Новые":"Дороже"}</button>)}
-      </div>
-      </fieldset>
+    <FeedChoices filters={p.filters} services={services}/>
     <button className="btn ghost sm" onClick={reset}>Сбросить фильтры</button>
     {!desk&&<button className="btn black sm" onClick={()=>showOptions(false)}>Показать {total} {services ? plural(total,"услугу","услуги","услуг") : plural(total,"задачу","задачи","задач")}</button>}
     </div>;
@@ -522,7 +502,7 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
       <button className="clear-all" onClick={reset}>Сбросить</button>
     </div>}
     {services ?
-      <Services onCount={setServiceCount} onCatalog={setCatalog} role={u?.role} consent={u?.consent} cats={data?.platform?.cats||CATS} {...{q,cat,budget,days,sort}} login={()=>askAuth({kind:"post",route:"/services"})}/>
+      <Services onCount={setServiceCount} onCatalog={setCatalog} role={u?.role} consent={u?.consent} cats={data?.platform?.cats||CATS} {...{q,cat,budget,days,sort,format}} login={()=>askAuth({kind:"post",route:"/services"})}/>
     : grid}
     </div>
   </main>;

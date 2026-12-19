@@ -39,13 +39,15 @@ p{text-align:center}
 const panels=[
  ['Лента','feed','feed','/'],
  ['Категории','feed','panel','/'],
+ ['Фильтры','filters','filters','/'],
  ['Услуги','services','services','/services'],
  ['Предложение','offer','offer','/chats/1'],
  ['Итог спора','deal','deal','/deal/1'],
  ['Профиль','profile','profile','/profile']
 ]
 const nav=document.querySelector('nav'),stage=document.querySelector('section'),device=document.querySelector('select')
-let selected=0,side=1
+const requested=new URLSearchParams(location.search).get('screen')
+let selected=Math.max(0,panels.findIndex(p=>p[2]===requested)),side=1
 if(matchMedia('(min-width:1000px)').matches)device.value='desktop'
 function selectSide(i){
  side=i
