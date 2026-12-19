@@ -1409,3 +1409,57 @@ body:has(.filter-panel[open]) {overflow:hidden}
     color: #0E1014;
   }
 }
+
+
+/* ==========================================================================
+   Desktop Wide Layout, Enlarged 3D X-Sculpture, Lowered Floating Drawers
+   ========================================================================== */
+@media (min-width: 760px) {
+  .app .topnav {
+    padding-inline: max(clamp(24px, 3vw, 48px), calc(50% - 832px));
+  }
+  .page.feed {
+    max-width: 1760px;
+    padding: 0 clamp(24px, 3vw, 48px) 64px;
+  }
+  .feed-hero {
+    padding: 32px 0 28px;
+    gap: clamp(28px, 4vw, 56px);
+  }
+  .feed-hero-copy {
+    max-width: 740px;
+  }
+  .feed-hero .sculpture {
+    width: clamp(290px, 23vw, 360px);
+    margin-right: clamp(0%, 2.5vw, 3.5%);
+  }
+  /* Lower filter & quick-view drawers cleanly below the 64px header */
+  .filter-panel {
+    inset: 76px 16px 16px auto;
+    height: calc(100dvh - 92px);
+    border-radius: 18px;
+    border: 1px solid rgba(14,16,20,.10);
+    box-shadow: -12px 16px 44px -12px rgba(14,16,20,.18);
+  }
+  .drawer {
+    top: 76px;
+    right: 16px;
+    bottom: 16px;
+    height: auto;
+    border-radius: 18px;
+    border: 1px solid rgba(14,16,20,.10);
+    box-shadow: -12px 16px 44px -12px rgba(14,16,20,.18);
+  }
+}
+@media (min-width: 1440px) {
+  .feed .tgrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px;
+  }
+}
+@media (max-width: 1099px) and (min-width: 760px) {
+  .feed-hero .sculpture {
+    width: 220px;
+    margin-right: 1%;
+  }
+}
