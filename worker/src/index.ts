@@ -59,32 +59,40 @@ function corsHeaders(req: Request, env: Env): Record<string, string> {
   };
 }
 
+const SEC_HEADERS: Record<string, string> = {
+  "Cache-Control": "no-store",
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+};
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const cors = corsHeaders(req, env);
+    const sec = { ...cors, ...SEC_HEADERS };
     try {
-      if (req.method === "OPTIONS") return new Response(null, { headers: cors });
+      if (req.method === "OPTIONS") return new Response(null, { headers: sec });
       const url = new URL(req.url);
-      if (!url.pathname.startsWith("/api/")) return new Response("XORUS API", { status: 404, headers: cors });
+      if (!url.pathname.startsWith("/api/")) return new Response("XORUS API", { status: 404, headers: sec });
       if(req.headers.get("Upgrade")?.toLowerCase()==="websocket" &&
-         (url.pathname!=="/api/live" || !cors["Access-Control-Allow-Origin"]))return new Response(null,{status:403});
+         (url.pathname!=="/api/live" || !cors["Access-Control-Allow-Origin"]))return new Response(null,{status:403,headers:sec});
       const stub = env.DB.get(env.DB.idFromName("main"));
       const res: Response = await stub.fetch(req);
       if (res.status===101)return res;
-      if (res.status >= 500 && !(res.status === 502 && res.headers.get("Content-Type")?.startsWith("application/json"))) return unavailable(cors);
+      if (res.status >= 500 && !(res.status === 502 && res.headers.get("Content-Type")?.startsWith("application/json"))) return unavailable(sec);
       const h = new Headers(res.headers);
-      for (const [k, v] of Object.entries(cors)) h.set(k, v as string);
-      h.set("Cache-Control", "no-store"); h.set("X-Content-Type-Options", "nosniff"); h.set("Referrer-Policy", "no-referrer");
+      for (const [k, v] of Object.entries(sec)) h.set(k, v as string);
       return new Response(res.body, { status: res.status, headers: h });
     } catch {
-      return unavailable(cors);
+      return unavailable(sec);
     }
   },
 };
 
-function unavailable(cors: Record<string, string>) {
+function unavailable(headers: Record<string, string>) {
   return Response.json({ error: "Сервис временно недоступен, попробуй позже" }, {
-    status: 503, headers: { ...cors, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" },
+    status: 503, headers,
   });
 }
 
