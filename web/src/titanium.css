@@ -255,6 +255,13 @@ body,.num,.tprice {font-family:Onest,system-ui,sans-serif}
   border-color:rgba(14,16,20,.26);
   box-shadow:0 4px 14px -4px rgba(14,16,20,.09);
 }
+/* The input uses the border of the whole search field as its focus indicator. */
+.feed-tools .finder:has(> input:focus-visible) {
+  border-color:var(--focus);
+}
+.feed-tools .finder > input:focus-visible {
+  outline:none!important;
+}
 .feed-tools .clear-query {background:transparent}
 .feed-tools input {height:44px}
 .feed-tools .mobile-finder .suggest {width:calc(100vw - 36px)}
