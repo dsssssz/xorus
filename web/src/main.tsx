@@ -15,16 +15,18 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createRoot } from "react-dom/client";
 import { call, auth, ApiError, uploadPhoto, readPublicFeed, API } from "./api";
 import { CategoryIcon, Wordmark, XLoader, XWatermark, Icon, Avatar, AuthImg, PhotoViewer, PhotoButton, Nick, Sheet, Toaster, toast, useWide, usePoll, rub, num, ago, time, dateTime, dateShort, plural } from "./ui";
-import { OfferCard, OfferComposer, Tracker, EscrowRail, Lock, type Offer, type Deal } from "./offer";
+import { dealCaption, OfferCard, OfferComposer, Tracker, ResultDownloads, Lock, type Offer, type Deal } from "./offer";
 import "./app.css";
 import "./discovery.css";
 import "./profile.css";
 import "./market.css";
 import "./finder.css";
 import "./titanium.css";
+import "./audit.css";
+import { TASK_MIN,deliveryHelp,unsupportedResult } from "../../shared/delivery";
 import { History, DealFeedback } from "./reputation";
 import type { Reputation } from "../../shared/reviews";
-import { FeedNumber, Bookmark, beginner, beginnerPrefix, recommendations, useFavorites, useList, useSearch } from "./discovery";
+import { FeedNumber, Bookmark, beginner, beginnerPrefix, recommendations, useFavorites, useList, GuestBookmarks } from "./discovery";
 import { NotFound, TermsCheck, LegalPage, HelpPage, ResetPassword, AccountBlock, GuardedImg, installErrorReporter, DocLinks } from "./account";
 
 declare const BUILD: string;
@@ -39,7 +41,7 @@ function useRoute() {
 const err = (e: unknown) => (e instanceof ApiError ? e.message : "Что-то пошло не так");
 const ROLE: Record<string, string> = { teen: "Исполнитель", customer: "Заказчик", moderator: "Модератор", parent: "Родитель" };
 const UST: Record<string, string> = { active: "активен", review: "на проверке", hidden: "профиль скрыт", banned: "заблокирован" };
-const AGE: Record<string, string> = { under18: "до 18 лет", "18+": "18 и старше", "14-15": "до 18 лет", "16-17": "до 18 лет" };
+const AGE: Record<string, string> = { under18: "14–17 лет", "18+": "18 и старше", "14-15": "14–17 лет", "16-17": "14–17 лет" };
 const STAGE: Record<string, string> = { accepted: "Ждёт оплаты", held: "На удержании", delivered: "Сдано, на проверке", dispute: "Спор", paid: "Выплачено", split: "Решено 50/50", refunded: "Возврат", cancelled: "Отменена" };
 const REPORT_REASONS = ["Просят фото или встречу", "Просят личные данные", "Зовут в другой мессенджер", "Просят платить вне XORUS", "Угрозы или шантаж", "Оскорбления или давление", "Неподходящий контент (18+)", "Обман или подозрительная задача", "Другое"];
 
@@ -104,7 +106,7 @@ function AuthForm(p: { signup?: boolean; customer?: boolean; onIn: (role?: strin
             <button className={f.role === "customer" ? "on" : ""} onClick={() => {set("role", "customer"); setE("");}}>Заказчик</button>
           </div></div>
           <div className="field"><span>Возраст</span><div className="seg">
-            <button type="button" className={f.ageBand === "under18" ? "on" : ""} onClick={() => set("ageBand", "under18")}>до 18 лет</button>
+            <button type="button" className={f.ageBand === "under18" ? "on" : ""} onClick={() => set("ageBand", "under18")}>14–17 лет</button>
             <button type="button" className={f.ageBand === "18+" ? "on" : ""} onClick={() => set("ageBand", "18+")}>18 и старше</button>
           </div></div>
           <label className="field"><span>Имя или псевдоним</span><input className="input" value={f.name} onChange={(x) => set("name", x.target.value)} maxLength={40} /></label>
@@ -261,8 +263,9 @@ function CustomerPresence({ value }: { value?: Presence | null }) {
   return <span className={"presence" + (value.online ? " online" : "")}>{label}</span>;
 }
 
-function TaskCard({ t, saved, toggle, skill }: { skill?: string; t: any; saved: boolean; toggle: () => void }) {
-  const fresh = Date.now() - Number(t.createdAt) < 48 * 3600 * 1000;
+let quickReplyId=0;
+function TaskCard({ t, saved, toggle, skill, fresh, canReply }: {fresh:boolean;canReply:boolean; skill?: string; t: any; saved: boolean; toggle: () => void }) {
+
   return <article className="card tcard" onClick={(e) => {
     if (e.defaultPrevented || (e.target as Element).closest("a,button,input,select,textarea,[role=button],[role=link]")) return;
     rememberCard(t.id, e.currentTarget);
@@ -283,10 +286,11 @@ function TaskCard({ t, saved, toggle, skill }: { skill?: string; t: any; saved: 
         if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.defaultPrevented)
           rememberCard(t.id, e.currentTarget.closest("article")!);
       }} href={"#/task/" + t.id}>{t.title}</a>
+      {unsupportedResult(t.desc) && <span className="mut">Нужно уточнить формат сдачи</span>}
       {t.desc && <p>{t.desc.replace(/^Без опыта\. /, "")}</p>}
       <div className="tcard-pills">
         {fresh && <span className="tcard-pill fresh"><i aria-hidden="true" />Новое</span>}
-        <span className="tcard-pill"><Icon n="shield" s={12} /> Автоприёмка 72 ч</span>
+
         {(skill || t.responded) && <span className="tcard-pill ok">{t.responded ? "Отклик отправлен" : skill}</span>}
       </div>
       <div className="tfoot">
@@ -296,24 +300,44 @@ function TaskCard({ t, saved, toggle, skill }: { skill?: string; t: any; saved: 
             <span>{t.rating && "★ " + t.rating + " · "}{t.responses > 0 && t.responses + " " + plural(t.responses, "отклик", "отклика", "откликов") + " · "}{ago(t.createdAt)}{ago(t.createdAt) !== "только что" && " назад"}</span>
           </div>
         </div>
+        {canReply && !t.responded && <button className="btn line sm respond-quick" onClick={e=>{
+          quickReplyId=t.id;rememberCard(t.id,e.currentTarget.closest("article")!);go("/task/"+t.id);
+        }}>Откликнуться</button>}
         <Bookmark active={saved} toggle={toggle} />
       </div>
     </div>
   </article>;
 }
 const BUDGETS = [{ k: "", l: "Любой бюджет", compact: "Любой" }, { k: "lt1", l: "Меньше 1 000 ₽", compact: "< 1 000 ₽" }, { k: "1-3", l: "1 000 – 2 999 ₽", compact: "1 000–2 999 ₽" }, { k: "gt3", l: "от 3 000 ₽" }];
-function useFeedFilters() {
-  const [cat, setCat] = useState(""); const [budget, setBudget] = useState(""); const [sort, setSort] = useState<SortKey>("new");
-  const [mode, change] = useState("Все");
-  const [days, setDays] = useState(0);
-  const [easy, setEasy] = useState(false);
-  const reset = () => { setCat(""); setBudget(""); setEasy(false); setDays(0); setSort("new"); };
-  return {cat, setCat, budget, setBudget, sort, setSort, mode, change, days, setDays, easy, setEasy, reset};
+const initialFilters = { q:"",cat:"",budget:"",sort:"new" as SortKey,mode:"Все",days:0,easy:false };
+type Filters = typeof initialFilters;
+function readFilters(key:string):Filters {
+  try {
+    const f = JSON.parse(sessionStorage.getItem(key) || "null");
+    if (f && typeof f.q==="string" && typeof f.cat==="string" && BUDGETS.some(b=>b.k===f.budget)
+      && ["new","price","cheap","fast"].includes(f.sort) && ["Все","Для тебя","Избранное"].includes(f.mode)
+      && [0,1,3,7,14].includes(f.days) && typeof f.easy==="boolean") return f;
+  } catch {}
+  return initialFilters;
+}
+function useFeedFilters(uid:number,services:boolean) {
+  const key="xorus-filters:"+uid+(services?":services":":tasks");
+  const [last,set]=useState(()=>({key,value:readFilters(key)}));
+  const value=last.key===key ? last.value : readFilters(key);
+  function patch(changes:Partial<Filters>) {
+    const next={...value,...changes};
+    set({key,value:next});
+    try {sessionStorage.setItem(key,JSON.stringify(next))} catch {}
+  }
+  return {...value,setQ:(q:string)=>patch({q}),setCat:(cat:string)=>patch({cat}),
+    setBudget:(budget:string)=>patch({budget}),setSort:(sort:SortKey)=>patch({sort}),
+    change:(mode:string)=>patch({mode}),setDays:(days:number)=>patch({days}),setEasy:(easy:boolean)=>patch({easy}),
+    reset:()=>patch(initialFilters)};
 }
 const deadlineName = (n: number) => !n ? "Любой срок" : n === 1 ? "За день" : "До " + n + " дней";
 function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wide: boolean; onQuestions: () => void }) {
   const [data, setData] = useState<any>(null);
-  const [q, setQ] = useSearch();
+  const {q,setQ}=p.filters;
   const {cat, setCat, budget, setBudget, sort, setSort, mode, change, days, setDays, easy, setEasy} = p.filters;
   const [options, showOptions] = useState(false);
   const [down, setDown] = useState("");
@@ -368,7 +392,16 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
   const [interests, choose] = useList<string>("xorus-interests:" + uid, "string");
   const all: any[] = data?.tasks || [];
   const matches = useMemo(() => recommendations(all, interests, saved, data?.experience ?? p.me?.reputation?.portfolio?.map(x=>({cat:x.cat,n:1})), p.me?.user.role==="teen" && !p.me.reputation?.completed,skills), [all, interests, saved,data,p.me,skills]);
-  const reset = () => { p.filters.reset(); setQ(""); };
+  const reset = p.filters.reset;
+  const [svcMode,setSvcMode]=useState("Каталог");
+  const browsing=!services || svcMode==="Каталог" || svcMode==="Мои услуги";
+  const starters=all.filter(beginner).length;
+  const seenKey="xorus-seen:"+uid;
+  const previous=useMemo(()=>{try{return Number(localStorage.getItem(seenKey))}catch{return 0}},[seenKey]);
+  useEffect(()=>{
+    if(services||!all.length)return;
+    try{localStorage.setItem(seenKey,String(Math.max(previous,...all.map(t=>t.createdAt))))}catch{}
+  },[services,data,seenKey,previous]);
   const list = useMemo(() => {
     let l = searchItems(cat ? all.filter(t=>t.cat===cat) : all,q);
     if (mode === "Избранное") l = l.filter(t => saved.includes(t.id));
@@ -395,12 +428,13 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
     {p.me && p.me.questions > 0 && <button className="qbanner" onClick={p.onQuestions}><Icon n="shield" s={22} /><span style={{ flex: 1 }}><b>Есть вопросы по проверке</b><br /><span style={{ fontSize: 13, opacity: .8 }}>Ответь, когда будет удобно. Можно отказаться.</span></span><Icon n="chev" s={18} /></button>}
   </>);
   const chips=[
+    {label:cat,remove:()=>setCat("")},
     {label:q.trim()?"«"+q.trim()+"»":"",remove:()=>setQ("")},
     {label:!services && easy?"Без опыта":"",remove:()=>setEasy(false)},
     {label:days?deadlineName(days):"",remove:()=>setDays(0)},
     {label:budget?BUDGETS.find(b=>b.k===budget)?.l:"",remove:()=>setBudget("")},
     {label:mode!=="Все"?mode:"",remove:()=>change("Все")},
-    {label:sort==="price"?"Дороже":sort==="cheap"?"Дешевле":sort==="fast"?"Срочные":"",remove:()=>setSort("new")}
+    {label:sort==="price"?"Дороже":sort==="cheap"?"Дешевле":sort==="fast"?"Сначала короткие":"",remove:()=>setSort("new")}
   ].filter(x=>x.label);
   const panel = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -434,12 +468,12 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
           {b.compact ?? b.l}
         </button>)}</div>
       </fieldset>
-      {!services && <fieldset className="dock-budget"><legend>Условия</legend>
-        <label className="simple-check">Без опыта<input type="checkbox" role="switch" checked={easy} onChange={e=>setEasy(e.target.checked)}/></label>
+      {!services && <fieldset className="dock-budget"><legend>Опыт</legend>
+        <label className="simple-check">Без опыта · {starters}<input type="checkbox" disabled={!starters&&!easy} role="switch" checked={easy} onChange={e=>setEasy(e.target.checked)}/></label>
       </fieldset>}
       <fieldset className="dock-budget"><legend>Сортировка</legend>
       <div className="seg" role="group" aria-label="Сортировка">
-        {(["new","price","cheap","fast"] as const).map(k => <button key={k} className={sort===k?"on":""} aria-pressed={sort===k} onClick={()=>setSort(k)}>{k==="new"?"Новые":k==="price"?"Дороже":k==="cheap"?"Дешевле":"Срочные"}</button>)}
+        {(["new","price","cheap","fast"] as const).map(k => <button key={k} className={sort===k?"on":""} aria-pressed={sort===k} onClick={()=>setSort(k)}>{k==="new"?"Новые":k==="price"?"Дороже":k==="cheap"?"Дешевле":"Сначала короткие"}</button>)}
       </div>
       </fieldset>
     <button className="btn ghost sm" onClick={reset}>Сбросить фильтры</button>
@@ -456,11 +490,11 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
     {retrying && !data && !down && <div role="status" className="note" style={{marginBottom:12}}>Лента загружается дольше обычного. Пробуем ещё раз…</div>}
     <div className="grid tgrid feed-swap" key={[cat,sort,mode,q.trim()].join("|")}>
       {data === null ? (down ? <DownNote big message={down} onRetry={load} loading={loading} network={network} /> : <LoadingCards/>) : list.length ? list.map((t) =>
-        <TaskCard key={t.id} skill={mode==="Для тебя"?skills.find(k=>skillPatterns[k]?.test(t.title+" "+t.desc+" "+t.cat)):undefined} t={down ? {...t, customerPresence:null} : t} saved={saved.includes(t.id)} toggle={() => toggle(t.id)} />
+        <TaskCard key={t.id} fresh={!!previous && t.createdAt>previous} canReply={(!u||u.role==="teen") && !unsupportedResult(t.desc)} skill={mode==="Для тебя"?skills.find(k=>skillPatterns[k]?.test(t.title+" "+t.desc+" "+t.cat)):undefined} t={down ? {...t, customerPresence:null} : t} saved={saved.includes(t.id)} toggle={() => toggle(t.id)} />
       ) : <div className="empty" style={{gridColumn:"1 / -1"}}>
         <XWatermark />
         {mode === "Избранное" && !saved.length ? "Нажми на закладку в карточке, чтобы сохранить задачу." : mode === "Для тебя" && !matches.size ? "Выбери другую категорию или добавь задачу в избранное." : "Подходящих задач пока нет."}
-        <div><button className="btn line sm" style={{marginTop:12}} onClick={() => {reset(); change("Все");}}>Все задачи</button></div>
+        <div><button className="btn line sm" style={{marginTop:12}} onClick={() => {reset();}}>Все задачи</button></div>
       </div>}
     </div>
   </>;
@@ -490,20 +524,16 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
   const marketBubble = useSlidingBubble<HTMLElement>('[aria-current="page"]', [services, market]);
   return <main className="page feed">
     {banner}
+    {!!uid && !services && <GuestBookmarks key={uid} uid={uid}/>}
     <section className="feed-hero">
       <div className="feed-hero-copy">
-        <h1>{services ? "Услуги исполнителей" : u ? "Привет, " + first : "Цифровые задачи с безопасной сделкой"}</h1>
-        <p>{services ? "Выбирай готовое предложение по бюджету и сроку." : u?.role === "customer" ? "Опиши задачу, сравни отклики и зафиксируй бюджет на удержании." : "ТГ-боты, превью, монтаж, Discord и тексты от 500 ₽. Деньги на удержании, автоприёмка 72 ч и вывод через СБП."}</p>
-        <div className="trust-strip" aria-label="Условия площадки">
-          <span>От 500 ₽ · СБП</span>
-          <span>Автоприёмка 72 ч</span>
-          <span>Безопасная сделка</span>
-        </div>
-        <div className="feed-stats num">
+        <h1>{services ? "Услуги" : "Лента задач"}</h1>
+        <p className="test-status">Тестовый режим · реальных выплат нет</p>
+        {browsing && (!services || svcMode==="Каталог") && <div className="feed-stats num">
           <span><FeedNumber value={data ? entries?.length : undefined} /> {services ? plural(count, "услуга", "услуги", "услуг") : plural(count, "задача", "задачи", "задач")}</span>
-          <span title="Выплачено в тестовом режиме"><FeedNumber money value={data?.stats.paid} /></span>
-          <span>{services ? "средняя цена" : "средний бюджет"} <FeedNumber money value={data && entries ? Math.round(entries.reduce((sum, t) => sum + t.price, 0) / (count || 1)) : undefined} /></span>
-        </div>
+          {!services && data?.stats.paid>0 && <span>Выплачено в тесте <FeedNumber money value={data.stats.paid} /></span>}
+          {!!count && entries && <span>{services ? "Средняя цена" : "Средний бюджет"} <FeedNumber money value={Math.round(entries.reduce((sum,t)=>sum+t.price,0)/count)} /></span>}
+        </div>}
       </div>
       {p.wide && <Sculpture />}
     </section>
@@ -518,15 +548,15 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
           {["Все", "Для тебя", "Избранное"].map(v => <button key={v} aria-pressed={mode === v} onClick={() => change(v)}>{v}</button>)}
         </div>}
       </div>
-      <div className="feed-tools">
-        <Finder uid={uid} route={services ? "/services" : "/"} mobile={!p.wide} hits={data ? list : undefined} onCommand={() => setCmdOpen(true)} />
+      {browsing && <div className="feed-tools">
+        <Finder query={q} change={setQ} uid={uid} route={services ? "/services" : "/"} mobile={!p.wide} hits={data ? list : undefined} onCommand={() => setCmdOpen(true)} />
         <button className="filters-button" aria-label="Фильтры" aria-expanded={options} onClick={() => showOptions(true)}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M2 7h5m5 0h10M2 17h11m5 0h4" /><circle cx="9.5" cy="7" r="2.5" /><circle cx="15.5" cy="17" r="2.5" /></svg>
           Фильтры{chips.length > 0 && " · " + chips.length}
         </button>
-      </div>
+      </div>}
     </div>
-    <div className="category-scroll">
+    {browsing && (!services || !!count) && <div className="category-scroll">
       <div className="category-track" ref={catBubble.ref}>
         <span className="sliding-bubble" aria-hidden="true" style={catBubble.style} />
         {["", ...(data?.cats || data?.platform?.cats || CATS)].map(c =>
@@ -534,8 +564,9 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
             <CategoryIcon name={c || undefined} />{c || "Все"} <span>{c ? counts[c] || 0 : count}</span>
           </button>)}
       </div>
-    </div>
+    </div>}
     {refinements}
+    {browsing && <>
     <div className="results-bar">
       <b className="results-count num" role="status">
         {data === null ? <><XLoader h={14} />Загружаем…</> : total + " " + (services ? plural(total, "услуга", "услуги", "услуг") : plural(total, "задача", "задачи", "задач"))}{cat ? " · " + cat : ""}
@@ -543,7 +574,7 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
       <div className="sort-pills" role="group" aria-label="Быстрая сортировка">
         {(["new", "price", "cheap", "fast"] as const).map(k => (
           <button key={k} className={"sort-pill" + (sort === k ? " on" : "")} aria-pressed={sort === k} onClick={() => setSort(k)}>
-            {k === "new" ? "Новые" : k === "price" ? "Дороже" : k === "cheap" ? "Дешевле" : "Быстрее"}
+            {k === "new" ? "Новые" : k === "price" ? "Дороже" : k === "cheap" ? "Дешевле" : "Сначала короткие"}
           </button>
         ))}
         {chips.length > 0 && <button className="sort-reset" onClick={reset}>Сбросить</button>}
@@ -554,6 +585,7 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
         <span>{label}</span><Icon n="x" s={13} />
       </button>)}
     </div>}
+    </>}
     <CommandPalette
       open={cmdOpen}
       onClose={() => setCmdOpen(false)}
@@ -564,16 +596,17 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
       onSelectCat={(c) => setCat(c)}
       onSort={(s) => setSort(s)}
       onOpenFilters={() => showOptions(true)}
+      canCreate={!u||u.role==="customer"}
       onCreateTask={() => { if (u) location.hash = "#/new"; else askAuth({ kind: "post", route: "/new" }); }}
     />
     {services ?
-      <div className="feed-swap" key={"svc|"+cat+"|"+sort}><Services onCount={setServiceCount} onCatalog={setCatalog} role={u?.role} consent={u?.consent} cats={data?.platform?.cats || CATS} {...{ q, cat, budget, days, sort }} login={() => askAuth({ kind: "post", route: "/services" })} /></div>
+      <div className="feed-swap" key={"svc|"+uid}><Services onMode={setSvcMode} onCount={setServiceCount} onCatalog={setCatalog} role={u?.role} consent={u?.consent} cats={data?.platform?.cats || CATS} {...{ q, cat, budget, days, sort }} login={() => askAuth({ kind: "post", route: "/services" })} /></div>
       : grid}
-    <footer className="feed-footer">XORUS · безопасная сделка · мин. заказ и вывод 500 ₽ (СБП) · автоприёмка 72 ч</footer>
+    <footer className="feed-footer">Тестовый режим · автоприёмка через 72 ч после сдачи без спора</footer>
   </main>;
 }
 
-const defaultReply = "Привет! Могу взяться за задачу и начать сегодня.";
+const defaultReply = "";
 function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: number }) => void; asDrawer: boolean }) {
   useTaskOpening(p.id,p.asDrawer);
   useEffect(() => {
@@ -627,6 +660,14 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
     if(r.kupol==="help"){showHelp(r);setText("");return;}
     go("/chats/" + r.chatId); } catch (x) { setE(err(x)); } finally { setBusy(false); } };
   const t = d?.task;
+  const field=useRef<HTMLTextAreaElement>(null);
+  useEffect(()=>{
+    if(t?.id===p.id && quickReplyId===p.id){
+      quickReplyId=0;
+      field.current?.focus();
+      field.current?.scrollIntoView({block:"center"});
+    }
+  },[t?.id,p.id]);
   const shareable=!!t && t.id===p.id && !t.privateOrder && (!p.me||t.status==="open");
   useEffect(()=>{if(shareable)recordView(uid,p.id);},[shareable,uid,p.id]);
   const body = !t ? <div className="empty">{e || <><XLoader />Загружаем…</>}</div> : (
@@ -645,23 +686,24 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
       </div>
       <p style={{ fontSize: 15, lineHeight: 1.55, whiteSpace: "pre-wrap", color: "var(--text)" }}>{t.desc}</p>
       <div className="escrow-strip">
-        <div className="escrow-strip-head"><Icon n="shield" s={16} /> <b>Безопасная сделка · автоприёмка 72 ч</b></div>
+        <div className="escrow-strip-head"><Icon n="shield" s={16} /> <b>Тестовый режим · реальных выплат нет</b></div>
         <div className="escrow-strip-grid num">
           <span>Исполнителю на баланс: <b>{rub(t.price)}</b></span>
-          <span>Вывод СБП (−3%): <b>{rub(t.price - Math.round(t.price * 0.03))}</b></span>
-          <span>Заказчику (+5%): <b>{rub(t.price + Math.round(t.price * 0.05))}</b></span>
+          {d.rates && <span>Тестовый вывод (−{d.rates.withdraw}%): <b>{rub(t.price - Math.round(t.price * d.rates.withdraw / 100))}</b></span>}
+          {d.rates && <span>Заказчику (+{d.rates.fee}%): <b>{rub(t.price + Math.round(t.price * d.rates.fee / 100))}</b></span>}
         </div>
-        <small>Деньги на удержании до приёмки. Если заказчик молчит 72 ч после сдачи — выплата проходит автоматически. Мин. вывод через СБП — 500 ₽.</small>
+        <small>Деньги на удержании до приёмки. Через 72 ч после сдачи без спора работа принимается автоматически.</small>
       </div>
       <div className="card fill" style={{ display: "flex", alignItems: "center", gap: 12, margin: "16px 0" }}><Avatar name={t.customer} size={44} img={t.customerAvatar}/><div><b>{t.customer}{t.verified ? " ✓" : ""}</b><CustomerPresence value={t.customerPresence}/><History info={t.reputation}/><div className="mut">Заказчик · {t.responses} {plural(t.responses, "отклик", "отклика", "откликов")}{t.customerDeals > 0 ? " · " + t.customerDeals + " " + plural(t.customerDeals, "завершённая сделка", "завершённые сделки", "завершённых сделок") : ""}</div></div></div>
       <div className="note"><Icon n="shield" s={15} style={{ verticalAlign: -3 }} /> Оплата — через безопасную сделку: деньги ждут на удержании, пока работа не принята. Общайся только в чате XORUS.</div>
       {p.me?.market && p.me.user.role==="customer" && t.customerId===uid && !t.privateOrder && <Candidates id={p.id}/>}
       {(!p.me || isTeen) && <>
         {d.chatId && <button className="btn line wide" style={{marginTop:16}} onClick={() => go("/chats/" + d.chatId)}>Открыть чат</button>}
+        {unsupportedResult(t.desc) && <p className="note">Уточни формат у заказчика. {deliveryHelp}</p>}
         {(!d.chatId || d.inquiry) && <>
           <label className="field" style={{ marginTop: 16 }}>
             <span>{question ? "Вопрос заказчику" : "Сообщение заказчику"}</span>
-            <textarea className="input" rows={3} value={text} maxLength={500}
+            <textarea ref={field} className="input" rows={3} value={text} maxLength={500}
               placeholder={question ? "Что нужно уточнить по задаче?" : "Расскажи, как выполнишь задачу и когда сдашь результат"}
               onChange={x => setText(x.target.value)}/>
           </label>
@@ -669,7 +711,7 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
           <SafetyHelp result={help} close={()=>showHelp(undefined)}/>
           {e && <div className="err">{e}</div>}
           {!p.me ? <>
-            <button className="btn black wide" onClick={() => askAuth({ kind: "respond", route: "/task/" + p.id, taskId: p.id, text })}>Откликнуться</button>
+            <button className="btn black wide" disabled={unsupportedResult(t.desc)} onClick={() => askAuth({ kind: "respond", route: "/task/" + p.id, taskId: p.id, text })}>Откликнуться</button>
             <button className="btn ghost wide" style={{ marginTop: 8 }} onClick={() => askAuth({ kind: "write", route: "/task/" + p.id, taskId: p.id, text: text === defaultReply ? "" : text })}>Задать вопрос</button>
             <p className="mut">Войди, чтобы отправить сообщение. Текст сохранится.</p>
           </> : <>
@@ -678,7 +720,7 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
               {bid && <Terms price={bid.amount} days={bid.days} change={(amount,days)=>setBid({amount,days})}/>}
             </>}
             {question && <p className="mut">{d.questionsEnabled ? "Вопрос не засчитывается как отклик. Позже можно вернуться к задаче и откликнуться." : "В этой версии сервера вопрос откроет чат и будет учтён как отклик."}</p>}
-            <button className="btn black wide" disabled={busy || !!warning || !p.me.user.consent || !text.trim()} onClick={respond}>{!p.me.user.consent ? "Нужно согласие родителя" : question ? "Отправить вопрос" : "Откликнуться"}</button>
+            <button className="btn black wide" disabled={busy || !!warning || !p.me.user.consent || !text.trim() || (!question && unsupportedResult(t.desc))} onClick={respond}>{!p.me.user.consent ? "Нужно согласие родителя" : question ? "Отправить вопрос" : "Откликнуться"}</button>
             {!d.chatId && <button className="btn ghost wide" style={{marginTop:8}} onClick={() => setQuestion(!question)}>{question ? "Перейти к отклику" : "Задать вопрос"}</button>}
           </>}
         </>}
@@ -689,12 +731,12 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
 }
 
 const CATS = ["ТГ-боты", "Превью и дизайн", "Монтаж", "Игры и Discord", "Оформление", "Тексты"];
-function CreateTask({market,uid,cats}:{market?:boolean;uid:number;cats:string[]}) {
+function CreateTask({market,uid,cats,rates}:{rates?:Platform;market?:boolean;uid:number;cats:string[]}) {
   const [f, setF,clear] = useDraft<any>(uid,"task",{ title: "", desc: "", beginner: false, cat: cats[0]||"ТГ-боты", price: "1500", days: "2" });
   const [e, setE] = useState(""); const [busy, setBusy] = useState(false);
   const [checked,verify]=useState<any>();
   const checkFirst=market && checked!==f;
-  const warning=listingWarning(f.title+" "+f.desc);
+  const warning=listingWarning(f.title+" "+f.desc) || (unsupportedResult(f.desc) ? "Укажи поддерживаемый формат результата" : "");
   const set = (k: string, v: any) => {setE("");setF((x: any) => ({ ...x, [k]: v }));};
   const submit = async () => {
     setBusy(true); setE("");
@@ -711,35 +753,37 @@ function CreateTask({market,uid,cats}:{market?:boolean;uid:number;cats:string[]}
       <label className="simple-check"><input type="checkbox" checked={f.beginner} onChange={e => set("beginner",e.target.checked)}/>Можно без опыта</label>
       <label className="field"><span>Подробности</span><textarea className="input" rows={5} maxLength={1200 - (f.beginner ? beginnerPrefix.length : 0)} value={f.desc} onChange={(x) => set("desc", x.target.value)} placeholder="Что важно, какой результат, в каком виде сдать" /></label>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-        <label className="field"><span>Бюджет, ₽ (от 500)</span><input className="input num" inputMode="numeric" placeholder="1500" value={f.price} onChange={(x) => set("price", x.target.value.replace(/\D/g, "").slice(0, 5))} /></label>
+        <label className="field"><span>Бюджет, ₽ (от {TASK_MIN})</span><input className="input num" inputMode="numeric" placeholder="1500" value={f.price} onChange={(x) => set("price", x.target.value.replace(/\D/g, "").slice(0, 5))} /></label>
         <label className="field"><span>Срок, дней</span><input className="input num" inputMode="numeric" placeholder="2" value={f.days} onChange={(x) => set("days", x.target.value.replace(/\D/g, "").slice(0, 2))} /></label>
       </div>
       {(() => {
         const pNum = +f.price || 0;
-        const custFee = Math.round(pNum * 0.05);
+        if(!rates)return <p>Проверь комиссию перед отправкой предложения.</p>;
+        const custFee = Math.round(pNum * rates.fee / 100);
         const custTotal = pNum + custFee;
-        const sbpFee = Math.round(pNum * 0.03);
+        const sbpFee = Math.round(pNum * rates.withdraw / 100);
         const teenNet = Math.max(0, pNum - sbpFee);
         return <div className="fee-calc">
           <div className="fee-calc-head"><Icon n="shield" s={15} /> <b>Калькулятор безопасной сделки</b></div>
-          {pNum < 500 ? (
-            <div className="fee-calc-warn">Минимальный бюджет задачи — 500 ₽ (вывод через СБП также от 500 ₽).</div>
+          {pNum < TASK_MIN ? (
+            <div className="fee-calc-warn">Минимальный бюджет задачи — {TASK_MIN} ₽.</div>
           ) : (
             <div className="fee-calc-rows num">
               <div><span>Бюджет задачи</span><b>{rub(pNum)}</b></div>
-              <div><span>Комиссия сервиса (+5%)</span><b>+{rub(custFee)}</b></div>
+              <div><span>Комиссия сервиса (+{rates.fee}%)</span><b>+{rub(custFee)}</b></div>
               <div className="fee-calc-total"><span>Итого к оплате заказчику</span><b>{rub(custTotal)}</b></div>
-              <div className="fee-calc-sub"><span>Исполнителю на руки после вывода СБП (−3%)</span><b>{rub(teenNet)}</b></div>
+              <div className="fee-calc-sub"><span>После тестового вывода (−{rates.withdraw}%)</span><b>{rub(teenNet)}</b></div>
             </div>
           )}
-          <small>Автоприёмка через 72 ч после сдачи, если заказчик не ответил и не открыл спор.</small>
+          <small>Тестовый режим · реальных выплат нет. Автоприёмка через 72 ч без спора.</small>
         </div>;
       })()}
+      <p className="note">{deliveryHelp}</p>
       <div className="note">Только онлайн. Задачи на месте, ночью, опасные и 18+ не публикуются — их отсекает автопроверка. Контакты и ссылки в тексте не нужны.</div>
       {e && <div className="err">{e}</div>}
       {warning && <p role="alert" className="err">{warning}</p>}
       {checked===f && !e && <p role="status">Проверка пройдена. Можно публиковать.</p>}
-      <button className="btn black wide" style={{ marginTop: 14 }} disabled={busy||!!warning} onClick={submit}>{checkFirst?"Проверить задачу":"Опубликовать"}</button>
+      <button className="btn black wide" style={{ marginTop: 14 }} disabled={busy||!!warning||+f.price<TASK_MIN} onClick={submit}>{checkFirst?"Проверить задачу":"Опубликовать"}</button>
     </div>
   );
 }
@@ -836,7 +880,7 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
     <OfferCard key={"o" + o.id} offer={o} deal={c.deal && c.deal.offerId === o.id ? c.deal : null} role={c.role} title={c.task.title} customer={names.customer} teen={names.teen} frozen={c.frozen || c.view !== "open"} busy={busy} perfBg={perfBg}
       onAccept={() => act("/offers/" + o.id + "/accept", {}, "Сделка заключена")} onDecline={() => act("/offers/" + o.id + "/decline", {}, "Предложение отклонено")}
       onDiscuss={() => { setText("По предложению: "); input.current?.focus(); }} onWithdraw={() => act("/offers/" + o.id + "/withdraw", {}, "Предложение отозвано")}
-      onPay={() => act("/deals/" + o.dealId + "/pay", {}, "Деньги на удержании (тест)")} onCancel={() => act("/deals/" + o.dealId + "/cancel", {}, "Сделка отменена")} onDeliver={(note) => act("/deals/" + o.dealId + "/deliver", { note }, "Работа сдана")}
+      onPay={() => act("/deals/" + o.dealId + "/pay", {}, "Деньги на удержании (тест)")} onCancel={() => act("/deals/" + o.dealId + "/cancel", {}, "Сделка отменена")} onDeliver={(note,files) => act("/deals/" + o.dealId + "/deliver", { note,files }, "Работа сдана")}
       onAcceptWork={() => act("/deals/" + o.dealId + "/accept", {}, "Работа принята, выплата отправлена")} onDispute={(reason) => act("/deals/" + o.dealId + "/dispute", { reason }, "Спор открыт")} onNoResponse={() => act("/deals/" + o.dealId + "/no-response", {}, "Передано модератору. Заказчик получил уведомление")} />
   );
   const convo = (
@@ -922,7 +966,7 @@ function Deals(p: { me: Me }) {
         <div className="grid tgrid">
           {list.map((d) => (
             <a key={d.id} className="card tcard" href={"#/deal/" + d.id} style={{ textDecoration: "none" }}>
-              <div className="trow"><div className="ttitle">{d.title}</div><div className="tprice num">{rub(d.amount)}<small>{d.role === "teen" ? "тебе " + rub(d.payout) : "итого " + rub(d.total)}</small></div></div>
+              <div className="trow"><div className="ttitle">{d.title}</div><div className="tprice num">{rub(d.amount)}<small>{dealCaption(d)}</small></div></div>
               <div className="tmeta"><span className={"tag" + (["held", "delivered", "dispute"].includes(d.stage) ? " ink" : "")}>{STAGE[d.stage] || d.stage}</span><span className="tag test">ТЕСТ</span>{d.frozen && <span className="tag out"><Lock s={11} /> на проверке</span>}</div>
               <Tracker stage={d.stage} />
               <div className="tfoot" style={{ marginTop: 12 }}><div className="who"><Avatar name={d.other} size={30} /><div><b><Nick name={d.other} role={d.otherRole} /></b><span>{d.role === "teen" ? "заказчик" : "исполнитель"}</span></div></div><span className="mut">до {dateShort(d.dueAt)}</span></div>
@@ -938,7 +982,7 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
   const load = useCallback(async () => { try { const r: any = await call("/deals/" + p.id); setD(r.deal); setChat(await call("/chats/" + r.deal.chatId)); } catch (x) { toast(err(x)); } }, [p.id]);
   usePoll(load, 5000, [p.id],true);
   const act = async (path: string, body: any, ok: string) => { setBusy(true); try { await call(path, body); toast(ok); load(); p.refreshMe(); } catch (x) { toast(err(x)); } finally { setBusy(false); } };
-  if (!d || !chat) return <div className="empty"><XLoader />Загружаем сделку…</div>;
+  if (!d || !chat || d.id!==p.id || !chat.offers.some((o:Offer)=>o.id===d.offerId)) return <div className="empty"><XLoader />Загружаем сделку…</div>;
   const o: Offer = chat.offers.find((x: Offer) => x.id === d.offerId);
   const isTeen = d.role === "teen";
   return (
@@ -949,10 +993,10 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
       {d.stage==="paid" && <PaidMark/>}
       <DealFeedback key={d.id} deal={d} reload={async () => { await load(); p.refreshMe(); }}/>
       {d.hold && d.hold.status === "open" && <HoldPanel d={d} onChanged={load} />}
-      <div style={{ display: "grid", gap: 20, gridTemplateColumns: "repeat(auto-fit,minmax(300px,1fr))", alignItems: "start" }}>
+      <div style={{ display: "grid", gap: 20, gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,300px),1fr))", alignItems: "start" }}>
         <div style={{ display: "flex", justifyContent: "center" }}>
-          <OfferCard offer={o} deal={d} role={d.role} title={d.title} customer={isTeen ? d.other : p.me.user.name} teen={isTeen ? p.me.user.name : d.other} frozen={d.frozen||chat.blocked} busy={busy}
-            onPay={() => act("/deals/" + d.id + "/pay", {}, "Деньги на удержании (тест)")} onCancel={() => act("/deals/" + d.id + "/cancel", {}, "Сделка отменена")} onDeliver={(note) => act("/deals/" + d.id + "/deliver", { note }, "Работа сдана")}
+          <OfferCard compact key={d.id} offer={o} deal={d} role={d.role} title={d.title} customer={isTeen ? d.other : p.me.user.name} teen={isTeen ? p.me.user.name : d.other} frozen={d.frozen||chat.blocked} busy={busy}
+            onPay={() => act("/deals/" + d.id + "/pay", {}, "Деньги на удержании (тест)")} onCancel={() => act("/deals/" + d.id + "/cancel", {}, "Сделка отменена")} onDeliver={(note,files) => act("/deals/" + d.id + "/deliver", { note,files }, "Работа сдана")}
             onAcceptWork={() => act("/deals/" + d.id + "/accept", {}, "Работа принята")} onDispute={(reason) => act("/deals/" + d.id + "/dispute", { reason }, "Спор открыт")} onNoResponse={() => act("/deals/" + d.id + "/no-response", {}, "Передано модератору. Заказчик получил уведомление")} />
         </div>
         <div>
@@ -967,7 +1011,7 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
           ) : null}
           <div className="card">
             <div className="eyebrow" style={{ marginBottom: 8 }}>История сделки</div>
-            {d.events.map((e, i) => <div key={i} className="logi"><b>{dateTime(e.at)}</b> · {e.note}</div>)}
+            {d.events.map((e, i) => <div key={i} className="logi"><b>{e.note}</b><br/><span className="mut">{dateTime(e.at)}</span></div>)}
           </div>
           <a className="btn ghost wide" style={{ marginTop: 12, textDecoration: "none" }} href={"#/chats/" + d.chatId}><Icon n="chat" s={18} /> Открыть чат</a>
           <div className="note" style={{ marginTop: 12 }}><b style={{ color: "var(--text)" }}>Тестовые деньги.</b> Платёжный сервис (ЮKassa или Т-Банк «Безопасная сделка») подключим к пилоту. Сейчас удержание и выплата только записываются в журнал.</div>
@@ -1124,7 +1168,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
           {wRate > 0 && <div className="lr"><span>Комиссия за вывод {Math.round(wRate*100)}%</span><span className="dots" /><b className="num">{wOk ? "−" + rub(wFee) : "—"}</b></div>}
           <div className="lr total"><span>Придёт тебе</span><span className="dots" /><b className="num">{wOk ? rub(wa - wFee) : "—"}</b></div>
         </div>
-        <div id="wnote" className="mut" style={{ margin: "8px 0 12px" }}>{w && wAmt !== "" && wa < wMin ? "Минимум " + rub(wMin) + ". " : w && wa > w.balance ? "Больше баланса вывести нельзя. " : ""}Вывод через СБП от {rub(wMin)} до {w ? rub(w.balance) : "—"} (комиссия 3%). В тестовом режиме вывод только записывается.</div>
+        <div id="wnote" className="mut" style={{ margin: "8px 0 12px" }}>{w && wAmt !== "" && wa < wMin ? "Минимум " + rub(wMin) + ". " : w && wa > w.balance ? "Больше баланса вывести нельзя. " : ""}Вывод через СБП от {rub(wMin)} до {w ? rub(w.balance) : "—"} (комиссия {Math.round(wRate*100)}%). В тестовом режиме вывод только записывается.</div>
         <button className="btn black wide" disabled={!wOk} onClick={withdraw}>Вывести {wOk ? rub(wa - wFee) : ""}</button>
       </Sheet>
       <div className="mut" style={{ textAlign: "center", margin: "18px 0" }}>XORUS · тестовый режим · версия {BUILD}</div>
@@ -1262,6 +1306,7 @@ function CaseCard(p: { id: number; onChanged: () => void; wide: boolean }) {
         {c.evidenceFiles.map((e:any)=><div className="evi" key={e.id}><small>{dateTime(e.at)}</small>{e.text}</div>)}
       </div>}
       {c.teenHasParent && c.chatId && c.type!=="selfharm" && (open||c.parentShared) && <ShareParent c={c} onDone={load} />}
+      <ResultDownloads files={c.dealResults}/>
       {c.dealPhotos?.length > 0 && <><div className="eyebrow" style={{ margin: "16px 0 8px" }}>Фото результата в сделке</div><div className="card"><div className="pgrid">{c.dealPhotos.map((id: number) => <AuthImg key={id} id={id} alt="Фото результата" className="pimg" zoom />)}</div></div></>}
       <div className="sugg" style={{ marginTop: 16 }}>
         <div className="eyebrow">{open ? "Система предлагает" : "Решение"}</div>
@@ -1601,17 +1646,13 @@ function ModUsers() {
 function App() {
   const route = useRoute(); const { wide, desk } = useWide();
   const [me, setMe] = useState<Me | null>(null); const [ready, setReady] = useState(false);
-  const filters = useFeedFilters();
+  const filters = useFeedFilters(me?.user.id??0,route==="/services");
   useEffect(() => {
     const sync = () => document.documentElement.classList.toggle("scrolled", window.scrollY > 8);
     sync();
     window.addEventListener("scroll", sync, {passive:true});
     return () => window.removeEventListener("scroll", sync);
   }, []);
-  const [, clearSearch] = useSearch();
-  useEffect(() => {
-    filters.reset(); filters.change("Все"); clearSearch("");
-  }, [me?.user.id]);
   const [bell, setBell] = useState(false); const [qOpen, setQOpen] = useState(false); const [report, setReport] = useState<any>(null);
   const [authIntent, setAuthIntent] = useState<Intent | null>(null); const [down, setDown] = useState("");
   const refreshMe = useCallback(() => { if (!auth.token) { setMe(null); setReady(true); return; } call<Me>(document.visibilityState === "visible" ? "/me?visible=1" : "/me").then((m) => { setMe(m); setDown(""); setReady(true); }).catch((x) => { setDown(err(x)); setReady(true); }); }, []);
@@ -1717,7 +1758,7 @@ function App() {
   else if (seg[0] === "deal") screen = <DealPage id={+seg[1]} me={me} refreshMe={refreshMe} />;
   else if (seg[0] === "profile") screen = <Profile me={me} refreshMe={refreshMe} onLogout={logout} />;
   else if (seg[0] === "appeal") screen = <div className="page view" style={{ maxWidth: 680 }}><div style={{ display: "flex", alignItems: "center", gap: 12, margin: "14px 0" }}><button className="iconbtn" aria-label="Назад" onClick={() => go("/profile")}><Icon n="back" /></button><h1 className="h2" style={{ margin: 0 }}>Обжаловать решение</h1></div><Appeals onChanged={refreshMe} /></div>;
-  else if (seg[0] === "new" && role === "customer") screen = <CreateTask key={me.user.id} uid={me.user.id} cats={me.platform?.cats||CATS} market={me.market}/>;
+  else if (seg[0] === "new" && role === "customer") screen = <CreateTask rates={me.platform} key={me.user.id} uid={me.user.id} cats={me.platform?.cats||CATS} market={me.market}/>;
   else screen = <Feed filters={filters} me={me} wide={wide} onQuestions={() => setQOpen(true)} />;
   return (
     <div className="app">

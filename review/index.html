@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>XORUS · Проверка исправлений</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:18px 16px 42px;max-width:1070px;background:#f4f5f7;color:#101114;font:16px/1.45 system-ui,sans-serif}
+header,nav,.toggle{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+header{justify-content:space-between;margin-bottom:26px}
+header b{font-size:19px;letter-spacing:-.7px}
+a{color:inherit;text-decoration:none}
+button,header a{font:inherit;font-weight:550;font-size:14px;cursor:pointer;background:white;border:1px solid #dfe1e6;border-radius:12px;padding:10px 14px;min-height:44px;color:inherit}
+header a,button[aria-pressed=true]{background:#121316;color:white;border-color:#121316}
+h1{font-size:clamp(23px,4vw,36px);line-height:1.12;letter-spacing:-.04em;margin:24px 0 8px}
+p{color:#4d525c;margin:0 0 16px;max-width:740px}
+main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+figure{margin:0;min-width:0}
+figcaption{font-size:14px;font-weight:650;margin-bottom:8px}
+img{display:block;width:100%;border-radius:16px;border:1px solid #dfe1e6}
+.toggle{display:none}
+footer{margin-top:24px;font-size:14px;color:#535862}
+@media(max-width:720px){main{display:block}.toggle{display:flex;margin-bottom:12px}.toggle button{flex:1}
+figure,figcaption{display:none}figure.active{display:block}nav button{padding-inline:11px}}
+</style>
+<header><b>XORUS</b><a href="/">Открыть демо ↗</a></header>
+<nav aria-label="Экраны"></nav>
+<h1></h1><p></p>
+<div class="toggle"><button>До</button><button>После</button></div>
+<main><figure><figcaption>До</figcaption><a><img alt="До изменений"></a></figure>
+<figure><figcaption>После</figcaption><a><img alt="После изменений"></a></figure></main>
+<footer>Нажми на скриншот для просмотра в полном размере. Все примеры сняты на тестовых данных. В демо нажми «Войти» и выбери роль под формой. Для проверки приёмки открой сделку № 2 от лица заказчика, для сдачи файлов — № 5 от лица Даши. В сделке № 3 видно решение по спору.</footer>
+<script>
+const screens={
+ feed:['Лента','Больше задач на первом экране','На ширине 390 пикселей первая карточка поднялась на 223 пикселя. Кнопка отклика открывает пустое поле сообщения.'],
+ filters:['Фильтры','Отдельный выбор для каждой витрины','Запрос, бюджет, срок и сортировка сохраняются в этой вкладке браузера. Общий сброс возвращает все задачи.'],
+ accept:['Приёмка','Принять работу или открыть спор','Оба действия доступны в сделке и в чате. До автоприёмки видно точное время по Москве.'],
+ split:['Спор','Итог отдельно от цены','Цена работы — 2 600 ₽. В этой тестовой сделке исполнитель получил 1 300 ₽, заказчику вернули 1 365 ₽, комиссия составила 65 ₽.'],
+ desktop:['На ПК','Лента на большом экране','Сохранены категории, статус заказчика и металлический X. Поиск и фильтры работают отдельно в задачах и услугах.']
+};
+const buttons=[],figures=document.querySelectorAll('figure'),modes=document.querySelectorAll('.toggle button');
+function mode(index){figures.forEach((f,i)=>{f.classList.toggle('active',i===index);modes[i].setAttribute('aria-pressed',String(i===index))})}
+modes.forEach((b,i)=>b.onclick=()=>mode(i));
+function show(key){
+ if(!Object.hasOwn(screens,key))key='feed';
+ const [,title,desc]=screens[key];
+ document.querySelector('h1').textContent=title;
+ document.querySelector('p').textContent=desc;
+ figures.forEach((f,i)=>{const src=(i?'after':'before')+'-'+key+'.png';f.querySelector('a').href=src;f.querySelector('img').src=src});
+ buttons.forEach(([b,k])=>b.setAttribute('aria-pressed',String(k===key)));
+ mode(1);
+}
+for(const [k,[label]] of Object.entries(screens)){
+ const b=document.createElement('button');b.textContent=label;b.onclick=()=>{history.replaceState(null,'','?screen='+k);show(k)};
+ buttons.push([b,k]);document.querySelector('nav').append(b);
+}
+show(new URLSearchParams(location.search).get('screen'));
+</script>
+</html>

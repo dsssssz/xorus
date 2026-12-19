@@ -23,7 +23,8 @@ export function FavoritePerson({chatId,serviceId,favoriteId,saved,refresh}:{favo
 }
 
 const orderState:Record<string,string>={pending:"Ожидает ответа",accepted:"Запрос принят",declined:"Отклонён",cancelled:"Отменён"};
-export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatalog,onCount}:{onCount:(n:number)=>void;onCatalog:(list:{price:number;cat:string}[])=>void;role?:string;consent?:boolean;cats:string[];q:string;cat:string;budget:string;days:number;sort:string;login:()=>void}){
+import { deliveryHelp, unsupportedResult } from "../../shared/delivery";
+export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatalog,onCount,onMode}:{onMode:(mode:string)=>void;onCount:(n:number)=>void;onCatalog:(list:{price:number;cat:string}[])=>void;role?:string;consent?:boolean;cats:string[];q:string;cat:string;budget:string;days:number;sort:string;login:()=>void}){
   const [data,set]=useState<any>(),[error,fail]=useState(""),[busy,wait]=useState(false);
   const [mode,tab]=useState("Каталог"),[open,edit]=useState(false);
   const [order,confirm]=useState<any>();
@@ -50,14 +51,16 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
     }catch(e){toast((e as Error).message);}finally{wait(false);}
   }
   const services:any[]=data?.services||[];
-  const items=mode==="Мои услуги"?services.filter(s=>s.mine):searchItems(services.filter(s=>
+  const scope=mode==="Мои услуги"?services.filter(s=>s.mine):services;
+  const items=searchItems(scope.filter(s=>
     (!cat||cat===s.cat)&&(!days||s.days<=days)&&(!budget||(budget==="lt1"?s.price<1000:budget==="gt3"?s.price>=3000:s.price>=1000&&s.price<3000))),q);
   if(sort==="price")items.sort((a,b)=>b.price-a.price);
   if(sort==="cheap")items.sort((a,b)=>a.price-b.price);
   if(sort==="fast")items.sort((a,b)=>a.days-b.days);
+  useEffect(()=>onMode(mode),[onMode,mode]);
   useEffect(()=>onCount(items.length),[items.length,onCount]);
   const pending=data?.orders?.filter((o:any)=>o.state==="pending").length;
-  const warning=listingWarning(form.title+" "+form.desc);
+  const warning=listingWarning(form.title+" "+form.desc) || (unsupportedResult(form.desc)?deliveryHelp:"");
   return <section className="market">
     <div className="market-tabs">
       {role && ["Каталог",...(teen?["Мои услуги"]:[]),...(customer?["Исполнители"]:[]),...(role?["Запросы"]:[])].map(v=>
@@ -86,7 +89,7 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
         <FavoritePerson favoriteId={f.favoriteId} saved refresh={reload}/></div>
       </article>)}
     </> : <div className="grid tgrid">
-      {!items.length&&<p className="empty"><XWatermark />{teen?"Опиши, что умеешь делать, укажи стоимость и срок.":"По этим условиям пока нет услуг."}</p>}
+      {!items.length&&<p className="empty"><XWatermark />{scope.length?"По этим фильтрам услуг нет":mode==="Мои услуги"?"У тебя пока нет услуг":"Услуг пока нет"}</p>}
       {items.map(s=><article key={s.id} className="card service">
         <div className="trow"><span className="tag"><CategoryIcon name={s.cat} size={16}/>{s.cat}</span><b className="num">{rub(s.price)}</b></div>
         <h3>{s.title}</h3><p>{s.desc}</p>
@@ -105,6 +108,7 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
       <label className="field"><span>Категория</span><select className="input" value={form.cat} onChange={e=>change({...form,cat:e.target.value})}>{cats.map(c=><option key={c}>{c}</option>)}</select></label>
       <label className="field"><span>Что получит заказчик</span><textarea rows={3} className="input" maxLength={1200} value={form.desc} onChange={e=>change({...form,desc:e.target.value})}/></label>
       <Terms price={form.price} days={form.days} change={(price,days)=>change({...form,price,days})}/>
+      {!warning && <p className="mut">{deliveryHelp}</p>}
       <p className={warning?"err":"mut"}>{warning||"Только удалённая работа. Не указывай контакты и личные данные."}</p>
       <div className="market-row"><button className="btn ghost sm" onClick={()=>edit(false)}>Отмена</button><button className="btn black sm" disabled={!!warning||busy} onClick={()=>act("/services",form,"Услуга опубликована")}>Опубликовать</button></div>
     </Sheet>

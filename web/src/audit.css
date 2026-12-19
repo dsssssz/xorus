@@ -1,0 +1,69 @@
+.sheet .field .input, .sheet .input, .field .input {border:1px solid #999fa6}
+.field .input:focus,.sheet .input:focus {outline:2px solid var(--text);outline-offset:1px}
+.feed .feed-hero .test-status {color:var(--text);font-size:14px;font-weight:550;line-height:1.4;margin:5px 0}
+.feed .feed-hero {min-height:0;padding-block:18px}
+.feed .feed-hero h1 {font-size:clamp(24px,3vw,38px)}
+.feed .feed-stats {font-size:13px;margin-top:8px;display:flex;flex-wrap:wrap;gap:6px 16px}
+.tcard-pills:not(:has(span)) {display:none}
+.tcard .tfoot .who {min-width:0;flex:1}
+.tcard .tfoot .respond-quick {flex-shrink:0;min-height:40px;padding-inline:12px}
+.import-saved {display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.offer.offer {min-width:0;max-width:100%;border-radius:20px;overflow-wrap:anywhere}
+.offer .o-no {font-size:14px;text-transform:none;letter-spacing:0}
+.offer .o-title {font-size:21px;line-height:1.2}
+.offer .o-amt .num {font-size:26px;letter-spacing:-.03em}
+.offer .o-amt i {font-size:20px}
+.offer .o-sec+.o-sec {padding-top:0}
+.offer .o-act {display:flex;flex-wrap:wrap}
+.offer .o-act .btn {flex:1 1 144px;white-space:normal;height:auto;min-height:44px}
+.offer input[type=file] {max-width:100%;font-size:14px;margin:6px auto}
+.outcome {display:grid;gap:10px;margin:16px 0;background:var(--fill);padding:14px;border-radius:14px;font-size:14px}
+.outcome strong {font-size:17px}
+.outcome>div {display:flex;align-items:baseline;gap:6px;justify-content:space-between}
+.outcome b {white-space:nowrap;font-variant-numeric:tabular-nums}
+.outcome>div:nth-of-type(2) {font-weight:650}
+.auto-deadline {margin:12px 0;line-height:1.45;color:var(--text)}
+@media(max-width:740px){
+ .feed .feed-hero {padding-block:8px;margin-block:0 10px}
+ .feed .feed-hero h1 {font-size:22px}
+ .feed .feed-stats {display:none}
+ .feed .results-bar .sort-pill {display:none}
+ .feed .results-bar {margin-block:5px;min-height:24px}
+ .feed .feed-controls {gap:8px;margin-block:0 8px}
+ .feed .feed-modes {gap:6px}
+ .feed .category-scroll {margin-block:4px}
+ .filter-panel .seg {flex-wrap:wrap}
+ .filter-panel .seg button {white-space:normal}
+ .tcard .tfoot {gap:6px}
+ .tcard .tfoot .respond-quick {font-size:13px;padding-inline:9px}
+}
+.offer-terms {display:grid;grid-template-columns:1fr auto;gap:6px 12px;font-size:14px;line-height:1.4;padding-top:12px;border-top:1px solid var(--edge)}
+.offer-terms b {text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.offer .o-kv label,.offer .o-done label {text-transform:none;letter-spacing:0;font-size:14px}
+.offer .o-top {flex-wrap:wrap;gap:6px}
+.offer .o-sec .mut {margin:8px 0}
+.offer .o-sec .o-kv {margin-top:8px}
+.offer .o-sec .o-done {margin-top:12px}
+.offer .o-sec .o-title {margin:8px 0}
+.offer .o-sec .o-amt {margin:0}
+.feed .feed-hero .sculpture {width:160px}
+.filter-panel .simple-check:has(:disabled) {opacity:.65}
+@media(max-width:740px){
+ .feed .feed-hero {padding-block:5px;margin:0;border-bottom:0}
+ .feed .feed-hero h1 {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .feed .feed-hero .test-status {font-size:13px;margin:3px 0}
+ .feed .feed-controls {padding:2px 0;margin:0}
+ .feed .category-scroll {margin-block:0;padding:8px 12px 4px}
+ .feed .results-bar {margin:0 0 4px}
+ .feed .tcard-body .task-link {min-height:0}
+ .feed .tcard .tfoot .who {overflow:hidden}
+ .offer .o-sec {padding-inline:14px}
+}
+.filter-panel .filter-modes {border:0;margin:0;padding:0;min-width:0}
+.filter-panel .refine {gap:14px}
+.offer .o-act .btn {padding:10px 8px;font-size:14px}
+.offer .o-sec {color:var(--text)}
+.offer .auto-deadline {padding:10px;background:var(--card2);border-radius:12px}
+.offer .o-sec .o-kv b {font-weight:550}
+.offer .o-sec .o-amt {line-height:1.15}
+.offer .o-sec+.o-sec>div:has(>.auto-deadline) {margin-top:8px!important}
