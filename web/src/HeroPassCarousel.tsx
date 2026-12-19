@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { XEmblem, plural } from "./ui";
+import { plural } from "./ui";
 
 export type PassTask = {
   id: number;
@@ -19,6 +19,32 @@ type Props = {
 };
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+function CenturionFrame({ id }: { id: string }) {
+  return (
+    <svg className="cnt-frame" viewBox="0 0 318 188" fill="none" aria-hidden="true">
+      <defs>
+        <pattern id={id} width="10" height="6" patternUnits="userSpaceOnUse">
+          <path d="M0 3 Q2.5 0.6 5 3 T10 3" stroke="#C8C3B6" strokeWidth="0.65" fill="none" opacity="0.6" />
+          <path d="M0 3 Q2.5 5.4 5 3 T10 3" stroke="#C8C3B6" strokeWidth="0.55" fill="none" opacity="0.4" />
+        </pattern>
+      </defs>
+      {/* Outer hairline & inner engraved hairline */}
+      <rect x="6.5" y="6.5" width="305" height="175" rx="14" stroke="#C8C3B6" strokeOpacity="0.46" strokeWidth="0.8" />
+      <rect x="12.5" y="12.5" width="293" height="163" rx="10" stroke="#C8C3B6" strokeOpacity="0.34" strokeWidth="0.65" />
+      {/* Guilloche micro-bands along all 4 sides */}
+      <rect x="26" y="7" width="266" height="5" fill={`url(#${id})`} opacity="0.72" />
+      <rect x="26" y="176" width="266" height="5" fill={`url(#${id})`} opacity="0.72" />
+      <g transform="rotate(90 9.5 94)"><rect x="-66" y="91.5" width="144" height="5" fill={`url(#${id})`} opacity="0.68" /></g>
+      <g transform="rotate(90 308.5 94)"><rect x="233" y="91.5" width="144" height="5" fill={`url(#${id})`} opacity="0.68" /></g>
+      {/* Corner vignettes */}
+      <path d="M12 24 C12 16 16 12 24 12 M16 22 L22 16" stroke="#D8D3C6" strokeOpacity="0.52" strokeWidth="0.8" />
+      <path d="M306 24 C306 16 302 12 294 12 M302 22 L296 16" stroke="#D8D3C6" strokeOpacity="0.52" strokeWidth="0.8" />
+      <path d="M12 164 C12 172 16 176 24 176 M16 166 L22 172" stroke="#D8D3C6" strokeOpacity="0.52" strokeWidth="0.8" />
+      <path d="M306 164 C306 172 302 176 294 176 M302 166 L296 172" stroke="#D8D3C6" strokeOpacity="0.52" strokeWidth="0.8" />
+    </svg>
+  );
+}
 
 export function HeroPassCarousel({ tasks, count, maxPrice, tone, onOpenTask, onHoverTask }: Props) {
   const n = tasks.length;
@@ -90,14 +116,13 @@ export function HeroPassCarousel({ tasks, count, maxPrice, tone, onOpenTask, onH
 
     tilt.style.transform = `translateZ(${tz}px) rotateY(${rotY.toFixed(2)}deg) rotateX(${rotX.toFixed(2)}deg) rotateZ(${rotZ.toFixed(2)}deg) scale(${sc})`;
 
-    // Sweep metallic specular & pearlescent foil across the titanium surface with pos & vel
     const orbitSweep = ((st.pos * 38) % 100 + 100) % 100;
     const gx = clamp(28 + st.smoothPtrX * 22 + clamp(-st.vel * 4.5, -24, 24) + Math.sin((orbitSweep / 100) * Math.PI * 2) * 14, 6, 94);
     const gy = clamp(18 + st.smoothPtrY * 18, 8, 86);
     tilt.style.setProperty("--card-gx", gx.toFixed(1) + "%");
     tilt.style.setProperty("--card-gy", gy.toFixed(1) + "%");
-    tilt.style.setProperty("--foil-x", ((gx - 50) * 0.45).toFixed(1) + "px");
-    tilt.style.setProperty("--foil-y", ((gy - 50) * 0.28).toFixed(1) + "px");
+    tilt.style.setProperty("--foil-x", ((gx - 50) * 0.5).toFixed(1) + "px");
+    tilt.style.setProperty("--foil-y", ((gy - 50) * 0.25).toFixed(1) + "px");
   };
 
   const applyPoses = () => {
@@ -376,7 +401,7 @@ export function HeroPassCarousel({ tasks, count, maxPrice, tone, onOpenTask, onH
         </button>
       ))}
 
-      {/* Layer 1: Soft idle levitation */}
+      {/* Layer 1: Gentle idle levitation */}
       <div className="hero-pass-float">
         {/* Layer 2: rAF-driven cursor tilt + live gyroscopic coupling to carousel spin */}
         <div
@@ -385,7 +410,7 @@ export function HeroPassCarousel({ tasks, count, maxPrice, tone, onOpenTask, onH
           role="button"
           tabIndex={0}
           aria-pressed={flipped}
-          aria-label={flipped ? "Перевернуть карту XORUS PASS на лицевую сторону" : "Перевернуть карту XORUS PASS на оборот"}
+          aria-label={flipped ? "Перевернуть карту XORUS Centurion на лицевую сторону" : "Перевернуть карту XORUS Centurion на оборот"}
           onDoubleClick={(e) => {
             if ((e.target as HTMLElement).closest(".vx5-best-btn")) return;
             triggerFlip();
@@ -407,59 +432,110 @@ export function HeroPassCarousel({ tasks, count, maxPrice, tone, onOpenTask, onH
             else if (e.key === "ArrowLeft") { e.preventDefault(); stepTo(-1); }
           }}
         >
-          {/* Layer 3: Pure GPU-composited 180deg flip, zero conflicting keyframes */}
+          {/* Layer 3: Pure GPU-composited 180deg flip */}
           <div className={"hero-pass-flipper vx5-flipper" + (flipped ? " flipped" : "")}>
-            <div className="vx5-metal hero-pass-face hero-pass-face-front">
+            {/* FRONT FACE: XORUS Centurion Black — Botanical Art Edition */}
+            <div className="vx5-metal hero-pass-face hero-pass-face-front cnt-card">
+              <img
+                className="cnt-botanical"
+                src="./img/xorus-botanical.webp"
+                alt=""
+                aria-hidden="true"
+                draggable={false}
+              />
+              <div className="cnt-vignette" aria-hidden="true" />
               <div className="vx5-filament" aria-hidden="true" />
-              <div className="vx5-foil" aria-hidden="true" />
-              <div className="vx5-sheen" aria-hidden="true" />
-              <div className="vx5-laser-x" aria-hidden="true"><XEmblem h={150} /></div>
-              <div className="vx5-m-top">
-                <span className="vx5-m-brand"><XEmblem h={13} /><span>XORUS</span><em className="vx5-m-pass">PASS</em></span>
-                <span className="vx5-m-sbp">СБП · 0%</span>
+              <CenturionFrame id="cntGuillocheFront" />
+              <div className="cnt-sheen" aria-hidden="true" />
+
+              {/* Top center monumental XORUS wordmark */}
+              <div className="cnt-top">
+                <span className="cnt-brand">XORUS</span>
               </div>
-              <div className="vx5-m-mid">
-                <svg className="vx5-emv" width="34" height="26" viewBox="0 0 34 26" fill="none" aria-hidden="true">
+
+              {/* Left warm platinum-champagne EMV chip */}
+              <svg className="cnt-emv" width="38" height="30" viewBox="0 0 38 30" fill="none" aria-hidden="true">
+                <defs>
+                  <linearGradient id="cntChipGrad" x1="0" y1="0" x2="38" y2="30" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#E6E1D4" />
+                    <stop offset="48%" stopColor="#CFC9B9" />
+                    <stop offset="100%" stopColor="#B8B2A2" />
+                  </linearGradient>
+                </defs>
+                <rect x="0.6" y="0.6" width="36.8" height="28.8" rx="6" fill="url(#cntChipGrad)" stroke="rgba(255,255,255,0.45)" strokeWidth="0.9" />
+                <path d="M13 0.8v28.4M25 0.8v28.4M0.8 10.5h12.2M25 10.5h12.2M0.8 19.5h12.2M25 19.5h12.2M13 15h12" stroke="rgba(12,13,16,0.58)" strokeWidth="1.05" />
+                <rect x="13" y="10.5" width="12" height="9" rx="1.6" fill="none" stroke="rgba(12,13,16,0.52)" strokeWidth="0.9" />
+              </svg>
+
+              {/* Center platinum oval medallion with original XORUS "Styk" X */}
+              <div className="cnt-medallion" aria-hidden="true">
+                <svg className="cnt-medallion-svg" viewBox="0 0 76 94" fill="none">
                   <defs>
-                    <linearGradient id="vx5Emv" x1="0" y1="0" x2="34" y2="26" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%" stopColor="#F1F5F9" stopOpacity="0.95"/>
-                      <stop offset="50%" stopColor="#94A3B8" stopOpacity="0.78"/>
-                      <stop offset="100%" stopColor="#E2E8F0" stopOpacity="0.92"/>
+                    <linearGradient id="cntPlat" x1="12" y1="8" x2="66" y2="86" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stopColor="#F5F2EA" />
+                      <stop offset="50%" stopColor="#D6D1C4" />
+                      <stop offset="100%" stopColor="#ABA596" />
                     </linearGradient>
+                    <radialGradient id="cntMedBg" cx="50%" cy="35%" r="65%">
+                      <stop offset="0%" stopColor="#14161B" />
+                      <stop offset="100%" stopColor="#050608" />
+                    </radialGradient>
                   </defs>
-                  <rect x="0.75" y="0.75" width="32.5" height="24.5" rx="4.5" fill="url(#vx5Emv)" stroke="rgba(255,255,255,0.52)" strokeWidth="1"/>
-                  <path d="M11 1v24M23 1v24M1 9h10M23 9h10M1 17h10M23 17h10M11 13h12" stroke="rgba(15,18,24,0.44)" strokeWidth="1.05"/>
+                  <ellipse cx="38" cy="47" rx="35.5" ry="44.5" fill="url(#cntMedBg)" stroke="url(#cntPlat)" strokeWidth="1.25" />
+                  <ellipse cx="38" cy="47" rx="31.5" ry="40.5" fill="none" stroke="#C8C3B6" strokeOpacity="0.45" strokeWidth="0.7" strokeDasharray="2.2 1.8" />
+                  <ellipse cx="38" cy="47" rx="28.8" ry="37.8" fill="none" stroke="#E5E1D5" strokeOpacity="0.32" strokeWidth="0.55" />
+                  {/* Original untouched XORUS "Styk" X geometry centered inside the oval */}
+                  <g transform="translate(17 31.8) scale(0.0487)">
+                    <polygon points="57,804 265,804 890,179 682,179" fill="url(#cntPlat)" />
+                    <polygon points="57,179 265,179 427,340 322,444" fill="url(#cntPlat)" />
+                    <polygon points="531,624 635,521 919,804 711,804" fill="url(#cntPlat)" />
+                  </g>
                 </svg>
-                <div key={hovered ? hovered.id : "base"} className="vx5-m-nums hero-pass-val-fade">
-                  <strong className="vx5-m-val num">{hovered ? hovered.price.toLocaleString("ru-RU") + " ₽" : "до " + maxPrice.toLocaleString("ru-RU") + " ₽"}</strong>
-                  <span className="vx5-m-sub num">{hovered ? hovered.cat + " · Эскроу 72ч" : count + " " + plural(count, "задача", "задачи", "задач") + " · Эскроу 72ч"}</span>
-                </div>
               </div>
-              <div className="vx5-m-foot">
-                <span className="vx5-m-id">XORUS · SAFE DEAL · 72H</span>
-                <span className="vx5-m-holo">14+ · РФ</span>
+
+              {/* Bottom left: Live dynamic budget/task readout (in C F FROST position) */}
+              <div key={hovered ? hovered.id : "base"} className="cnt-holder hero-pass-val-fade">
+                <strong className="cnt-val num">
+                  {hovered ? hovered.price.toLocaleString("ru-RU") + " ₽" : "ДО " + maxPrice.toLocaleString("ru-RU") + " ₽"}
+                </strong>
+                <span className="cnt-sub num">
+                  {hovered ? hovered.cat.toUpperCase() : count + " " + plural(count, "ЗАДАЧА", "ЗАДАЧИ", "ЗАДАЧ") + " · СБП 0%"}
+                </span>
+              </div>
+
+              {/* Bottom right: Curved platinum ribbon banner "SAFE DEAL" + "72H" (in MEMBER SINCE 95 position) */}
+              <div className="cnt-since" aria-hidden="true">
+                <svg className="cnt-ribbon" width="66" height="19" viewBox="0 0 66 19" fill="none">
+                  <path d="M5 14.5 Q33 5.5 61 14.5 L57 18 Q33 10.5 9 18 Z" fill="rgba(5,6,8,0.82)" stroke="#C8C3B6" strokeOpacity="0.65" strokeWidth="0.7" />
+                  <path id="cntRibbonArc" d="M9 14.5 Q33 7.5 57 14.5" fill="none" />
+                  <text fill="#E8E4DA" fontSize="5.4" fontWeight="700" letterSpacing="1.15" textAnchor="middle">
+                    <textPath href="#cntRibbonArc" startOffset="50%">SAFE DEAL</textPath>
+                  </text>
+                </svg>
+                <span className="cnt-since-num">72H</span>
               </div>
             </div>
 
-            <div className="vx5-metal hero-pass-face hero-pass-face-back">
-              <div className="vx5-foil" aria-hidden="true" />
-              <div className="vx5-sheen" aria-hidden="true" />
-              <div className="vx5-magstripe" aria-hidden="true" />
-              <div className="vx5-back-body">
+            {/* BACK FACE: Matching XORUS Centurion Black */}
+            <div className="vx5-metal hero-pass-face hero-pass-face-back cnt-card cnt-card-back">
+              <CenturionFrame id="cntGuillocheBack" />
+              <div className="cnt-sheen" aria-hidden="true" />
+              <div className="vx5-magstripe cnt-magstripe" aria-hidden="true" />
+              <div className="vx5-back-body cnt-back-body">
                 <div className="vx5-sig-row">
-                  <div className="vx5-sig-strip"><span>XORUS SAFE DEAL</span></div>
-                  <span className="vx5-cvv">CVV · 72H</span>
+                  <div className="vx5-sig-strip cnt-sig-strip"><span>XORUS SAFE DEAL</span></div>
+                  <span className="vx5-cvv cnt-cvv">CVV · 72H</span>
                 </div>
-                <div className="vx5-guarantees">
+                <div className="vx5-guarantees cnt-guarantees">
                   <div><strong>0%</strong><span>исполнителю</span></div>
                   <div><strong>72ч</strong><span>эскроу</span></div>
                   <div><strong>500 ₽</strong><span>вывод СБП</span></div>
                 </div>
                 <div className="vx5-back-foot">
-                  <span className="vx5-m-id">XR · 2026 · {String(count).padStart(4, "0")}</span>
+                  <span className="vx5-m-id cnt-serial">XR · 2026 · {String(count).padStart(4, "0")}</span>
                   <button
                     type="button"
-                    className="vx5-best-btn"
+                    className="vx5-best-btn cnt-best-btn"
                     onClick={(e) => {
                       e.stopPropagation();
                       if (tasks[0]) onOpenTask(tasks[0].id);
