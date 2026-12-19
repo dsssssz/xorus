@@ -334,10 +334,30 @@ export function XorusWalletCard({
   const [skinId, setSkinId] = useCardSkin();
   const [flipped, setFlipped] = useState(false);
   const [sweeping, setSweeping] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const stageRef = useRef<HTMLElement>(null);
   const flipperRef = useRef<HTMLDivElement>(null);
   const sweepTimerRef = useRef<number>(0);
   const lastTapRef = useRef(0);
-  const swatchBubble = useSlidingBubble<HTMLDivElement>('[aria-pressed="true"]', [skinId]);
+  const swatchBubble = useSlidingBubble<HTMLDivElement>('[aria-pressed="true"]', [skinId, pickerOpen]);
+
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPickerOpen(false);
+    };
+    const onDown = (e: PointerEvent) => {
+      if (stageRef.current && !stageRef.current.contains(e.target as Node)) {
+        setPickerOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onDown);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onDown);
+    };
+  }, [pickerOpen]);
 
   const phys = useRef({
     rx: 0,
@@ -625,7 +645,7 @@ export function XorusWalletCard({
   };
 
   return (
-    <section className="wallet-stage xwallet-stage" data-skin={skinId} aria-label="Кошелёк XORUS">
+    <section ref={stageRef} className="wallet-stage xwallet-stage" data-skin={skinId} aria-label="Кошелёк XORUS">
       <div className={"xwallet-deck" + (flipped ? " is-flipped" : "") + (sweeping ? " is-sweeping" : "")}>
         <div className="xwallet-aura" aria-hidden="true" />
         <div className="xwallet-floor-shadow" aria-hidden="true" />
@@ -677,47 +697,52 @@ export function XorusWalletCard({
         </div>
       </div>
 
-      {/* Floating translucent glass dock for 5-skin collection */}
-      <div className="xwallet-dock" role="group" aria-label="Выбор дизайна карты">
-        <div className="xwallet-swatches has-bubble" ref={swatchBubble.ref}>
-          <span className="sliding-bubble xwallet-swatch-bubble" aria-hidden="true" />
-          {CARD_SKIN_ORDER.map((id) => {
-            const s = CARD_SKINS[id];
-            const active = id === skinId;
-            return (
-              <button
-                key={id}
-                type="button"
-                className="xwallet-swatch"
-                aria-pressed={active}
-                data-skin-pick={id}
-                style={{
-                  "--swatch-ring": s.swatchRing,
-                  "--swatch-bg": s.swatchBg,
-                  "--swatch-border": s.border,
-                  "--swatch-frame": s.frameStroke,
-                  "--swatch-oval-bg": s.medBg[1],
-                } as React.CSSProperties}
-                onClick={() => handleSkinPick(id)}
-              >
-                <span className="xwallet-swatch-card" aria-hidden="true">
-                  <span className="xwallet-swatch-shine" />
-                  <span className="xwallet-swatch-oval">
-                    <svg width="9" height="9" viewBox="0 0 1000 1000" fill="none">
-                      <polygon points="57,804 265,804 890,179 682,179" fill={s.medXGrad[0]} />
-                      <polygon points="57,179 265,179 427,340 322,444" fill={s.medXGrad[0]} />
-                      <polygon points="531,624 635,521 919,804 711,804" fill={s.medXGrad[0]} />
-                    </svg>
-                  </span>
-                </span>
-                <span className="xwallet-swatch-label">{s.name}</span>
-              </button>
-            );
-          })}
+      {/* Collapsible Floating Glass Skin Picker (hidden by default, opens via "Изменить") */}
+      <div className={"xwallet-dock-collapse" + (pickerOpen ? " is-open" : "")} aria-hidden={!pickerOpen}>
+        <div className="xwallet-dock-inner">
+          <div className="xwallet-dock" role="group" aria-label="Выбор дизайна карты">
+            <div className="xwallet-swatches has-bubble" ref={swatchBubble.ref}>
+              <span className="sliding-bubble xwallet-swatch-bubble" aria-hidden="true" />
+              {CARD_SKIN_ORDER.map((id) => {
+                const s = CARD_SKINS[id];
+                const active = id === skinId;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    className="xwallet-swatch"
+                    tabIndex={pickerOpen ? 0 : -1}
+                    aria-pressed={active}
+                    data-skin-pick={id}
+                    style={{
+                      "--swatch-ring": s.swatchRing,
+                      "--swatch-bg": s.swatchBg,
+                      "--swatch-border": s.border,
+                      "--swatch-frame": s.frameStroke,
+                      "--swatch-oval-bg": s.medBg[1],
+                    } as React.CSSProperties}
+                    onClick={() => handleSkinPick(id)}
+                  >
+                    <span className="xwallet-swatch-card" aria-hidden="true">
+                      <span className="xwallet-swatch-shine" />
+                      <span className="xwallet-swatch-oval">
+                        <svg width="9" height="9" viewBox="0 0 1000 1000" fill="none">
+                          <polygon points="57,804 265,804 890,179 682,179" fill={s.medXGrad[0]} />
+                          <polygon points="57,179 265,179 427,340 322,444" fill={s.medXGrad[0]} />
+                          <polygon points="531,624 635,521 919,804 711,804" fill={s.medXGrad[0]} />
+                        </svg>
+                      </span>
+                    </span>
+                    <span className="xwallet-swatch-label">{s.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* Compact frameless balance meta & wallet controls */}
+      {/* Clean frameless balance meta & wallet controls */}
       <div className="xwallet-bar">
         <div className="xwallet-meta">
           <span className="xwallet-skin-caption">
@@ -736,6 +761,20 @@ export function XorusWalletCard({
             aria-pressed={flipped}
           >
             <span className="xwallet-flip-icon" aria-hidden="true">↻</span> {flipped ? "Лицевая" : "Оборот"}
+          </button>
+          <button
+            type="button"
+            className="xwallet-customize-btn"
+            data-wallet-customize="true"
+            aria-expanded={pickerOpen}
+            onClick={() => setPickerOpen((v) => !v)}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="3" y="6" width="14" height="10" rx="2.2" />
+              <path d="M7 10h2" />
+              <path d="M7 16v1.8A2.2 2.2 0 0 0 9.2 20h9.6a2.2 2.2 0 0 0 2.2-2.2v-5.6A2.2 2.2 0 0 0 18.8 10H17" />
+            </svg>
+            {pickerOpen ? "Готово" : "Изменить"}
           </button>
           {children}
         </div>

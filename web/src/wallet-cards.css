@@ -532,15 +532,43 @@
   transform: translate3d(0, 0, 0) rotateY(0deg);
 }
 
-/* Weightless Floating Frosted-Glass Skin Dock */
+/* Collapsible Floating Frosted-Glass Skin Dock (opens via "Изменить") */
+.xwallet-dock-collapse {
+  width: 100%;
+  max-width: 444px;
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translateY(-6px) scale(0.985);
+  pointer-events: none;
+  margin-top: -10px;
+  transition:
+    grid-template-rows 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms ease,
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    margin-top 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.xwallet-dock-collapse.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+  margin-top: 0;
+}
+
+.xwallet-dock-inner {
+  overflow: hidden;
+  padding: 2px 0 4px;
+}
+
 .xwallet-dock {
   position: relative;
   z-index: 2;
   width: 100%;
-  max-width: 444px;
   padding: 5px;
   border-radius: 22px;
-  background: rgba(255, 255, 255, 0.78);
+  background: rgba(255, 255, 255, 0.84);
   backdrop-filter: blur(18px) saturate(1.45);
   -webkit-backdrop-filter: blur(18px) saturate(1.45);
   border: 1px solid rgba(14, 16, 20, 0.08);
@@ -657,22 +685,22 @@
   font-variation-settings: "wght" 660;
 }
 
-/* Frameless action bar directly below the floating glass dock */
+/* Clean frameless action bar directly below the floating card */
 .xwallet-bar {
   width: 100%;
   max-width: 444px;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding: 2px 2px 0;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 2px;
 }
 
 .xwallet-meta {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
   min-width: 0;
 }
 
@@ -710,9 +738,11 @@
 .xwallet-action-slot .btn {
   min-height: 44px;
   padding-inline: 16px;
+  flex: 1;
 }
 
-.xwallet-flip-btn {
+.xwallet-flip-btn,
+.xwallet-customize-btn {
   position: relative;
   overflow: hidden;
   display: inline-flex;
@@ -720,7 +750,7 @@
   justify-content: center;
   gap: 6px;
   min-height: 44px;
-  padding: 0 15px;
+  padding: 0 14px;
   border-radius: 999px;
   border: 1px solid rgba(14, 16, 20, 0.10);
   background: linear-gradient(180deg, #FFFFFF 0%, #F5F6F9 100%);
@@ -734,6 +764,12 @@
   transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
 }
 
+.xwallet-customize-btn[aria-expanded="true"] {
+  border-color: rgba(14, 16, 20, 0.28);
+  background: linear-gradient(180deg, #F3F5F8 0%, #EAECEF 100%);
+  box-shadow: inset 0 1px 2px rgba(14, 16, 20, 0.08);
+}
+
 .xwallet-flip-icon {
   display: inline-block;
   transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -743,13 +779,15 @@
   transform: rotate(180deg);
 }
 
-.xwallet-flip-btn:active {
+.xwallet-flip-btn:active,
+.xwallet-customize-btn:active {
   transform: scale(0.955);
   transition-duration: 90ms;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .xwallet-flip-btn:hover {
+  .xwallet-flip-btn:hover,
+  .xwallet-customize-btn:hover {
     border-color: rgba(14, 16, 20, 0.20);
     box-shadow: inset 0 1px 0 #FFFFFF, 0 5px 14px -4px rgba(14, 16, 20, 0.14);
   }
@@ -763,7 +801,7 @@
 
 @media (max-width: 520px) {
   .wallet-stage.xwallet-stage {
-    gap: 14px;
+    gap: 12px;
   }
   .xwallet-deck {
     padding: 4px 0 14px;
@@ -788,26 +826,18 @@
   .xwallet-swatch-label {
     font-size: 10px;
   }
-  .xwallet-bar {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-  }
-  .xwallet-meta {
-    flex-direction: row;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
   .xwallet-action-slot {
     width: 100%;
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 8px;
+    gap: 7px;
+  }
+  .xwallet-flip-btn,
+  .xwallet-customize-btn {
+    padding: 0 12px;
+    font-size: 12.5px;
   }
   .xwallet-action-slot .btn {
-    width: 100%;
+    padding-inline: 12px;
+    font-size: 13px;
   }
 }
 
@@ -815,8 +845,10 @@
   .xwallet-deck.is-sweeping .xcard-sweep { animation: none; }
   .xwallet-aura,
   .xwallet-floor-shadow,
+  .xwallet-dock-collapse,
   .xwallet-swatch,
   .xwallet-swatch-card,
   .xwallet-flip-btn,
+  .xwallet-customize-btn,
   .xwallet-flip-icon { transition: none; }
 }
