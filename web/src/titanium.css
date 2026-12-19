@@ -2375,15 +2375,15 @@ body:has(.filter-panel[open]) {overflow:hidden}
   .cnt-card.vx5-metal {
     background: #040507;
     padding: 0;
-    border: 1px solid rgba(214, 209, 196, 0.24);
+    border: 1px solid rgba(224, 218, 203, 0.34);
     box-shadow:
-      inset 0 1px 0 rgba(240, 236, 226, 0.24),
-      inset 0 -1px 0 rgba(0, 0, 0, 0.9),
-      0 28px 60px -18px rgba(4, 5, 8, 0.62),
-      0 8px 20px -6px rgba(4, 5, 8, 0.36);
+      inset 0 1px 0 rgba(250, 246, 236, 0.32),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.92),
+      0 28px 60px -18px rgba(4, 5, 8, 0.65),
+      0 8px 20px -6px rgba(4, 5, 8, 0.38);
   }
   .cnt-card-back.vx5-metal {
-    background: linear-gradient(145deg, #08090C 0%, #040507 52%, #090A0E 100%);
+    background: linear-gradient(145deg, #090A0E 0%, #040507 52%, #0A0B10 100%);
   }
   .cnt-botanical {
     position: absolute;
@@ -2395,7 +2395,7 @@ body:has(.filter-panel[open]) {overflow:hidden}
     border-radius: 19px;
     pointer-events: none;
     z-index: 0;
-    filter: contrast(1.06) saturate(1.08);
+    filter: contrast(1.22) saturate(1.38) brightness(1.18);
   }
   .cnt-vignette {
     position: absolute;
@@ -2404,8 +2404,8 @@ body:has(.filter-panel[open]) {overflow:hidden}
     pointer-events: none;
     z-index: 1;
     background:
-      linear-gradient(115deg, rgba(4, 5, 7, 0.88) 0%, rgba(4, 5, 7, 0.42) 48%, rgba(4, 5, 7, 0.04) 76%),
-      radial-gradient(ellipse at 18% 88%, rgba(4, 5, 7, 0.82) 0%, transparent 56%);
+      linear-gradient(112deg, rgba(4, 5, 7, 0.92) 0%, rgba(4, 5, 7, 0.44) 45%, rgba(4, 5, 7, 0.0) 70%),
+      radial-gradient(ellipse at 18% 88%, rgba(4, 5, 7, 0.86) 0%, transparent 52%);
   }
   .cnt-frame {
     position: absolute;
@@ -2415,19 +2415,18 @@ body:has(.filter-panel[open]) {overflow:hidden}
     pointer-events: none;
     z-index: 2;
   }
-  /* Subtle lacquer specular sweep that NEVER washes out obsidian black */
   .cnt-sheen {
     position: absolute;
     inset: -25%;
     pointer-events: none;
     z-index: 3;
     background:
-      radial-gradient(210px circle at var(--card-gx, 26%) var(--card-gy, 18%), rgba(242, 238, 228, 0.11) 0%, rgba(210, 206, 194, 0.03) 44%, transparent 72%),
-      linear-gradient(118deg, transparent 36%, rgba(245, 242, 234, 0.075) 48%, rgba(245, 242, 234, 0.015) 54%, transparent 66%);
+      radial-gradient(210px circle at var(--card-gx, 26%) var(--card-gy, 18%), rgba(246, 242, 232, 0.12) 0%, rgba(214, 209, 196, 0.03) 44%, transparent 72%),
+      linear-gradient(118deg, transparent 36%, rgba(248, 244, 236, 0.08) 48%, rgba(248, 244, 236, 0.015) 54%, transparent 66%);
   }
   .cnt-top {
     position: absolute;
-    top: 15px;
+    top: 13px;
     left: 0;
     right: 0;
     display: flex;
@@ -2436,35 +2435,35 @@ body:has(.filter-panel[open]) {overflow:hidden}
     pointer-events: none;
   }
   .cnt-brand {
-    font-size: 15px;
+    font-size: 19px;
     font-weight: 800;
     letter-spacing: 0.24em;
     text-indent: 0.24em;
     line-height: 1;
-    background: linear-gradient(180deg, #F6F3EC 0%, #D9D4C7 55%, #B4AEA0 100%);
+    background: linear-gradient(180deg, #FFFFFF 0%, #EFEBE1 52%, #C4BCA9 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
-    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.95));
   }
   .cnt-emv {
     position: absolute;
-    left: 26px;
+    left: 25px;
     top: 72px;
     z-index: 4;
     border-radius: 6px;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+    box-shadow: 0 2px 7px rgba(0, 0, 0, 0.72);
     pointer-events: none;
   }
   .cnt-medallion {
     position: absolute;
     left: 50%;
     top: 50%;
-    width: 74px;
-    height: 92px;
-    transform: translate(-50%, -46%);
+    width: 78px;
+    height: 96px;
+    transform: translate(-50%, -44%);
     z-index: 4;
-    filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.78));
+    filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.85));
     pointer-events: none;
   }
   .cnt-medallion-svg {
@@ -2474,33 +2473,33 @@ body:has(.filter-panel[open]) {overflow:hidden}
   }
   .cnt-holder {
     position: absolute;
-    left: 22px;
-    bottom: 19px;
+    left: 21px;
+    bottom: 18px;
     z-index: 5;
     display: flex;
     flex-direction: column;
     gap: 2px;
     pointer-events: none;
-    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.92);
+    text-shadow: 0 1px 5px rgba(0, 0, 0, 0.98);
   }
   .cnt-val {
-    font-size: 13px;
+    font-size: 13.5px;
     font-weight: 700;
     letter-spacing: 0.08em;
     line-height: 1.1;
-    color: #ECE8DE;
+    color: #F6F2E9;
   }
   .cnt-sub {
     font-size: 8.5px;
     font-weight: 600;
     letter-spacing: 0.11em;
-    color: rgba(218, 213, 200, 0.74);
+    color: rgba(232, 226, 212, 0.86);
     white-space: nowrap;
   }
   .cnt-since {
     position: absolute;
-    right: 18px;
-    bottom: 18px;
+    right: 17px;
+    bottom: 17px;
     z-index: 5;
     display: flex;
     flex-direction: column;
@@ -2510,28 +2509,28 @@ body:has(.filter-panel[open]) {overflow:hidden}
   }
   .cnt-ribbon {
     display: block;
-    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.85));
+    filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.92));
   }
   .cnt-since-num {
     font-family: Georgia, "Times New Roman", serif;
-    font-size: 11px;
+    font-size: 11.5px;
     font-weight: 700;
-    letter-spacing: 0.14em;
-    color: #EFECE4;
-    padding: 0 5px;
+    letter-spacing: 0.15em;
+    color: #F6F2E9;
+    padding: 0 6px;
     border-radius: 4px;
-    background: rgba(4, 5, 7, 0.62);
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+    background: rgba(4, 5, 7, 0.72);
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.98);
   }
-  /* Matching Centurion back face */
+  /* Harmonized Centurion Black back face */
   .cnt-magstripe {
     position: relative;
     z-index: 4;
-    margin-top: 18px;
+    margin-top: 17px;
     height: 30px;
-    background: linear-gradient(108deg, rgba(214, 209, 196, 0.12) 0%, transparent 36%, rgba(255, 255, 255, 0.06) 56%, transparent 74%), #020203;
-    border-top: 1px solid rgba(214, 209, 196, 0.12);
-    border-bottom: 1px solid rgba(214, 209, 196, 0.12);
+    background: linear-gradient(108deg, rgba(222, 216, 200, 0.14) 0%, transparent 36%, rgba(255, 255, 255, 0.07) 56%, transparent 74%), #020203;
+    border-top: 1px solid rgba(222, 216, 200, 0.18);
+    border-bottom: 1px solid rgba(222, 216, 200, 0.18);
   }
   .cnt-back-body {
     position: relative;
@@ -2539,26 +2538,49 @@ body:has(.filter-panel[open]) {overflow:hidden}
     padding: 10px 20px 16px;
   }
   .cnt-sig-strip {
-    background: repeating-linear-gradient(-45deg, rgba(232, 228, 218, 0.08) 0 2px, transparent 2px 5px), rgba(232, 228, 218, 0.09);
-    border-color: rgba(214, 209, 196, 0.18);
+    background: repeating-linear-gradient(-45deg, rgba(222, 216, 200, 0.10) 0 2px, transparent 2px 5px), rgba(222, 216, 200, 0.07);
+    border-color: rgba(222, 216, 200, 0.24);
   }
-  .cnt-sig-strip span { color: rgba(232, 228, 218, 0.72); }
+  .cnt-sig-strip span { color: #DED8C8; }
   .cnt-cvv {
-    background: rgba(232, 228, 218, 0.14);
-    color: #F2EFE9;
-    border: 1px solid rgba(214, 209, 196, 0.22);
+    background: rgba(222, 216, 200, 0.11);
+    color: #F3EFE6;
+    border: 1px solid rgba(222, 216, 200, 0.28);
   }
   .cnt-guarantees > div {
-    background: rgba(232, 228, 218, 0.045);
-    border-color: rgba(214, 209, 196, 0.16);
+    background: rgba(222, 216, 200, 0.045);
+    border-color: rgba(222, 216, 200, 0.22);
+    border-radius: 7px;
   }
-  .cnt-guarantees strong { color: #F2EFE9; }
-  .cnt-guarantees span { color: rgba(218, 213, 200, 0.64); }
-  .cnt-serial { color: rgba(214, 209, 196, 0.56); }
-  .cnt-best-btn {
-    background: linear-gradient(180deg, #F3F0E8 0%, #D9D4C6 100%);
-    color: #07080B;
-    border-color: rgba(245, 242, 234, 0.5);
+  .cnt-guarantees strong { color: #F3EFE6; }
+  .cnt-guarantees span { color: #C9C2B2; }
+  .cnt-serial {
+    color: rgba(222, 216, 200, 0.68);
+    letter-spacing: 0.12em;
   }
-  .cnt-best-btn:hover { background: #FAF8F3; }
+  /* Native engraved obsidian-platinum Centurion plaque button (NO white pill) */
+  .vx5-best-btn.cnt-best-btn {
+    height: 24px;
+    min-height: 0;
+    line-height: 1;
+    padding: 0 11px;
+    border-radius: 6px;
+    background: linear-gradient(180deg, rgba(24, 25, 31, 0.96) 0%, rgba(11, 12, 16, 0.98) 100%);
+    border: 1px solid rgba(216, 210, 195, 0.48);
+    box-shadow:
+      inset 0 1px 0 rgba(246, 242, 233, 0.18),
+      0 2px 6px rgba(0, 0, 0, 0.62);
+    color: #ECE7DA;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms ease;
+  }
+  .vx5-best-btn.cnt-best-btn:hover {
+    background: rgba(216, 210, 195, 0.16);
+    border-color: rgba(242, 237, 224, 0.84);
+    color: #FFFFFF;
+    transform: translateY(-0.5px);
+  }
 }
