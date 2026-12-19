@@ -1,7 +1,7 @@
 // Service worker XORUS. Версия подставляется при сборке.
-const BUILD = "202612191559";
+const BUILD = "202612191617";
 const CACHE = "xorus-" + BUILD;
-const PRECACHE = ["./", "./index.html", "./assets/main-xsd8403f.js", "./assets/main-8bm1p9s9.css"];
+const PRECACHE = ["./", "./index.html", "./assets/main-a3teb5xg.js", "./assets/main-r2q86fgq.css"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith("xorus-") && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
