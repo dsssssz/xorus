@@ -1,20 +1,5 @@
-import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast, num, rub } from "./ui";
-
-// Keep search in memory while navigating between the header, feed and drawer.
-let query = "";
-const listeners = new Set<() => void>();
-function subscribe(change: () => void) {
-  listeners.add(change);
-  return () => { listeners.delete(change); };
-}
-export function useSearch() {
-  const value = useSyncExternalStore(subscribe, () => query);
-  return [value, (next: string) => {
-    query = next;
-    listeners.forEach(change => change());
-  }] as const;
-}
 
 function readList<T extends number | string>(key: string, type: "number" | "string"): T[] {
   try {
@@ -72,7 +57,7 @@ export function Bookmark({active, toggle}: {active: boolean; toggle: () => void}
 
 document.documentElement.classList.remove("dark");
 document.documentElement.dataset.theme = "light";
-try { localStorage.removeItem("xorus-dark"); } catch {}
+// A stored theme preference stays intact while this build is light-only.
 document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#ECE9E2");
 
 // Explicit selection by the publisher. These pilot examples were manually curated.

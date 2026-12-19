@@ -14,16 +14,18 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createRoot } from "react-dom/client";
 import { call, auth, ApiError, uploadPhoto, readPublicFeed, API } from "./api";
 import { CategoryIcon, Wordmark, XEmblem, Icon, Avatar, AuthImg, PhotoViewer, PhotoButton, Nick, Sheet, Toaster, toast, useWide, usePoll, rub, num, ago, time, dateTime, dateShort, plural } from "./ui";
-import { OfferCard, OfferComposer, Tracker, EscrowRail, Lock, type Offer, type Deal } from "./offer";
+import { OfferCard, OfferComposer, Tracker, DealMoney, dealSummary, Lock, type Offer, type Deal } from "./offer";
 import "./app.css";
 import "./discovery.css";
 import "./profile.css";
 import "./market.css";
 import "./finder.css";
 import "./titanium.css";
+import "./compact.css";
+import {Categories,CategorySheet} from "./Categories";
 import { History, DealFeedback } from "./reputation";
 import type { Reputation } from "../../shared/reviews";
-import { FeedNumber, Bookmark, beginner, beginnerPrefix, recommendations, useFavorites, useList, useSearch } from "./discovery";
+import { FeedNumber, Bookmark, beginner, beginnerPrefix, recommendations, useFavorites, useList } from "./discovery";
 import { NotFound, TermsCheck, LegalPage, HelpPage, ResetPassword, AccountBlock, GuardedImg, installErrorReporter, DocLinks } from "./account";
 
 declare const BUILD: string;
@@ -39,7 +41,7 @@ const err = (e: unknown) => (e instanceof ApiError ? e.message : "Что-то п
 const ROLE: Record<string, string> = { teen: "Исполнитель", customer: "Заказчик", moderator: "Модератор", parent: "Родитель" };
 const UST: Record<string, string> = { active: "активен", review: "на проверке", hidden: "профиль скрыт", banned: "заблокирован" };
 const AGE: Record<string, string> = { "14-15": "14–15 лет", "16-17": "16–17 лет", "18+": "18+" };
-const STAGE: Record<string, string> = { accepted: "Ждёт оплаты", held: "На удержании", delivered: "Сдано, на проверке", dispute: "Спор", paid: "Выплачено", split: "Решено 50/50", refunded: "Возврат", cancelled: "Отменена" };
+const STAGE: Record<string, string> = { accepted: "Ждёт оплаты", held: "На удержании", delivered: "Сдано, на проверке", dispute: "Спор", paid: "Выплачено", split: "Спор решён", refunded: "Возврат", cancelled: "Отменена" };
 const REPORT_REASONS = ["Просят фото или встречу", "Просят личные данные", "Зовут в другой мессенджер", "Просят платить вне XORUS", "Угрозы или шантаж", "Оскорбления или давление", "Неподходящий контент (18+)", "Обман или подозрительная задача", "Другое"];
 
 /* ---------------- гость: смотрит без входа, окно входа — только после нажатия ---------------- */
@@ -260,51 +262,78 @@ function CustomerPresence({ value }: { value?: Presence | null }) {
   return <span className={"presence" + (value.online ? " online" : "")}>{label}</span>;
 }
 
-function TaskCard({ t, saved, toggle,skill }: { skill?:string; t: any; saved: boolean; toggle: () => void }) {
-  return <article className="card tcard" onClick={(e) => {
-    if (e.defaultPrevented || (e.target as Element).closest("a,button,input,select,textarea,[role=button],[role=link]")) return;
+function TaskCover({src}:{src:string}){
+  const [loaded,show]=useState(false);
+  return <img className="brief-cover" alt="" hidden={!loaded} src={src} referrerPolicy="no-referrer"
+    onLoad={()=>show(true)} onError={()=>show(false)}/>;
+}
+
+function TaskCard({ t, saved, toggle,skill,customer }: { skill?:string; t: any; saved: boolean; toggle: () => void; customer:boolean }) {
+  const href="#/task/"+t.id;
+  const age=ago(t.createdAt);
+  function follow(e:React.MouseEvent<HTMLAnchorElement>,reply=false){
+    if(e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||e.shiftKey)return;
+    rememberCard(t.id,e.currentTarget.closest("article")!,reply);
+  }
+  return <article className="card tcard brief" onClick={e=>{
+    if(e.defaultPrevented||(e.target as Element).closest("a,button"))return;
     rememberCard(t.id,e.currentTarget);
-    go("/task/" + t.id);
+    go("/task/"+t.id);
   }}>
-    <div className="tcard-band">
-      <CategoryIcon name={t.cat} size={26}/>
-      <div><strong>{t.cat}</strong><small>{t.days} {plural(t.days,"день","дня","дней")}{beginner(t) && " · Без опыта"}</small></div>
-      <div className="tprice num">{rub(t.price)}</div>
-    </div>
-    {t.coverUrl && <img className="task-cover" alt="" src={t.coverUrl} loading="lazy"/>}
-    <div className="tcard-body">
-      <a className="ttitle task-link" onClick={(e) => {
-      e.stopPropagation();
-      if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.defaultPrevented)
-        rememberCard(t.id,e.currentTarget.closest("article")!);
-    }} href={"#/task/" + t.id}>{t.title}</a>
-      {t.desc && <p>{t.desc.replace(/^Без опыта\. /,"")}</p>}
-      {(skill || t.responded) && <small>{t.responded ? "Отклик отправлен" : skill}</small>}
-      <div className="tfoot">
-      <div className="who"><Avatar name={t.customer} size={32} img={t.customerAvatar} />
-        <div style={{ minWidth: 0 }}><b>{t.customer}{t.verified && <span title="Профиль проверен модератором"> ✓</span>}</b>
-          {t.customerPresence?.online && <i className="online-dot" title="Онлайн"/>}
-          <span>{t.rating && "★ " + t.rating + " · "}{t.responses > 0 && t.responses + " " + plural(t.responses, "отклик", "отклика", "откликов") + " · "}{ago(t.createdAt)}{ago(t.createdAt) !== "только что" && " назад"}</span>
-        </div>
+    <div className="brief-intro">
+      {t.coverUrl&&<TaskCover key={t.coverUrl} src={t.coverUrl}/>}
+      <div>
+        <a className="task-link ttitle" href={href} onClick={e=>follow(e)}>{t.title}</a>
+        <div className="brief-meta">{[t.cat,beginner(t)?"Без опыта":"",skill].filter(Boolean).join(" · ")}</div>
       </div>
       <Bookmark active={saved} toggle={toggle}/>
     </div>
+    <div className="brief-person">
+      <Avatar name={t.customer} size={26} img={t.customerAvatar}/>
+      <div><span className="brief-name">{t.customer}{!!t.verified&&<span title="Проверен"> ✓</span>}</span>
+        {t.customerPresence?.online&&<i className="person-online" title="Онлайн" aria-label="Онлайн"/>}
+        {!!t.rating&&<span> · ★ {t.rating}</span>}
+        {t.responses>0&&<span> · {t.responses} {plural(t.responses,"отклик","отклика","откликов")}</span>}
+        <span> · {age}{age!=="только что"&&" назад"}</span>
+      </div>
+    </div>
+    <div className="brief-footer num">
+      <b className="tprice">{rub(t.price)}</b>
+      <span className="brief-time"><Icon n="clock" s={15}/>{t.days} {plural(t.days,"день","дня","дней")}</span>
+      <a className={"btn "+(customer||t.responded?"line":"black")} href={href} onClick={e=>follow(e,!customer&&!t.responded)}>
+        {customer?"Подробнее":t.responded?"Отклик отправлен":"Откликнуться"}
+      </a>
     </div>
   </article>;
 }
 const BUDGETS = [{ k: "", l: "Любой бюджет", compact: "Любой" }, { k: "lt1", l: "Меньше 1 000 ₽", compact: "< 1 000 ₽" }, { k: "1-3", l: "1 000 – 2 999 ₽", compact: "1 000–2 999 ₽" }, { k: "gt3", l: "от 3 000 ₽" }];
-function useFeedFilters() {
-  const [cat, setCat] = useState(""); const [budget, setBudget] = useState(""); const [sort, setSort] = useState<"new" | "price">("new");
-  const [mode, change] = useState("Все");
-  const [days, setDays] = useState(0);
-  const [easy, setEasy] = useState(false);
-  const reset = () => { setCat(""); setBudget(""); setEasy(false); setDays(0); setSort("new"); };
-  return {cat, setCat, budget, setBudget, sort, setSort, mode, change, days, setDays, easy, setEasy, reset};
+const defaults={q:"",cat:"",budget:"",days:0,easy:false,mode:"Все",sort:"new" as "new"|"price"};
+function useFeedFilters(uid:number,services:boolean){
+  const key="xorus-view:"+uid+(services?":services":":tasks");
+  const [views,setViews]=useState<Record<string,typeof defaults>>({});
+  const initial=useMemo(()=>{
+    try{
+      const data=JSON.parse(sessionStorage.getItem(key)||"null");
+      if(data&&typeof data.q==="string"&&typeof data.cat==="string"&&BUDGETS.some(b=>b.k===data.budget)
+         &&[0,1,3,7,14].includes(data.days)&&["Все","Для тебя","Избранное"].includes(data.mode)
+         &&["new","price"].includes(data.sort)&&typeof data.easy==="boolean")return data as typeof defaults;
+    }catch{}
+    return defaults;
+  },[key]);
+  const view=views[key]??initial;
+  function update(patch:Partial<typeof defaults>){
+    setViews(prev=>({...prev,[key]:{...(prev[key]??initial),...patch}}));
+  }
+  useEffect(()=>{try{sessionStorage.setItem(key,JSON.stringify(view));}catch{}},[key,view]);
+  return {...view,setQ:(q:string)=>update({q}),setCat:(cat:string)=>update({cat}),setDays:(days:number)=>update({days}),
+    setBudget:(budget:string)=>update({budget}),setEasy:(easy:boolean)=>update({easy}),change:(mode:string)=>update({mode}),
+    setSort:(sort:"new"|"price")=>update({sort}),reset:()=>update(defaults)};
 }
 const deadlineName = (n: number) => !n ? "Любой срок" : n === 1 ? "За день" : "До " + n + " дней";
 function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wide: boolean; onQuestions: () => void }) {
   const [data, setData] = useState<any>(null);
-  const [q, setQ] = useSearch();
+  const {q,setQ}=p.filters;
+  const {desk}=useWide();
   const {cat, setCat, budget, setBudget, sort, setSort, mode, change, days, setDays, easy, setEasy} = p.filters;
   const [options, showOptions] = useState(false);
   const [down, setDown] = useState("");
@@ -359,7 +388,7 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
   const [interests, choose] = useList<string>("xorus-interests:" + uid, "string");
   const all: any[] = data?.tasks || [];
   const matches = useMemo(() => recommendations(all, interests, saved, data?.experience ?? p.me?.reputation?.portfolio?.map(x=>({cat:x.cat,n:1})), p.me?.user.role==="teen" && !p.me.reputation?.completed,skills), [all, interests, saved,data,p.me,skills]);
-  const reset = () => { p.filters.reset(); setQ(""); };
+  const reset=p.filters.reset;
   const list = useMemo(() => {
     let l = searchItems(cat ? all.filter(t=>t.cat===cat) : all,q);
     if (mode === "Избранное") l = l.filter(t => saved.includes(t.id));
@@ -378,7 +407,7 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
   }, [all, cat, q, budget, sort, days, easy, mode, saved, matches]);
   const entries=services ? catalog:all;
   const counts = useMemo(() => { const c: Record<string, number> = {}; for (const t of entries||[]) c[t.cat] = (c[t.cat] || 0) + 1; return c; }, [entries]);
-  const u = p.me?.user; const first = u ? u.name.split(" ")[0] : "";
+  const u = p.me?.user;
   const banner = (<>
     {down && data && <DownNote message={down} onRetry={load} loading={loading} network={network} />}
     {p.me && p.me.questions > 0 && <button className="qbanner" onClick={p.onQuestions}><Icon n="shield" s={22} /><span style={{ flex: 1 }}><b>Есть вопросы по проверке</b><br /><span style={{ fontSize: 13, opacity: .8 }}>Ответь, когда будет удобно. Можно отказаться.</span></span><Icon n="chev" s={18} /></button>}
@@ -392,17 +421,17 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
   ].filter(x=>x.label);
   const panel = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    const dialog = panel.current!;
+    const dialog = panel.current;
+    if(!dialog){if(options)showOptions(false);return;}
     if (options) dialog.showModal();
     else dialog.close();
     return () => dialog.close();
-  }, [options]);
+  }, [options,desk]);
   const [serviceCount,setServiceCount]=useState(0);
   const total=services ? serviceCount : list.length;
-  const refinements = <dialog ref={panel} className="filter-panel" aria-label="Фильтры"
-    onCancel={()=>showOptions(false)} onClick={e=>{if(e.target===panel.current)showOptions(false)}}>
-    <div className="refine">
-    <header>Фильтры<button aria-label="Закрыть" onClick={()=>showOptions(false)}><Icon n="x"/></button></header>
+  const settings=<div className="refine">
+    {!desk&&<header>Фильтры<button aria-label="Закрыть" onClick={()=>showOptions(false)}><Icon n="x"/></button></header>}
+    <div className="format-label">Формат <span>Онлайн</span></div>
     <fieldset className="deadline">
       <legend>Срок <span>{deadlineName(days)}</span></legend>
       <div>{[0, 1, 3, 7, 14].map(n => <label key={n}>
@@ -416,7 +445,7 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
           {b.compact ?? b.l}
         </button>)}</div>
       </fieldset>
-      {!services && <fieldset className="dock-budget"><legend>Условия</legend>
+      {!services && <fieldset className="dock-budget"><legend>Опыт</legend>
         <label className="simple-check">Без опыта<input type="checkbox" role="switch" checked={easy} onChange={e=>setEasy(e.target.checked)}/></label>
       </fieldset>}
       <fieldset className="dock-budget"><legend>Сортировка</legend>
@@ -425,9 +454,9 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
       </div>
       </fieldset>
     <button className="btn ghost sm" onClick={reset}>Сбросить фильтры</button>
-    <button className="btn black sm" onClick={()=>showOptions(false)}>Показать {total} {services ? plural(total,"услугу","услуги","услуг") : plural(total,"задачу","задачи","задач")}</button>
-    </div>
-  </dialog>;
+    {!desk&&<button className="btn black sm" onClick={()=>showOptions(false)}>Показать {total} {services ? plural(total,"услугу","услуги","услуг") : plural(total,"задачу","задачи","задач")}</button>}
+    </div>;
+  const categories={names:data?.cats||data?.platform?.cats||CATS,counts,total:entries?.length??0,active:cat,choose:setCat,services};
   const grid = <>
     {data?.platform?.notice&&<p className="note ops-notice">{data.platform.notice}</p>}
     {mode === "Для тебя" && <div className="match-box"><div className="mut">{interests.length ? "По выбранным интересам · без задач с твоим откликом" : "Учитываем избранное, отклики и опыт. Выбери интересы, чтобы уточнить подборку."}</div>
@@ -438,31 +467,35 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
     {retrying && !data && !down && <div role="status" className="note" style={{marginBottom:12}}>Лента загружается дольше обычного. Пробуем ещё раз…</div>}
     <div className="grid tgrid">
       {data === null ? (down ? <DownNote big message={down} onRetry={load} loading={loading} network={network} /> : <LoadingCards/>) : list.length ? list.map(t =>
-        <TaskCard key={t.id} skill={mode==="Для тебя"?skills.find(k=>skillPatterns[k]?.test(t.title+" "+t.desc+" "+t.cat)):undefined} t={down ? {...t, customerPresence:null} : t} saved={saved.includes(t.id)} toggle={() => toggle(t.id)} />
+        <TaskCard key={t.id} customer={u?.role==="customer"} skill={mode==="Для тебя"?skills.find(k=>skillPatterns[k]?.test(t.title+" "+t.desc+" "+t.cat)):undefined} t={down ? {...t, customerPresence:null} : t} saved={saved.includes(t.id)} toggle={() => toggle(t.id)} />
       ) : <div className="empty" style={{gridColumn:"1 / -1"}}>
-        {mode === "Избранное" && !saved.length ? "Нажми на закладку в карточке, чтобы сохранить задачу." : mode === "Для тебя" && !matches.size ? "Выбери другую категорию или добавь задачу в избранное." : "Подходящих задач пока нет."}
-        <div><button className="btn line sm" style={{marginTop:12}} onClick={() => {reset(); change("Все");}}>Все задачи</button></div>
+        {mode === "Избранное" && !saved.length ? "Нажми на закладку в карточке, чтобы сохранить задачу." : mode === "Для тебя" && !matches.size ? "Выбери другую категорию или добавь задачу в избранное." : "По этим фильтрам задач нет."}
+        <div><button className="btn line sm" style={{marginTop:12}} onClick={reset}>Сбросить фильтры</button></div>
       </div>}
     </div>
   </>;
   const count=entries?.length ?? 0;
-  return <main className="page feed">
+  return <main className="page feed compact-feed">
+    {desk&&<Categories {...categories} filters={settings}/>}
+    <div className="feed-center">
     {banner}
     <section className="feed-hero">
       <div>
-        <h1>{services?"Услуги":u?"Привет, "+first:"Задачи для подростков"}</h1>
-        <p>{services?"Выбирай услугу по цене и сроку.":u?.role==="customer"?"Опубликуй задачу и выбери исполнителя.":"Выбирай онлайн-задачу и откликайся."} Тестовый режим.</p>
+        <div className="feed-title"><h1>{services?"Услуги":"Лента задач"}</h1>
+          <span>Тестовый режим</span>
+        </div>
         <div className="feed-stats num">
           <span><FeedNumber value={data ? entries?.length : undefined}/> {services?plural(count,"услуга","услуги","услуг"):plural(count,"задача","задачи","задач")}</span>
-          <span title="Выплачено в тестовом режиме"><FeedNumber money value={data?.stats.paid}/></span>
+          <span title="Выплачено в тестовом режиме">выплачено <FeedNumber money value={data?.stats.paid}/></span>
           <span>{services?"средняя цена":"средний бюджет"} <FeedNumber money value={data && entries ? Math.round(entries.reduce((sum,t)=>sum+t.price,0)/(count||1)):undefined}/></span>
         </div>
       </div>
-      {p.wide && <Sculpture/>}
+      <Sculpture/>
     </section>
     <div className="feed-controls">
     <div className="feed-modes">
-    {market && <nav className="market-switch" aria-label="Раздел ленты">
+    {market && <nav className="market-switch" aria-label="Раздел ленты" data-services={services}>
+      <i aria-hidden="true"/>
       <a href="#/" aria-current={!services?"page":undefined}><Icon n="case" s={16}/>Задачи</a>
       <a href="#/services" aria-current={services?"page":undefined}><Icon n="grid" s={16}/>Услуги</a>
     </nav>}
@@ -471,20 +504,16 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
     </div>}
     </div>
     <div className="feed-tools">
-      <Finder uid={uid} route={services?"/services":"/"} mobile={!p.wide} hits={data?list:undefined}/>
+      <Finder query={q} change={setQ} uid={uid} route={services?"/services":"/"} mobile={!p.wide} hits={data?list:undefined}/>
+      {!desk&&<div className="mobile-filter-row"><CategorySheet {...categories}/>
       <button className="filters-button" aria-label="Фильтры" aria-expanded={options} onClick={()=>showOptions(true)}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M2 7h5m5 0h10M2 17h11m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
         Фильтры{chips.length>0 && " · "+chips.length}
-      </button>
+      </button></div>}
     </div>
     </div>
-    <div className="category-scroll">
-      {["",...(data?.cats || data?.platform?.cats || CATS)].map(c=>
-        <button key={c} className={"chip"+(cat===c?" on":"")} aria-pressed={cat===c} onClick={()=>setCat(cat===c?"":c)}>
-          <CategoryIcon name={c||undefined}/>{c||"Все"} <span>{c?counts[c]||0:count}</span>
-        </button>)}
-    </div>
-    {refinements}
+    {!desk&&<dialog ref={panel} className="filter-panel" aria-label="Фильтры"
+      onCancel={()=>showOptions(false)} onClick={e=>{if(e.target===panel.current)showOptions(false)}}>{settings}</dialog>}
     {chips.length>0 && <div className="applied-filters">
       <b role="status">{total} {services ? plural(total,"услуга","услуги","услуг") : plural(total,"задача","задачи","задач")}</b>
       {chips.map(({label,remove},i)=><button key={i} onClick={remove} aria-label={"Убрать фильтр "+label}>
@@ -495,12 +524,13 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
     {services ?
       <Services onCount={setServiceCount} onCatalog={setCatalog} role={u?.role} consent={u?.consent} cats={data?.platform?.cats||CATS} {...{q,cat,budget,days,sort}} login={()=>askAuth({kind:"post",route:"/services"})}/>
     : grid}
+    </div>
   </main>;
 }
 
 const defaultReply = "Привет! Могу взяться за задачу и начать сегодня.";
 function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: number }) => void; asDrawer: boolean }) {
-  useTaskOpening(p.id,p.asDrawer);
+  const focusReply=useTaskOpening(p.id,p.asDrawer);
   const [d, setD] = useState<any>(null); const [reply, setReply] = useState(defaultReply); const [busy, setBusy] = useState(false); const [e, setE] = useState("");
   const uid = p.me?.user.id ?? 0; const isTeen = p.me?.user.role === "teen";
   const [question, setQuestion] = useState(false);
@@ -546,6 +576,13 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
     if(r.kupol==="help"){showHelp(r);setText("");return;}
     go("/chats/" + r.chatId); } catch (x) { setE(err(x)); } finally { setBusy(false); } };
   const t = d?.task;
+  const responseField=useRef<HTMLTextAreaElement>(null);
+  useEffect(()=>{
+    if(!focusReply.current||t?.id!==p.id)return;
+    focusReply.current=false;
+    responseField.current?.focus({preventScroll:true});
+    responseField.current?.scrollIntoView({block:"center"});
+  },[p.id,t,focusReply]);
   const shareable=!!t && t.id===p.id && !t.privateOrder && (!p.me||t.status==="open");
   useEffect(()=>{if(shareable)recordView(uid,p.id);},[shareable,uid,p.id]);
   const body = !t ? <div className="empty">{e || "Загружаем…"}</div> : (
@@ -571,7 +608,7 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
         {(!d.chatId || d.inquiry) && <>
           <label className="field" style={{ marginTop: 16 }}>
             <span>{question ? "Вопрос заказчику" : "Сообщение заказчику"}</span>
-            <textarea className="input" rows={3} value={text} maxLength={500}
+            <textarea ref={responseField} className="input" rows={3} value={text} maxLength={500}
               placeholder={question ? "Что нужно уточнить по задаче?" : "Расскажи, как выполнишь задачу и когда сдашь результат"}
               onChange={x => setText(x.target.value)}/>
           </label>
@@ -715,16 +752,17 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
     catch (x) { toast(err(x)); load(); } finally { setBusy(false); }
   };
   const sendPhoto = async (f: File) => { setBusy(true); try { await uploadPhoto(f, "chat", p.id); load(); } catch (x) { toast(err(x)); } finally { setBusy(false); } };
+  const [requested, setRequested] = useState<{amount:number;days:number}>();
   if (!c) return <div className="empty">{e || "Загружаем чат…"}</div>;
   const isTeen = c.role === "teen";
   const names = { customer: isTeen ? c.other.name : p.me.user.name, teen: isTeen ? p.me.user.name : c.other.name };
   const offersById: Record<number, Offer> = {}; for (const o of c.offers) offersById[o.id] = o;
   const latest: Offer | undefined = c.offers[c.offers.length - 1];
   const canOffer = !isTeen && c.view === "open" && !c.offers.some((o: Offer) => o.status === "sent") && !(c.deal && !["paid", "refunded", "split", "cancelled"].includes(c.deal.stage));
-  const card = (o: Offer, perfBg?: string) => (
-    <OfferCard key={"o" + o.id} offer={o} deal={c.deal && c.deal.offerId === o.id ? c.deal : null} role={c.role} title={c.task.title} customer={names.customer} teen={names.teen} frozen={c.frozen || c.view !== "open"} busy={busy} perfBg={perfBg}
+  const card = (o: Offer) => (
+    <OfferCard key={"o" + o.id} offer={o} deal={c.deal && c.deal.offerId === o.id ? c.deal : null} role={c.role} title={c.task.title} customer={names.customer} teen={names.teen} frozen={c.frozen || c.view !== "open"} busy={busy}
       onAccept={() => act("/offers/" + o.id + "/accept", {}, "Сделка заключена")} onDecline={() => act("/offers/" + o.id + "/decline", {}, "Предложение отклонено")}
-      onDiscuss={() => { setText("По предложению: "); input.current?.focus(); }} onWithdraw={() => act("/offers/" + o.id + "/withdraw", {}, "Предложение отозвано")}
+      onDiscuss={() => { if(c.market && c.negotiable && !c.restricted) setRequested({amount:o.amount,days:o.days}); else input.current?.focus(); }} onWithdraw={() => act("/offers/" + o.id + "/withdraw", {}, "Предложение отозвано")}
       onPay={() => act("/deals/" + o.dealId + "/pay", {}, "Деньги на удержании (тест)")} onCancel={() => act("/deals/" + o.dealId + "/cancel", {}, "Сделка отменена")} onDeliver={(note) => act("/deals/" + o.dealId + "/deliver", { note }, "Работа сдана")}
       onAcceptWork={() => act("/deals/" + o.dealId + "/accept", {}, "Работа принята, выплата отправлена")} onDispute={(reason) => act("/deals/" + o.dealId + "/dispute", { reason }, "Спор открыт")} onNoResponse={() => act("/deals/" + o.dealId + "/no-response", {}, "Передано модератору. Заказчик получил уведомление")} />
   );
@@ -734,7 +772,7 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
         {!p.wide && <button className="iconbtn" aria-label="Назад" onClick={() => go("/chats")}><Icon n="back" /></button>}
         <Avatar name={c.other.name} size={42} img={c.other.avatar} />
         <div style={{ flex: 1, minWidth: 0 }}><b style={{ display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}><Nick name={c.other.name} role={c.other.role} /></b><a className="mut" href={"#/task/" + c.task.id} style={{ textDecoration: "none" }}>{c.typing?"Печатает…":c.task.title+" · "+rub(c.task.price)}</a></div>
-        {canOffer && <button className="btn black sm" onClick={() => setCompose(true)}>Оффер</button>}
+        {canOffer && <button className="btn black sm" onClick={() => setCompose(true)}>Предложение</button>}
         {c.view === "open" && <button className="iconbtn" aria-label="Пожаловаться" onClick={() => p.onReport({ chatId: c.id })}><Icon n="flag" s={19} /></button>}
       </div>
       <div className="chat-safety">
@@ -742,11 +780,11 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
         <Kupol compact chat={c} onChange={load} onPause={p.refreshMe} market={p.me.market} uid={p.me.user.id} onReport={c.view==="open"||c.blocked?()=>p.onReport({chatId:c.id}):undefined}/>
       </div>
       <SafetyHelp result={help} close={()=>showHelp(undefined)}/>
-      {!c.blocked&&<ChatTools c={c} refresh={load}/>}
+      {!c.blocked&&<ChatTools requested={requested} c={c} refresh={load}/>}
       {c.blocked&&c.deal&&<a className="btn line wide" href={"#/deal/"+c.deal.id}>Открыть сделку</a>}
       <div className="msgs" ref={box} style={p.wide ? undefined : { padding: "14px 14px" }}>
         {c.messages.map((m: any) => m.kind === "system" ? <div key={m.id} className="sysmsg">{m.text}</div>
-          : m.kind === "offer" ? (offersById[m.offerId] ? card(offersById[m.offerId], "#fff") : null)
+          : m.kind === "offer" ? (offersById[m.offerId] ? card(offersById[m.offerId]) : null)
           : (<React.Fragment key={m.id}>
               {m.kind === "image" && m.fileId ? <div className={"bub pic " + (m.mine ? "me" : "them")}><GuardedImg id={m.fileId} pre={!!m.pre} /><div className="tm">{time(m.at)}</div></div>
                 : <Bubble c={c} m={m} report={()=>p.onReport({chatId:c.id,messageId:m.id})} stamp={time(m.at)} refresh={load} reply={()=>{reply(m.id);requestAnimationFrame(()=>input.current?.focus());}}/>}
@@ -769,17 +807,29 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
           <button className="send" aria-label="Отправить" disabled={!text.trim() || busy || !!warning} onClick={send}><Icon n="send" s={20} sw={2.2} /></button>
         </div>
       ) : <div className="composer mut" style={{ justifyContent: "center", padding: "14px" }}><Lock s={14} /> {c.blocked?"Общение ограничено":"Чат на проверке · писать нельзя"}</div>}
-      <Sheet open={compose} onClose={() => setCompose(false)} label="Новый оффер"><OfferComposer feePercent={c.feePercent} price={c.negotiable && c.bid ? c.bid.amount:c.task.price} days={c.negotiable && c.bid ? c.bid.days:c.task.days} title={c.task.title} busy={busy} onClose={() => setCompose(false)} onSend={async (a) => { setCompose(false); await act("/chats/" + c.id + "/offers", {...a,feePercent:c.feePercent}, "Оффер отправлен"); }} /></Sheet>
+      <Sheet open={compose} onClose={() => setCompose(false)} label="Новое предложение"><OfferComposer feePercent={c.feePercent} price={c.negotiable && c.bid ? c.bid.amount:c.task.price} days={c.negotiable && c.bid ? c.bid.days:c.task.days} title={c.task.title} busy={busy} onClose={() => setCompose(false)} onSend={async (a) => { setCompose(false); await act("/chats/" + c.id + "/offers", {...a,feePercent:c.feePercent}, "Предложение отправлено"); }} /></Sheet>
     </div>
   );
   return (<>
     {convo}
     {p.desk && (
       <aside className="dealside">
-        <div className="eyebrow" style={{ marginBottom: 10 }}>Сделка по задаче</div>
-        {latest ? card(latest) : <div className="note">{isTeen ? "Когда заказчик пришлёт оффер, здесь появится карточка сделки." : "Договоритесь в чате и отправь оффер: сумма, срок и что считается «готово»."}</div>}
+        {latest && c.messages.some((m:any)=>m.kind==="offer" && m.offerId===latest.id) ?
+          <section className="card chat-summary">
+            <h2>{c.task.title}</h2>
+            <p>{latest.dealStage ? STAGE[latest.dealStage] : latest.status==="sent" ? "Предложение ждёт ответа" : latest.status==="declined" ? "Предложение отклонено" : "Предложение отозвано"}</p>
+            <div>Цена работы <b>{rub(latest.amount)}</b></div>
+            <div>Срок <b>{latest.dueAt ? dateShort(latest.dueAt) : latest.days+" "+plural(latest.days,"день","дня","дней")}</b></div>
+            {latest.dealId ? <a className="btn line wide" href={"#/deal/"+latest.dealId}>Открыть сделку</a> :
+              <button className="btn line wide" onClick={()=>{
+                const target=box.current?.querySelector<HTMLElement>('[data-offer="'+latest.id+'"]');
+                target?.scrollIntoView({block:"center",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+                target?.focus({preventScroll:true});
+              }}>К предложению в чате</button>}
+          </section>
+          : latest ? card(latest) : <div className="note">{isTeen ? "Здесь появится предложение заказчика." : "Согласуйте цену, срок и результат работы в чате."}</div>}
         {canOffer && <button className="btn black wide" style={{ marginTop: 12 }} onClick={() => setCompose(true)}>Предложить сделку</button>}
-        <div className="note" style={{ marginTop: 12, fontSize: 12.5 }}><b style={{ color: "var(--text)" }}>Тестовый режим.</b> Деньги в сделках выдуманные: удержание, выплата и комиссия {c.feePercent??5}% записываются в журнал, но никуда не уходят.</div>
+        <p className="mut">Тестовые деньги. Комиссия {latest?.feePercent??c.feePercent??5}%. Реальных списаний нет.</p>
       </aside>
     )}
   </>);
@@ -811,9 +861,9 @@ function Deals(p: { me: Me }) {
         <div className="grid tgrid">
           {list.map((d) => (
             <a key={d.id} className="card tcard" href={"#/deal/" + d.id} style={{ textDecoration: "none" }}>
-              <div className="trow"><div className="ttitle">{d.title}</div><div className="tprice num">{rub(d.amount)}<small>{d.role === "teen" ? "тебе " + rub(d.payout) : "итого " + rub(d.total)}</small></div></div>
+              <div className="trow"><div className="ttitle">{d.title}</div><div className="tprice num">{rub(d.amount)}<small>{dealSummary(d)}</small></div></div>
               <div className="tmeta"><span className={"tag" + (["held", "delivered", "dispute"].includes(d.stage) ? " ink" : "")}>{STAGE[d.stage] || d.stage}</span><span className="tag test">ТЕСТ</span>{d.frozen && <span className="tag out"><Lock s={11} /> на проверке</span>}</div>
-              <Tracker stage={d.stage} />
+              {["held","accepted","delivered","dispute"].includes(d.stage) && <Tracker stage={d.stage} />}
               <div className="tfoot" style={{ marginTop: 12 }}><div className="who"><Avatar name={d.other} size={30} /><div><b><Nick name={d.other} role={d.otherRole} /></b><span>{d.role === "teen" ? "заказчик" : "исполнитель"}</span></div></div><span className="mut">до {dateShort(d.dueAt)}</span></div>
             </a>
           ))}
@@ -832,20 +882,21 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
   const isTeen = d.role === "teen";
   return (
     <div className="page view" style={{ maxWidth: 980 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "14px 0" }}><button className="iconbtn" aria-label="Назад" onClick={() => go("/deals")}><Icon n="back" /></button><div><div className="eyebrow">Сделка № {String(d.id).padStart(4, "0")}</div><h1 className="h2">{d.title}</h1></div></div>
+      <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "14px 0" }}><button className="iconbtn" aria-label="Назад" onClick={() => go("/deals")}><Icon n="back" /></button><div><div className="mut">Сделка № {String(d.id).padStart(4, "0")}</div><h1 className="h2">{d.title}</h1></div></div>
+      <DealMoney d={d}/>
       <DealSafety chat={chat}/>
       {chat.blocked&&["held","delivered","accepted"].includes(d.stage)&&<div className="card ops-hold">Общение ограничено. {d.stage==="accepted"?<button className="btn line" disabled={busy} onClick={()=>act("/deals/"+d.id+"/cancel",{},"Сделка отменена")}>Отменить сделку</button>:<button className="btn line" disabled={busy} onClick={()=>{if(confirm("Передать сделку модератору? Деньги останутся на удержании."))act("/deals/"+d.id+"/dispute",{reason:"Общение между участниками сделки ограничено"},"Спор открыт");}}>Открыть спор</button>}</div>}
       {d.stage==="paid" && <PaidMark/>}
       <DealFeedback key={d.id} deal={d} reload={async () => { await load(); p.refreshMe(); }}/>
       {d.hold && d.hold.status === "open" && <HoldPanel d={d} onChanged={load} />}
-      <div style={{ display: "grid", gap: 20, gridTemplateColumns: "repeat(auto-fit,minmax(300px,1fr))", alignItems: "start" }}>
+      <div style={{ display: "grid", gap: 20, gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,300px),1fr))", alignItems: "start" }}>
         <div style={{ display: "flex", justifyContent: "center" }}>
-          <OfferCard offer={o} deal={d} role={d.role} title={d.title} customer={isTeen ? d.other : p.me.user.name} teen={isTeen ? p.me.user.name : d.other} frozen={d.frozen||chat.blocked} busy={busy}
+          <OfferCard onDealPage offer={o} deal={d} role={d.role} title={d.title} customer={isTeen ? d.other : p.me.user.name} teen={isTeen ? p.me.user.name : d.other} frozen={d.frozen||chat.blocked} busy={busy}
             onPay={() => act("/deals/" + d.id + "/pay", {}, "Деньги на удержании (тест)")} onCancel={() => act("/deals/" + d.id + "/cancel", {}, "Сделка отменена")} onDeliver={(note) => act("/deals/" + d.id + "/deliver", { note }, "Работа сдана")}
             onAcceptWork={() => act("/deals/" + d.id + "/accept", {}, "Работа принята")} onDispute={(reason) => act("/deals/" + d.id + "/dispute", { reason }, "Спор открыт")} onNoResponse={() => act("/deals/" + d.id + "/no-response", {}, "Передано модератору. Заказчик получил уведомление")} />
         </div>
         <div>
-          {d.hold && d.hold.status !== "open" && <HoldPanel d={d} onChanged={load} />}
+          {d.hold && d.hold.status !== "open" && d.hold.evidence.length>0 && <HoldPanel d={d} onChanged={load} />}
           {(d.photos?.length || (isTeen && ["held", "delivered", "dispute"].includes(d.stage))) ? (
             <div className="card" style={{ marginBottom: 12 }}>
               <div className="eyebrow" style={{ marginBottom: 8 }}>Фото результата</div>
@@ -854,12 +905,11 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
               <div className="mut" style={{ marginTop: 8, fontSize: 12.5 }}>Видят только участники сделки и модератор. Геометка и данные камеры удаляются.</div>
             </div>
           ) : null}
-          <div className="card">
-            <div className="eyebrow" style={{ marginBottom: 8 }}>История сделки</div>
-            {d.events.map((e, i) => <div key={i} className="logi"><b>{dateTime(e.at)}</b> · {e.note}</div>)}
-          </div>
+          <section className="card deal-history">
+            <h2>История сделки</h2>
+            {d.events.slice().reverse().map((e, i) => <div key={i}>{e.note}<small>{dateTime(e.at)}</small></div>)}
+          </section>
           <a className="btn ghost wide" style={{ marginTop: 12, textDecoration: "none" }} href={"#/chats/" + d.chatId}><Icon n="chat" s={18} /> Открыть чат</a>
-          <div className="note" style={{ marginTop: 12 }}><b style={{ color: "var(--text)" }}>Тестовые деньги.</b> Платёжный сервис (ЮKassa или Т-Банк «Безопасная сделка») подключим к пилоту. Сейчас удержание и выплата только записываются в журнал.</div>
         </div>
       </div>
     </div>
@@ -949,13 +999,15 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
   const withdraw = async () => { try { const r: any = await call("/wallet/withdraw", { amount: wa, rate:wRate, walletVersion: w.items[0].id }); toast("Вывод записан: к получению " + rub(r.net) + " (тест)"); setWOpen(false); setWAmt(""); load(); p.refreshMe(); } catch (x) { load(); toast(err(x)); } };
   return (
     <div className="page view profile-page">
-      {p.me.platform&&["teen","customer"].includes(u.role)&&<CoverPicker value={p.me.cover||"none"} refresh={p.refreshMe}/>}
       {!!p.me.limits?.no_orders&&<p className="note">Родитель приостановил новые заказы и отклики.</p>}
       {!!p.me.limits?.no_photos&&<p className="note">Родитель отключил отправку фотографий.</p>}
+      <header className="identity">
+      {p.me.platform&&["teen","customer"].includes(u.role)&&<CoverPicker value={p.me.cover||"none"} refresh={p.refreshMe}/>}
       <div className="profile-id">
         <div style={{ position: "relative" }}><Avatar name={u.name} size={72} dark img={u.avatar} /><PhotoButton className="avbtn" label="Сменить фото профиля" onPick={async (f) => { try { await uploadPhoto(f, "avatar"); toast(u.role === "moderator" ? "Фото обновлено" : "Фото отправлено на проверку. Пока модератор не одобрит, другие видят только инициалы"); p.refreshMe(); } catch (x) { toast(err(x)); } }}><Icon n="camera" s={16} /></PhotoButton></div>
         <div><h1 className="h1" style={{ margin: 0 }}><Nick name={u.name} role={u.role} /></h1><div className="tmeta" style={{ margin: "6px 0 0" }}>{u.role !== "moderator" && <span className="tag ink">{ROLE[u.role]}</span>}{u.ageBand && u.ageBand !== "18+" && <span className="tag">{AGE[u.ageBand]}</span>}{u.role === "teen" && <span className="tag out">{u.consent ? "Согласие родителя есть" : "Нет согласия родителя"}</span>}{u.status !== "active" && <span className="tag ink">На проверке</span>}{(p.me as any).avatarPending && <span className="tag out">Фото на проверке</span>}</div></div>
       </div>
+      </header>
 
       {u.status === "hidden" && <a className="holdbox" href="#/appeal" style={{ display: "block", textDecoration: "none", color: "inherit", marginBottom: 16 }}><b style={{ fontSize: 17 }}>Профиль скрыт после проверки</b><p style={{ margin: "6px 0 0", fontSize: 14.5 }}>Твои задачи не видны исполнителям. Если считаешь решение ошибкой — подай апелляцию.</p><span className="btn line sm" style={{ marginTop: 10 }}>Обжаловать</span></a>}
       <div className="profile-grid" data-material={material}>
@@ -1490,17 +1542,13 @@ function ModUsers() {
 function App() {
   const route = useRoute(); const { wide, desk } = useWide();
   const [me, setMe] = useState<Me | null>(null); const [ready, setReady] = useState(false);
-  const filters = useFeedFilters();
+  const filters = useFeedFilters(me?.user.id??0,route==="/services");
   useEffect(() => {
     const sync = () => document.documentElement.classList.toggle("scrolled", window.scrollY > 8);
     sync();
     window.addEventListener("scroll", sync, {passive:true});
     return () => window.removeEventListener("scroll", sync);
   }, []);
-  const [, clearSearch] = useSearch();
-  useEffect(() => {
-    filters.reset(); filters.change("Все"); clearSearch("");
-  }, [me?.user.id]);
   const [bell, setBell] = useState(false); const [qOpen, setQOpen] = useState(false); const [report, setReport] = useState<any>(null);
   const [authIntent, setAuthIntent] = useState<Intent | null>(null); const [down, setDown] = useState("");
   const refreshMe = useCallback(() => { if (!auth.token) { setMe(null); setReady(true); return; } call<Me>(document.visibilityState === "visible" ? "/me?visible=1" : "/me").then((m) => { setMe(m); setDown(""); setReady(true); }).catch((x) => { setDown(err(x)); setReady(true); }); }, []);
@@ -1558,7 +1606,7 @@ function App() {
     return (
       <div className="app">
         {wide ? <GuestNav route={route}/> : !gtid && <GuestHead />}
-        <div key={wide && gtid ? "feed" : gseg[0] || "feed"}>{gscreen}</div>
+        <div key={(wide && gtid) || gseg[0] === "services" ? "feed" : gseg[0] || "feed"}>{gscreen}</div>
         {wide && (<>
           <div className={"scrim" + (gtid ? " on" : "")} style={{ top: 64, zIndex: 39 }} onClick={() => go("/")} />
           <aside className={"drawer" + (gtid ? " on" : "")} aria-hidden={!gtid}>{gtid ? <TaskDetail id={gtid} me={null} onReport={() => {}} asDrawer /> : null}</aside>
@@ -1609,7 +1657,7 @@ function App() {
       {wide ? <TopNav me={me} route={route} chats={0} onBell={() => setBell(true)} /> : chrome && !(tid) && <MobileHead me={me} onBell={() => setBell(true)} />}
       {role === "teen" && me.parent && !me.parent.consent && (seg.length === 0 || seg[0] === "profile") && <ConsentBar linked={me.parent.linked} />}
       {!!me.until&&me.until>Date.now()&&<div className="note ops-hold">Проверка до {dateTime(me.until)} · общение и новые заказы временно ограничены. <a className="btn line sm" href="#/help">Поддержка</a></div>}
-      <div key={wide && tid ? "feed" : route.split("/")[1] || "feed"}>{screen}</div>
+      <div key={(wide && tid) || seg[0] === "services" ? "feed" : seg[0] || "feed"}>{screen}</div>
       {wide && role !== "moderator" && (<>
         <div className={"scrim" + (tid ? " on" : "")} style={{ top: 64, zIndex: 39 }} onClick={() => go("/")} />
         <aside className={"drawer" + (tid ? " on" : "")} aria-hidden={!tid}>{tid ? <TaskDetail id={tid} me={me} onReport={setReport} asDrawer /> : null}</aside>

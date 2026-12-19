@@ -129,7 +129,7 @@ export function Cover({name}:{name?:string}){
 }
 export function CoverPicker({value,refresh}:{value:string;refresh:()=>void}){
   const [open,show]=useState(false),[choice,set]=useState(value),[busy,wait]=useState(false);
-  return <><Cover name={value}/><button className="edit-art btn line sm" onClick={()=>{show(true);set(value);}}>Обложка</button>
+  return <><Cover name={value}/><button className="edit-art btn line sm" onClick={()=>{show(true);set(value);}}>Изменить обложку</button>
     <Sheet open={open} onClose={()=>show(false)} label="Обложка профиля">
       <h2 className="h2">Обложка профиля</h2><Cover name={choice}/>
       <div className="chips cover-choices">{Object.entries(covers).map(([k,v])=><button key={k} className={"chip"+(choice===k?" on":"")} aria-pressed={choice===k} onClick={()=>set(k)}>{v}</button>)}</div>

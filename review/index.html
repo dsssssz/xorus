@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>XORUS · Сравнение экранов</title>
+<style>
+@font-face{font-family:Inter;src:url(/review/inter-cyrillic.woff2);unicode-range:U+0400-045F,U+2116}
+@font-face{font-family:Inter;src:url(/review/inter-latin.woff2)}
+*{box-sizing:border-box}
+body{margin:0 auto;padding:16px 14px 36px;background:#ece9e2;color:#151518;font:14px/1.4 Inter,sans-serif;max-width:1540px}
+header,nav,section,.tools,figcaption{display:flex;align-items:center;gap:6px}
+header,figcaption{justify-content:space-between}
+header{margin-bottom:16px}strong{font-size:20px;letter-spacing:-.05em}
+a{color:inherit;text-underline-offset:3px}
+nav{overflow-x:auto;padding-bottom:10px;scrollbar-width:none}
+button,select{font:inherit;font-weight:550;min-height:44px;background:#faf8f4;border:0;border-radius:12px;padding:8px 13px;color:inherit;white-space:nowrap;cursor:pointer}
+button[aria-pressed=true]{color:white;background:#1b1b1e}
+select{max-width:55%}.tools{justify-content:space-between}
+section{align-items:flex-start;justify-content:center;gap:15px;margin:12px 0}
+figure{margin:0;flex:1;min-width:0}
+#phone figure{max-width:390px}
+figcaption{margin-bottom:8px;font-weight:650}
+figcaption a,p{font-weight:450;color:#595752;font-size:13px}
+img{display:block;width:100%;height:auto;border-radius:16px;box-shadow:0 2px 6px #0001}
+p{text-align:center}
+@media(min-width:715px){#switch{display:none}}
+@media(max-width:714px){figure:not(.on){display:none}figcaption{display:none}#switch{display:flex;gap:4px}body{padding-top:12px}header{margin-bottom:10px}}
+</style>
+<header><strong>XORUS · Сравнение</strong><a id="open" href="/">Открыть стенд ↗</a></header>
+<nav aria-label="Экран"></nav>
+<div class="tools">
+<select aria-label="Устройство"><option value="phone">Телефон · 390</option><option value="desktop">ПК · 1440</option></select>
+<div id="switch"><button>До</button><button>После</button></div>
+</div>
+<section></section>
+<p>Тестовые данные · Нажми на скриншот, чтобы открыть его в полном размере.</p>
+<script>
+const panels=[
+ ['Лента','feed','feed','/'],
+ ['Категории','feed','panel','/'],
+ ['Услуги','services','services','/services'],
+ ['Предложение','offer','offer','/chats/1'],
+ ['Итог спора','deal','deal','/deal/1'],
+ ['Профиль','profile','profile','/profile']
+]
+const nav=document.querySelector('nav'),stage=document.querySelector('section'),device=document.querySelector('select')
+let selected=0,side=1
+if(matchMedia('(min-width:1000px)').matches)device.value='desktop'
+function selectSide(i){
+ side=i
+ document.querySelectorAll('#switch button').forEach((b,j)=>b.setAttribute('aria-pressed',j===i))
+ document.querySelectorAll('figure').forEach((f,j)=>f.classList.toggle('on',j===i))
+}
+function render(){
+ stage.id=device.value
+ const [title,old,next,path]=panels[selected]
+ document.getElementById('open').href='/#'+path
+ stage.replaceChildren()
+ for(const [index,name] of [old,next].entries()){
+   const file='/review/'+device.value+'-'+(index?'after':'before')+'-'+name+'.png'
+   const label=index?'После':'До'
+   const figure=document.createElement('figure')
+   figure.innerHTML='<figcaption>'+label+'<a href="'+file+'">Открыть PNG ↗</a></figcaption><a href="'+file+'"><img alt="'+title+' · '+label+'" src="'+file+'"></a>'
+   stage.append(figure)
+ }
+ selectSide(side)
+ Array.from(nav.children).forEach((b,j)=>b.setAttribute('aria-pressed',j===selected))
+}
+panels.forEach(([title],i)=>{
+ const b=document.createElement('button')
+ b.textContent=title
+ b.onclick=()=>{selected=i;render();b.scrollIntoView({block:'nearest',inline:'nearest'})}
+ nav.append(b)
+})
+document.querySelectorAll('#switch button').forEach((b,i)=>b.onclick=()=>selectSide(i))
+device.onchange=render
+render()
+</script>
+</html>

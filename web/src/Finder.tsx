@@ -1,6 +1,6 @@
 import React,{useEffect,useId,useRef,useState} from "react";
 import {Icon,rub,plural,toast} from "./ui";
-import {useSearch} from "./discovery";
+
 import type {TaskHit} from "./taskSearch";
 
 // Per-tab IDs only. Never persist the task text, queries or customer details.
@@ -14,8 +14,8 @@ export function recordView(uid:number,id:number){
   try{sessionStorage.setItem("xorus-recent:"+uid,JSON.stringify([id,...recent(uid).filter(x=>x!==id)].slice(0,5)));}catch{}
 }
 
-export function Finder({uid=0,route,mobile,hits}:{uid?:number;route:string;mobile?:boolean;hits?:TaskHit[]}){
-  const [query,change]=useSearch();
+export function Finder({uid=0,route,mobile,hits,query,change}:{query:string;change:(s:string)=>void;uid?:number;route:string;mobile?:boolean;hits?:TaskHit[]}){
+
   const [focus,setFocus]=useState(false),[selected,select]=useState(-1);
   const input=useRef<HTMLInputElement>(null);
   const id=useId();
@@ -46,7 +46,7 @@ export function Finder({uid=0,route,mobile,hits}:{uid?:number;route:string;mobil
     <Icon n="search" s={mobile?20:18}/>
     <input ref={input} role="combobox" aria-label={label} aria-autocomplete="list" aria-expanded={show}
       aria-controls={show?id:undefined} aria-activedescendant={active?id+"-"+active.id:undefined}
-      placeholder={label+"..."} value={query} maxLength={100} autoComplete="off" enterKeyHint="search"
+      placeholder={services?"Найти услугу":"Найти задачу"} value={query} maxLength={100} autoComplete="off" enterKeyHint="search"
       onFocus={open} onClick={()=>{if(!focus)open();}}
       onChange={e=>{change(e.target.value);select(-1);setFocus(true);}}
       onKeyDown={e=>{

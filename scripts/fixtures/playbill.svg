@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480">
+ <defs>
+  <linearGradient id="stage"><stop stop-color="#161615"/><stop offset="1" stop-color="#383833"/></linearGradient>
+  <linearGradient id="fold"><stop stop-color="#372321"/><stop offset=".5" stop-color="#9d5140"/><stop offset="1" stop-color="#522c27"/></linearGradient>
+  <pattern id="velvet" width="50" height="480" patternUnits="userSpaceOnUse"><rect width="50" height="480" fill="url(#fold)"/></pattern>
+ </defs>
+ <rect width="480" height="480" fill="url(#stage)"/>
+ <circle cx="240" cy="189" r="127" fill="#eee7d5"/>
+ <path d="M0 0h182Q175 169 73 249Q128 350 158 480H0ZM480 0H298Q305 169 407 249Q352 350 322 480H480Z" fill="url(#velvet)"/>
+ <path d="M207 305q-36-35 3-72q-10-19 1-47q-28-76 21-74q33-11 38 47l19 28l-18 5q0 26-21 25l-3 19q53 30 33 71z" fill="#21211e"/>
+ <text text-anchor="middle" x="240" y="376" fill="#eee7d5" font-size="66" font-family="serif" letter-spacing="3">ТЕАТР</text>
+ <text text-anchor="middle" x="240" y="422" fill="#eee7d5" font-size="16" font-family="sans-serif" letter-spacing="6">ПРЕМЬЕРА</text>
+</svg>

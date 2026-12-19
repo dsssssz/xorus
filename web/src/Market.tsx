@@ -84,7 +84,7 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
         <FavoritePerson favoriteId={f.favoriteId} saved refresh={reload}/></div>
       </article>)}
     </> : <div className="grid tgrid">
-      {!items.length&&<p className="note">{teen?"Опиши, что умеешь делать, укажи стоимость и срок.":"По этим условиям пока нет услуг."}</p>}
+      {!items.length&&<p className="note">{mode==="Мои услуги"?"У тебя пока нет услуг.":"По этим фильтрам услуг нет"}</p>}
       {items.map(s=><article key={s.id} className="card service">
         <div className="trow"><span className="tag"><CategoryIcon name={s.cat} size={16}/>{s.cat}</span><b className="num">{rub(s.price)}</b></div>
         <h3>{s.title}</h3><p>{s.desc}</p>
@@ -134,19 +134,20 @@ export function Candidates({id}:{id:number}){
     </Sheet></>;
 }
 
-export function ChatTools({c,refresh}:{c:any;refresh:()=>void}){
+export function ChatTools({c,refresh,requested}:{requested?:{amount:number;days:number};c:any;refresh:()=>void}){
   const [values,set]=useState<{amount:string;days:string}|null>(null);
   const [busy,wait]=useState(false);
   const teen=c.role==="teen";
+  useEffect(()=>{if(requested)set({amount:String(requested.amount),days:String(requested.days)})},[requested]);
   if(!c.market||c.view!=="open"||c.restricted||teen&&!c.negotiable)return null;
   return <div className="chat-terms">
     {c.bid && c.negotiable && <span>Предложено · {rub(c.bid.amount)} · {daysText(c.bid.days)}</span>}
     {teen?<button className="btn ghost sm" onClick={()=>set({amount:String(c.bid?.amount??c.task.price),days:String(c.bid?.days??c.task.days)})}>{c.bid?"Изменить":"Предложить цену и срок"}</button>:
       <FavoritePerson chatId={c.id} saved={c.saved} refresh={refresh}/>}
-    <Sheet open={!!values} onClose={()=>set(null)} label="Условия">
-      <h2 className="h2">Предложить условия</h2>
+    <Sheet open={!!values} onClose={()=>set(null)} label="Цена и срок">
+      <h2 className="h2">Предложить изменения</h2>
       {values && <Terms price={values.amount} days={values.days} change={(amount,days)=>set({amount,days})}/>}
-      <p>Это предложение для обсуждения. Если оффер уже отправлен, его условия сохранятся. Перед принятием проверь сумму и срок.</p>
+      <p>Заказчик увидит новую цену и срок в чате. Уже отправленное предложение останется без изменений.</p>
       <button className="btn black wide" disabled={busy} onClick={async()=>{
         wait(true);
         try{await call("/chats/"+c.id+"/bid",values);set(null);refresh();}catch(e){toast((e as Error).message);}finally{wait(false);}
