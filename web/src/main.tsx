@@ -2,7 +2,7 @@ import {useLive,useDraft,PushControl,BlockList,FamilySafety,CoverPicker,Quaranti
 import {skillPatterns} from "./discovery";
 import {contextRisk} from "../../shared/safety";
 import {Finder,recordView,ShareTask,LoadingCards} from "./Finder";
-import {searchItems,type TaskHit} from "./taskSearch";
+import {searchItems} from "./taskSearch";
 import {Activity} from "./Activity";
 import {Services, Candidates, Terms, ChatTools, Bubble, PaidMark} from "./Market";
 import {listingWarning} from "../../shared/listing";
@@ -13,16 +13,17 @@ import { Sculpture } from "./Sculpture";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { call, auth, ApiError, uploadPhoto, readPublicFeed, API } from "./api";
-import { Wordmark, XEmblem, Icon, Avatar, AuthImg, PhotoViewer, PhotoButton, Nick, Sheet, Toaster, toast, useWide, usePoll, rub, num, ago, time, dateTime, dateShort, plural } from "./ui";
+import { CategoryIcon, Wordmark, XEmblem, Icon, Avatar, AuthImg, PhotoViewer, PhotoButton, Nick, Sheet, Toaster, toast, useWide, usePoll, rub, num, ago, time, dateTime, dateShort, plural } from "./ui";
 import { OfferCard, OfferComposer, Tracker, EscrowRail, Lock, type Offer, type Deal } from "./offer";
 import "./app.css";
 import "./discovery.css";
 import "./profile.css";
 import "./market.css";
 import "./finder.css";
+import "./titanium.css";
 import { History, DealFeedback } from "./reputation";
 import type { Reputation } from "../../shared/reviews";
-import { FeedNumber, Bookmark, ThemeSwitch, beginner, beginnerPrefix, recommendations, useFavorites, useList, useSearch } from "./discovery";
+import { FeedNumber, Bookmark, beginner, beginnerPrefix, recommendations, useFavorites, useList, useSearch } from "./discovery";
 import { NotFound, TermsCheck, LegalPage, HelpPage, ResetPassword, AccountBlock, GuardedImg, installErrorReporter, DocLinks } from "./account";
 
 declare const BUILD: string;
@@ -40,7 +41,6 @@ const UST: Record<string, string> = { active: "активен", review: "на п
 const AGE: Record<string, string> = { "14-15": "14–15 лет", "16-17": "16–17 лет", "18+": "18+" };
 const STAGE: Record<string, string> = { accepted: "Ждёт оплаты", held: "На удержании", delivered: "Сдано, на проверке", dispute: "Спор", paid: "Выплачено", split: "Решено 50/50", refunded: "Возврат", cancelled: "Отменена" };
 const REPORT_REASONS = ["Просят фото или встречу", "Просят личные данные", "Зовут в другой мессенджер", "Просят платить вне XORUS", "Угрозы или шантаж", "Оскорбления или давление", "Неподходящий контент (18+)", "Обман или подозрительная задача", "Другое"];
-const CAT_IC: Record<string, string> = { Дизайн: "edit", Монтаж: "send", Боты: "grid", Тексты: "log", Репетиторство: "people", Музыка: "bell" };
 
 /* ---------------- гость: смотрит без входа, окно входа — только после нажатия ---------------- */
 type Intent = { kind: "respond" | "write" | "chats" | "deals" | "profile" | "post" | "report" | "generic"; signup?: boolean; route?: string; taskId?: number; text?: string };
@@ -163,12 +163,12 @@ function GuestActions() {
 function GuestHead() {
   return (
     <header className="mhead">
-      <Wordmark size={24} /><div style={{flex:1}}/><ThemeSwitch />
+      <Wordmark size={24} /><div style={{flex:1}}/>
       <GuestActions />
     </header>
   );
 }
-function GuestNav(p: { route: string; hits?:TaskHit[] }) {
+function GuestNav(p: { route: string }) {
   const r = p.route;
   const B = (kind: Intent["kind"], label: string) => <button className="navlink" onClick={() => askAuth({ kind, route: kind === "chats" ? "/chats" : kind === "deals" ? "/deals" : "/profile" })}>{label}</button>;
   return (
@@ -177,8 +177,7 @@ function GuestNav(p: { route: string; hits?:TaskHit[] }) {
       <nav style={{ display: "flex", gap: 18, marginLeft: 12 }}>
         <a className={"navlink" + (r === "/" || r === "/services" || r.startsWith("/task") ? " on" : "")} href="#/">Лента</a>{B("deals", "Сделки")}{B("chats", "Чаты")}{B("profile", "Профиль")}
       </nav>
-      <Finder key="guest" guest route={r} hits={p.hits}/>
-      <ThemeSwitch /><MagneticButton className="btn ghost sm" onClick={() => askAuth({ kind: "post", route: "/new" })}>Создать задачу</MagneticButton>
+      <div style={{flex:1}}/>
       <GuestActions />
     </header>
   );
@@ -198,7 +197,7 @@ function GuestTabBar(p: { route: string }) {
 }
 
 /* ---------------- shell ---------------- */
-function TopNav(p: { hits?:TaskHit[]; me: Me; route: string; chats: number; onBell: () => void }) {
+function TopNav(p: { me: Me; route: string; chats: number; onBell: () => void }) {
   const r = p.route; const role = p.me.user.role;
   const L = (path: string, label: string, on: boolean, count?: number) => <a className={"navlink" + (on ? " on" : "")} href={"#" + path}>{label}{count ? <span className="navcount">{count}</span> : null}</a>;
   return (
@@ -218,9 +217,8 @@ function TopNav(p: { hits?:TaskHit[]; me: Me; route: string; chats: number; onBe
         </>)}
       </nav>
       <div style={{ flex: 1 }} />
-      {role !== "moderator" && role !== "parent" && <Finder key={p.me.user.id} route={r} uid={p.me.user.id} hits={p.hits}/>}
-      <ThemeSwitch /><button className="iconbtn" style={{ width: 40, height: 40 }} aria-label="Уведомления" onClick={p.onBell}><Icon n="bell" s={19} />{p.me.unread ? <span className="badge">{p.me.unread}</span> : null}</button>
-      {role === "customer" && <MagneticButton className="btn black sm" onClick={() => go("/new")}><Icon n="plus" s={18} /> Создать задачу</MagneticButton>}
+      <button className="iconbtn" style={{ width: 40, height: 40 }} aria-label="Уведомления" onClick={p.onBell}><Icon n="bell" s={19} />{p.me.unread ? <span className="badge">{p.me.unread}</span> : null}</button>
+      {role === "customer" && <MagneticButton className="btn black sm create-task" onClick={() => go("/new")}><Icon n="plus" s={18} /> Создать задачу</MagneticButton>}
       <a href="#/profile" aria-label="Профиль"><Avatar name={p.me.user.name} size={38} img={p.me.user.avatar} /></a>
     </header>
   );
@@ -228,7 +226,7 @@ function TopNav(p: { hits?:TaskHit[]; me: Me; route: string; chats: number; onBe
 function MobileHead(p: { me: Me; onBell: () => void }) {
   return (
     <header className="mhead">
-      <Wordmark size={24} /><div style={{flex:1}}/><ThemeSwitch />
+      <Wordmark size={24} /><div style={{flex:1}}/>
       <div style={{ display: "flex", gap: 10 }}>
         <button className="iconbtn" aria-label="Уведомления" onClick={p.onBell}><Icon n="bell" s={20} />{p.me.unread ? <span className="badge">{p.me.unread}</span> : null}</button>
         <a href="#/profile" aria-label="Профиль"><Avatar name={p.me.user.name} size={44} img={p.me.user.avatar} /></a>
@@ -257,8 +255,8 @@ type Presence = { online: boolean; minutes?: number | null };
 function CustomerPresence({ value }: { value?: Presence | null }) {
   if (!value) return null;
   const m = value.minutes;
-  const label = value.online ? "Онлайн" : m == null ? "Не в сети" : m < 5 ? "Был в сети недавно"
-    : "Был в сети " + (m >= 60 ? Math.floor(m / 60) + " ч" : m + " мин") + " назад";
+  const label = value.online ? "Онлайн" : m == null ? "Не в сети" : m < 5 ? "В сети недавно"
+    : "В сети " + (m >= 60 ? Math.floor(m / 60) + " ч" : m + " мин") + " назад";
   return <span className={"presence" + (value.online ? " online" : "")}>{label}</span>;
 }
 
@@ -268,44 +266,47 @@ function TaskCard({ t, saved, toggle,skill }: { skill?:string; t: any; saved: bo
     rememberCard(t.id,e.currentTarget);
     go("/task/" + t.id);
   }}>
-    <div className="trow"><a className="ttitle task-link" onClick={(e) => {
+    <div className="tcard-band">
+      <CategoryIcon name={t.cat} size={26}/>
+      <div><strong>{t.cat}</strong><small>{t.days} {plural(t.days,"день","дня","дней")}{beginner(t) && " · Без опыта"}</small></div>
+      <div className="tprice num">{rub(t.price)}</div>
+    </div>
+    {t.coverUrl && <img className="task-cover" alt="" src={t.coverUrl} loading="lazy"/>}
+    <div className="tcard-body">
+      <a className="ttitle task-link" onClick={(e) => {
       e.stopPropagation();
       if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.defaultPrevented)
         rememberCard(t.id,e.currentTarget.closest("article")!);
-    }} href={"#/task/" + t.id}>{t.title}</a><div className="tprice num">{rub(t.price)}</div></div>
-    <div className="tmeta"><span className="tag">{t.cat}</span>
-      <span className="tag out"><Icon n="clock" s={12} /> {t.days} {plural(t.days, "день", "дня", "дней")}</span>
-      {beginner(t) && <span className="tag out">Без опыта</span>}
-      {skill&&<span className="tag ink">{skill}</span>}
-      {t.responded && <span className="tag ink">Отклик отправлен</span>}
-    </div>
-    <div className="tfoot">
+    }} href={"#/task/" + t.id}>{t.title}</a>
+      {t.desc && <p>{t.desc.replace(/^Без опыта\. /,"")}</p>}
+      {(skill || t.responded) && <small>{t.responded ? "Отклик отправлен" : skill}</small>}
+      <div className="tfoot">
       <div className="who"><Avatar name={t.customer} size={32} img={t.customerAvatar} />
         <div style={{ minWidth: 0 }}><b>{t.customer}{t.verified && <span title="Профиль проверен модератором"> ✓</span>}</b>
-          <CustomerPresence value={t.customerPresence}/>
+          {t.customerPresence?.online && <i className="online-dot" title="Онлайн"/>}
           <span>{t.rating && "★ " + t.rating + " · "}{t.responses > 0 && t.responses + " " + plural(t.responses, "отклик", "отклика", "откликов") + " · "}{ago(t.createdAt)}{ago(t.createdAt) !== "только что" && " назад"}</span>
         </div>
       </div>
       <Bookmark active={saved} toggle={toggle}/>
     </div>
+    </div>
   </article>;
 }
-const BUDGETS = [{ k: "", l: "Любой бюджет" }, { k: "lt1", l: "Меньше 1 000 ₽" }, { k: "1-3", l: "1 000 – 2 999 ₽" }, { k: "gt3", l: "от 3 000 ₽" }];
+const BUDGETS = [{ k: "", l: "Любой бюджет", compact: "Любой" }, { k: "lt1", l: "Меньше 1 000 ₽", compact: "< 1 000 ₽" }, { k: "1-3", l: "1 000 – 2 999 ₽", compact: "1 000–2 999 ₽" }, { k: "gt3", l: "от 3 000 ₽" }];
 function useFeedFilters() {
   const [cat, setCat] = useState(""); const [budget, setBudget] = useState(""); const [sort, setSort] = useState<"new" | "price">("new");
   const [mode, change] = useState("Все");
   const [days, setDays] = useState(0);
   const [easy, setEasy] = useState(false);
-  const [hits,setHits]=useState<TaskHit[]>();
-  const [options, showOptions] = useState(false);
   const reset = () => { setCat(""); setBudget(""); setEasy(false); setDays(0); setSort("new"); };
-  return {hits,setHits,cat, setCat, budget, setBudget, sort, setSort, mode, change, days, setDays, easy, setEasy, options, showOptions, reset};
+  return {cat, setCat, budget, setBudget, sort, setSort, mode, change, days, setDays, easy, setEasy, reset};
 }
 const deadlineName = (n: number) => !n ? "Любой срок" : n === 1 ? "За день" : "До " + n + " дней";
-function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wide: boolean; desk: boolean; onQuestions: () => void }) {
+function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wide: boolean; onQuestions: () => void }) {
   const [data, setData] = useState<any>(null);
   const [q, setQ] = useSearch();
-  const {cat, setCat, budget, setBudget, sort, setSort, mode, change, days, setDays, easy, setEasy, options, showOptions} = p.filters;
+  const {cat, setCat, budget, setBudget, sort, setSort, mode, change, days, setDays, easy, setEasy} = p.filters;
+  const [options, showOptions] = useState(false);
   const [down, setDown] = useState("");
   const guest = !p.me;
   const market=!!(p.me?.market || data?.market);
@@ -375,11 +376,6 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
     if (sort === "price") l = [...l].sort((a, b) => b.price - a.price);
     return l;
   }, [all, cat, q, budget, sort, days, easy, mode, saved, matches]);
-  const {setHits}=p.filters;
-  useEffect(()=>{
-    setHits(p.wide && data && !services ? list : undefined);
-  },[p.wide,data,services,list,setHits]);
-  useEffect(()=>()=>setHits(undefined),[setHits]);
   const entries=services ? catalog:all;
   const counts = useMemo(() => { const c: Record<string, number> = {}; for (const t of entries||[]) c[t.cat] = (c[t.cat] || 0) + 1; return c; }, [entries]);
   const u = p.me?.user; const first = u ? u.name.split(" ")[0] : "";
@@ -389,15 +385,24 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
   </>);
   const chips=[
     {label:q.trim()?"«"+q.trim()+"»":"",remove:()=>setQ("")},
-    {label:cat,remove:()=>setCat("")},
-    {label:easy?"Без опыта":"",remove:()=>setEasy(false)},
+    {label:!services && easy?"Без опыта":"",remove:()=>setEasy(false)},
     {label:days?deadlineName(days):"",remove:()=>setDays(0)},
     {label:budget?BUDGETS.find(b=>b.k===budget)?.l:"",remove:()=>setBudget("")},
     {label:sort==="price"?"Сначала дороже":"",remove:()=>setSort("new")}
   ].filter(x=>x.label);
-  const conditions=[days,budget,easy,sort==="price"].filter(Boolean).length;
-  const refinements = <div className="refine">
-    {!services && <label className="simple-check"><input type="checkbox" checked={easy} onChange={e => setEasy(e.target.checked)}/>Без опыта</label>}
+  const panel = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = panel.current!;
+    if (options) dialog.showModal();
+    else dialog.close();
+    return () => dialog.close();
+  }, [options]);
+  const [serviceCount,setServiceCount]=useState(0);
+  const total=services ? serviceCount : list.length;
+  const refinements = <dialog ref={panel} className="filter-panel" aria-label="Фильтры"
+    onCancel={()=>showOptions(false)} onClick={e=>{if(e.target===panel.current)showOptions(false)}}>
+    <div className="refine">
+    <header>Фильтры<button aria-label="Закрыть" onClick={()=>showOptions(false)}><Icon n="x"/></button></header>
     <fieldset className="deadline">
       <legend>Срок <span>{deadlineName(days)}</span></legend>
       <div>{[0, 1, 3, 7, 14].map(n => <label key={n}>
@@ -405,35 +410,31 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
         <span>{n || "Все"}</span>
       </label>)}</div>
     </fieldset>
-    {!p.desk && <>
-      <label>Бюджет<select value={budget} onChange={e => setBudget(e.target.value)}>{BUDGETS.map(b => <option key={b.k} value={b.k}>{b.l}</option>)}</select></label>
-      <label>Сортировка<select value={sort} onChange={e => setSort(e.target.value === "new" ? "new" : "price")}><option value="new">Сначала новые</option><option value="price">Сначала дороже</option></select></label>
-    </>}
+      <fieldset className="dock-budget">
+        <legend>Бюджет</legend>
+        <div>{BUDGETS.map((b) => <button key={b.k} title={b.l} aria-pressed={budget === b.k} onClick={() => setBudget(b.k)}>
+          {b.compact ?? b.l}
+        </button>)}</div>
+      </fieldset>
+      {!services && <fieldset className="dock-budget"><legend>Условия</legend>
+        <label className="simple-check">Без опыта<input type="checkbox" role="switch" checked={easy} onChange={e=>setEasy(e.target.checked)}/></label>
+      </fieldset>}
+      <fieldset className="dock-budget"><legend>Сортировка</legend>
+      <div className="seg" role="group" aria-label="Сортировка">
+        {(["new","price"] as const).map(k => <button key={k} className={sort===k?"on":""} aria-pressed={sort===k} onClick={()=>setSort(k)}>{k==="new"?"Новые":"Дороже"}</button>)}
+      </div>
+      </fieldset>
     <button className="btn ghost sm" onClick={reset}>Сбросить фильтры</button>
-    {!services&&!p.desk && <button className="btn black sm" onClick={()=>showOptions(false)}>Показать {list.length} {plural(list.length,"задачу","задачи","задач")}</button>}
-  </div>;
+    <button className="btn black sm" onClick={()=>showOptions(false)}>Показать {total} {services ? plural(total,"услугу","услуги","услуг") : plural(total,"задачу","задачи","задач")}</button>
+    </div>
+  </dialog>;
   const grid = <>
     {data?.platform?.notice&&<p className="note ops-notice">{data.platform.notice}</p>}
-    <div className="discovery-tabs">
-      {["Все", "Для тебя", "Избранное"].map(v => <button key={v} aria-pressed={mode===v} onClick={() => change(v)}>{v}</button>)}
-      {!p.desk && <button aria-label="Фильтры" aria-expanded={options} className="filters-button" onClick={() => showOptions(!options)}>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M2 7h5m5 0h10M2 17h11m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
-        {conditions>0 && <span className="filter-total">{conditions}</span>}
-      </button>}
-    </div>
-    {!p.desk && options && refinements}
     {mode === "Для тебя" && <div className="match-box"><div className="mut">{interests.length ? "По выбранным интересам · без задач с твоим откликом" : "Учитываем избранное, отклики и опыт. Выбери интересы, чтобы уточнить подборку."}</div>
       <div className="chips">{(data?.platform?.cats||CATS).map((c:string) => <button key={c} aria-pressed={interests.includes(c)} className={"chip" + (interests.includes(c) ? " on" : "")} onClick={() => choose(c)}>{c}</button>)}</div>
       <p className="mut">Навыки · сначала покажем совпадения</p>
       <div className="chips">{Object.keys(skillPatterns).map(k=><button key={k} aria-pressed={skills.includes(k)} className={"chip"+(skills.includes(k)?" on":"")} onClick={()=>pick(k)}>{k}</button>)}</div></div>}
     {mode === "Избранное" && <p className="mut">Здесь открытые задачи, сохранённые в этом браузере{!uid && " без входа"}.</p>}
-    {data && (p.desk || !options) && chips.length>0 && <div className="applied-filters">
-      <b role="status">{list.length} {plural(list.length,"задача","задачи","задач")}</b>
-      {chips.map(({label,remove},i)=><button key={i} onClick={remove} aria-label={"Убрать фильтр "+label}>
-        <span>{label}</span><Icon n="x" s={13}/>
-      </button>)}
-      {chips.length>1&&<button className="clear-all" onClick={reset}>Сбросить всё</button>}
-    </div>}
     {retrying && !data && !down && <div role="status" className="note" style={{marginBottom:12}}>Лента загружается дольше обычного. Пробуем ещё раз…</div>}
     <div className="grid tgrid">
       {data === null ? (down ? <DownNote big message={down} onRetry={load} loading={loading} network={network} /> : <LoadingCards/>) : list.length ? list.map(t =>
@@ -444,67 +445,57 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
       </div>}
     </div>
   </>;
-  const content=<>
-    {market && <nav className="market-switch" aria-label="Раздел ленты">
-      <a href="#/" aria-current={!services?"page":undefined}>Задачи</a>
-      <a href="#/services" aria-current={services?"page":undefined}>Услуги</a>
-    </nav>}
-    {services ? <>
-      {!p.desk && <details><summary>Фильтры и сортировка</summary>{refinements}</details>}
-      <Services onCatalog={setCatalog} role={u?.role} consent={u?.consent} cats={data?.platform?.cats||CATS} {...{q,cat,budget,days,sort}} login={()=>askAuth({kind:"post",route:"/services"})}/>
-    </> : grid}
-  </>;
-  if (!p.wide) return (
-    <div className="page view">
-      <h1 className="h1 compact-title">{services?"Услуги":u ? "Привет, " + first : "Задачи для подростков"}</h1>
-      <div className="mut">Онлайн · тестовые деньги</div>
-      {banner}
-      <Finder uid={uid} route={services?"/services":"/"} mobile hits={data?list:undefined}/>
-      {data && <div className="chips category-scroll" style={{ marginBottom: 6 }}>
-        <button className={"chip" + (!cat ? " on" : "")} onClick={() => setCat("")}>Все {entries?.length}</button>
-        {(data?.cats || []).map((c: string) => <button key={c} className={"chip" + (cat === c ? " on" : "")} onClick={() => setCat(cat === c ? "" : c)}>{c} <span style={{ opacity: .55 }}>{counts[c] || 0}</span></button>)}
-      </div>}
-      {content}
-    </div>
-  );
-  return (
-    <div className="page view">
-      <div className="feedwrap">
-        {p.desk && (
-          <aside className="side" style={{ paddingTop: 12 }}>
-            <h4>КАТЕГОРИИ</h4>
-            <button className={"sidelink" + (!cat ? " on" : "")} onClick={() => setCat("")}><span>{services?"Все услуги":"Все задачи"}</span><span className="num">{entries?.length??"—"}</span></button>
-            {(data?.cats || []).map((c: string) => <button key={c} className={"sidelink" + (cat === c ? " on" : "")} onClick={() => setCat(c)}><span>{c}</span><span className="num">{counts[c] || 0}</span></button>)}
-            <h4>УСЛОВИЯ</h4>{refinements}
-            <h4>БЮДЖЕТ</h4>
-            {BUDGETS.map((b) => <button key={b.k} className={"sidelink" + (budget === b.k ? " on" : "")} onClick={() => setBudget(b.k)}><span>{b.l}</span></button>)}
-            <h4>СОРТИРОВКА</h4>
-            <button className={"sidelink" + (sort === "new" ? " on" : "")} onClick={() => setSort("new")}><span>Сначала новые</span></button>
-            <button className={"sidelink" + (sort === "price" ? " on" : "")} onClick={() => setSort("price")}><span>Сначала дороже</span></button>
-
-          </aside>
-        )}
-        <main>
-          <section className="hero">
-            {p.desk && <Sculpture />}
-            <div className="eyebrow">{services?"Услуги":"Лента задач"} · онлайн · тестовый режим</div>
-            <div style={{ display: "flex", alignItems: "baseline", fontSize: p.desk ? 92 : 72, lineHeight: 1, margin: "20px 0 14px", letterSpacing: ".01em" }} aria-label="XORUS" role="img">
-              <XEmblem h={Math.round((p.desk ? 92 : 72) * 0.72)} color="currentColor" style={{ marginRight: 8 }} /><span style={{ fontWeight: 300 }}>ORUS</span>
-            </div>
-            <div className="sub">{services?"Выбирай услугу по цене и сроку. Чат откроется после согласия исполнителя.":!u ? "Онлайн-задачи для подростков. Смотри без входа, откликайся после регистрации." : "Привет, " + first + ". " + (u.role === "customer" ? "Опубликуй задачу — подростки откликнутся в чате." : "Выбирай задачу и откликайся.")}</div>
-            <div className="stats">
-              <div className="stat"><FeedNumber value={data ? entries?.length : undefined}/><span>{services?"услуг в каталоге":"открытых задач"}</span></div>
-              <div className="stat"><FeedNumber money value={data?.stats.paid}/><span>выплачено (тест)</span></div>
-              <div className="stat"><FeedNumber money value={data && entries ? Math.round(entries.reduce((sum,t) => sum + t.price, 0) / (entries.length || 1)) : undefined}/><span>{services?"средняя цена":"средний бюджет"}</span></div>
-            </div>
-          </section>
-          {banner}
-          {!p.desk && <div className="chips category-scroll" style={{ marginBottom: 14 }}><button className={"chip" + (!cat ? " on" : "")} onClick={() => setCat("")}>Все {entries?.length}</button>{(data?.cats || []).map((c: string) => <button key={c} className={"chip" + (cat === c ? " on" : "")} onClick={() => setCat(cat === c ? "" : c)}>{c} <span style={{ opacity: .55 }}>{counts[c] || 0}</span></button>)}</div>}
-          {content}
-        </main>
+  const count=entries?.length ?? 0;
+  return <main className="page feed">
+    {banner}
+    <section className="feed-hero">
+      <div>
+        <h1>{services?"Услуги":u?"Привет, "+first:"Задачи для подростков"}</h1>
+        <p>{services?"Выбирай услугу по цене и сроку.":u?.role==="customer"?"Опубликуй задачу и выбери исполнителя.":"Выбирай онлайн-задачу и откликайся."} Тестовый режим.</p>
+        <div className="feed-stats num">
+          <span><FeedNumber value={data ? entries?.length : undefined}/> {services?plural(count,"услуга","услуги","услуг"):plural(count,"задача","задачи","задач")}</span>
+          <span title="Выплачено в тестовом режиме"><FeedNumber money value={data?.stats.paid}/></span>
+          <span>{services?"средняя цена":"средний бюджет"} <FeedNumber money value={data && entries ? Math.round(entries.reduce((sum,t)=>sum+t.price,0)/(count||1)):undefined}/></span>
+        </div>
       </div>
+      {p.wide && <Sculpture/>}
+    </section>
+    <div className="feed-controls">
+    <div className="feed-modes">
+    {market && <nav className="market-switch" aria-label="Раздел ленты">
+      <a href="#/" aria-current={!services?"page":undefined}><Icon n="case" s={16}/>Задачи</a>
+      <a href="#/services" aria-current={services?"page":undefined}><Icon n="grid" s={16}/>Услуги</a>
+    </nav>}
+    {!services && <div className="discovery-tabs">
+      {["Все","Для тебя","Избранное"].map(v=><button key={v} aria-pressed={mode===v} onClick={()=>change(v)}>{v}</button>)}
+    </div>}
     </div>
-  );
+    <div className="feed-tools">
+      <Finder uid={uid} route={services?"/services":"/"} mobile={!p.wide} hits={data?list:undefined}/>
+      <button className="filters-button" aria-label="Фильтры" aria-expanded={options} onClick={()=>showOptions(true)}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M2 7h5m5 0h10M2 17h11m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
+        Фильтры{chips.length>0 && " · "+chips.length}
+      </button>
+    </div>
+    </div>
+    <div className="category-scroll">
+      {["",...(data?.cats || data?.platform?.cats || CATS)].map(c=>
+        <button key={c} className={"chip"+(cat===c?" on":"")} aria-pressed={cat===c} onClick={()=>setCat(cat===c?"":c)}>
+          <CategoryIcon name={c||undefined}/>{c||"Все"} <span>{c?counts[c]||0:count}</span>
+        </button>)}
+    </div>
+    {refinements}
+    {chips.length>0 && <div className="applied-filters">
+      <b role="status">{total} {services ? plural(total,"услуга","услуги","услуг") : plural(total,"задача","задачи","задач")}</b>
+      {chips.map(({label,remove},i)=><button key={i} onClick={remove} aria-label={"Убрать фильтр "+label}>
+        <span>{label}</span><Icon n="x" s={13}/>
+      </button>)}
+      <button className="clear-all" onClick={reset}>Сбросить</button>
+    </div>}
+    {services ?
+      <Services onCount={setServiceCount} onCatalog={setCatalog} role={u?.role} consent={u?.consent} cats={data?.platform?.cats||CATS} {...{q,cat,budget,days,sort}} login={()=>askAuth({kind:"post",route:"/services"})}/>
+    : grid}
+  </main>;
 }
 
 const defaultReply = "Привет! Могу взяться за задачу и начать сегодня.";
@@ -565,7 +556,7 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
         {shareable && <ShareTask task={t}/>}
         {!p.me || p.me.user.role !== "customer" || t.customerId !== p.me.user.id ? <button className="btn text sm" onClick={() => p.me ? p.onReport({ taskId: t.id }) : askAuth({ kind: "report", route: "/task/" + t.id })}><Icon n="flag" s={16} /> Пожаловаться</button> : t.status === "open" ? <button className="btn text sm" onClick={async () => { if (!confirm("Снять задачу с публикации? Исполнители больше не смогут откликнуться.")) return; try { await call("/tasks/" + t.id + "/close", {}); toast("Задача снята"); go("/profile"); } catch (x) { toast(err(x)); } }}>Снять задачу</button> : null}
       </div>
-      <div className="tmeta" style={{ marginTop: 16 }}><span className="tag" style={{ color: "var(--text)" }}>{t.cat}</span>{beginner(t) && <span className="tag out">Без опыта</span>}<span className="tag out">{ago(t.createdAt)}{ago(t.createdAt) !== "только что" && " назад"}</span></div>
+      <div className="tmeta" style={{ marginTop: 16 }}><span className="tag" style={{ color: "var(--text)" }}><CategoryIcon name={t.cat} size={16}/>{t.cat}</span>{beginner(t) && <span className="tag out">Без опыта</span>}<span className="tag out">{ago(t.createdAt)}{ago(t.createdAt) !== "только что" && " назад"}</span></div>
       <h1 className="h1" style={{ fontSize: 26 }}>{t.title}</h1>
       <div style={{ display: "flex", gap: 24, margin: "14px 0" }}>
         <div className="stat"><b className="num" style={{ fontSize: 28 }}>{rub(t.price)}</b><span>бюджет</span></div>
@@ -1365,7 +1356,7 @@ function BannedScreen(p: { me: Me; onLogout: () => void; onChanged: () => void }
   return (
     <div className="view" style={{ minHeight: "100dvh", padding: "calc(20px + var(--safe-t)) 18px calc(24px + var(--safe-b))" }}>
       <div style={{ maxWidth: 560, margin: "0 auto" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><Wordmark size={24} /><div style={{flex:1}}/><ThemeSwitch /><button className="btn ghost sm" onClick={p.onLogout}><Icon n="logout" s={18} /> Выйти</button></div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><Wordmark size={24} /><div style={{flex:1}}/><button className="btn ghost sm" onClick={p.onLogout}><Icon n="logout" s={18} /> Выйти</button></div>
         <div className="paused" style={{ marginTop: 22, textAlign: "left" }}><Lock s={22} /><div style={{ fontWeight: 800, fontSize: 22, marginTop: 8 }}>Аккаунт заблокирован</div><div className="mut" style={{ marginTop: 6, lineHeight: 1.5 }}>Лента, чаты и сделки закрыты. Деньги на удержании по твоим сделкам решает модератор отдельно — они никуда не пропадут. Если считаешь решение ошибкой, подай апелляцию.</div></div>
         <Appeals onChanged={p.onChanged} />
       </div>
@@ -1508,7 +1499,7 @@ function App() {
   }, []);
   const [, clearSearch] = useSearch();
   useEffect(() => {
-    filters.reset(); filters.change("Все"); filters.showOptions(false); clearSearch("");
+    filters.reset(); filters.change("Все"); clearSearch("");
   }, [me?.user.id]);
   const [bell, setBell] = useState(false); const [qOpen, setQOpen] = useState(false); const [report, setReport] = useState<any>(null);
   const [authIntent, setAuthIntent] = useState<Intent | null>(null); const [down, setDown] = useState("");
@@ -1563,10 +1554,10 @@ function App() {
   if (!me) {
     const gseg = route.split("/").filter(Boolean); const gtid = gseg[0] === "task" ? +gseg[1] : 0;
     const known = gseg[0]==="services" || !gseg[0] || gseg[0] === "task" || ["chats", "deals", "deal", "profile", "appeal", "new", "login"].includes(gseg[0]);
-    const gscreen = !known ? <NotFound /> : gtid && !wide ? <div className="page task-page"><TaskDetail id={gtid} me={null} onReport={() => {}} asDrawer={false} /></div> : <Feed filters={filters} me={null} wide={wide} desk={desk} onQuestions={() => {}} />;
+    const gscreen = !known ? <NotFound /> : gtid && !wide ? <div className="page task-page"><TaskDetail id={gtid} me={null} onReport={() => {}} asDrawer={false} /></div> : <Feed filters={filters} me={null} wide={wide} onQuestions={() => {}} />;
     return (
       <div className="app">
-        {wide ? <GuestNav route={route} hits={filters.hits}/> : !gtid && <GuestHead />}
+        {wide ? <GuestNav route={route}/> : !gtid && <GuestHead />}
         <div key={wide && gtid ? "feed" : gseg[0] || "feed"}>{gscreen}</div>
         {wide && (<>
           <div className={"scrim" + (gtid ? " on" : "")} style={{ top: 64, zIndex: 39 }} onClick={() => go("/")} />
@@ -1581,7 +1572,7 @@ function App() {
   const role = me.user.role; const seg = route.split("/").filter(Boolean);
   const logout = async () => { try { await call("/auth/logout", {}); } catch {} auth.set(""); setMe(null); go("/"); };
   if (me.mfa?.required) return <><MfaScreen me={me} onLogout={logout} onDone={refreshMe} /><Toaster /></>;
-  if (role === "teen" && me.parent?.blockedUntil) return <><div className="view" style={{ minHeight: "100dvh", padding: "calc(20px + var(--safe-t)) 18px" }}><div style={{ maxWidth: 520, margin: "0 auto" }}><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><Wordmark size={24} /><div style={{flex:1}}/><ThemeSwitch /><button className="btn ghost sm" onClick={logout}><Icon n="logout" s={18} /> Выйти</button></div><div className="paused" style={{ marginTop: 22, textAlign: "left" }}><Lock s={22} /><div style={{ fontWeight: 800, fontSize: 22, marginTop: 8 }}>Аккаунт приостановлен родителем</div><div className="mut" style={{ marginTop: 6, lineHeight: 1.5 }}>До {dateTime(me.parent.blockedUntil)}. Деньги на удержании никуда не денутся. Если что-то случилось — поговори с родителем; помощь всегда можно найти в профиле, раздел «Безопасность».</div></div></div></div><Toaster /></>;
+  if (role === "teen" && me.parent?.blockedUntil) return <><div className="view" style={{ minHeight: "100dvh", padding: "calc(20px + var(--safe-t)) 18px" }}><div style={{ maxWidth: 520, margin: "0 auto" }}><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><Wordmark size={24} /><div style={{flex:1}}/><button className="btn ghost sm" onClick={logout}><Icon n="logout" s={18} /> Выйти</button></div><div className="paused" style={{ marginTop: 22, textAlign: "left" }}><Lock s={22} /><div style={{ fontWeight: 800, fontSize: 22, marginTop: 8 }}>Аккаунт приостановлен родителем</div><div className="mut" style={{ marginTop: 6, lineHeight: 1.5 }}>До {dateTime(me.parent.blockedUntil)}. Деньги на удержании никуда не денутся. Если что-то случилось — поговори с родителем; помощь всегда можно найти в профиле, раздел «Безопасность».</div></div></div></div><Toaster /></>;
   if (me.user.status === "banned") return <><BannedScreen me={me} onLogout={logout} onChanged={refreshMe} /><Toaster /><PhotoViewer /></>;
   const onReportDone = (r:any)=>{
     if(r.frozen && report.chatId)window.dispatchEvent(new CustomEvent("xorus-chat-paused",{detail:report.chatId}));
@@ -1611,11 +1602,11 @@ function App() {
   else if (seg[0] === "appeal") screen = <div className="page view" style={{ maxWidth: 680 }}><div style={{ display: "flex", alignItems: "center", gap: 12, margin: "14px 0" }}><button className="iconbtn" aria-label="Назад" onClick={() => go("/profile")}><Icon n="back" /></button><h1 className="h2" style={{ margin: 0 }}>Обжаловать решение</h1></div><Appeals onChanged={refreshMe} /></div>;
   else if (seg[0] === "new" && role === "customer") screen = <CreateTask key={me.user.id} uid={me.user.id} cats={me.platform?.cats||CATS} market={me.market}/>;
   else if (tid && !wide) { screen = <div className="page task-page"><TaskDetail id={tid} me={me} onReport={setReport} asDrawer={false} /></div>; }
-  else screen = <Feed filters={filters} me={me} wide={wide} desk={desk} onQuestions={() => setQOpen(true)} />;
+  else screen = <Feed filters={filters} me={me} wide={wide} onQuestions={() => setQOpen(true)} />;
   return (
     <div className="app">
       {me.user.status === "review" && <div className="statusbar">Аккаунт на проверке</div>}
-      {wide ? <TopNav me={me} hits={filters.hits} route={route} chats={0} onBell={() => setBell(true)} /> : chrome && !(tid) && <MobileHead me={me} onBell={() => setBell(true)} />}
+      {wide ? <TopNav me={me} route={route} chats={0} onBell={() => setBell(true)} /> : chrome && !(tid) && <MobileHead me={me} onBell={() => setBell(true)} />}
       {role === "teen" && me.parent && !me.parent.consent && (seg.length === 0 || seg[0] === "profile") && <ConsentBar linked={me.parent.linked} />}
       {!!me.until&&me.until>Date.now()&&<div className="note ops-hold">Проверка до {dateTime(me.until)} · общение и новые заказы временно ограничены. <a className="btn line sm" href="#/help">Поддержка</a></div>}
       <div key={wide && tid ? "feed" : route.split("/")[1] || "feed"}>{screen}</div>
@@ -1642,7 +1633,7 @@ function App() {
 document.addEventListener("keydown",e=>{
   if(e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.key!=="/" ||
     (e.target as HTMLElement)?.closest?.("input,textarea,select,[contenteditable]") ||
-    document.querySelector(".sheet.on,.drawer.on"))return;
+    document.querySelector(".sheet.on,.drawer.on,.filter-panel[open]"))return;
   const input=document.querySelector<HTMLInputElement>(".finder input");
   if(input){e.preventDefault();input.focus();}
 });

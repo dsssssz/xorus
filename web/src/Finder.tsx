@@ -14,7 +14,7 @@ export function recordView(uid:number,id:number){
   try{sessionStorage.setItem("xorus-recent:"+uid,JSON.stringify([id,...recent(uid).filter(x=>x!==id)].slice(0,5)));}catch{}
 }
 
-export function Finder({uid=0,route,guest,mobile,hits}:{uid?:number;route:string;guest?:boolean;mobile?:boolean;hits?:TaskHit[]}){
+export function Finder({uid=0,route,mobile,hits}:{uid?:number;route:string;mobile?:boolean;hits?:TaskHit[]}){
   const [query,change]=useSearch();
   const [focus,setFocus]=useState(false),[selected,select]=useState(-1);
   const input=useRef<HTMLInputElement>(null);
@@ -42,11 +42,11 @@ export function Finder({uid=0,route,guest,mobile,hits}:{uid?:number;route:string
   useEffect(()=>{
     if(active)document.getElementById(id+"-"+active.id)?.scrollIntoView({block:"nearest"});
   },[active?.id,id]);
-  return <div onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))close();}} className={"search finder"+(guest?" guest-search":"")+(mobile?" mobile-finder":"")}>
+  return <div onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))close();}} className={"search finder"+(mobile?" mobile-finder":"")}>
     <Icon n="search" s={mobile?20:18}/>
     <input ref={input} role="combobox" aria-label={label} aria-autocomplete="list" aria-expanded={show}
       aria-controls={show?id:undefined} aria-activedescendant={active?id+"-"+active.id:undefined}
-      placeholder={guest?"Поиск":label} value={query} maxLength={100} autoComplete="off" enterKeyHint="search"
+      placeholder={label+"..."} value={query} maxLength={100} autoComplete="off" enterKeyHint="search"
       onFocus={open} onClick={()=>{if(!focus)open();}}
       onChange={e=>{change(e.target.value);select(-1);setFocus(true);}}
       onKeyDown={e=>{

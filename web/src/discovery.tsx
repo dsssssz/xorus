@@ -58,9 +58,9 @@ export function Bookmark({active, toggle}: {active: boolean; toggle: () => void}
       icon?.getAnimations?.().forEach(animation=>animation.cancel());
       icon?.animate?.([
         {transform:"scale(1)"}, {transform:"scale(.8)",offset:.2},
-        {transform:active ? "scale(1.09)" : "scale(1.26)",offset:.48},
+        {transform:active ? "scale(1.09)" : "scale(1.15) translateY(-1px)",offset:.48},
         {transform:"scale(.96)",offset:.78}, {transform:"scale(1)"}
-      ],{duration:360,easing:"ease-out"});
+      ],{duration:360,easing:"cubic-bezier(.22,1,.36,1)"});
     }
   }}>
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
@@ -70,24 +70,10 @@ export function Bookmark({active, toggle}: {active: boolean; toggle: () => void}
   </button>;
 }
 
-const themeKey = "xorus-dark";
-function setTheme(dark: boolean) {
-  document.documentElement.classList.toggle("dark", dark);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#101113" : "#ffffff");
-}
-try { setTheme(localStorage.getItem(themeKey) === "1"); } catch {}
-export function ThemeSwitch() {
-  const [dark, setDark] = useState(document.documentElement.classList.contains("dark"));
-  const label = dark ? "Светлая тема" : "Тёмная тема";
-  return <button className="iconbtn theme-switch" aria-label={label} title={label} onClick={() => {
-    setTheme(!dark); setDark(!dark);
-    try { localStorage.setItem(themeKey, dark ? "0" : "1"); } catch {}
-  }}>
-    <svg width="20" height="20" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      {dark ? <><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></> : <path d="M21 14A9 9 0 0 1 10 3A9 9 0 1 0 21 14Z"/>}
-    </svg>
-  </button>;
-}
+document.documentElement.classList.remove("dark");
+document.documentElement.dataset.theme = "light";
+try { localStorage.removeItem("xorus-dark"); } catch {}
+document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#ECE9E2");
 
 // Explicit selection by the publisher. These pilot examples were manually curated.
 export const beginnerPrefix = "Без опыта. ";
@@ -138,7 +124,7 @@ export function FeedNumber({value, money=false}:{value:number | undefined; money
     tick(begin);
     return ()=>{cancelAnimationFrame(frame);live.textContent="";};
   },[value,format]);
-  return <div className="feed-number num">
+  return <span className="feed-number num">
     <i ref={meter} aria-hidden="true"/><b>{value===undefined ? "—" : format(value)}</b>
-  </div>;
+  </span>;
 }

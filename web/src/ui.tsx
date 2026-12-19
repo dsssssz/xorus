@@ -41,7 +41,6 @@ export function Wordmark(p: { size?: number; weight?: number; onClick?: () => vo
 const IC: Record<string, string> = {
   search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm9 16-4.2-4.2",
   bell: "M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Zm4 4h4",
-  grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
   bag: "M4 8h16v12H4zM9 8V6a3 3 0 0 1 6 0v2",
   plus: "M12 5v14M5 12h14",
   chat: "M4 5h16v11H9l-5 4V5Z",
@@ -65,7 +64,28 @@ const IC: Record<string, string> = {
   edit: "M4 20h4L19 9l-4-4L4 16v4Z",
   camera: "M4 8h3.5l1.8-2.5h5.4L16.5 8H20v11H4zM12 16.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",
 };
+// Each silhouette carries the tint. The second path cuts the facets and fine details.
+const categoryMarks: Record<string, [string, string]> = {
+  "": ["M12 2 15 8.5 22 11.5 15 14.5 12 21 9 14.5 2 11.5 9 8.5Z", "M4 16.5 9 19M20 16.5 15 19"],
+  "Дизайн": ["M12 2 20 12A8 8 0 0 1 4 12Z", "M4 12H20M12 2 9 12 12 21 15 12Z"],
+  "Монтаж": ["M5 4H19Q22 4 22 7V17Q22 20 19 20H5Q2 20 2 17V7Q2 4 5 4Z", "M10 8 16 12 10 16ZM8 4 6 8M18 20 20 16"],
+  "Боты": ["M8 5H16Q19 5 19 8V16Q19 19 16 19H8Q5 19 5 16V8Q5 5 8 5Z", "M12 8.5 15.5 12 12 15.5 8.5 12ZM9 2V5M15 2V5M9 19V22M15 19V22M2 9H5M2 15H5M19 9H22M19 15H22"],
+  "Тексты": ["M3 21 5 10 13 6 18 11 14 19Z", "M3 21 10 14M15 3 21 9M18 16H22M17 21H22"],
+  "Репетиторство": ["M2 8Q8 8 12 12Q16 8 22 8V19Q16 18 12 22Q8 18 2 19Z", "M12 12V22M12 2V7M6 3.5 8 6M18 3.5 16 6"],
+  "Музыка": ["M10 4A2 2 0 0 1 14 4V20A2 2 0 0 1 10 20Z", "M2 10V14M6 6V18M18 7V17M22 10V14"],
+};
+
+export function CategoryIcon({name="", size=17}:{name?:string; size?:number}) {
+  const [body, detail] = Object.hasOwn(categoryMarks, name) ? categoryMarks[name] : categoryMarks[""];
+  return <svg className="category-icon" aria-hidden="true" width={size} height={size} viewBox="0 0 24 24"
+    fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
+    <path d={body} fill="currentColor" fillOpacity="0.22"/>
+    <path d={detail}/>
+  </svg>;
+}
+
 export function Icon(p: { n: string; s?: number; sw?: number; style?: React.CSSProperties }) {
+  if (p.n === "grid") return <CategoryIcon size={p.s ?? 22}/>;
   return <svg width={p.s ?? 22} height={p.s ?? 22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={p.sw ?? 1.9} strokeLinecap="round" strokeLinejoin="round" style={p.style} aria-hidden="true"><path d={IC[p.n] || ""} /></svg>;
 }
 export function Avatar(p: { name: string; size?: number; dark?: boolean; img?: number | null }) {
