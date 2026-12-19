@@ -3,7 +3,7 @@ import {contextRisk} from "../../shared/safety";
 import {badges} from "../../shared/reviews";
 import { listingWarning } from "../../shared/listing";
 import { check, checkTask, templateKey, rulesInfo, validRules, fold } from "./kupol";
-import { TestMoneyProvider, WITHDRAW_MIN, type PaymentProvider } from "./payments";
+import { TestMoneyProvider, WITHDRAW_MIN, TASK_MIN, AUTO_ACCEPT_MS, type PaymentProvider } from "./payments";
 import { feedback, type Reputation } from "../../shared/reviews";
 import { SEED_TASKS } from "./seed-tasks";
 
@@ -43,7 +43,7 @@ function presence(t: { active_at?: number; last_logout?: number }) {
   return { online: false, minutes: minutes >= 1440 ? null : minutes >= 60
     ? Math.floor(minutes / 60) * 60 : Math.floor(minutes / 5) * 5 };
 }
-const CATS = ["Дизайн", "Монтаж", "Боты", "Тексты", "Репетиторство", "Музыка"];
+const CATS = ["ТГ-боты", "Превью и дизайн", "Монтаж", "Игры и Discord", "Оформление", "Тексты"];
 
 function corsHeaders(req: Request, env: Env): Record<string, string> {
   const origin = req.headers.get("Origin") || "";
@@ -256,6 +256,7 @@ export function reservedNick(s: string): string | null {
 }
 function nextBackupAt() { const now = Date.now(); const d = new Date(now); d.setUTCHours(0, 0, 0, 0); let t = d.getTime(); if (t <= now + 60000) t += 86400000; return t; } // 00:00 UTC = 03:00 МСК
 const NO_RESPONSE_AFTER = 48 * 3600000; // «Заказчик не отвечает» — через 48 часов после сдачи работы
+const AUTO_ACCEPT_AFTER = AUTO_ACCEPT_MS; // Автоприёмка через 72 часа при молчании заказчика
 async function sha256hex(t: string) { const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t))); return Array.from(d, (x) => x.toString(16).padStart(2, "0")).join(""); }
 function code6() { const a = new Uint32Array(1); crypto.getRandomValues(a); return String(a[0] % 1000000).padStart(6, "0"); }
 function safeEq(a: string, b: string) {
@@ -855,23 +856,24 @@ export class XorusDB {
       if (reservedNick(login) || reservedNick(String(b.name || ""))) throw bad("Такой ник нельзя: он похож на служебное слово (модератор, админ, поддержка и т. п.). Выбери другой");
       if (b.role !== "customer" && b.role !== "teen") throw bad("Выбери роль исполнителя или заказчика");
       const role = b.role;
-      const age = role === "teen" ? (b.ageBand === "16-17" ? "16-17" : b.ageBand === "14-15" ? "14-15" : null) : null; // заказчиком может быть человек любого возраста
-      if (role === "teen" && !age) throw bad("Выбери возраст: 14–15 или 16–17");
+      const rawAge = b.ageBand;
+      const age = rawAge === "18+" ? "18+" : (rawAge === "under18" || rawAge === "14-15" || rawAge === "16-17") ? "under18" : (role === "customer" && !rawAge ? "18+" : null);
+      if (!age) throw bad("Выбери возраст: до 18 лет или 18 и старше");
       const name = String(b.name || "").trim().slice(0, 40);
       if (name.length < 2) throw bad("Напиши имя (можно выдуманное)");
       if (check(name, this.rules).severity) throw bad("Проверь ник. Убери контакты и запрещённые слова");
       if (this.one("SELECT id FROM users WHERE login=?", login)) throw bad("Такой логин уже занят");
-      const parentContact = String(b.parentContact || "").trim().slice(0, 80);
-      if (role === "teen" && parentContact.length < 5) throw bad("Укажи контакт родителя: телефон, почту или Telegram. Его видит только модератор");
+      const parentContact = String(b.parentContact || "").trim().slice(0, 80) || null;
       const h = await hashPw(String(b.password));
       if (this.one("SELECT id FROM users WHERE login=?", login)) throw bad("Такой логин уже занят");
+      // Открытая регистрация: 18+ и исполнители без обязательного контакта родителя сразу активны
+      const initialConsent = role === "teen" ? 1 : 0;
       const id = this.tx(() => {
-        const id = this.run("INSERT INTO users(login,name,role,age_band,pw_hash,pw_salt,consent,created_at,terms_at,parent_contact) VALUES(?,?,?,?,?,?,?,?,?,?)", login, name, role, age, h.hash, h.salt, 0, Date.now(), Date.now(), role === "teen" ? parentContact : null);
+        const id = this.run("INSERT INTO users(login,name,role,age_band,pw_hash,pw_salt,consent,created_at,terms_at,parent_contact) VALUES(?,?,?,?,?,?,?,?,?,?)", login, name, role, age, h.hash, h.salt, initialConsent, Date.now(), Date.now(), parentContact);
         if (role === "customer") this.ledgerAdd(id, null, "topup", 30000, "Стартовый тестовый баланс");
         return id;
       });
       await this.rememberBrowser(id,b.browserKey,true);
-      if (role === "teen") this.notify(id, "Отправь родителю ссылку из профиля: после его согласия можно откликаться и получать выплаты.");
       const token = tokenStr();
       this.run("INSERT INTO sessions(token,user_id,created_at,expires_at) VALUES(?,?,?,?)", token, id, Date.now(), Date.now() + 30 * DAY);
       return { token, user: this.pub(this.one("SELECT * FROM users WHERE id=?", id)) };
@@ -1315,7 +1317,7 @@ export class XorusDB {
       if (title.length < 5) throw bad("Название — минимум 5 символов");
       if (descr.length < 10) throw bad("Опиши задачу подробнее");
       if (!cat) throw bad("Выбери категорию");
-      if (!(price >= 300 && price <= 50000)) throw bad("Бюджет от 300 до 50 000 ₽");
+      if (!(price >= TASK_MIN && price <= 50000)) throw bad("Бюджет от " + TASK_MIN + " до 50 000 ₽");
       if (!(days >= 1 && days <= 30)) throw bad("Срок от 1 до 30 дней");
       const why = checkTask(title + " " + descr, this.rules) || listingWarning(title+" "+descr);
       const kv = check(title + " " + descr, this.rules);
@@ -1409,7 +1411,7 @@ export class XorusDB {
       if((b.feePercent??5)!==pct)throw new HttpError(409,"Комиссия изменилась. Открой оффер заново.");
       const amount = b.amount === undefined ? t.price : integer(b.amount); const days = b.days === undefined ? t.days : integer(b.days);
       const done = String(b.doneText || "").trim().slice(0, 300);
-      if (!(amount >= 300 && amount <= 50000)) throw bad("Сумма от 300 до 50 000 ₽");
+      if (!(amount >= TASK_MIN && amount <= 50000)) throw bad("Сумма от " + TASK_MIN + " до 50 000 ₽");
       if (!(days >= 1 && days <= 30)) throw bad("Срок от 1 до 30 дней");
       if (done.length < 5) throw bad("Напиши, что будет считаться «готово»");
       const kv = check(done, this.rules);
@@ -1506,7 +1508,7 @@ export class XorusDB {
         const kv = check(note, this.rules);
         if(kv.severity && kv.severity!=="low")throw bad("Проверь описание работы. Укажи только результат задачи.");
         const shown = kv.masked;
-        this.tx(() => { this.run("UPDATE deals SET delivery_note=?, delivered_at=?, stage='delivered', updated_at=? WHERE id=?", shown, now, now, d.id); ev("delivered", shown); this.sys(d.chat_id, "Работа сдана. Заказчик проверяет её по условию «готово»."); });
+        this.tx(() => { this.run("UPDATE deals SET delivery_note=?, delivered_at=?, stage='delivered', updated_at=? WHERE id=?", shown, now, now, d.id); ev("delivered", shown); this.sys(d.chat_id, "Работа сдана. Заказчик проверяет её по условию «готово». Через 72 часа без ответа и спора сработает автоприёмка."); });
         this.notify(d.customer_id, "Работа сдана — проверь и прими", "deal:" + d.id);
       } else if (act === "accept") {
         if (me.id !== d.customer_id) throw new HttpError(403, "Принимает заказчик");
@@ -1564,7 +1566,7 @@ export class XorusDB {
       if(me.role==="teen" && (b.rate??0.03)!==rate)throw new HttpError(409,"Комиссия изменилась. Проверь сумму заново.");
       this.limit("wd:" + me.id, 10, DAY);
       const wf = me.role === "teen" ? Math.round(a*this.platform().withdraw/100) : 0;
-      this.tx(() => { this.ledgerAdd(me.id, null, "withdraw", -a, "Вывод " + a + " ₽" + (wf ? ": комиссия " + wf + " ₽, к получению " + (a - wf) + " ₽" : "") + " (тест, деньги никуда не уходят)"); if (wf) this.ledgerAdd(-1, null, "withdraw_fee", wf, "Комиссия за вывод "+this.platform().withdraw+"%"); });
+      this.tx(() => { this.ledgerAdd(me.id, null, "withdraw", -a, "Вывод через СБП " + a + " ₽" + (wf ? ": комиссия " + wf + " ₽, к получению " + (a - wf) + " ₽" : "") + " (тест, деньги никуда не уходят)"); if (wf) this.ledgerAdd(-1, null, "withdraw_fee", wf, "Комиссия за вывод через СБП "+this.platform().withdraw+"%"); });
       return { balance: this.balance(me.id), fee: wf, net: a - wf };
     }
 
@@ -1777,7 +1779,7 @@ export class XorusDB {
   typing=new Map<string,number>();
   terms(price:unknown,duration:unknown){
     const amount=integer(price),days=integer(duration);
-    if(!(amount>=300&&amount<=50000&&days>=1&&days<=30)) throw bad("Укажи от 300 до 50 000 ₽ и от 1 до 30 дней");
+    if(!(amount>=TASK_MIN&&amount<=50000&&days>=1&&days<=30)) throw bad("Укажи от " + TASK_MIN + " до 50 000 ₽ и от 1 до 30 дней");
     return {amount,days};
   }
   listingRisk(title:string,desc:string){
@@ -1873,7 +1875,24 @@ export class XorusDB {
     return { id: o.id,feePercent:o.fee_percent??5, amount: o.amount, fee, total: o.amount + fee, payout: o.amount, days: o.days, doneText: o.done_text, status: o.status, createdAt: o.created_at, decidedAt: o.decided_at, dealId: o.deal_id, dealStage: d?.stage ?? null, dueAt: d?.due_at ?? null, deliveryNote: d?.delivery_note ?? null };
   }
   deliveredAt(d: any): number { return d.delivered_at || this.one("SELECT created_at FROM deal_events WHERE deal_id=? AND type='delivered' ORDER BY id DESC", d.id)?.created_at || d.updated_at; }
+  autoAcceptIfDue(d: any) {
+    if (!d || d.stage !== "delivered" || d.case_id) return d;
+    const now = Date.now();
+    if (now < this.deliveredAt(d) + AUTO_ACCEPT_AFTER) return d;
+    const res = this.tx(() => {
+      const x = this.pay.release(d);
+      this.run("UPDATE deals SET stage='paid', updated_at=? WHERE id=?", now, d.id);
+      this.run("INSERT INTO deal_events(deal_id,actor_id,type,note,created_at) VALUES(?,?,?,?,?)", d.id, d.customer_id, "paid", "Автоприёмка через 72 ч: выплачено " + x.payout + " ₽", now);
+      this.sys(d.chat_id, "Прошло 72 часа после сдачи работы без спора — сработала автоприёмка. Исполнителю выплачено " + x.payout + " ₽ (тест).");
+      this.run("UPDATE tasks SET status='closed' WHERE id=? AND status IS NOT 'closed'", d.task_id);
+      return x;
+    });
+    this.notify(d.teen_id, "Автоприёмка 72 ч: выплачено " + res.payout + " ₽ (тест)", "deal:" + d.id);
+    this.notify(d.customer_id, "Сделка автоматически принята спустя 72 часа после сдачи работы.", "deal:" + d.id);
+    return this.one("SELECT d.*, t.title FROM deals d JOIN tasks t ON t.id=d.task_id WHERE d.id=?", d.id) || d;
+  }
   dealOut(d: any, me: any) {
+    d = this.autoAcceptIfDue(d);
     const other = this.one("SELECT name, role FROM users WHERE id=?", me.id === d.teen_id ? d.customer_id : d.teen_id);
     let hold: any = null;
     if (d.case_id) {
@@ -1884,7 +1903,7 @@ export class XorusDB {
     const c = this.one("SELECT frozen FROM chats WHERE id=?", d.chat_id);
     const review = d.stage === "paid" ? this.one("SELECT score,note FROM reviews WHERE deal_id=? AND author=?", d.id, me.id) : null;
     const featured = d.stage === "paid" && me.id === d.teen_id && !!this.one("SELECT 1 FROM showcase WHERE deal_id=?", d.id);
-    return { review, featured, id: d.id, title: d.title, amount: d.amount, fee: d.fee, total: d.amount + d.fee, payout: d.payout, days: d.days, doneText: d.done_text, stage: d.stage, chatId: d.chat_id, offerId: d.offer_id, role: me.id === d.teen_id ? "teen" : "customer", other: other?.name, otherRole: other?.role, hold, photos: this.q("SELECT id, created_at FROM files WHERE kind='deal' AND ref_id=? ORDER BY id", d.id).map((f) => ({ id: f.id, at: f.created_at })), dueAt: d.due_at, deliveryNote: d.delivery_note, events, frozen: !!c?.frozen, test: true, createdAt: d.created_at, overdue: d.stage === "held" && Date.now() > d.due_at, deliveredAt: d.stage === "delivered" || d.stage === "dispute" ? this.deliveredAt(d) : null, noResponseAt: d.stage === "delivered" ? this.deliveredAt(d) + NO_RESPONSE_AFTER : null, noResponse: hold?.type === "no_response" };
+    return { review, featured, id: d.id, title: d.title, amount: d.amount, fee: d.fee, total: d.amount + d.fee, payout: d.payout, days: d.days, doneText: d.done_text, stage: d.stage, chatId: d.chat_id, offerId: d.offer_id, role: me.id === d.teen_id ? "teen" : "customer", other: other?.name, otherRole: other?.role, hold, photos: this.q("SELECT id, created_at FROM files WHERE kind='deal' AND ref_id=? ORDER BY id", d.id).map((f) => ({ id: f.id, at: f.created_at })), dueAt: d.due_at, deliveryNote: d.delivery_note, events, frozen: !!c?.frozen, test: true, createdAt: d.created_at, overdue: d.stage === "held" && Date.now() > d.due_at, deliveredAt: d.stage === "delivered" || d.stage === "dispute" ? this.deliveredAt(d) : null, noResponseAt: d.stage === "delivered" ? this.deliveredAt(d) + NO_RESPONSE_AFTER : null, autoAcceptAt: d.stage === "delivered" ? this.deliveredAt(d) + AUTO_ACCEPT_AFTER : null, noResponse: hold?.type === "no_response" };
   }
   chatOut(me: any, c: any, after: number) {
     const isTeen = me.id === c.teen_id;

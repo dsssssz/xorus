@@ -34,7 +34,7 @@ export async function fixture() {
     return api.run("INSERT INTO users(login,name,role,consent,demo,created_at) VALUES(?,?,?,1,1,?)",login,name,role,now);
   }
   user("dasha","Даша","teen");
-  user("school","Школа №14","customer");
+  user("school","Канал «Трек и газ»","customer");
   user("kirill","Кирилл","teen");
   user("moder","Модератор","moderator");
   user("moder2","Модератор 2","moderator");
@@ -83,11 +83,17 @@ if (import.meta.main) {
   assert.equal((await route("/me",customer.token)).user.role,"customer");
   await signup({},400);
   assert.equal((await route("/auth/login","",{login:account.login,password:account.password})).user.id,customer.user.id);
-  const junior={role:"teen",login:"junior",ageBand:"14-15"};
-  await signup(junior,400);
-  const performer = await signup({...junior,parentContact:"parent@example.test"});
+  const junior={role:"teen",login:"junior",ageBand:"under18"};
+  const performer = await signup(junior);
   assert.equal(performer.user.role,"teen");
-  assert.equal(api.one("SELECT consent FROM users WHERE id=?",performer.user.id).consent,0);
+  assert.equal(performer.user.ageBand,"under18");
+  assert.equal(api.one("SELECT consent FROM users WHERE id=?",performer.user.id).consent,1);
+  const adultExec = await signup({role:"teen",login:"adultexec",ageBand:"18+"});
+  assert.equal(adultExec.user.role,"teen");
+  assert.equal(adultExec.user.ageBand,"18+");
+  assert.equal(api.one("SELECT consent FROM users WHERE id=?",adultExec.user.id).consent,1);
+  await signup({role:"teen",login:"badage",ageBand:"invalid"},400);
+  await route("/tasks",customer.token,{title:"Слишком дёшево",desc:"Проверка минимального бюджета задачи",cat:"Монтаж",price:499,days:1},400);
   const guest=await route("/public/tasks");
   assert(guest.tasks.length>0 && guest.tasks.length<SEED_TASKS.length);
   assert.equal(guest.stats.open,guest.tasks.length);
