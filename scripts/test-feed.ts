@@ -1,6 +1,6 @@
 // bun scripts/test-feed.ts — run the real Worker routes against disposable SQLite.
 import { Database } from "bun:sqlite";
-import { timingSafeEqual } from "node:crypto";
+import { pbkdf2Sync, randomBytes, timingSafeEqual } from "node:crypto";
 import assert from "node:assert/strict";
 import { XorusDB } from "../worker/src/index";
 import { SEED_TASKS } from "../worker/src/seed-tasks";
@@ -71,8 +71,9 @@ if (import.meta.main) {
     assert.equal(res.status,expected,path+" "+JSON.stringify(data).slice(0,200));
     return data;
   };
+  for (const role of ["moderator", "moderator2"]) await route("/auth/demo", "", {role}, 403);
   const login=async (role:string)=>(await route("/auth/demo","",{role})).token;
-  const teen=await login("teen14"), other=await login("teen16"), school=await login("customer"), mod=await login("moderator");
+  const teen=await login("teen14"), other=await login("teen16"), school=await login("customer"), mod=moderatorSession(api);
   api.run("UPDATE users SET status='hidden' WHERE id>6");
   assert.equal((await route("/health")).registrationOpen,true);
   const account = {role:"customer",name:"Студия",login:"studio",password:"demo-signup",terms:true};
@@ -83,6 +84,15 @@ if (import.meta.main) {
   assert.equal((await route("/me",customer.token)).user.role,"customer");
   await signup({},400);
   assert.equal((await route("/auth/login","",{login:account.login,password:account.password})).user.id,customer.user.id);
+  const credentials = api.one("SELECT pw_hash,pw_salt FROM users WHERE id=?",customer.user.id);
+  const salt = Buffer.from(credentials.pw_salt, "base64");
+  const derived = (iterations:number) => pbkdf2Sync(account.password, salt, iterations, 32, "sha256").toString("base64");
+  assert.equal(credentials.pw_hash, "pbkdf2:100000:" + derived(100000));
+  api.run("UPDATE users SET pw_hash=? WHERE id=?",derived(20000),customer.user.id);
+  await route("/auth/login","",{login:account.login,password:"incorrect"},400);
+  await route("/auth/login","",{login:account.login,password:account.password});
+  await route("/me/password", customer.token, {old:account.password,password:"updated-password"});
+  await route("/auth/login","",{login:account.login,password:"updated-password"});
   const junior={role:"teen",login:"junior",ageBand:"under18"};
   const performer = await signup(junior);
   assert.equal(performer.user.role,"teen");
@@ -174,4 +184,12 @@ if (import.meta.main) {
   const pub=(await route("/public"+url)).task;
   for(const key of ["customerAvatar","customerId","reputation","verified","rating"]) assert(!(key in pub));
   console.log("OK — visible totals, presence, moderation, questions, reviews, portfolio and privacy");
+}
+
+export function moderatorSession(api: XorusDB, login: "moder" | "moder2" = "moder") {
+  const token = randomBytes(24).toString("hex");
+  const user = api.one("SELECT id FROM users WHERE login=? AND role='moderator'", login);
+  const now = Date.now();
+  api.run("INSERT INTO sessions(token,user_id,created_at,expires_at,mfa) VALUES(?,?,?,?,1)", token, user.id, now, now + 3600000);
+  return token;
 }

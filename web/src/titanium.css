@@ -13,7 +13,7 @@
   --text:#0E1014;
   --ink:var(--text);
   --sub:#646873;
-  --mut:#767B86;
+  --mut:#646974;
   --focus:var(--text);
   --surface:#FFFFFF;
   --rim:inset 0 1px 0 #fff;
@@ -107,14 +107,14 @@ body {
 
 @font-face {
   font-family:Onest;
-  src:url("https://cdn.jsdelivr.net/npm/@fontsource-variable/onest@5/files/onest-cyrillic-wght-normal.woff2") format("woff2");
+  src:url("../fonts/onest-cyrillic-wght-normal.woff2") format("woff2");
   font-weight:100 900;
   font-display:swap;
   unicode-range:U+0400-052F,U+20BD;
 }
 @font-face {
   font-family:Onest;
-  src:url("https://cdn.jsdelivr.net/npm/@fontsource-variable/onest@5/files/onest-latin-wght-normal.woff2") format("woff2");
+  src:url("../fonts/onest-latin-wght-normal.woff2") format("woff2");
   font-weight:100 900;
   font-display:swap;
   unicode-range:U+0000-00FF,U+2000-206F;

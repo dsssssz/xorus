@@ -47,7 +47,7 @@ const CATS = ["ТГ-боты", "Превью и дизайн", "Монтаж", "
 
 function corsHeaders(req: Request, env: Env): Record<string, string> {
   const origin = req.headers.get("Origin") || "";
-  const allowed = (env.ALLOWED_ORIGINS || "https://dsssssz.github.io,http://localhost:8787,http://127.0.0.1:8080").split(",").map(x => x.trim());
+  const allowed = (env.ALLOWED_ORIGINS || "https://dsssssz.github.io").split(",").map(x => x.trim());
   const headers: Record<string, string> = {};
   if (origin && origin !== "null" && origin !== "*" && allowed.includes(origin)) headers["Access-Control-Allow-Origin"] = origin;
   return {
@@ -60,6 +60,7 @@ function corsHeaders(req: Request, env: Env): Record<string, string> {
 }
 
 const SEC_HEADERS: Record<string, string> = {
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
   "Cache-Control": "no-store",
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
@@ -312,12 +313,27 @@ function mskDow(t: number) { return new Date(t + 3 * 3600000).getUTCDay(); }
 function nightHours(t: number) { const h = mskHour(t); return h >= 22 || h < 7; }
 function offShift(t: number) { const h = mskHour(t); const d = mskDow(t); const we = d === 0 || d === 6; return we ? h < 12 || h >= 20 : h < 17 || h >= 21; }
 
-async function hashPw(pw: string, saltB64?: string) {
+async function derivePw(pw: string, iterations: number, saltB64?: string) {
   const salt = saltB64 ? Uint8Array.from(atob(saltB64), (c) => c.charCodeAt(0)) : crypto.getRandomValues(new Uint8Array(16));
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 20000 }, key, 256);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations }, key, 256);
   const b64 = (u: Uint8Array) => btoa(String.fromCharCode(...u));
   return { hash: b64(new Uint8Array(bits)), salt: b64(salt) };
+}
+async function hashPw(pw: string) {
+  const { hash, salt } = await derivePw(pw, 100000);
+  return { hash: "pbkdf2:100000:" + hash, salt };
+}
+async function verifyPw(pw: string, storedHash: string, saltB64: string): Promise<boolean> {
+  if (!storedHash || !saltB64) return false;
+  let iterations = 20000, expected = storedHash;
+  if (storedHash.startsWith("pbkdf2:")) {
+    const parts = storedHash.split(":");
+    iterations = Number(parts[1]);
+    if (parts.length !== 3 || !Number.isSafeInteger(iterations) || iterations < 1 || iterations > 100000) return false;
+    expected = parts[2];
+  }
+  return safeEq((await derivePw(pw, iterations, saltB64)).hash, expected);
 }
 function tokenStr() { const u = crypto.getRandomValues(new Uint8Array(24)); return Array.from(u, (b) => b.toString(16).padStart(2, "0")).join(""); }
 
@@ -390,6 +406,12 @@ export class XorusDB {
   }
   /** ежедневный бэкап в KV (03:00 МСК), хранится 7 дней */
   async alarm() {
+    try {
+      for (const deal of this.q("SELECT d.*, t.title FROM deals d JOIN tasks t ON t.id=d.task_id WHERE d.stage='delivered' AND d.case_id IS NULL")) {
+        try { this.autoAcceptIfDue(deal); }
+        catch (e) { console.log("auto-accept failed", deal.id, String(e)); }
+      }
+    } catch (e) { console.log("delivery scan failed", String(e)); }
     try { await this.backup(); } catch (e) { console.log("backup failed", String(e)); }
     await this.storage.setAlarm(nextBackupAt());
     const now = Date.now();
@@ -411,6 +433,7 @@ export class XorusDB {
     return { key, bytes: body.length, withFiles };
   }
   async restore(key: string) {
+    if (!/^backup-\d{4}-\d{2}-\d{2}$/.test(key)) throw bad("Некорректный ключ бэкапа");
     const raw = await this.env.PRIV.get(key); if (!raw) throw new HttpError(404, "Бэкап не найден");
     const dump = JSON.parse(raw); if (dump.v !== 1) throw bad("Неизвестный формат бэкапа");
     const tables = this.q("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'").map((t) => t.name);
@@ -804,7 +827,8 @@ export class XorusDB {
     }
     if (p === "/auth/demo" && M === "POST") {
       if (this.env.DEMO_LOGIN !== "1") throw new HttpError(404, "Нет такого адреса");
-      const LOGIN: Record<string, string> = { teen14: "dasha", teen16: "kirill", customer: "school", moderator: "moder", moderator2: "moder2", parent: "parent" };
+      if (b.role === "moderator" || b.role === "moderator2") throw new HttpError(403, "Демо-вход для модератора отключён");
+      const LOGIN: Record<string, string> = { teen14: "dasha", teen16: "kirill", customer: "school", parent: "parent" };
       const loginName = typeof b.role === "string" && Object.hasOwn(LOGIN, b.role) && LOGIN[b.role];
       if (!loginName) throw bad("Выбери, кем войти");
       // лимит: 30 входов в час с одного адреса
@@ -814,6 +838,7 @@ export class XorusDB {
       else this.run("INSERT INTO demo_logins(ip,n,start) VALUES(?,1,?) ON CONFLICT(ip) DO UPDATE SET n=1,start=excluded.start", ip, now);
       const u = this.one("SELECT * FROM users WHERE login=? AND demo=1", loginName);
       if (!u) throw new HttpError(404, "Тестовый аккаунт не найден");
+      if (u.role === "moderator") throw new HttpError(403, "Демо-вход для модератора отключён");
       this.limit("demoUser:" + u.id, 300, 3600000);
       const token = tokenStr();
       this.run("INSERT INTO sessions(token,user_id,created_at,expires_at) VALUES(?,?,?,?)", token, u.id, now, now + 7 * DAY);
@@ -824,8 +849,7 @@ export class XorusDB {
       this.limit("login:" + String(b.login || "").trim().toLowerCase(), 10, 600000);
       const u = this.one("SELECT * FROM users WHERE login=?", String(b.login || "").trim().toLowerCase());
       if (!u || !u.pw_hash) { await hashPw(String(b.password || "")); throw bad("Неверный логин или пароль"); }
-      const h = await hashPw(String(b.password || ""), u.pw_salt);
-      if (!safeEq(h.hash, u.pw_hash)) throw bad("Неверный логин или пароль");
+      if (!await verifyPw(String(b.password || ""), u.pw_hash, u.pw_salt)) throw bad("Неверный логин или пароль");
       const token = tokenStr();
       if (!this.one("SELECT 1 FROM users WHERE id=? AND pw_hash=?", u.id, u.pw_hash)) throw bad("Неверный логин или пароль");
       const isModU = u.role === "moderator";
@@ -1227,7 +1251,7 @@ export class XorusDB {
     }
     if (p === "/me/password" && M === "POST") {
       this.limit("pwch:" + me.id, 10, 3600000);
-      const old = await hashPw(String(b.old || ""), me.pw_salt); if (!safeEq(old.hash, me.pw_hash)) throw bad("Текущий пароль не подходит");
+      if (!await verifyPw(String(b.old || ""), me.pw_hash, me.pw_salt)) throw bad("Текущий пароль не подходит");
       const np = String(b.password || ""); if (np.length < 8) throw bad("Новый пароль — минимум 8 символов"); if (np === String(b.old)) throw bad("Новый пароль совпадает со старым");
       const h = await hashPw(np);
       this.assertCurrentPassword(me);
@@ -1239,7 +1263,7 @@ export class XorusDB {
       if (isMod) throw new HttpError(403, "Аккаунт модератора удаляет администратор");
       if (me.demo) throw new HttpError(403, "Тестовый аккаунт удалить нельзя");
       this.limit("del:" + me.id, 10, 3600000);
-      const ph = await hashPw(String(b.password || ""), me.pw_salt); if (!safeEq(ph.hash, me.pw_hash)) throw bad("Пароль не подходит");
+      if (!await verifyPw(String(b.password || ""), me.pw_hash, me.pw_salt)) throw bad("Пароль не подходит");
       this.assertCurrentPassword(me);
       const active = this.one("SELECT COUNT(*) AS n FROM deals WHERE (teen_id=? OR customer_id=?) AND stage IN ('accepted','held','delivered','dispute')", me.id, me.id).n;
       if (active) throw new HttpError(409, "Сначала заверши или отмени сделки: активных — " + active);
@@ -1511,7 +1535,7 @@ export class XorusDB {
     }
     if ((r = m(/^\/deals\/(\d+)$/)) && M === "GET") { const d = this.dealFor(me, +r[1]); return { deal: this.dealOut(d, me) }; }
     if ((r = m(/^\/deals\/(\d+)\/(pay|deliver|accept|dispute|cancel|no-response)$/)) && M === "POST") {
-      const d = this.dealFor(me, +r[1]); const act = r[2]; const now = Date.now();
+      const d = this.autoAcceptIfDue(this.dealFor(me, +r[1])); const act = r[2]; const now = Date.now();
       const c = this.one("SELECT * FROM chats WHERE id=?", d.chat_id);
       const ev = (type: string, note: string) => this.run("INSERT INTO deal_events(deal_id,actor_id,type,note,created_at) VALUES(?,?,?,?,?)", d.id, me.id, type, note, now);
       const stage = (s: string) => this.run("UPDATE deals SET stage=?, updated_at=? WHERE id=?", s, now, d.id);
@@ -1571,6 +1595,8 @@ export class XorusDB {
     }
     if (p === "/wallet/topup" && M === "POST") {
       if (me.role !== "customer") throw new HttpError(403, "Пополнять может заказчик");
+      if (this.pay.mode !== "test") throw new HttpError(403, "Тестовое пополнение отключено в боевом режиме");
+      this.limit("topup:" + me.id, 10, 3600000);
       const a = integer(b.amount); if (!(a >= 100 && a <= 100000)) throw bad("От 100 до 100 000 тестовых ₽");
       this.ledgerAdd(me.id, null, "topup", a, "Пополнение тестовыми деньгами"); return { balance: this.balance(me.id) };
     }
@@ -1742,7 +1768,12 @@ export class XorusDB {
       if (p === "/mod/cases") {
         const st = url.searchParams.get("status") === "decided" ? "decided" : "open";
         const fc = Number(url.searchParams.get("chat") || 0), fd = Number(url.searchParams.get("deal") || 0);
-        const rows = this.q("SELECT * FROM cases WHERE status=?" + (fc ? " AND chat_id=" + Math.floor(fc) : "") + (fd ? " AND deal_id=" + Math.floor(fd) : "") + (/^[a-z_]{3,20}$/.test(url.searchParams.get("type") || "") ? " AND type='" + url.searchParams.get("type") + "'" : "") + " ORDER BY CASE level WHEN 'critical' THEN 0 WHEN 'high' THEN 1 ELSE 2 END, night DESC, created_at ASC LIMIT 100", st);
+        const filters = ["status=?"], params: (string | number)[] = [st];
+        if (fc) { filters.push("chat_id=?"); params.push(Math.floor(fc)); }
+        if (fd) { filters.push("deal_id=?"); params.push(Math.floor(fd)); }
+        const type = url.searchParams.get("type") || "";
+        if (/^[a-z_]{3,20}$/.test(type)) { filters.push("type=?"); params.push(type); }
+        const rows = this.q("SELECT * FROM cases WHERE " + filters.join(" AND ") + " ORDER BY CASE level WHEN 'critical' THEN 0 WHEN 'high' THEN 1 ELSE 2 END, night DESC, created_at ASC LIMIT 100", ...params);
         if (st === "decided") rows.sort((a, b) => b.decided_at - a.decided_at);
         return { cases: rows.map((c) => this.caseBrief(c)) };
       }

@@ -37,7 +37,7 @@ const rawJ: any = await rawSend.json(); ok(rawSend.status === 409 && !rawJ.testC
 await call(mod2, "/auth/mfa/send", {}); const s4 = await call(mod2, "/auth/mfa/send", {});
 ok((await call(mod2, "/auth/mfa/send", {}))._status === 429, "запрос кода ограничен: 3 за 10 минут");
 ok((await call(mod2, "/auth/mfa/verify", { code: s4.testCode })).ok, "второй модератор вошёл с кодом");
-const demoMod = (await call(null, "/auth/demo", { role: "moderator" })).token; ok(demoMod && (await call(demoMod, "/mod/cases"))._status === 200, "тестовая кнопка модератора без кода (только при DEMO_LOGIN=1)");
+for (const role of ["moderator", "moderator2"]) ok((await call(null, "/auth/demo", { role }))._status === 403, "Демо-вход отключён для " + role);
 {
   const preflight = await fetch(API + "/health", { method: "OPTIONS", headers: { Origin: "null" } });
   ok(!preflight.headers.has("access-control-allow-origin"), "Для неизвестного источника нет разрешения CORS");

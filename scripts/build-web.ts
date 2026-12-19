@@ -3,7 +3,19 @@ import { rmSync, mkdirSync, writeFileSync, readdirSync, copyFileSync } from "nod
 const root = import.meta.dir + "/..";
 const BUILD = process.env.BUILD || new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
 rmSync(root + "/docs/assets", { recursive: true, force: true }); mkdirSync(root + "/docs/assets", { recursive: true });
-const out = await Bun.build({ entrypoints: [root + "/web/src/main.tsx"], outdir: root + "/docs/assets", minify: true, naming: "[name]-[hash].[ext]", define: { BUILD: JSON.stringify(BUILD), "process.env.NODE_ENV": '"production"' }, target: "browser" });
+mkdirSync(root + "/docs/fonts", { recursive: true });
+for (const f of readdirSync(root + "/web/fonts")) copyFileSync(root + "/web/fonts/" + f, root + "/docs/fonts/" + f);
+// Keep Tesseract defaults local even when no explicit worker path is supplied.
+const localOCR: Bun.BunPlugin = {
+  name: "local-ocr",
+  setup(build) {
+    build.onLoad({ filter: /tesseract\.js\/src\/worker\/browser\/defaultOptions\.js$/ }, async ({path}) => ({
+      contents: (await Bun.file(path).text()).replace(/workerPath: [^,]+,/, 'workerPath: "assets/ocr/worker.min.js",'),
+      loader: "js"
+    }));
+  }
+};
+const out = await Bun.build({ plugins: [localOCR], external: ["../fonts/*"], entrypoints: [root + "/web/src/main.tsx"], outdir: root + "/docs/assets", minify: true, naming: "[name]-[hash].[ext]", define: { BUILD: JSON.stringify(BUILD), "process.env.NODE_ENV": '"production"' }, target: "browser" });
 if (!out.success) { console.error(out.logs); process.exit(1); }
 const files = readdirSync(root + "/docs/assets");
 const js = files.find((f) => f.endsWith(".js")); const css = files.find((f) => f.endsWith(".css"));
@@ -17,8 +29,8 @@ const html = `<!doctype html>
 <meta name="build" content="${BUILD}">
 <meta name="robots" content="index, follow">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://xorus-api.pitlane-taksimaga.workers.dev; font-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://xorus-api.pitlane-taksimaga.workers.dev wss://xorus-api.pitlane-taksimaga.workers.dev http://127.0.0.1:3497 ws://127.0.0.1:3497; worker-src 'self' blob:; base-uri 'self'; form-action 'self'">
-<meta name="description" content="Бери оплачиваемые онлайн-задачи или размещай заказы на XORUS: дизайн, монтаж, боты, тексты и музыка. Безопасная сделка, понятный бюджет и быстрый старт.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://xorus-api.pitlane-taksimaga.workers.dev; font-src 'self'; connect-src 'self' https://xorus-api.pitlane-taksimaga.workers.dev wss://xorus-api.pitlane-taksimaga.workers.dev${process.env.DEV_CSP === "1" ? " http://127.0.0.1:3497 ws://127.0.0.1:3497" : ""}; worker-src 'self' blob:; base-uri 'self'; form-action 'self'">
+<meta name="description" content="Бери оплачиваемые онлайн-задачи или размещай заказы на XORUS: ТГ-боты, превью и дизайн, монтаж, игры и Discord, оформление, тексты. Безопасная сделка, понятный бюджет и быстрый старт.">
 <link rel="canonical" href="https://dsssssz.github.io/xorus/">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -48,7 +60,6 @@ const html = `<!doctype html>
 <div id="root"></div>
 <noscript>Для XORUS нужен JavaScript.</noscript>
 <script type="module" src="assets/${js}"></script>
-<script>if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});</script>
 </body>
 </html>
 `;
@@ -76,6 +87,15 @@ for(const [src,dest] of [
 
   ["tesseract.js/dist/worker.min.js.LICENSE.txt","worker.min.js.LICENSE.txt"],
   ...["eng","rus"].map(lang=>["@tesseract.js-data/"+lang+"/4.0.0_best_int/"+lang+".traineddata.gz",lang+".traineddata.gz"])
-])copyFileSync(root+"/node_modules/"+src,ocr+"/"+dest);
+]) {
+  const source = root + "/node_modules/" + src;
+  if (dest !== "worker.min.js") { copyFileSync(source, ocr + "/" + dest); continue; }
+  // The pinned worker embeds remote fallback paths for both language data and core.
+  const worker = (await Bun.file(source).text())
+    .replace(/"https:[^"]+\/@tesseract\.js-data\/"\.concat\([^)]+\)/, '"."')
+    .replace(/"https:[^"]+\/tesseract\.js-core@v"\.concat\(\w+\.substring\(1\)\)/, '"./core.js"');
+  if (worker.includes("https://cdn.")) throw new Error("Unexpected OCR worker CDN fallback");
+  writeFileSync(ocr + "/" + dest, worker);
+}
 writeFileSync(ocr+"/LICENSE.txt",(await Bun.file(root+"/node_modules/tesseract.js-core/LICENSE").text()).trimEnd()+"\n");
 writeFileSync(ocr+"/NOTICE.txt","Tesseract.js, Tesseract.js Core and Tesseract English and Russian language data (tessdata_fast). Apache License 2.0. https://github.com/naptha/tesseract.js and https://github.com/tesseract-ocr/tessdata_fast\n");
