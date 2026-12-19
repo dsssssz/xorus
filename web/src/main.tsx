@@ -8,7 +8,8 @@ import {searchItems} from "./taskSearch";
 import {Activity} from "./Activity";
 import {Services, Candidates, Terms, ChatTools, Bubble, PaidMark} from "./Market";
 import {listingWarning} from "../../shared/listing";
-import { WalletCard, ProfileStats } from "./ProfileOverview";
+import { ProfileStats } from "./ProfileOverview";
+import { XorusWalletCard } from "./XorusWalletCard";
 import { Kupol, Warning, SafetyHelp, rememberReport, ScanStatus, DealSafety, browserKey } from "./Kupol";
 import { MagneticButton, rememberCard, useFeedReturn, useTaskOpening } from "./motion";
 import { Sculpture } from "./Sculpture";
@@ -1296,8 +1297,7 @@ const LEDGER_LABEL: Record<string, string> = { topup: "Пополнение", ho
 function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
   const [w, setW] = useState<any>(null); const [mine, setMine] = useState<any[]>([]);
   const u = p.me.user;
-  const key="xorus-wallet:"+u.id;
-  const [material,setMaterial]=useState(()=>{try{return localStorage.getItem(key)||"Графит";}catch{return "Графит";}});
+
   const [walletError, setWalletError] = useState(false);
   const [expanded, expand] = useState(false);
   const load = useCallback(() => {
@@ -1323,16 +1323,22 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
       </div>
 
       {u.status === "hidden" && <a className="holdbox" href="#/appeal" style={{ display: "block", textDecoration: "none", color: "inherit", marginBottom: 16 }}><b style={{ fontSize: 17 }}>Профиль скрыт после проверки</b><p style={{ margin: "6px 0 0", fontSize: 14.5 }}>Твои задачи не видны исполнителям. Если считаешь решение ошибкой — подай апелляцию.</p><span className="btn line sm" style={{ marginTop: 10 }}>Обжаловать</span></a>}
-      <div className="profile-grid" data-material={material}>
+      <div className="profile-grid">
         {u.role !== "moderator" && (
-          <WalletCard balance={w?.balance} held={u.role==="teen" ? w?.heldIn : w?.heldOut}>
-            {walletError ? <button className="btn sm" onClick={load}>Повторить загрузку</button>
-              : u.role === "customer" ? <button className="btn sm" onClick={topup}>Пополнить +5 000</button>
-              : <button className="btn sm" disabled={!w} onClick={() => {
+          <XorusWalletCard
+            balance={w?.balance}
+            held={u.role === "teen" ? w?.heldIn : w?.heldOut}
+            holderName={u.name}
+            userId={u.id}
+            withdrawMin={wMin}
+          >
+            {walletError ? <button className="btn line sm" onClick={load}>Повторить загрузку</button>
+              : u.role === "customer" ? <button className="btn black sm" onClick={topup}>Пополнить +5 000</button>
+              : <button className="btn black sm" disabled={!w} onClick={() => {
                   if (w.balance < wMin) return toast("Минимальная сумма вывода — " + rub(wMin));
                   setWAmt(String(w.balance)); setWOpen(true);
                 }}>Вывести (тест)</button>}
-          </WalletCard>
+          </XorusWalletCard>
         )}
         {p.me.reputation && <ProfileStats info={p.me.reputation} uid={u.id} market={p.me.market} refresh={p.refreshMe}/>}
         <div className="profile-safety">
@@ -1342,10 +1348,6 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
           <div className="profile-phones">Помощь <a href="tel:112">112</a> · <a href="tel:124">124</a> · <a href="tel:88002000122">8 800 2000 122</a></div>
         </div>
         <div className="profile-activity">
-          {u.role!=="moderator" && <div className="market-tabs materials">
-            <small>Карта в этом браузере</small>
-            {["Графит","Титан","Оникс"].map(v=><button key={v} aria-pressed={material===v} onClick={()=>{setMaterial(v);try{localStorage.setItem(key,v);}catch{toast("Не удалось сохранить выбор");}}}>{v}</button>)}
-          </div>}
           {u.role==="teen" && w && <Activity items={w.items} market={p.me.market}/>}
           {w && <>
             <div className="sect"><h2 className="h2">Движение денег</h2></div>

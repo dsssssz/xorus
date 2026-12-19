@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { CARD_SKINS, useCardSkin } from "./cardSkins";
+import { XorusCardVisual } from "./XorusWalletCard";
 import { plural } from "./ui";
 
 export type PassTask = {
@@ -20,33 +22,9 @@ type Props = {
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-function CenturionFrame({ id }: { id: string }) {
-  return (
-    <svg className="cnt-frame" viewBox="0 0 318 188" fill="none" aria-hidden="true">
-      <defs>
-        <pattern id={id} width="10" height="6" patternUnits="userSpaceOnUse">
-          <path d="M0 3 Q2.5 0.4 5 3 T10 3" stroke="#D8D2C3" strokeWidth="0.72" fill="none" opacity="0.76" />
-          <path d="M0 3 Q2.5 5.6 5 3 T10 3" stroke="#D8D2C3" strokeWidth="0.62" fill="none" opacity="0.54" />
-        </pattern>
-      </defs>
-      {/* Crisp double platinum engraved border */}
-      <rect x="6" y="6" width="306" height="176" rx="14" stroke="#D8D2C3" strokeOpacity="0.68" strokeWidth="0.9" />
-      <rect x="12.5" y="12.5" width="293" height="163" rx="9.5" stroke="#D8D2C3" strokeOpacity="0.5" strokeWidth="0.72" />
-      {/* Guilloche micro-wave bands along all 4 sides */}
-      <rect x="26" y="6.8" width="266" height="5.2" fill={`url(#${id})`} opacity="0.86" />
-      <rect x="26" y="176" width="266" height="5.2" fill={`url(#${id})`} opacity="0.86" />
-      <g transform="rotate(90 9.4 94)"><rect x="-66" y="91.4" width="144" height="5.2" fill={`url(#${id})`} opacity="0.82" /></g>
-      <g transform="rotate(90 308.6 94)"><rect x="233" y="91.4" width="144" height="5.2" fill={`url(#${id})`} opacity="0.82" /></g>
-      {/* Pronounced engraved corner vignettes */}
-      <path d="M12.5 26 C12.5 16.5 16.5 12.5 26 12.5 M15.5 23 L23 15.5 M15 18.5 L18.5 15" stroke="#E8E2D4" strokeOpacity="0.76" strokeWidth="0.9" />
-      <path d="M305.5 26 C305.5 16.5 301.5 12.5 292 12.5 M302.5 23 L295 15.5 M303 18.5 L299.5 15" stroke="#E8E2D4" strokeOpacity="0.76" strokeWidth="0.9" />
-      <path d="M12.5 162 C12.5 171.5 16.5 175.5 26 175.5 M15.5 165 L23 172.5 M15 169.5 L18.5 173" stroke="#E8E2D4" strokeOpacity="0.76" strokeWidth="0.9" />
-      <path d="M305.5 162 C305.5 171.5 301.5 175.5 292 175.5 M302.5 165 L295 172.5 M303 169.5 L299.5 173" stroke="#E8E2D4" strokeOpacity="0.76" strokeWidth="0.9" />
-    </svg>
-  );
-}
-
 export function HeroPassCarousel({ tasks, count, maxPrice, tone, onOpenTask, onHoverTask }: Props) {
+  const [skinId] = useCardSkin();
+  const skin = CARD_SKINS[skinId];
   const n = tasks.length;
   const [baseIdx, setBaseIdx] = useState(0);
   const [flipped, setFlipped] = useState(false);
@@ -434,156 +412,28 @@ export function HeroPassCarousel({ tasks, count, maxPrice, tone, onOpenTask, onH
         >
           {/* Layer 3: Pure GPU-composited 180deg flip */}
           <div className={"hero-pass-flipper vx5-flipper" + (flipped ? " flipped" : "")}>
-            {/* FRONT FACE: XORUS Centurion Black — Botanical Art Edition */}
-            <div className="vx5-metal hero-pass-face hero-pass-face-front cnt-card">
-              <img
-                className="cnt-botanical"
-                src="./img/xorus-botanical.webp"
-                alt=""
-                aria-hidden="true"
-                draggable={false}
-              />
-              <div className="cnt-vignette" aria-hidden="true" />
-              <div className="vx5-filament" aria-hidden="true" />
-              <CenturionFrame id="cntGuillocheFront" />
-              <div className="cnt-sheen" aria-hidden="true" />
-
-              {/* Top center monumental XORUS wordmark */}
-              <div className="cnt-top">
-                <span className="cnt-brand">XORUS</span>
-              </div>
-
-              {/* Left warm platinum-champagne EMV chip */}
-              <svg className="cnt-emv" width="38" height="30" viewBox="0 0 38 30" fill="none" aria-hidden="true">
-                <defs>
-                  <linearGradient id="cntChipGrad" x1="0" y1="0" x2="38" y2="30" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stopColor="#E6E1D4" />
-                    <stop offset="48%" stopColor="#CFC9B9" />
-                    <stop offset="100%" stopColor="#B8B2A2" />
-                  </linearGradient>
-                </defs>
-                <rect x="0.6" y="0.6" width="36.8" height="28.8" rx="6" fill="url(#cntChipGrad)" stroke="rgba(255,255,255,0.45)" strokeWidth="0.9" />
-                <path d="M13 0.8v28.4M25 0.8v28.4M0.8 10.5h12.2M25 10.5h12.2M0.8 19.5h12.2M25 19.5h12.2M13 15h12" stroke="rgba(12,13,16,0.58)" strokeWidth="1.05" />
-                <rect x="13" y="10.5" width="12" height="9" rx="1.6" fill="none" stroke="rgba(12,13,16,0.52)" strokeWidth="0.9" />
-              </svg>
-
-              {/* Center engraved platinum oval medallion with relief-minted XORUS "Styk" X */}
-              <div className="cnt-medallion" aria-hidden="true">
-                <svg className="cnt-medallion-svg" viewBox="0 0 80 98" fill="none">
-                  <defs>
-                    <linearGradient id="cntPlatBezel" x1="10" y1="6" x2="70" y2="92" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%" stopColor="#FFFFFF" />
-                      <stop offset="45%" stopColor="#DFD9CA" />
-                      <stop offset="100%" stopColor="#ADA593" />
-                    </linearGradient>
-                    <linearGradient id="cntPlatX" x1="12" y1="18" x2="68" y2="80" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%" stopColor="#FFFFFF" />
-                      <stop offset="48%" stopColor="#F0EBE0" />
-                      <stop offset="100%" stopColor="#C4BCA9" />
-                    </linearGradient>
-                    <radialGradient id="cntMedBg" cx="50%" cy="38%" r="65%">
-                      <stop offset="0%" stopColor="#1B1D24" />
-                      <stop offset="68%" stopColor="#0A0B0F" />
-                      <stop offset="100%" stopColor="#040507" />
-                    </radialGradient>
-                    <radialGradient id="cntHatchMaskGrad" cx="50%" cy="50%" r="50%">
-                      <stop offset="0%" stopColor="#FFFFFF" stopOpacity="1" />
-                      <stop offset="72%" stopColor="#FFFFFF" stopOpacity="0.55" />
-                      <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
-                    </radialGradient>
-                    <pattern id="cntEngraveHatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(-28)">
-                      <line x1="0" y1="0" x2="0" y2="4" stroke="#DED8C8" strokeWidth="0.6" strokeOpacity="0.34" />
-                    </pattern>
-                    <clipPath id="cntOvalClip">
-                      <ellipse cx="40" cy="49" rx="31.5" ry="40.5" />
-                    </clipPath>
-                    <mask id="cntHatchMask">
-                      <rect width="80" height="98" fill="url(#cntHatchMaskGrad)" />
-                    </mask>
-                  </defs>
-                  {/* Obsidian oval base + triple engraved platinum bezel */}
-                  <ellipse cx="40" cy="49" rx="37.5" ry="46.5" fill="url(#cntMedBg)" stroke="url(#cntPlatBezel)" strokeWidth="1.45" />
-                  <ellipse cx="40" cy="49" rx="34.2" ry="43.2" fill="none" stroke="#DDD7C8" strokeOpacity="0.62" strokeWidth="0.85" strokeDasharray="1.8 1.6" />
-                  <ellipse cx="40" cy="49" rx="31.5" ry="40.5" fill="none" stroke="#F0ECE1" strokeOpacity="0.48" strokeWidth="0.65" />
-
-                  {/* Intaglio radial + fine diagonal engraving hatching inside the oval */}
-                  <g clipPath="url(#cntOvalClip)" mask="url(#cntHatchMask)">
-                    <rect x="6" y="6" width="68" height="86" fill="url(#cntEngraveHatch)" opacity="0.65" />
-                    <ellipse cx="40" cy="49" rx="26" ry="34" stroke="#DED8C8" strokeOpacity="0.2" strokeWidth="0.55" />
-                    <ellipse cx="40" cy="49" rx="20" ry="27" stroke="#DED8C8" strokeOpacity="0.16" strokeWidth="0.5" />
-                    <line x1="40" y1="8" x2="40" y2="90" stroke="#DED8C8" strokeOpacity="0.15" strokeWidth="0.5" />
-                    <line x1="9" y1="49" x2="71" y2="49" stroke="#DED8C8" strokeOpacity="0.15" strokeWidth="0.5" />
-                  </g>
-
-                  {/* Deep dark relief undercut under "Styk" X */}
-                  <g transform="translate(9.3 20.1) scale(0.063)">
-                    <polygon points="57,804 265,804 890,179 682,179" fill="#020305" opacity="0.92" />
-                    <polygon points="57,179 265,179 427,340 322,444" fill="#020305" opacity="0.92" />
-                    <polygon points="531,624 635,521 919,804 711,804" fill="#020305" opacity="0.92" />
-                  </g>
-
-                  {/* Bold, optically fitted original untouched XORUS "Styk" X with minted platinum relief */}
-                  <g transform="translate(9.3 18.0) scale(0.063)">
-                    <polygon points="57,804 265,804 890,179 682,179" fill="url(#cntPlatX)" stroke="#FFFFFF" strokeOpacity="0.46" strokeWidth="9" strokeLinejoin="miter" />
-                    <polygon points="57,179 265,179 427,340 322,444" fill="url(#cntPlatX)" stroke="#FFFFFF" strokeOpacity="0.46" strokeWidth="9" strokeLinejoin="miter" />
-                    <polygon points="531,624 635,521 919,804 711,804" fill="url(#cntPlatX)" stroke="#FFFFFF" strokeOpacity="0.46" strokeWidth="9" strokeLinejoin="miter" />
-                  </g>
-                </svg>
-              </div>
-
-              {/* Bottom left: Live dynamic budget/task readout (in C F FROST position) */}
-              <div key={hovered ? hovered.id : "base"} className="cnt-holder hero-pass-val-fade">
-                <strong className="cnt-val num">
-                  {hovered ? hovered.price.toLocaleString("ru-RU") + " ₽" : "ДО " + maxPrice.toLocaleString("ru-RU") + " ₽"}
-                </strong>
-                <span className="cnt-sub num">
-                  {hovered ? hovered.cat.toUpperCase() : count + " " + plural(count, "ЗАДАЧА", "ЗАДАЧИ", "ЗАДАЧ") + " · СБП 0%"}
-                </span>
-              </div>
-
-              {/* Bottom right: Curved platinum ribbon banner "SAFE DEAL" + "72H" (in MEMBER SINCE 95 position) */}
-              <div className="cnt-since" aria-hidden="true">
-                <svg className="cnt-ribbon" width="66" height="19" viewBox="0 0 66 19" fill="none">
-                  <path d="M5 14.5 Q33 5.5 61 14.5 L57 18 Q33 10.5 9 18 Z" fill="rgba(5,6,8,0.82)" stroke="#C8C3B6" strokeOpacity="0.65" strokeWidth="0.7" />
-                  <path id="cntRibbonArc" d="M9 14.5 Q33 7.5 57 14.5" fill="none" />
-                  <text fill="#E8E4DA" fontSize="5.4" fontWeight="700" letterSpacing="1.15" textAnchor="middle">
-                    <textPath href="#cntRibbonArc" startOffset="50%">SAFE DEAL</textPath>
-                  </text>
-                </svg>
-                <span className="cnt-since-num">72H</span>
-              </div>
-            </div>
-
-            {/* BACK FACE: Matching XORUS Centurion Black */}
-            <div className="vx5-metal hero-pass-face hero-pass-face-back cnt-card cnt-card-back">
-              <CenturionFrame id="cntGuillocheBack" />
-              <div className="cnt-sheen" aria-hidden="true" />
-              <div className="vx5-magstripe cnt-magstripe" aria-hidden="true" />
-              <div className="vx5-back-body cnt-back-body">
-                <div className="vx5-sig-row">
-                  <div className="vx5-sig-strip cnt-sig-strip"><span>XORUS SAFE DEAL</span></div>
-                  <span className="vx5-cvv cnt-cvv">CVV · 72H</span>
-                </div>
-                <div className="vx5-guarantees cnt-guarantees">
-                  <div><strong>0%</strong><span>исполнителю</span></div>
-                  <div><strong>72ч</strong><span>эскроу</span></div>
-                  <div><strong>500 ₽</strong><span>вывод СБП</span></div>
-                </div>
-                <div className="vx5-back-foot">
-                  <span className="vx5-m-id cnt-serial">XR · 2026 · {String(count).padStart(4, "0")}</span>
-                  <button
-                    type="button"
-                    className="vx5-best-btn cnt-best-btn"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (tasks[0]) onOpenTask(tasks[0].id);
-                    }}
-                  >
-                    ЛУЧШАЯ ЗАДАЧА →
-                  </button>
-                </div>
-              </div>
-            </div>
+            <XorusCardVisual
+              skin={skin}
+              variant="hero"
+              primaryValue={hovered ? hovered.price.toLocaleString("ru-RU") + " ₽" : "ДО " + maxPrice.toLocaleString("ru-RU") + " ₽"}
+              secondaryLine={hovered ? hovered.cat.toUpperCase() : count + " " + plural(count, "ЗАДАЧА", "ЗАДАЧИ", "ЗАДАЧ") + " · СБП 0%"}
+              ribbonTop="SAFE DEAL"
+              ribbonBottom="72H"
+              backStats={[
+                { strong: "0%", label: "исполнителю" },
+                { strong: "72ч", label: "эскроу" },
+                { strong: "500 ₽", label: "вывод СБП" },
+              ]}
+              serial={"XR · 2026 · " + String(count).padStart(4, "0")}
+              backAction={{
+                label: "ЛУЧШАЯ ЗАДАЧА →",
+                onClick: () => {
+                  if (tasks[0]) onOpenTask(tasks[0].id);
+                },
+              }}
+              showFilament
+              valKey={hovered ? hovered.id : "base"}
+            />
           </div>
         </div>
       </div>
