@@ -1,4 +1,3 @@
-import { MoodSwitcher } from "./MoodSwitcher";
 import { CommandPalette, type SortKey } from "./CommandPalette";
 import {useLive,useDraft,PushControl,BlockList,FamilySafety,CoverPicker,Quarantine,Dashboard,type Platform} from "./Platform";
 import { skillPatterns, useSlidingBubble } from "./discovery";
@@ -11,7 +10,6 @@ import {listingWarning} from "../../shared/listing";
 import { WalletCard, ProfileStats } from "./ProfileOverview";
 import { Kupol, Warning, SafetyHelp, rememberReport, ScanStatus, DealSafety, browserKey } from "./Kupol";
 import { MagneticButton, rememberCard, useFeedReturn, useTaskOpening } from "./motion";
-import { Sculpture } from "./Sculpture";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { call, auth, ApiError, uploadPhoto, readPublicFeed, API } from "./api";
@@ -158,15 +156,14 @@ function DownNote(p: { message: string; onRetry: () => void; big?: boolean; netw
 }
 function GuestActions() {
   return <div className="guest-actions">
-    <button className="btn text sm" onClick={() => askAuth({ kind: "generic" })}>Войти</button>
-    <MagneticButton className="btn black sm" onClick={() => askAuth({ kind: "generic", signup: true })}>Регистрация</MagneticButton>
+    <button className="btn ghost sm" onClick={() => askAuth({ kind: "generic" })}>Войти</button>
+    <MagneticButton className="btn satin sm" onClick={() => askAuth({ kind: "generic", signup: true })}>Начать</MagneticButton>
   </div>;
 }
 function GuestHead() {
   return (
     <header className="mhead">
       <Wordmark size={22} /><div style={{flex:1}}/>
-      <MoodSwitcher compact />
       <GuestActions />
     </header>
   );
@@ -181,7 +178,6 @@ function GuestNav(p: { route: string }) {
         <a className={"navlink" + (r === "/" || r === "/services" || r.startsWith("/task") ? " on" : "")} href="#/">Лента</a>{B("deals", "Сделки")}{B("chats", "Чаты")}{B("profile", "Профиль")}
       </nav>
       <div style={{flex:1}}/>
-      <MoodSwitcher />
       <GuestActions />
     </header>
   );
@@ -221,7 +217,6 @@ function TopNav(p: { me: Me; route: string; chats: number; onBell: () => void })
         </>)}
       </nav>
       <div style={{ flex: 1 }} />
-      <MoodSwitcher />
       <button className="iconbtn" style={{ width: 40, height: 40 }} aria-label="Уведомления" onClick={p.onBell}><Icon n="bell" s={19} />{p.me.unread ? <span className="badge">{p.me.unread}</span> : null}</button>
       {role === "customer" && <MagneticButton className="btn black sm create-task" onClick={() => go("/new")}><Icon n="plus" s={18} /> Создать задачу</MagneticButton>}
       <a href="#/profile" aria-label="Профиль"><Avatar name={p.me.user.name} size={38} img={p.me.user.avatar} /></a>
@@ -232,7 +227,6 @@ function MobileHead(p: { me: Me; onBell: () => void }) {
   return (
     <header className="mhead">
       <Wordmark size={22} /><div style={{flex:1}}/>
-      <MoodSwitcher compact />
       <div style={{ display: "flex", gap: 8 }}>
         <button className="iconbtn" aria-label="Уведомления" onClick={p.onBell}><Icon n="bell" s={20} />{p.me.unread ? <span className="badge">{p.me.unread}</span> : null}</button>
         <a href="#/profile" aria-label="Профиль"><Avatar name={p.me.user.name} size={44} img={p.me.user.avatar} /></a>
@@ -266,8 +260,8 @@ function CustomerPresence({ value }: { value?: Presence | null }) {
   return <span className={"presence" + (value.online ? " online" : "")}>{label}</span>;
 }
 
-function TaskCard({ t, saved, toggle,skill }: { skill?:string; t: any; saved: boolean; toggle: () => void }) {
-  return <article className="card tcard" onClick={(e) => {
+function TaskCard({ t, saved, toggle, skill, spotlight }: { skill?:string; t: any; saved: boolean; toggle: () => void; spotlight?: boolean }) {
+  return <article className={"card tcard" + (spotlight ? " tcard-spotlight" : "")} onClick={(e) => {
     if (e.defaultPrevented || (e.target as Element).closest("a,button,input,select,textarea,[role=button],[role=link]")) return;
     rememberCard(t.id,e.currentTarget);
     go("/task/" + t.id);
@@ -275,9 +269,9 @@ function TaskCard({ t, saved, toggle,skill }: { skill?:string; t: any; saved: bo
     {t.coverUrl && <img className="task-cover" alt="" src={t.coverUrl} loading="lazy"/>}
     <div className="tcard-top">
       <div className="tcard-meta">
-        <span className="tcard-cat"><CategoryIcon name={t.cat} size={15}/>{t.cat}</span>
-        <span className="tcard-pill num">{t.days} {plural(t.days,"день","дня","дней")}</span>
-        {beginner(t) && <span className="tcard-pill accent">Без опыта</span>}
+        <span className="tcard-cat"><CategoryIcon name={t.cat} size={14}/>{t.cat}</span>
+        <span className="tcard-tag num">{t.days} {plural(t.days,"день","дня","дней")}</span>
+        {beginner(t) && <span className="tcard-tag accent">Без опыта</span>}
       </div>
       <Bookmark active={saved} toggle={toggle}/>
     </div>
@@ -298,7 +292,14 @@ function TaskCard({ t, saved, toggle,skill }: { skill?:string; t: any; saved: bo
           {t.customerPresence?.online && <i className="online-dot" title="Онлайн"/>}
           <span className="author-name">{t.customer}{t.verified && " ✓"}</span>
         </div>
-        <span className="tcard-arrow" aria-hidden="true">→</span>
+        {spotlight ? (
+          <a className="btn satin sm tcard-cta" href={"#/task/" + t.id} onClick={(e) => {
+            e.stopPropagation();
+            rememberCard(t.id, e.currentTarget.closest("article")!);
+          }}>Откликнуться ↗</a>
+        ) : (
+          <span className="tcard-arrow" aria-hidden="true">↗</span>
+        )}
       </div>
     </div>
   </article>;
@@ -456,8 +457,8 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
     {mode === "Избранное" && <p className="mut">Здесь открытые задачи, сохранённые в этом браузере{!uid && " без входа"}.</p>}
     {retrying && !data && !down && <div role="status" className="note" style={{marginBottom:12}}>Лента загружается дольше обычного. Пробуем ещё раз…</div>}
     <div className="grid tgrid">
-      {data === null ? (down ? <DownNote big message={down} onRetry={load} loading={loading} network={network} /> : <LoadingCards/>) : list.length ? list.map(t =>
-        <TaskCard key={t.id} skill={mode==="Для тебя"?skills.find(k=>skillPatterns[k]?.test(t.title+" "+t.desc+" "+t.cat)):undefined} t={down ? {...t, customerPresence:null} : t} saved={saved.includes(t.id)} toggle={() => toggle(t.id)} />
+      {data === null ? (down ? <DownNote big message={down} onRetry={load} loading={loading} network={network} /> : <LoadingCards/>) : list.length ? list.map((t, idx) =>
+        <TaskCard key={t.id} spotlight={p.wide && idx === 0 && list.length >= 2} skill={mode==="Для тебя"?skills.find(k=>skillPatterns[k]?.test(t.title+" "+t.desc+" "+t.cat)):undefined} t={down ? {...t, customerPresence:null} : t} saved={saved.includes(t.id)} toggle={() => toggle(t.id)} />
       ) : <div className="empty" style={{gridColumn:"1 / -1"}}>
         {mode === "Избранное" && !saved.length ? "Нажми на закладку в карточке, чтобы сохранить задачу." : mode === "Для тебя" && !matches.size ? "Выбери другую категорию или добавь задачу в избранное." : "Подходящих задач пока нет."}
         <div><button className="btn line sm" style={{marginTop:12}} onClick={() => {reset(); change("Все");}}>Все задачи</button></div>
@@ -480,45 +481,109 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+  const topTask = useMemo(() => {
+    if (!all.length) return null;
+    return all.reduce((best, t) => (t.price > best.price ? t : best), all[0]);
+  }, [all]);
+  const fastCount = useMemo(() => all.filter(t => beginner(t) || t.days <= 1).length, [all]);
+  const avgBudget = useMemo(() => all.length ? Math.round(all.reduce((s, t) => s + t.price, 0) / all.length) : 0, [all]);
   const catBubble = useSlidingBubble<HTMLDivElement>(".chip.on", [cat, services, data?.cats?.length, count]);
   const marketBubble = useSlidingBubble<HTMLElement>('[aria-current="page"]', [services, market]);
   return <main className="page feed">
     {banner}
-    <section className="feed-hero">
-      <div className="hero-copy">
-        <h1>{services?"Услуги исполнителей":u?"Привет, "+first:"Онлайн-задачи с безопасной сделкой"}</h1>
-        {p.wide && <p>{services?"Выбирай готовое предложение по бюджету и сроку.":"Выбирай задачу по силам, обсуждай детали в чате и получай оплату без риска."}</p>}
-        {p.wide && <div className="hero-actions">
-          <MagneticButton className="btn accent" onClick={()=>{ if (u) go("/new"); else askAuth({kind:"post",route:"/new"}); }}><Icon n="plus" s={17}/>Разместить задачу</MagneticButton>
-          <button type="button" className="btn soft-cmd" onClick={()=>setCmdOpen(true)}><Icon n="search" s={16}/>Быстрый поиск<kbd>⌘K</kbd></button>
-        </div>}
+    {p.wide ? (
+      <section className="bento-hero" aria-label="Обзор ленты">
+        <div className="bento-main">
+          <div className="bento-copy">
+            <h1>{services ? "Услуги исполнителей" : u ? "Привет, " + first : "Онлайн-задачи без лишнего шума"}</h1>
+            <p>{services ? "Выбирай готовое предложение по бюджету, сроку и рейтингу." : "Выбирай задачу по силам, обсуждай детали в чате и получай оплату через безопасную сделку."}</p>
+          </div>
+          <div className="bento-command-row">
+            <Finder uid={uid} route={services?"/services":"/"} mobile={false} hits={data?list:undefined} onCommand={()=>setCmdOpen(true)}/>
+            <MagneticButton className="btn satin hero-post-btn" onClick={()=>{ if (u) go("/new"); else askAuth({kind:"post",route:"/new"}); }}>
+              <Icon n="plus" s={16}/>Разместить задачу
+            </MagneticButton>
+          </div>
+        </div>
+        <div className="bento-side">
+          {topTask ? (
+            <button type="button" className="bento-tile bento-top" onClick={() => go("/task/" + topTask.id)}>
+              <div className="bento-tile-head">
+                <span className="bento-label">Топ-бюджет сейчас</span>
+                <span className="bento-cat">{topTask.cat}</span>
+              </div>
+              <div className="bento-top-price num">{rub(topTask.price)}</div>
+              <div className="bento-top-foot">
+                <span className="bento-top-title">{topTask.title}</span>
+                <span className="bento-go" aria-hidden="true">Открыть ↗</span>
+              </div>
+            </button>
+          ) : (
+            <div className="bento-tile bento-top bento-placeholder">
+              <span className="bento-label">Топ-бюджет сейчас</span>
+              <div className="bento-top-price num">—</div>
+            </div>
+          )}
+          <div className="bento-mini-row">
+            <button type="button" className={"bento-tile bento-mini" + (easy || days === 1 ? " active" : "")} onClick={() => { if (services) go("/"); setEasy(!easy); }}>
+              <span className="bento-label">Быстрый старт</span>
+              <strong className="bento-stat num">{fastCount}</strong>
+              <span className="bento-sub">без опыта / 1 день</span>
+            </button>
+            <button type="button" className="bento-tile bento-mini" onClick={() => { reset(); change("Все"); }}>
+              <span className="bento-label">Всего в ленте</span>
+              <strong className="bento-stat num">{count}</strong>
+              <span className="bento-sub num">{avgBudget ? "в среднем " + rub(avgBudget) : "обновляется"}</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    ) : (
+      <section className="bento-mobile-hero" aria-label="Поиск и быстрый доступ">
+        <div className="bento-mobile-search">
+          <Finder uid={uid} route={services?"/services":"/"} mobile={true} hits={data?list:undefined} onCommand={()=>setCmdOpen(true)}/>
+          <button className={"filters-button" + (chips.length > 0 ? " has-active" : "")} aria-label="Фильтры" aria-expanded={options} onClick={() => showOptions(true)}>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M2 7h5m5 0h10M2 17h11m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
+            {chips.length > 0 && <em className="filter-badge num">{chips.length}</em>}
+          </button>
+        </div>
+        {!services && (
+          <div className="bento-mobile-strip">
+            {topTask && (
+              <button type="button" className="bento-strip-tile" onClick={() => go("/task/" + topTask.id)}>
+                <span className="bento-strip-k">Топ-бюджет</span>
+                <strong className="num">{rub(topTask.price)} ↗</strong>
+              </button>
+            )}
+            <button type="button" className={"bento-strip-tile" + (days === 1 ? " active" : "")} onClick={() => setDays(days === 1 ? 0 : 1)}>
+              <span className="bento-strip-k">За 1 день</span>
+              <strong className="num">{fastCount} {plural(fastCount, "задача", "задачи", "задач")}</strong>
+            </button>
+          </div>
+        )}
+      </section>
+    )}
+    <div className="feed-bar">
+      {market && <nav className="market-switch has-bubble" ref={marketBubble.ref} aria-label="Раздел ленты">
+        <span className="sliding-bubble" aria-hidden="true" style={marketBubble.style}/>
+        <a href="#/" aria-current={!services?"page":undefined}><Icon n="case" s={15}/>Задачи</a>
+        <a href="#/services" aria-current={services?"page":undefined}><Icon n="grid" s={15}/>Услуги</a>
+      </nav>}
+      <div className="category-scroll">
+        <div className="category-track" ref={catBubble.ref}>
+          <span className="sliding-bubble" aria-hidden="true" style={catBubble.style}/>
+          {["",...(data?.cats || data?.platform?.cats || CATS)].map(c=>
+            <button key={c} className={"chip"+(cat===c?" on":"")} aria-pressed={cat===c} onClick={()=>setCat(cat===c?"":c)}>
+              <CategoryIcon name={c||undefined}/>{c||"Все"} <span>{c?counts[c]||0:count}</span>
+            </button>)}
+        </div>
       </div>
-      {p.wide && <Sculpture/>}
-    </section>
-    <div className="feed-controls">
-      <div className="feed-modes">
-        {market && <nav className="market-switch has-bubble" ref={marketBubble.ref} aria-label="Раздел ленты">
-          <span className="sliding-bubble" aria-hidden="true" style={marketBubble.style}/>
-          <a href="#/" aria-current={!services?"page":undefined}><Icon n="case" s={15}/>Задачи</a>
-          <a href="#/services" aria-current={services?"page":undefined}><Icon n="grid" s={15}/>Услуги</a>
-        </nav>}
-      </div>
-      <div className="feed-tools">
-        <Finder uid={uid} route={services?"/services":"/"} mobile={!p.wide} hits={data?list:undefined} onCommand={()=>setCmdOpen(true)}/>
+      {p.wide && (
         <button className={"filters-button"+(chips.length>0?" has-active":"")} aria-label="Фильтры" aria-expanded={options} onClick={()=>showOptions(true)}>
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M2 7h5m5 0h10M2 17h11m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M2 7h5m5 0h10M2 17h11m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
           <span>Фильтры</span>{chips.length>0 && <em className="filter-badge num">{chips.length}</em>}
         </button>
-      </div>
-    </div>
-    <div className="category-scroll">
-      <div className="category-track" ref={catBubble.ref}>
-        <span className="sliding-bubble" aria-hidden="true" style={catBubble.style}/>
-        {["",...(data?.cats || data?.platform?.cats || CATS)].map(c=>
-          <button key={c} className={"chip"+(cat===c?" on":"")} aria-pressed={cat===c} onClick={()=>setCat(cat===c?"":c)}>
-            <CategoryIcon name={c||undefined}/>{c||"Все"} <span>{c?counts[c]||0:count}</span>
-          </button>)}
-      </div>
+      )}
     </div>
     {refinements}
     {chips.length>0 && <div className="applied-filters">
