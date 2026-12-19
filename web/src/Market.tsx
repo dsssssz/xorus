@@ -1,7 +1,7 @@
 import {searchItems} from "./taskSearch";
 import React,{useEffect,useState} from "react";
 import {call} from "./api";
-import {Icon,Sheet,toast,rub,plural} from "./ui";
+import {CategoryIcon,Icon,Sheet,toast,rub,plural} from "./ui";
 import {History} from "./reputation";
 import {listingWarning} from "../../shared/listing";
 
@@ -23,7 +23,7 @@ export function FavoritePerson({chatId,serviceId,favoriteId,saved,refresh}:{favo
 }
 
 const orderState:Record<string,string>={pending:"Ожидает ответа",accepted:"Запрос принят",declined:"Отклонён",cancelled:"Отменён"};
-export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatalog}:{onCatalog:(list:{price:number;cat:string}[])=>void;role?:string;consent?:boolean;cats:string[];q:string;cat:string;budget:string;days:number;sort:string;login:()=>void}){
+export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatalog,onCount}:{onCount:(n:number)=>void;onCatalog:(list:{price:number;cat:string}[])=>void;role?:string;consent?:boolean;cats:string[];q:string;cat:string;budget:string;days:number;sort:string;login:()=>void}){
   const [data,set]=useState<any>(),[error,fail]=useState(""),[busy,wait]=useState(false);
   const [mode,tab]=useState("Каталог"),[open,edit]=useState(false);
   const [order,confirm]=useState<any>();
@@ -53,6 +53,7 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
   const items=mode==="Мои услуги"?services.filter(s=>s.mine):searchItems(services.filter(s=>
     (!cat||cat===s.cat)&&(!days||s.days<=days)&&(!budget||(budget==="lt1"?s.price<1000:budget==="gt3"?s.price>=3000:s.price>=1000&&s.price<3000))),q);
   if(sort==="price")items.sort((a,b)=>b.price-a.price);
+  useEffect(()=>onCount(items.length),[items.length,onCount]);
   const pending=data?.orders?.filter((o:any)=>o.state==="pending").length;
   const warning=listingWarning(form.title+" "+form.desc);
   return <section className="market">
@@ -85,7 +86,7 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
     </> : <div className="grid tgrid">
       {!items.length&&<p className="note">{teen?"Опиши, что умеешь делать, укажи стоимость и срок.":"По этим условиям пока нет услуг."}</p>}
       {items.map(s=><article key={s.id} className="card service">
-        <div className="trow"><span className="tag">{s.cat}</span><b className="num">{rub(s.price)}</b></div>
+        <div className="trow"><span className="tag"><CategoryIcon name={s.cat} size={16}/>{s.cat}</span><b className="num">{rub(s.price)}</b></div>
         <h3>{s.title}</h3><p>{s.desc}</p>
         <div className="service-bottom">
           <div className="trow"><span className="mut">{daysText(s.days)}</span>

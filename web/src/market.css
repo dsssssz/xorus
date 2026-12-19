@@ -92,3 +92,5 @@
  .message-meta span[title]{animation:react-in .24s var(--ease)}
  @keyframes react-in{from{transform:translateY(3px) scale(.5);opacity:.2}}
 }
+.market-switch a{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px}
+.market-switch a:hover:not([aria-current]){background:var(--bg);color:var(--text)}
