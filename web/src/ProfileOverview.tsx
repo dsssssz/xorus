@@ -83,52 +83,192 @@ function Medal({label,unlocked}:{label:string;unlocked:boolean}){
   </svg>;
 }
 
-export function ProfileStats({info,uid,market,refresh}:{info:Reputation;uid:number;market?:boolean;refresh:()=>void}){
-  const [open,show]=useState(false),[selected,select]=useState(0),[busy,wait]=useState(false);
-  const awards=badges(info);
-  const key="xorus-style:"+uid;
-  const [local,set]=useState(()=>{try{return JSON.parse(localStorage.getItem(key)||"{}")||{};}catch{return {};}});
-  const badge=market?info.badge:local.badge,layout=market?info.layout:local.layout;
-  const layoutBubble=useSlidingBubble<HTMLDivElement>('[aria-pressed="true"]',[layout]);
-  const pinned=awards.find(a=>a.label===badge&&a.unlocked);
-  const selectedAward=awards[selected];
-  async function save(next:{layout?:string;badge?:string}){
-    const value={layout:layout||"list",badge:badge||"",...next};
+function useProfileStyle(info: Reputation, uid: number, market: boolean | undefined, refresh: () => void) {
+  const [busy, wait] = useState(false);
+  const key = "xorus-style:" + uid;
+  const [local, set] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(key) || "{}") || {}; } catch { return {}; }
+  });
+  const badge = market ? info.badge : local.badge;
+  const layout = market ? info.layout : local.layout;
+  async function save(next: { layout?: string; badge?: string }) {
+    const value = { layout: layout || "list", badge: badge || "", ...next };
     wait(true);
-    try{
-      if(market){await call("/profile/style",value);refresh();}
-      else {localStorage.setItem(key,JSON.stringify(value));set(value);}
-      toast(market?"Профиль обновлён":"Сохранено в этом браузере");
-    }catch(e){toast((e as Error).message);}finally{wait(false);}
+    try {
+      if (market) { await call("/profile/style", value); refresh(); }
+      else { localStorage.setItem(key, JSON.stringify(value)); set(value); }
+      toast(market ? "Профиль обновлён" : "Сохранено в этом браузере");
+    } catch (e) { toast((e as Error).message); } finally { wait(false); }
   }
-  return <section className="profile-stats card">
-    <div className="profile-stats-title"><h2 className="h2">Репутация</h2>{info.verified && <span className="tag"><Icon n="shield" s={14}/> Проверен</span>}</div>
-    <div className="profile-metrics">
-      <div><b>{info.completed}</b>Завершено</div>
-      <div><b>{info.rating==null ? "—" : info.rating.toFixed(1).replace(".",",")}</b>Рейтинг</div>
-      <div><b>{info.count}</b>Отзывы</div>
+  return { badge, layout, busy, save };
+}
+
+export function ProfileHeroMetrics({ info }: { info: Reputation }) {
+  const awards = badges(info);
+  const unlocked = awards.filter((a) => a.unlocked).length;
+  return (
+    <div className="profile-hero-metrics" aria-label="Показатели профиля">
+      <div className="profile-metric-cell">
+        <b className="num">{info.completed}</b>
+        <span>Завершено</span>
+      </div>
+      <div className="profile-metric-cell">
+        <b className="num">{info.rating == null ? "—" : info.rating.toFixed(1).replace(".", ",")}</b>
+        <span>Рейтинг</span>
+      </div>
+      <div className="profile-metric-cell">
+        <b className="num">{info.count}</b>
+        <span>Отзывы</span>
+      </div>
+      <div className="profile-metric-cell">
+        <b className="num">{unlocked}/{awards.length}</b>
+        <span>Награды</span>
+      </div>
     </div>
-    <History own info={{...info,layout,badge}} compact/>
-    {info.portfolio && <div className="market-row" style={{marginTop:10}}><small className="mut">Портфолио</small><div className="market-tabs has-bubble" ref={layoutBubble.ref}>
-      <span className="sliding-bubble" aria-hidden="true" />
-      <button disabled={busy} aria-pressed={layout!=="tiles"} onClick={()=>save({layout:"list"})}>Список</button>
-      <button disabled={busy} aria-pressed={layout==="tiles"} onClick={()=>save({layout:"tiles"})}>Плитки</button></div></div>}
-    <button className="awards-button" onClick={()=>show(true)} aria-haspopup="dialog">
-      <span>{pinned?"★ "+pinned.name:"Награды"} <small>{awards.filter(a=>a.unlocked).length} из {awards.length}</small></span>
-      <span>{awards.map(a=><Medal key={a.name} {...a}/>)}</span>
-      <Icon n="chev" s={16}/>
-    </button>
-    <Sheet open={open} onClose={()=>show(false)} label="Награды">
-      <div className="sect"><h2 className="h2">Награды</h2><button className="btn ghost sm" onClick={()=>show(false)}>Закрыть</button></div>
-      <Coin {...selectedAward}/>
-      <center><b>{selectedAward.name}</b><p className="mut">Вращай пальцем, мышью или стрелками</p>
-        {selectedAward.unlocked && <button className="btn black sm" disabled={busy} onClick={()=>save({badge:badge===selectedAward.label?"":selectedAward.label})}>{badge===selectedAward.label?"Убрать с витрины":"На витрину"}</button>}
-        <p className="mut">{market?"Выбранная награда появится в отзывах о тебе.":"Витрина в этом браузере"}</p></center>
-      {awards.map((a,i)=><button aria-pressed={selected===i} onClick={()=>select(i)} key={a.name} className="award-detail">
-        <Medal {...a}/><div><b>{a.name}</b><p>{a.desc}</p><small>{a.unlocked?"Получено":"Пока не получено"}</small></div>
-      </button>)}
-    </Sheet>
-  </section>;
+  );
+}
+
+export function ProfilePortfolioCard({ info, uid, market, refresh }: { info: Reputation; uid: number; market?: boolean; refresh: () => void }) {
+  const { badge, layout, busy, save } = useProfileStyle(info, uid, market, refresh);
+  const layoutBubble = useSlidingBubble<HTMLDivElement>('[aria-pressed="true"]', [layout]);
+  const works = info.portfolio ?? [];
+  const hasPortfolio = Array.isArray(info.portfolio);
+  const recentReviews = info.recent ?? [];
+
+  return (
+    <section className="card bento-card profile-portfolio-card">
+      <div className="bento-head">
+        <h2 className="h2">{hasPortfolio ? "Портфолио и отзывы" : "Отзывы"}</h2>
+        {hasPortfolio && (
+          <div className="market-tabs has-bubble" ref={layoutBubble.ref}>
+            <span className="sliding-bubble" aria-hidden="true" />
+            <button disabled={busy} aria-pressed={layout !== "tiles"} onClick={() => save({ layout: "list" })}>Список</button>
+            <button disabled={busy} aria-pressed={layout === "tiles"} onClick={() => save({ layout: "tiles" })}>Плитки</button>
+          </div>
+        )}
+      </div>
+
+      {hasPortfolio ? (
+        works.length > 0 ? (
+          <div className={"portfolio-preview" + (layout === "tiles" ? " is-tiles" : "")}>
+            {works.slice(0, 3).map((item, i) => (
+              <div key={i} className="portfolio-preview-item">
+                <b>{item.title}</b>
+                <span>{item.cat}</span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="portfolio-empty">
+            <span className="portfolio-empty-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="4" />
+                <path d="M8 14l2.5-2.5L14 15l2-2 2.5 2.5" />
+                <circle cx="9" cy="8.5" r="1.25" />
+              </svg>
+            </span>
+            <div className="portfolio-empty-copy">
+              <b>Пока без работ на витрине</b>
+              <p>В завершённой сделке нажми «В портфолио» — заказчики увидят лучшие работы прямо в чатах.</p>
+            </div>
+          </div>
+        )
+      ) : recentReviews.length > 0 ? (
+        <div className="portfolio-preview">
+          {recentReviews.slice(0, 2).map((r, i) => (
+            <div key={i} className="portfolio-preview-item">
+              <b>★ {r.score}</b>
+              <span>{r.note}</span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="portfolio-empty">
+          <span className="portfolio-empty-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 3l2.6 5.3 5.9.8-4.3 4.2 1 5.8L12 16.3 6.8 19.1l1-5.8L3.5 9.1l5.9-.8z" />
+            </svg>
+          </span>
+          <div className="portfolio-empty-copy">
+            <b>Оценки появятся после сделок</b>
+            <p>Завершённые заказы формируют твой рейтинг и доверие на платформе.</p>
+          </div>
+        </div>
+      )}
+
+      <div className="bento-foot">
+        <History own info={{ ...info, layout, badge }} compact />
+      </div>
+    </section>
+  );
+}
+
+export function ProfileAwardsCard({ info, uid, market, refresh }: { info: Reputation; uid: number; market?: boolean; refresh: () => void }) {
+  const [open, show] = useState(false);
+  const [selected, select] = useState(0);
+  const { badge, busy, save } = useProfileStyle(info, uid, market, refresh);
+  const awards = badges(info);
+  const unlockedCount = awards.filter((a) => a.unlocked).length;
+  const pct = awards.length ? Math.round((unlockedCount / awards.length) * 100) : 0;
+  const pinned = awards.find((a) => a.label === badge && a.unlocked);
+  const selectedAward = awards[selected];
+
+  return (
+    <>
+      <section className="card bento-card profile-awards-card">
+        <button type="button" className="awards-stage-btn" onClick={() => show(true)} aria-haspopup="dialog">
+          <div className="awards-stage-top">
+            <div className="awards-stage-title">
+              <h2 className="h2">{pinned ? "★ " + pinned.name : "Награды"}</h2>
+              <span className="awards-stage-count num">{unlockedCount} из {awards.length}</span>
+            </div>
+            <Icon n="chev" s={16} />
+          </div>
+          <div className="awards-progress" aria-hidden="true">
+            <span style={{ width: Math.max(pct, unlockedCount > 0 ? 12 : 0) + "%" }} />
+          </div>
+          <div className="awards-medals-row">
+            {awards.map((a) => (
+              <div key={a.name} className={"awards-medal-tile" + (a.unlocked ? " is-earned" : "")}>
+                <Medal {...a} />
+                <span>{a.name}</span>
+              </div>
+            ))}
+          </div>
+        </button>
+      </section>
+
+      <Sheet open={open} onClose={() => show(false)} label="Награды">
+        <div className="sect"><h2 className="h2">Награды</h2><button className="btn ghost sm" onClick={() => show(false)}>Закрыть</button></div>
+        <Coin {...selectedAward} />
+        <center>
+          <b>{selectedAward.name}</b>
+          <p className="mut">Вращай пальцем, мышью или стрелками</p>
+          {selectedAward.unlocked && (
+            <button className="btn black sm" disabled={busy} onClick={() => save({ badge: badge === selectedAward.label ? "" : selectedAward.label })}>
+              {badge === selectedAward.label ? "Убрать с витрины" : "На витрину"}
+            </button>
+          )}
+          <p className="mut">{market ? "Выбранная награда появится в отзывах о тебе." : "Витрина в этом браузере"}</p>
+        </center>
+        {awards.map((a, i) => (
+          <button aria-pressed={selected === i} onClick={() => select(i)} key={a.name} className="award-detail">
+            <Medal {...a} />
+            <div><b>{a.name}</b><p>{a.desc}</p><small>{a.unlocked ? "Получено" : "Пока не получено"}</small></div>
+          </button>
+        ))}
+      </Sheet>
+    </>
+  );
+}
+
+export function ProfileStats({info,uid,market,refresh}:{info:Reputation;uid:number;market?:boolean;refresh:()=>void}){
+  return (
+    <>
+      <ProfilePortfolioCard info={info} uid={uid} market={market} refresh={refresh} />
+      <ProfileAwardsCard info={info} uid={uid} market={market} refresh={refresh} />
+    </>
+  );
 }
 
 function Coin({label,unlocked}:{label:string;unlocked:boolean}){

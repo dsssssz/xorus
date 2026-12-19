@@ -390,21 +390,57 @@
 }
 
 /* ==========================================================================
-   Profile Wallet Module: 3D Card Stage + Apple Wallet Skin Selector
+   Profile Wallet Module: Frameless Floating 3D Card + Floating Glass Dock
    ========================================================================== */
 
 .wallet-stage.xwallet-stage {
-  grid-area: wallet;
+  position: relative;
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 16px;
-  padding: 20px;
-  border-radius: 26px;
-  background: var(--card);
-  border: 1px solid var(--line);
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
   perspective: none;
   container-type: normal;
   min-width: 0;
+  width: 100%;
+  --xwallet-aura-core: rgba(20, 32, 26, 0.10);
+  --xwallet-aura-halo: rgba(14, 16, 20, 0.05);
+  --xwallet-floor-tint: rgba(10, 14, 18, 0.30);
+}
+
+.wallet-stage.xwallet-stage[data-skin="centurion"] {
+  --xwallet-aura-core: rgba(24, 42, 32, 0.11);
+  --xwallet-aura-halo: rgba(14, 18, 22, 0.05);
+  --xwallet-floor-tint: rgba(8, 14, 11, 0.34);
+}
+
+.wallet-stage.xwallet-stage[data-skin="platinum"] {
+  --xwallet-aura-core: rgba(148, 163, 184, 0.22);
+  --xwallet-aura-halo: rgba(203, 213, 225, 0.12);
+  --xwallet-floor-tint: rgba(51, 65, 85, 0.24);
+}
+
+.wallet-stage.xwallet-stage[data-skin="gold"] {
+  --xwallet-aura-core: rgba(212, 168, 78, 0.24);
+  --xwallet-aura-halo: rgba(240, 210, 140, 0.13);
+  --xwallet-floor-tint: rgba(120, 82, 20, 0.28);
+}
+
+.wallet-stage.xwallet-stage[data-skin="emerald"] {
+  --xwallet-aura-core: rgba(16, 108, 78, 0.20);
+  --xwallet-aura-halo: rgba(32, 146, 108, 0.10);
+  --xwallet-floor-tint: rgba(6, 46, 34, 0.32);
+}
+
+.wallet-stage.xwallet-stage[data-skin="obsidian"] {
+  --xwallet-aura-core: rgba(38, 44, 58, 0.13);
+  --xwallet-aura-halo: rgba(100, 112, 134, 0.07);
+  --xwallet-floor-tint: rgba(12, 15, 22, 0.34);
 }
 
 .xwallet-deck {
@@ -413,15 +449,49 @@
   justify-content: center;
   align-items: center;
   width: 100%;
-  padding: 6px 0 4px;
+  padding: 6px 0 18px;
   perspective: 1200px;
   -webkit-perspective: 1200px;
 }
 
+/* Skin-reactive ambient studio glow behind the floating metal card */
+.xwallet-aura {
+  position: absolute;
+  inset: -18% -12% -12%;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse 68% 58% at 50% 54%, var(--xwallet-aura-core) 0%, var(--xwallet-aura-halo) 46%, transparent 74%);
+  filter: blur(22px);
+  pointer-events: none;
+  z-index: 0;
+  transition: opacity 380ms cubic-bezier(0.23, 1, 0.32, 1), transform 380ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* Two-layer physical contact shadow under the floating card */
+.xwallet-floor-shadow {
+  position: absolute;
+  left: 9%;
+  right: 9%;
+  bottom: 4px;
+  height: 24px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, var(--xwallet-floor-tint) 0%, rgba(10, 12, 18, 0.10) 48%, transparent 74%);
+  filter: blur(10px);
+  pointer-events: none;
+  z-index: 0;
+  transition: transform 320ms cubic-bezier(0.23, 1, 0.32, 1), opacity 320ms ease;
+}
+
+.xwallet-deck.is-flipped .xwallet-floor-shadow {
+  transform: scaleX(0.96);
+  opacity: 0.92;
+}
+
 .xwallet-float {
   position: relative;
+  z-index: 1;
   width: 100%;
-  max-width: 432px;
+  max-width: 444px;
   aspect-ratio: 318 / 196;
   transform-style: preserve-3d;
   -webkit-transform-style: preserve-3d;
@@ -448,7 +518,7 @@
 
 .xwallet-tilt:focus-visible {
   outline: 2px solid var(--text);
-  outline-offset: 5px;
+  outline-offset: 6px;
 }
 
 /* Single GPU-composited layer driven exclusively by 60fps rAF spring-damper */
@@ -462,106 +532,41 @@
   transform: translate3d(0, 0, 0) rotateY(0deg);
 }
 
-.xwallet-flip-btn {
+/* Weightless Floating Frosted-Glass Skin Dock */
+.xwallet-dock {
   position: relative;
-  overflow: hidden;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 14px;
-  margin: -10px -8px -10px 0;
-  border-radius: 999px;
+  z-index: 2;
+  width: 100%;
+  max-width: 444px;
+  padding: 5px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(18px) saturate(1.45);
+  -webkit-backdrop-filter: blur(18px) saturate(1.45);
   border: 1px solid rgba(14, 16, 20, 0.08);
-  background: linear-gradient(180deg, #FFFFFF 0%, #F5F6F9 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 1px 3px rgba(14, 16, 20, 0.06);
-  color: var(--text);
-  font-family: inherit;
-  font-size: 12.5px;
-  font-weight: 580;
-  cursor: pointer;
-  transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
-}
-
-.xwallet-flip-icon {
-  display: inline-block;
-  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.xwallet-flip-btn[aria-pressed="true"] .xwallet-flip-icon {
-  transform: rotate(180deg);
-}
-
-.xwallet-flip-btn:active {
-  transform: scale(0.955);
-  transition-duration: 90ms;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .xwallet-flip-btn:hover {
-    border-color: rgba(14, 16, 20, 0.18);
-    box-shadow: inset 0 1px 0 #FFFFFF, 0 3px 10px -3px rgba(14, 16, 20, 0.12);
-  }
-  .xwallet-flip-btn:hover .xwallet-flip-icon {
-    transform: rotate(45deg);
-  }
-  .xwallet-flip-btn[aria-pressed="true"]:hover .xwallet-flip-icon {
-    transform: rotate(225deg);
-  }
-}
-
-/* Skin Selector Row with Liquid Ceramic Sliding Plate */
-.xwallet-picker {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-}
-
-.xwallet-picker-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.xwallet-picker-title {
-  font-size: 13px;
-  font-weight: 650;
-  color: var(--text);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.xwallet-picker-sub {
-  font-weight: 450;
-  color: var(--mut);
-}
-
-.xwallet-picker-hint {
-  font-size: 12px;
-  color: var(--mut);
+  box-shadow:
+    0 14px 30px -16px rgba(14, 16, 20, 0.16),
+    0 2px 6px rgba(14, 16, 20, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
 }
 
 .xwallet-swatches {
   position: relative;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px;
-  padding: 4px;
-  border-radius: 18px;
-  background: #F3F4F7;
-  border: 1px solid rgba(14, 16, 20, 0.06);
+  gap: 5px;
+  padding: 0;
+  border-radius: 17px;
+  background: transparent;
+  border: 0;
 }
 
 .xwallet-swatches .sliding-bubble.xwallet-swatch-bubble {
-  border-radius: 14px;
-  background: linear-gradient(180deg, #FFFFFF 0%, #F8F9FB 100%);
+  border-radius: 15px;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F7F8FA 100%);
   border: 1px solid rgba(14, 16, 20, 0.10);
   box-shadow:
-    0 4px 12px -3px rgba(14, 16, 20, 0.12),
+    0 5px 14px -4px rgba(14, 16, 20, 0.14),
     0 1px 2px rgba(14, 16, 20, 0.05),
     inset 0 1px 0 rgba(255, 255, 255, 1);
 }
@@ -572,10 +577,10 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  padding: 6px 4px 7px;
+  gap: 5px;
+  padding: 6px 4px 6px;
   min-height: 44px;
-  border-radius: 14px;
+  border-radius: 15px;
   border: 0;
   background: transparent;
   cursor: pointer;
@@ -619,37 +624,7 @@
 
 .xwallet-swatch-shine {
   position: absolute;
-  inset: -30%;
-  pointer-events: none;
-  opacity: 0;
-  transform: translate3d(-60%, 0, 0) skewX(-18deg);
-  background: linear-gradient(90deg, transparent 20%, rgba(255, 255, 255, 0.36) 50%, transparent 80%);
-  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
-}
-
-.xwallet-swatch[aria-pressed="true"] .xwallet-swatch-shine {
-  opacity: 0.55;
-  transform: translate3d(55%, 0, 0) skewX(-18deg);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .xwallet-swatch:not([aria-pressed="true"]):hover {
-    color: var(--text);
-  }
-  .xwallet-swatch:not([aria-pressed="true"]):hover .xwallet-swatch-card {
-    transform: translateY(-2px) scale(1.02);
-    box-shadow: 0 7px 14px -5px rgba(10, 12, 18, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.35);
-  }
-  .xwallet-swatch:hover .xwallet-swatch-shine {
-    opacity: 0.7;
-    transform: translate3d(60%, 0, 0) skewX(-18deg);
-  }
-}
-
-.xwallet-swatch-card::before {
-  content: "";
-  position: absolute;
-  inset: 3px;
+  inset: 2px;
   border-radius: 5px;
   border: 0.75px solid var(--swatch-frame);
   opacity: 0.65;
@@ -682,26 +657,44 @@
   font-variation-settings: "wght" 660;
 }
 
-/* Wallet actions bar */
-.xwallet-actions {
+/* Frameless action bar directly below the floating glass dock */
+.xwallet-bar {
+  width: 100%;
+  max-width: 444px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
+  padding: 2px 2px 0;
 }
 
 .xwallet-meta {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
+}
+
+.xwallet-skin-caption {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 13px;
+  color: var(--mut);
+}
+
+.xwallet-skin-caption strong {
+  color: var(--text);
+  font-weight: 680;
+}
+
+.xwallet-escrow-line {
   font-size: 12.5px;
   color: var(--mut);
 }
 
-.xwallet-meta b {
+.xwallet-escrow-line b {
   color: var(--text);
   font-weight: 650;
   font-variant-numeric: tabular-nums;
@@ -711,37 +704,107 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .xwallet-action-slot .btn {
   min-height: 44px;
+  padding-inline: 16px;
+}
+
+.xwallet-flip-btn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 15px;
+  border-radius: 999px;
+  border: 1px solid rgba(14, 16, 20, 0.10);
+  background: linear-gradient(180deg, #FFFFFF 0%, #F5F6F9 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 2px 6px -2px rgba(14, 16, 20, 0.08);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+
+.xwallet-flip-icon {
+  display: inline-block;
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.xwallet-flip-btn[aria-pressed="true"] .xwallet-flip-icon {
+  transform: rotate(180deg);
+}
+
+.xwallet-flip-btn:active {
+  transform: scale(0.955);
+  transition-duration: 90ms;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .xwallet-flip-btn:hover {
+    border-color: rgba(14, 16, 20, 0.20);
+    box-shadow: inset 0 1px 0 #FFFFFF, 0 5px 14px -4px rgba(14, 16, 20, 0.14);
+  }
+  .xwallet-flip-btn:hover .xwallet-flip-icon {
+    transform: rotate(45deg);
+  }
+  .xwallet-flip-btn[aria-pressed="true"]:hover .xwallet-flip-icon {
+    transform: rotate(225deg);
+  }
 }
 
 @media (max-width: 520px) {
   .wallet-stage.xwallet-stage {
-    padding: 16px 14px;
-    border-radius: 22px;
     gap: 14px;
   }
+  .xwallet-deck {
+    padding: 4px 0 14px;
+  }
+  .xwallet-aura {
+    inset: -10% 0 -8%;
+  }
+  .xwallet-dock {
+    padding: 4px;
+    border-radius: 19px;
+  }
   .xwallet-swatches {
-    gap: 4px;
-    padding: 3px;
-    border-radius: 15px;
+    gap: 3px;
   }
   .xwallet-swatches .sliding-bubble.xwallet-swatch-bubble {
-    border-radius: 12px;
+    border-radius: 13px;
   }
   .xwallet-swatch {
     padding: 5px 2px 6px;
-    border-radius: 12px;
+    border-radius: 13px;
   }
   .xwallet-swatch-label {
     font-size: 10px;
   }
-  .xwallet-actions {
+  .xwallet-bar {
     flex-direction: column;
     align-items: stretch;
+    gap: 10px;
+  }
+  .xwallet-meta {
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .xwallet-action-slot {
+    width: 100%;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 8px;
   }
   .xwallet-action-slot .btn {
     width: 100%;
@@ -750,6 +813,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .xwallet-deck.is-sweeping .xcard-sweep { animation: none; }
+  .xwallet-aura,
+  .xwallet-floor-shadow,
   .xwallet-swatch,
   .xwallet-swatch-card,
   .xwallet-flip-btn,
