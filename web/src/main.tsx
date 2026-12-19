@@ -1,3 +1,4 @@
+import { MoodSwitcher } from "./MoodSwitcher";
 import { CommandPalette, type SortKey } from "./CommandPalette";
 import {useLive,useDraft,PushControl,BlockList,FamilySafety,CoverPicker,Quarantine,Dashboard,type Platform} from "./Platform";
 import { skillPatterns, useSlidingBubble } from "./discovery";
@@ -164,7 +165,8 @@ function GuestActions() {
 function GuestHead() {
   return (
     <header className="mhead">
-      <Wordmark size={24} /><div style={{flex:1}}/>
+      <Wordmark size={22} /><div style={{flex:1}}/>
+      <MoodSwitcher compact />
       <GuestActions />
     </header>
   );
@@ -179,6 +181,7 @@ function GuestNav(p: { route: string }) {
         <a className={"navlink" + (r === "/" || r === "/services" || r.startsWith("/task") ? " on" : "")} href="#/">Лента</a>{B("deals", "Сделки")}{B("chats", "Чаты")}{B("profile", "Профиль")}
       </nav>
       <div style={{flex:1}}/>
+      <MoodSwitcher />
       <GuestActions />
     </header>
   );
@@ -218,6 +221,7 @@ function TopNav(p: { me: Me; route: string; chats: number; onBell: () => void })
         </>)}
       </nav>
       <div style={{ flex: 1 }} />
+      <MoodSwitcher />
       <button className="iconbtn" style={{ width: 40, height: 40 }} aria-label="Уведомления" onClick={p.onBell}><Icon n="bell" s={19} />{p.me.unread ? <span className="badge">{p.me.unread}</span> : null}</button>
       {role === "customer" && <MagneticButton className="btn black sm create-task" onClick={() => go("/new")}><Icon n="plus" s={18} /> Создать задачу</MagneticButton>}
       <a href="#/profile" aria-label="Профиль"><Avatar name={p.me.user.name} size={38} img={p.me.user.avatar} /></a>
@@ -227,8 +231,9 @@ function TopNav(p: { me: Me; route: string; chats: number; onBell: () => void })
 function MobileHead(p: { me: Me; onBell: () => void }) {
   return (
     <header className="mhead">
-      <Wordmark size={24} /><div style={{flex:1}}/>
-      <div style={{ display: "flex", gap: 10 }}>
+      <Wordmark size={22} /><div style={{flex:1}}/>
+      <MoodSwitcher compact />
+      <div style={{ display: "flex", gap: 8 }}>
         <button className="iconbtn" aria-label="Уведомления" onClick={p.onBell}><Icon n="bell" s={20} />{p.me.unread ? <span className="badge">{p.me.unread}</span> : null}</button>
         <a href="#/profile" aria-label="Профиль"><Avatar name={p.me.user.name} size={44} img={p.me.user.avatar} /></a>
       </div>
@@ -267,29 +272,34 @@ function TaskCard({ t, saved, toggle,skill }: { skill?:string; t: any; saved: bo
     rememberCard(t.id,e.currentTarget);
     go("/task/" + t.id);
   }}>
-    <div className="tcard-band">
-      <CategoryIcon name={t.cat} size={26}/>
-      <div><strong>{t.cat}</strong><small>{t.days} {plural(t.days,"день","дня","дней")}{beginner(t) && " · Без опыта"}</small></div>
-      <div className="tprice num">{rub(t.price)}</div>
-    </div>
     {t.coverUrl && <img className="task-cover" alt="" src={t.coverUrl} loading="lazy"/>}
-    <div className="tcard-body">
-      <a className="ttitle task-link" onClick={(e) => {
-      e.stopPropagation();
-      if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.defaultPrevented)
-        rememberCard(t.id,e.currentTarget.closest("article")!);
-    }} href={"#/task/" + t.id}>{t.title}</a>
-      {t.desc && <p>{t.desc.replace(/^Без опыта\. /,"")}</p>}
-      {(skill || t.responded) && <small>{t.responded ? "Отклик отправлен" : skill}</small>}
-      <div className="tfoot">
-      <div className="who"><Avatar name={t.customer} size={32} img={t.customerAvatar} />
-        <div style={{ minWidth: 0 }}><b>{t.customer}{t.verified && <span title="Профиль проверен модератором"> ✓</span>}</b>
-          {t.customerPresence?.online && <i className="online-dot" title="Онлайн"/>}
-          <span>{t.rating && "★ " + t.rating + " · "}{t.responses > 0 && t.responses + " " + plural(t.responses, "отклик", "отклика", "откликов") + " · "}{ago(t.createdAt)}{ago(t.createdAt) !== "только что" && " назад"}</span>
-        </div>
+    <div className="tcard-top">
+      <div className="tcard-meta">
+        <span className="tcard-cat"><CategoryIcon name={t.cat} size={15}/>{t.cat}</span>
+        <span className="tcard-pill num">{t.days} {plural(t.days,"день","дня","дней")}</span>
+        {beginner(t) && <span className="tcard-pill accent">Без опыта</span>}
       </div>
       <Bookmark active={saved} toggle={toggle}/>
     </div>
+    <div className="tcard-main">
+      <a className="ttitle task-link" onClick={(e) => {
+        e.stopPropagation();
+        if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.defaultPrevented)
+          rememberCard(t.id,e.currentTarget.closest("article")!);
+      }} href={"#/task/" + t.id}>{t.title}</a>
+      {t.desc && <p>{t.desc.replace(/^Без опыта\. /,"")}</p>}
+      {(skill || t.responded) && <small className="tcard-note">{t.responded ? "Отклик отправлен" : skill}</small>}
+    </div>
+    <div className="tcard-bottom">
+      <div className="tprice num">{rub(t.price)}</div>
+      <div className="tcard-author">
+        <div className="who">
+          <Avatar name={t.customer} size={26} img={t.customerAvatar} />
+          {t.customerPresence?.online && <i className="online-dot" title="Онлайн"/>}
+          <span className="author-name">{t.customer}{t.verified && " ✓"}</span>
+        </div>
+        <span className="tcard-arrow" aria-hidden="true">→</span>
+      </div>
     </div>
   </article>;
 }
@@ -390,6 +400,7 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
     {label:!services && easy?"Без опыта":"",remove:()=>setEasy(false)},
     {label:days?deadlineName(days):"",remove:()=>setDays(0)},
     {label:budget?BUDGETS.find(b=>b.k===budget)?.l:"",remove:()=>setBudget("")},
+    {label:mode!=="Все"?mode:"",remove:()=>change("Все")},
     {label:sort==="price"?"Выше бюджет":sort==="fast"?"Быстрее срок":"",remove:()=>setSort("new")}
   ].filter(x=>x.label);
   const panel = useRef<HTMLDialogElement>(null);
@@ -405,6 +416,12 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
     onCancel={()=>showOptions(false)} onClick={e=>{if(e.target===panel.current)showOptions(false)}}>
     <div className="refine">
     <header>Фильтры<button aria-label="Закрыть" onClick={()=>showOptions(false)}><Icon n="x"/></button></header>
+    {!services && <fieldset className="filter-modes">
+      <legend>Подборка</legend>
+      <div className="seg">
+        {(["Все","Для тебя","Избранное"] as const).map(v => <button key={v} type="button" className={mode===v?"on":""} aria-pressed={mode===v} onClick={()=>change(v)}>{v}</button>)}
+      </div>
+    </fieldset>}
     <fieldset className="deadline">
       <legend>Срок <span>{deadlineName(days)}</span></legend>
       <div>{[0, 1, 3, 7, 14].map(n => <label key={n}>
@@ -468,40 +485,31 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
   return <main className="page feed">
     {banner}
     <section className="feed-hero">
-      <div>
-        <h1>{services?"Услуги исполнителей":u?"Привет, "+first:"Бери онлайн-задачи и получай оплату"}</h1>
-        <p>{services?"Выбирай готовое предложение по бюджету и сроку.":u?.role==="customer"?"Опиши задачу, сравни отклики и зафиксируй бюджет.":"Выбирай задачу по силам, обсуждай детали в чате и работай через безопасную сделку."}</p>
-        <div className="trust-strip" aria-label="Преимущества площадки">
-          <span>Безопасная сделка</span>
-          <span>Понятный бюджет</span>
-          <span>Быстрый старт</span>
-        </div>
-        <div className="feed-stats num">
-          <span><FeedNumber value={data ? entries?.length : undefined}/> {services?plural(count,"услуга","услуги","услуг"):plural(count,"задача","задачи","задач")}</span>
-          <span title="Выплачено в тестовом режиме"><FeedNumber money value={data?.stats.paid}/></span>
-          <span>{services?"средняя цена":"средний бюджет"} <FeedNumber money value={data && entries ? Math.round(entries.reduce((sum,t)=>sum+t.price,0)/(count||1)):undefined}/></span>
-        </div>
+      <div className="hero-copy">
+        <h1>{services?"Услуги исполнителей":u?"Привет, "+first:"Онлайн-задачи с безопасной сделкой"}</h1>
+        {p.wide && <p>{services?"Выбирай готовое предложение по бюджету и сроку.":"Выбирай задачу по силам, обсуждай детали в чате и получай оплату без риска."}</p>}
+        {p.wide && <div className="hero-actions">
+          <MagneticButton className="btn accent" onClick={()=>{ if (u) go("/new"); else askAuth({kind:"post",route:"/new"}); }}><Icon n="plus" s={17}/>Разместить задачу</MagneticButton>
+          <button type="button" className="btn soft-cmd" onClick={()=>setCmdOpen(true)}><Icon n="search" s={16}/>Быстрый поиск<kbd>⌘K</kbd></button>
+        </div>}
       </div>
       {p.wide && <Sculpture/>}
     </section>
     <div className="feed-controls">
-    <div className="feed-modes">
-    {market && <nav className="market-switch has-bubble" ref={marketBubble.ref} aria-label="Раздел ленты">
-      <span className="sliding-bubble" aria-hidden="true" style={marketBubble.style}/>
-      <a href="#/" aria-current={!services?"page":undefined}><Icon n="case" s={16}/>Задачи</a>
-      <a href="#/services" aria-current={services?"page":undefined}><Icon n="grid" s={16}/>Услуги</a>
-    </nav>}
-    {!services && <div className="discovery-tabs">
-      {["Все","Для тебя","Избранное"].map(v=><button key={v} aria-pressed={mode===v} onClick={()=>change(v)}>{v}</button>)}
-    </div>}
-    </div>
-    <div className="feed-tools">
-      <Finder uid={uid} route={services?"/services":"/"} mobile={!p.wide} hits={data?list:undefined} onCommand={()=>setCmdOpen(true)}/>
-      <button className="filters-button" aria-label="Фильтры" aria-expanded={options} onClick={()=>showOptions(true)}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M2 7h5m5 0h10M2 17h11m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
-        Фильтры{chips.length>0 && " · "+chips.length}
-      </button>
-    </div>
+      <div className="feed-modes">
+        {market && <nav className="market-switch has-bubble" ref={marketBubble.ref} aria-label="Раздел ленты">
+          <span className="sliding-bubble" aria-hidden="true" style={marketBubble.style}/>
+          <a href="#/" aria-current={!services?"page":undefined}><Icon n="case" s={15}/>Задачи</a>
+          <a href="#/services" aria-current={services?"page":undefined}><Icon n="grid" s={15}/>Услуги</a>
+        </nav>}
+      </div>
+      <div className="feed-tools">
+        <Finder uid={uid} route={services?"/services":"/"} mobile={!p.wide} hits={data?list:undefined} onCommand={()=>setCmdOpen(true)}/>
+        <button className={"filters-button"+(chips.length>0?" has-active":"")} aria-label="Фильтры" aria-expanded={options} onClick={()=>showOptions(true)}>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M2 7h5m5 0h10M2 17h11m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
+          <span>Фильтры</span>{chips.length>0 && <em className="filter-badge num">{chips.length}</em>}
+        </button>
+      </div>
     </div>
     <div className="category-scroll">
       <div className="category-track" ref={catBubble.ref}>
@@ -513,23 +521,12 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
       </div>
     </div>
     {refinements}
-    <div className="results-bar">
-      <b className="results-count num" role="status">
-        {total} {services ? plural(total,"услуга","услуги","услуг") : plural(total,"задача","задачи","задач")}
-      </b>
-      <div className="sort-pills" role="group" aria-label="Сортировка">
-        {(["new","price","fast"] as const).map(k => (
-          <button key={k} type="button" className={"sort-pill"+(sort===k?" on":"")} aria-pressed={sort===k} onClick={()=>setSort(k)}>
-            {k==="new"?"Новые":k==="price"?"Выше бюджет":"Быстрее срок"}
-          </button>
-        ))}
-        {(chips.length>0 || cat) && <button type="button" className="sort-reset" onClick={reset}>Сбросить</button>}
-      </div>
-    </div>
     {chips.length>0 && <div className="applied-filters">
+      <b className="num" role="status">{total} {services ? plural(total,"услуга","услуги","услуг") : plural(total,"задача","задачи","задач")}</b>
       {chips.map(({label,remove},i)=><button key={i} onClick={remove} aria-label={"Убрать фильтр "+label}>
         <span>{label}</span><Icon n="x" s={13}/>
       </button>)}
+      <button className="clear-all" onClick={reset}>Сбросить</button>
     </div>}
     <CommandPalette
       open={cmdOpen}
@@ -546,6 +543,7 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
     {services ?
       <Services onCount={setServiceCount} onCatalog={setCatalog} role={u?.role} consent={u?.consent} cats={data?.platform?.cats||CATS} {...{q,cat,budget,days,sort}} login={()=>askAuth({kind:"post",route:"/services"})}/>
     : grid}
+    <footer className="feed-footer">XORUS · безопасная сделка · тестовый режим</footer>
   </main>;
 }
 
@@ -1605,14 +1603,20 @@ function App() {
   if (!me) {
     const gseg = route.split("/").filter(Boolean); const gtid = gseg[0] === "task" ? +gseg[1] : 0;
     const known = gseg[0]==="services" || !gseg[0] || gseg[0] === "task" || ["chats", "deals", "deal", "profile", "appeal", "new", "login"].includes(gseg[0]);
-    const gscreen = !known ? <NotFound /> : gtid && !wide ? <div className="page task-page"><TaskDetail id={gtid} me={null} onReport={() => {}} asDrawer={false} /></div> : <Feed filters={filters} me={null} wide={wide} onQuestions={() => {}} />;
+    const gscreen = !known ? <NotFound /> : <Feed filters={filters} me={null} wide={wide} onQuestions={() => {}} />;
     return (
       <div className="app">
-        {wide ? <GuestNav route={route}/> : !gtid && <GuestHead />}
-        <div key={wide && gtid ? "feed" : gseg[0] || "feed"}>{gscreen}</div>
-        {wide && (<>
+        {wide ? <GuestNav route={route}/> : <GuestHead />}
+        <div key={gtid ? "feed" : gseg[0] || "feed"}>{gscreen}</div>
+        {wide ? (<>
           <div className={"scrim" + (gtid ? " on" : "")} style={{ top: 64, zIndex: 39 }} onClick={() => go("/")} />
           <aside className={"drawer" + (gtid ? " on" : "")} aria-hidden={!gtid}>{gtid ? <TaskDetail id={gtid} me={null} onReport={() => {}} asDrawer /> : null}</aside>
+        </>) : (<>
+          <div className={"scrim" + (gtid ? " on" : "")} style={{ zIndex: 59 }} onClick={() => go("/")} />
+          <div className={"sheet task-sheet" + (gtid ? " on" : "")} aria-hidden={!gtid}>
+            <div className="sheet-grab" aria-hidden="true"/>
+            {gtid ? <TaskDetail id={gtid} me={null} onReport={() => {}} asDrawer /> : null}
+          </div>
         </>)}
         {!wide && <GuestTabBar route={route} />}
         <AuthSheet intent={authIntent} onClose={closeSheet} onIn={onGuestIn} />
