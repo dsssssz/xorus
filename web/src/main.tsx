@@ -1321,46 +1321,85 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
 
   return (
     <div className="page view profile-page">
-      <section className={"profile-hero" + (hasWallet ? "" : " no-wallet")} data-card-skin={skinId} data-has-cover={hasCover ? "true" : "false"}>
-        {p.me.platform && ["teen", "customer"].includes(u.role) && (
-          <div className="profile-hero-cover">
+      <header className="profile-header" data-card-skin={skinId} data-has-cover={hasCover ? "true" : "false"}>
+        <div className="profile-banner">
+          {p.me.platform && ["teen", "customer"].includes(u.role) && (
             <CoverPicker value={p.me.cover || "none"} refresh={p.refreshMe} />
-          </div>
-        )}
-        {!!p.me.limits?.no_orders && <p className="note profile-hero-note">Родитель приостановил новые заказы и отклики.</p>}
-        {!!p.me.limits?.no_photos && <p className="note profile-hero-note">Родитель отключил отправку фотографий.</p>}
-        {u.status === "hidden" && (
-          <a className="holdbox profile-hero-note" href="#/appeal" style={{ display: "block", textDecoration: "none", color: "inherit" }}>
-            <b style={{ fontSize: 17 }}>Профиль скрыт после проверки</b>
-            <p style={{ margin: "6px 0 0", fontSize: 14.5 }}>Твои задачи не видны исполнителям. Если считаешь решение ошибкой — подай апелляцию.</p>
-            <span className="btn line sm" style={{ marginTop: 10 }}>Обжаловать</span>
-          </a>
-        )}
+          )}
+        </div>
 
-        <div className="profile-hero-grid">
-          <div className="profile-hero-id">
-            <div className="profile-id">
-              <div className="profile-avatar-ring">
-                <Avatar name={u.name} size={80} dark img={u.avatar} />
-                <PhotoButton className="avbtn" label="Сменить фото профиля" onPick={async (f) => { try { await uploadPhoto(f, "avatar"); toast(u.role === "moderator" ? "Фото обновлено" : "Фото отправлено на проверку. Пока модератор не одобрит, другие видят только инициалы"); p.refreshMe(); } catch (x) { toast(err(x)); } }}><Icon n="camera" s={16} /></PhotoButton>
-              </div>
-              <div className="profile-id-copy">
-                <h1 className="h1"><Nick name={u.name} role={u.role} /></h1>
-                <div className="tmeta">
-                  {u.role !== "moderator" && <span className="tag ink">{ROLE[u.role]}</span>}
-                  {u.ageBand && u.ageBand !== "18+" && <span className="tag">{AGE[u.ageBand]}</span>}
-                  {u.role === "teen" && <span className="tag out">{u.consent ? "Согласие родителя есть" : "Нет согласия родителя"}</span>}
-                  {p.me.reputation?.verified && <span className="tag"><Icon n="shield" s={13} /> Проверен</span>}
-                  {u.status !== "active" && <span className="tag ink">На проверке</span>}
-                  {(p.me as any).avatarPending && <span className="tag out">Фото на проверке</span>}
-                </div>
+        <div className="profile-identity-bar">
+          <div className="profile-id">
+            <div className="profile-avatar-ring">
+              <Avatar name={u.name} size={76} dark img={u.avatar} />
+              <PhotoButton className="avbtn" label="Сменить фото профиля" onPick={async (f) => { try { await uploadPhoto(f, "avatar"); toast(u.role === "moderator" ? "Фото обновлено" : "Фото отправлено на проверку. Пока модератор не одобрит, другие видят только инициалы"); p.refreshMe(); } catch (x) { toast(err(x)); } }}><Icon n="camera" s={16} /></PhotoButton>
+            </div>
+            <div className="profile-id-copy">
+              <h1 className="h1"><Nick name={u.name} role={u.role} /></h1>
+              <div className="tmeta">
+                {u.role !== "moderator" && <span className="tag ink">{ROLE[u.role]}</span>}
+                {u.ageBand && u.ageBand !== "18+" && <span className="tag">{AGE[u.ageBand]}</span>}
+                {u.role === "teen" && <span className="tag out">{u.consent ? "Согласие родителя есть" : "Нет согласия родителя"}</span>}
+                {p.me.reputation?.verified && <span className="tag"><Icon n="shield" s={13} /> Проверен</span>}
+                {u.status !== "active" && <span className="tag ink">На проверке</span>}
+                {(p.me as any).avatarPending && <span className="tag out">Фото на проверке</span>}
               </div>
             </div>
-            {p.me.reputation && <ProfileHeroMetrics info={p.me.reputation} />}
           </div>
+          {p.me.reputation && <ProfileHeroMetrics info={p.me.reputation} />}
+        </div>
+      </header>
 
+      {!!p.me.limits?.no_orders && <p className="note profile-hero-note">Родитель приостановил новые заказы и отклики.</p>}
+      {!!p.me.limits?.no_photos && <p className="note profile-hero-note">Родитель отключил отправку фотографий.</p>}
+      {u.status === "hidden" && (
+        <a className="holdbox profile-hero-note" href="#/appeal" style={{ display: "block", textDecoration: "none", color: "inherit" }}>
+          <b style={{ fontSize: 17 }}>Профиль скрыт после проверки</b>
+          <p style={{ margin: "6px 0 0", fontSize: 14.5 }}>Твои задачи не видны исполнителям. Если считаешь решение ошибкой — подай апелляцию.</p>
+          <span className="btn line sm" style={{ marginTop: 10 }}>Обжаловать</span>
+        </a>
+      )}
+
+      <div className={"profile-workspace" + (hasWallet ? "" : " no-wallet")}>
+        <div className="profile-col-main">
+          {u.role === "teen" && w && (
+            <div className="bento-slot bento-income">
+              <Activity items={w.items} market={p.me.market} />
+            </div>
+          )}
+          {u.role === "customer" && (
+            <section className="card bento-card bento-tasks">
+              <div className="bento-head"><h2 className="h2">Мои задачи</h2><a className="btn text sm" href="#/new">+ Новая</a></div>
+              <div className="grid my-tasks">{mine.length ? mine.map((t) => <a key={t.id} className="card tcard" href={"#/task/" + t.id} style={{ textDecoration: "none" }}><div className="trow"><div className="ttitle">{t.title}</div><div className="tprice num">{rub(t.price)}</div></div><div className="mut" style={{ marginTop: 6 }}>{t.privateOrder?"Заказ услуги":t.status === "open" ? "Открыта" : t.status === "closed" ? "Закрыта" : "Скрыта"} · {t.responses} {plural(t.responses, "отклик", "отклика", "откликов")}</div></a>) : <div className="note">Задач пока нет.</div>}</div>
+            </section>
+          )}
+          {p.me.reputation && (
+            <div className="bento-slot bento-portfolio">
+              <ProfilePortfolioCard info={p.me.reputation} uid={u.id} market={p.me.market} refresh={p.refreshMe} />
+            </div>
+          )}
+          {w && (
+            <section className="card bento-card profile-ledger">
+              <div className="bento-head">
+                <h2 className="h2">Движение денег</h2>
+                {u.role === "teen" && w.items.length > 0 && <span className="ledger-total-pill num">{rub(earned)}</span>}
+              </div>
+              {u.role === "teen" && w.items.length > 0 && (
+                <div className="profile-earned"><span>Выплаты за сделки<small>По последним операциям · {w.items.length}</small></span><b className="num">{rub(earned)}</b></div>
+              )}
+              {w.items.length ? (
+                <>
+                  <div className="ledger-list">{w.items.slice(0, expanded ? w.items.length : 4).map((l: any) => <div key={l.id} className="logi" style={{ display: "flex", justifyContent: "space-between", gap: 10 }}><span><b>{LEDGER_LABEL[l.type] || l.type}</b>{l.title ? " · " + l.title : ""}<br /><span className="mut">{dateTime(l.at)} · тест</span></span><b className="num" style={{ whiteSpace: "nowrap" }}>{l.amount > 0 ? "+" : "−"}{rub(Math.abs(l.amount))}</b></div>)}</div>
+                  {w.items.length > 4 && <button className="btn ghost sm wide" aria-expanded={expanded} onClick={() => expand(!expanded)}>{expanded ? "Свернуть" : "Показать ещё " + (w.items.length - 4)}</button>}
+                </>
+              ) : <div className="note">Здесь появятся пополнения, удержания и выплаты.</div>}
+            </section>
+          )}
+        </div>
+
+        <div className="profile-col-side">
           {hasWallet && (
-            <div className="profile-hero-wallet">
+            <div className="bento-slot profile-wallet-slot">
               <XorusWalletCard
                 balance={w?.balance}
                 held={u.role === "teen" ? w?.heldIn : w?.heldOut}
@@ -1377,59 +1416,23 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
               </XorusWalletCard>
             </div>
           )}
-        </div>
-      </section>
-
-      <div className="profile-bento">
-        {u.role === "teen" && w && (
-          <div className="bento-slot bento-income">
-            <Activity items={w.items} market={p.me.market} />
-          </div>
-        )}
-        {u.role === "customer" && (
-          <section className="card bento-card bento-tasks">
-            <div className="bento-head"><h2 className="h2">Мои задачи</h2><a className="btn text sm" href="#/new">+ Новая</a></div>
-            <div className="grid my-tasks">{mine.length ? mine.map((t) => <a key={t.id} className="card tcard" href={"#/task/" + t.id} style={{ textDecoration: "none" }}><div className="trow"><div className="ttitle">{t.title}</div><div className="tprice num">{rub(t.price)}</div></div><div className="mut" style={{ marginTop: 6 }}>{t.privateOrder?"Заказ услуги":t.status === "open" ? "Открыта" : t.status === "closed" ? "Закрыта" : "Скрыта"} · {t.responses} {plural(t.responses, "отклик", "отклика", "откликов")}</div></a>) : <div className="note">Задач пока нет.</div>}</div>
-          </section>
-        )}
-        {p.me.reputation && (
-          <div className="bento-slot bento-portfolio">
-            <ProfilePortfolioCard info={p.me.reputation} uid={u.id} market={p.me.market} refresh={p.refreshMe} />
-          </div>
-        )}
-        {p.me.reputation && (
-          <div className="bento-slot bento-awards">
-            <ProfileAwardsCard info={p.me.reputation} uid={u.id} market={p.me.market} refresh={p.refreshMe} />
-          </div>
-        )}
-        <div className="bento-slot profile-safety">
-          <Kupol market={p.me.market} uid={p.me.user.id} />
-          {p.me.platform && ["teen", "customer"].includes(u.role) && <BlockList />}
-          {p.me.live && <PushControl />}
-          <div className="profile-phones">Помощь <a href="tel:112">112</a> · <a href="tel:124">124</a> · <a href="tel:88002000122">8 800 2000 122</a></div>
-        </div>
-        {w && (
-          <section className="card bento-card profile-ledger">
-            <div className="bento-head">
-              <h2 className="h2">Движение денег</h2>
-              {u.role === "teen" && w.items.length > 0 && <span className="ledger-total-pill num">{rub(earned)}</span>}
+          {p.me.reputation && (
+            <div className="bento-slot bento-awards">
+              <ProfileAwardsCard info={p.me.reputation} uid={u.id} market={p.me.market} refresh={p.refreshMe} />
             </div>
-            {u.role === "teen" && w.items.length > 0 && (
-              <div className="profile-earned"><span>Выплаты за сделки<small>По последним операциям · {w.items.length}</small></span><b className="num">{rub(earned)}</b></div>
-            )}
-            {w.items.length ? (
-              <>
-                <div className="ledger-list">{w.items.slice(0, expanded ? w.items.length : 4).map((l: any) => <div key={l.id} className="logi" style={{ display: "flex", justifyContent: "space-between", gap: 10 }}><span><b>{LEDGER_LABEL[l.type] || l.type}</b>{l.title ? " · " + l.title : ""}<br /><span className="mut">{dateTime(l.at)} · тест</span></span><b className="num" style={{ whiteSpace: "nowrap" }}>{l.amount > 0 ? "+" : "−"}{rub(Math.abs(l.amount))}</b></div>)}</div>
-                {w.items.length > 4 && <button className="btn ghost sm wide" aria-expanded={expanded} onClick={() => expand(!expanded)}>{expanded ? "Свернуть" : "Показать ещё " + (w.items.length - 4)}</button>}
-              </>
-            ) : <div className="note">Здесь появятся пополнения, удержания и выплаты.</div>}
+          )}
+          <div className="bento-slot profile-safety">
+            <Kupol market={p.me.market} uid={p.me.user.id} />
+            {p.me.platform && ["teen", "customer"].includes(u.role) && <BlockList />}
+            {p.me.live && <PushControl />}
+            <div className="profile-phones">Помощь <a href="tel:112">112</a> · <a href="tel:124">124</a> · <a href="tel:88002000122">8 800 2000 122</a></div>
+          </div>
+          <section className="card bento-card profile-settings">
+            <AccountBlock role={u.role} onLogout={p.onLogout} refreshMe={p.refreshMe} />
+            <TgBlock />
+            <button className="btn ghost wide" style={{ marginTop: 14 }} onClick={p.onLogout}><Icon n="logout" s={18} /> Выйти</button>
           </section>
-        )}
-        <section className="card bento-card profile-settings">
-          <AccountBlock role={u.role} onLogout={p.onLogout} refreshMe={p.refreshMe} />
-          <TgBlock />
-          <button className="btn ghost wide" style={{ marginTop: 14 }} onClick={p.onLogout}><Icon n="logout" s={18} /> Выйти</button>
-        </section>
+        </div>
       </div>
       <Sheet open={wOpen} onClose={() => setWOpen(false)} label="Вывод">
         <h2 className="h2">Вывод денег</h2>
