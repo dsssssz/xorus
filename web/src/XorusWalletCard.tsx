@@ -625,8 +625,10 @@ export function XorusWalletCard({
   };
 
   return (
-    <section className="wallet-stage xwallet-stage" aria-label="Кошелёк XORUS">
+    <section className="wallet-stage xwallet-stage" data-skin={skinId} aria-label="Кошелёк XORUS">
       <div className={"xwallet-deck" + (flipped ? " is-flipped" : "") + (sweeping ? " is-sweeping" : "")}>
+        <div className="xwallet-aura" aria-hidden="true" />
+        <div className="xwallet-floor-shadow" aria-hidden="true" />
         <div className="xwallet-float">
           <div
             className="xwallet-tilt"
@@ -675,23 +677,8 @@ export function XorusWalletCard({
         </div>
       </div>
 
-      {/* Apple Wallet / Revolut visual skin collection selector */}
-      <div className="xwallet-picker" role="group" aria-label="Выбор дизайна карты">
-        <div className="xwallet-picker-head">
-          <span className="xwallet-picker-title">
-            {skin.name}
-            <span className="xwallet-picker-sub">· {skin.subtitle}</span>
-          </span>
-          <button
-            type="button"
-            className="xwallet-flip-btn"
-            onClick={toggleFlip}
-            aria-pressed={flipped}
-          >
-            <span className="xwallet-flip-icon" aria-hidden="true">↻</span> {flipped ? "Лицевая" : "Оборот"}
-          </button>
-        </div>
-
+      {/* Floating translucent glass dock for 5-skin collection */}
+      <div className="xwallet-dock" role="group" aria-label="Выбор дизайна карты">
         <div className="xwallet-swatches has-bubble" ref={swatchBubble.ref}>
           <span className="sliding-bubble xwallet-swatch-bubble" aria-hidden="true" />
           {CARD_SKIN_ORDER.map((id) => {
@@ -730,13 +717,28 @@ export function XorusWalletCard({
         </div>
       </div>
 
-      {/* Balance summary & wallet actions (topup / withdraw) */}
-      <div className="xwallet-actions">
+      {/* Compact frameless balance meta & wallet controls */}
+      <div className="xwallet-bar">
         <div className="xwallet-meta">
-          <span>На удержании: <b>{heldText}</b></span>
-          <span>Тестовый счёт · СБП 0%</span>
+          <span className="xwallet-skin-caption">
+            <strong>{skin.name}</strong>
+            <span>· {skin.subtitle}</span>
+          </span>
+          <span className="xwallet-escrow-line">
+            На удержании <b>{heldText}</b> · СБП 0%
+          </span>
         </div>
-        <div className="xwallet-action-slot">{children}</div>
+        <div className="xwallet-action-slot">
+          <button
+            type="button"
+            className="xwallet-flip-btn"
+            onClick={toggleFlip}
+            aria-pressed={flipped}
+          >
+            <span className="xwallet-flip-icon" aria-hidden="true">↻</span> {flipped ? "Лицевая" : "Оборот"}
+          </button>
+          {children}
+        </div>
       </div>
     </section>
   );
