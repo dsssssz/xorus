@@ -25,23 +25,23 @@ function CenturionFrame({ id }: { id: string }) {
     <svg className="cnt-frame" viewBox="0 0 318 188" fill="none" aria-hidden="true">
       <defs>
         <pattern id={id} width="10" height="6" patternUnits="userSpaceOnUse">
-          <path d="M0 3 Q2.5 0.6 5 3 T10 3" stroke="#C8C3B6" strokeWidth="0.65" fill="none" opacity="0.6" />
-          <path d="M0 3 Q2.5 5.4 5 3 T10 3" stroke="#C8C3B6" strokeWidth="0.55" fill="none" opacity="0.4" />
+          <path d="M0 3 Q2.5 0.4 5 3 T10 3" stroke="#D8D2C3" strokeWidth="0.72" fill="none" opacity="0.76" />
+          <path d="M0 3 Q2.5 5.6 5 3 T10 3" stroke="#D8D2C3" strokeWidth="0.62" fill="none" opacity="0.54" />
         </pattern>
       </defs>
-      {/* Outer hairline & inner engraved hairline */}
-      <rect x="6.5" y="6.5" width="305" height="175" rx="14" stroke="#C8C3B6" strokeOpacity="0.46" strokeWidth="0.8" />
-      <rect x="12.5" y="12.5" width="293" height="163" rx="10" stroke="#C8C3B6" strokeOpacity="0.34" strokeWidth="0.65" />
-      {/* Guilloche micro-bands along all 4 sides */}
-      <rect x="26" y="7" width="266" height="5" fill={`url(#${id})`} opacity="0.72" />
-      <rect x="26" y="176" width="266" height="5" fill={`url(#${id})`} opacity="0.72" />
-      <g transform="rotate(90 9.5 94)"><rect x="-66" y="91.5" width="144" height="5" fill={`url(#${id})`} opacity="0.68" /></g>
-      <g transform="rotate(90 308.5 94)"><rect x="233" y="91.5" width="144" height="5" fill={`url(#${id})`} opacity="0.68" /></g>
-      {/* Corner vignettes */}
-      <path d="M12 24 C12 16 16 12 24 12 M16 22 L22 16" stroke="#D8D3C6" strokeOpacity="0.52" strokeWidth="0.8" />
-      <path d="M306 24 C306 16 302 12 294 12 M302 22 L296 16" stroke="#D8D3C6" strokeOpacity="0.52" strokeWidth="0.8" />
-      <path d="M12 164 C12 172 16 176 24 176 M16 166 L22 172" stroke="#D8D3C6" strokeOpacity="0.52" strokeWidth="0.8" />
-      <path d="M306 164 C306 172 302 176 294 176 M302 166 L296 172" stroke="#D8D3C6" strokeOpacity="0.52" strokeWidth="0.8" />
+      {/* Crisp double platinum engraved border */}
+      <rect x="6" y="6" width="306" height="176" rx="14" stroke="#D8D2C3" strokeOpacity="0.68" strokeWidth="0.9" />
+      <rect x="12.5" y="12.5" width="293" height="163" rx="9.5" stroke="#D8D2C3" strokeOpacity="0.5" strokeWidth="0.72" />
+      {/* Guilloche micro-wave bands along all 4 sides */}
+      <rect x="26" y="6.8" width="266" height="5.2" fill={`url(#${id})`} opacity="0.86" />
+      <rect x="26" y="176" width="266" height="5.2" fill={`url(#${id})`} opacity="0.86" />
+      <g transform="rotate(90 9.4 94)"><rect x="-66" y="91.4" width="144" height="5.2" fill={`url(#${id})`} opacity="0.82" /></g>
+      <g transform="rotate(90 308.6 94)"><rect x="233" y="91.4" width="144" height="5.2" fill={`url(#${id})`} opacity="0.82" /></g>
+      {/* Pronounced engraved corner vignettes */}
+      <path d="M12.5 26 C12.5 16.5 16.5 12.5 26 12.5 M15.5 23 L23 15.5 M15 18.5 L18.5 15" stroke="#E8E2D4" strokeOpacity="0.76" strokeWidth="0.9" />
+      <path d="M305.5 26 C305.5 16.5 301.5 12.5 292 12.5 M302.5 23 L295 15.5 M303 18.5 L299.5 15" stroke="#E8E2D4" strokeOpacity="0.76" strokeWidth="0.9" />
+      <path d="M12.5 162 C12.5 171.5 16.5 175.5 26 175.5 M15.5 165 L23 172.5 M15 169.5 L18.5 173" stroke="#E8E2D4" strokeOpacity="0.76" strokeWidth="0.9" />
+      <path d="M305.5 162 C305.5 171.5 301.5 175.5 292 175.5 M302.5 165 L295 172.5 M303 169.5 L299.5 173" stroke="#E8E2D4" strokeOpacity="0.76" strokeWidth="0.9" />
     </svg>
   );
 }
@@ -467,28 +467,66 @@ export function HeroPassCarousel({ tasks, count, maxPrice, tone, onOpenTask, onH
                 <rect x="13" y="10.5" width="12" height="9" rx="1.6" fill="none" stroke="rgba(12,13,16,0.52)" strokeWidth="0.9" />
               </svg>
 
-              {/* Center platinum oval medallion with original XORUS "Styk" X */}
+              {/* Center engraved platinum oval medallion with relief-minted XORUS "Styk" X */}
               <div className="cnt-medallion" aria-hidden="true">
-                <svg className="cnt-medallion-svg" viewBox="0 0 76 94" fill="none">
+                <svg className="cnt-medallion-svg" viewBox="0 0 80 98" fill="none">
                   <defs>
-                    <linearGradient id="cntPlat" x1="12" y1="8" x2="66" y2="86" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%" stopColor="#F5F2EA" />
-                      <stop offset="50%" stopColor="#D6D1C4" />
-                      <stop offset="100%" stopColor="#ABA596" />
+                    <linearGradient id="cntPlatBezel" x1="10" y1="6" x2="70" y2="92" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stopColor="#FFFFFF" />
+                      <stop offset="45%" stopColor="#DFD9CA" />
+                      <stop offset="100%" stopColor="#ADA593" />
                     </linearGradient>
-                    <radialGradient id="cntMedBg" cx="50%" cy="35%" r="65%">
-                      <stop offset="0%" stopColor="#14161B" />
-                      <stop offset="100%" stopColor="#050608" />
+                    <linearGradient id="cntPlatX" x1="12" y1="18" x2="68" y2="80" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stopColor="#FFFFFF" />
+                      <stop offset="48%" stopColor="#F0EBE0" />
+                      <stop offset="100%" stopColor="#C4BCA9" />
+                    </linearGradient>
+                    <radialGradient id="cntMedBg" cx="50%" cy="38%" r="65%">
+                      <stop offset="0%" stopColor="#1B1D24" />
+                      <stop offset="68%" stopColor="#0A0B0F" />
+                      <stop offset="100%" stopColor="#040507" />
                     </radialGradient>
+                    <radialGradient id="cntHatchMaskGrad" cx="50%" cy="50%" r="50%">
+                      <stop offset="0%" stopColor="#FFFFFF" stopOpacity="1" />
+                      <stop offset="72%" stopColor="#FFFFFF" stopOpacity="0.55" />
+                      <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+                    </radialGradient>
+                    <pattern id="cntEngraveHatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(-28)">
+                      <line x1="0" y1="0" x2="0" y2="4" stroke="#DED8C8" strokeWidth="0.6" strokeOpacity="0.34" />
+                    </pattern>
+                    <clipPath id="cntOvalClip">
+                      <ellipse cx="40" cy="49" rx="31.5" ry="40.5" />
+                    </clipPath>
+                    <mask id="cntHatchMask">
+                      <rect width="80" height="98" fill="url(#cntHatchMaskGrad)" />
+                    </mask>
                   </defs>
-                  <ellipse cx="38" cy="47" rx="35.5" ry="44.5" fill="url(#cntMedBg)" stroke="url(#cntPlat)" strokeWidth="1.25" />
-                  <ellipse cx="38" cy="47" rx="31.5" ry="40.5" fill="none" stroke="#C8C3B6" strokeOpacity="0.45" strokeWidth="0.7" strokeDasharray="2.2 1.8" />
-                  <ellipse cx="38" cy="47" rx="28.8" ry="37.8" fill="none" stroke="#E5E1D5" strokeOpacity="0.32" strokeWidth="0.55" />
-                  {/* Original untouched XORUS "Styk" X geometry centered inside the oval */}
-                  <g transform="translate(17 31.8) scale(0.0487)">
-                    <polygon points="57,804 265,804 890,179 682,179" fill="url(#cntPlat)" />
-                    <polygon points="57,179 265,179 427,340 322,444" fill="url(#cntPlat)" />
-                    <polygon points="531,624 635,521 919,804 711,804" fill="url(#cntPlat)" />
+                  {/* Obsidian oval base + triple engraved platinum bezel */}
+                  <ellipse cx="40" cy="49" rx="37.5" ry="46.5" fill="url(#cntMedBg)" stroke="url(#cntPlatBezel)" strokeWidth="1.45" />
+                  <ellipse cx="40" cy="49" rx="34.2" ry="43.2" fill="none" stroke="#DDD7C8" strokeOpacity="0.62" strokeWidth="0.85" strokeDasharray="1.8 1.6" />
+                  <ellipse cx="40" cy="49" rx="31.5" ry="40.5" fill="none" stroke="#F0ECE1" strokeOpacity="0.48" strokeWidth="0.65" />
+
+                  {/* Intaglio radial + fine diagonal engraving hatching inside the oval */}
+                  <g clipPath="url(#cntOvalClip)" mask="url(#cntHatchMask)">
+                    <rect x="6" y="6" width="68" height="86" fill="url(#cntEngraveHatch)" opacity="0.65" />
+                    <ellipse cx="40" cy="49" rx="26" ry="34" stroke="#DED8C8" strokeOpacity="0.2" strokeWidth="0.55" />
+                    <ellipse cx="40" cy="49" rx="20" ry="27" stroke="#DED8C8" strokeOpacity="0.16" strokeWidth="0.5" />
+                    <line x1="40" y1="8" x2="40" y2="90" stroke="#DED8C8" strokeOpacity="0.15" strokeWidth="0.5" />
+                    <line x1="9" y1="49" x2="71" y2="49" stroke="#DED8C8" strokeOpacity="0.15" strokeWidth="0.5" />
+                  </g>
+
+                  {/* Deep dark relief undercut under "Styk" X */}
+                  <g transform="translate(9.3 20.1) scale(0.063)">
+                    <polygon points="57,804 265,804 890,179 682,179" fill="#020305" opacity="0.92" />
+                    <polygon points="57,179 265,179 427,340 322,444" fill="#020305" opacity="0.92" />
+                    <polygon points="531,624 635,521 919,804 711,804" fill="#020305" opacity="0.92" />
+                  </g>
+
+                  {/* Bold, optically fitted original untouched XORUS "Styk" X with minted platinum relief */}
+                  <g transform="translate(9.3 18.0) scale(0.063)">
+                    <polygon points="57,804 265,804 890,179 682,179" fill="url(#cntPlatX)" stroke="#FFFFFF" strokeOpacity="0.46" strokeWidth="9" strokeLinejoin="miter" />
+                    <polygon points="57,179 265,179 427,340 322,444" fill="url(#cntPlatX)" stroke="#FFFFFF" strokeOpacity="0.46" strokeWidth="9" strokeLinejoin="miter" />
+                    <polygon points="531,624 635,521 919,804 711,804" fill="url(#cntPlatX)" stroke="#FFFFFF" strokeOpacity="0.46" strokeWidth="9" strokeLinejoin="miter" />
                   </g>
                 </svg>
               </div>
@@ -541,7 +579,7 @@ export function HeroPassCarousel({ tasks, count, maxPrice, tone, onOpenTask, onH
                       if (tasks[0]) onOpenTask(tasks[0].id);
                     }}
                   >
-                    Лучшая задача →
+                    ЛУЧШАЯ ЗАДАЧА →
                   </button>
                 </div>
               </div>
