@@ -1,12 +1,40 @@
 import React, { useEffect, useState } from "react";
 
-export type MoodId = "obsidian" | "lacquer" | "jade" | "noir";
+export type MoodId = "chrome" | "lunar" | "sapphire" | "aurora";
 
-export const MOODS: { id: MoodId; name: string; dot: string; ring: string; themeColor: string }[] = [
-  { id: "obsidian", name: "Обсидиан + Кляйн", dot: "#0038FF", ring: "rgba(0,56,255,.28)", themeColor: "#FFFFFF" },
-  { id: "lacquer", name: "Швейцарский лак", dot: "#E11D2E", ring: "rgba(225,29,46,.28)", themeColor: "#FFFFFF" },
-  { id: "jade", name: "Цифровой нефрит", dot: "#00B865", ring: "rgba(0,184,101,.28)", themeColor: "#FFFFFF" },
-  { id: "noir", name: "OLED Ночь", dot: "#090B0E", ring: "rgba(56,242,160,.45)", themeColor: "#050507" },
+export const MOODS: { id: MoodId; name: string; sphere: string; ring: string; dark: boolean; themeColor: string }[] = [
+  {
+    id: "chrome",
+    name: "Матовый хром",
+    sphere: "radial-gradient(circle at 32% 28%, #FFFFFF 0%, #D9E0EA 55%, #A7B2C4 100%)",
+    ring: "rgba(10,11,15,.26)",
+    dark: false,
+    themeColor: "#EDF0F5",
+  },
+  {
+    id: "lunar",
+    name: "Лунный обсидиан",
+    sphere: "radial-gradient(circle at 32% 28%, #475066 0%, #151822 48%, #050608 100%)",
+    ring: "rgba(226,236,255,.45)",
+    dark: true,
+    themeColor: "#06070A",
+  },
+  {
+    id: "sapphire",
+    name: "Полуночный сапфир",
+    sphere: "radial-gradient(circle at 32% 28%, #7DB4FF 0%, #193A7A 52%, #050B1D 100%)",
+    ring: "rgba(154,198,255,.46)",
+    dark: true,
+    themeColor: "#050A18",
+  },
+  {
+    id: "aurora",
+    name: "Жидкое стекло",
+    sphere: "radial-gradient(circle at 30% 25%, #FFFFFF 0%, #D4E6FF 52%, #DFD4FF 100%)",
+    ring: "rgba(130,158,214,.42)",
+    dark: false,
+    themeColor: "#FAFBFE",
+  },
 ];
 
 const KEY = "xorus-mood";
@@ -16,19 +44,18 @@ function readMood(): MoodId {
     const v = localStorage.getItem(KEY) as MoodId | null;
     if (v && MOODS.some((m) => m.id === v)) return v;
   } catch {}
-  return "obsidian";
+  return "chrome";
 }
 
 export function applyMood(id: MoodId) {
   const m = MOODS.find((x) => x.id === id) || MOODS[0];
   document.documentElement.dataset.mood = m.id;
-  document.documentElement.dataset.theme = m.id === "noir" ? "dark" : "light";
+  document.documentElement.dataset.theme = m.dark ? "dark" : "light";
   document.documentElement.classList.remove("dark");
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", m.themeColor);
   try { localStorage.setItem(KEY, m.id); } catch {}
 }
 
-// Apply immediately on boot so there is zero flash
 applyMood(readMood());
 
 export function MoodSwitcher({ compact }: { compact?: boolean }) {
@@ -50,19 +77,19 @@ export function MoodSwitcher({ compact }: { compact?: boolean }) {
   };
 
   return (
-    <div className={"mood-switcher" + (compact ? " compact" : "")} role="group" aria-label="Цветовая тема">
+    <div className={"mood-switcher" + (compact ? " compact" : "")} role="group" aria-label="Атмосфера сайта">
       {MOODS.map((m) => {
         const active = mood === m.id;
         return (
           <button
             key={m.id}
             type="button"
-            className={"mood-dot" + (active ? " on" : "") + (m.id === "noir" ? " is-noir" : "")}
+            className={"mood-dot" + (active ? " on" : "")}
             aria-label={m.name}
             title={m.name}
             aria-pressed={active}
             onClick={() => pick(m.id)}
-            style={{ "--dot": m.dot, "--dot-ring": m.ring } as React.CSSProperties}
+            style={{ "--dot": m.sphere, "--dot-ring": m.ring } as React.CSSProperties}
           />
         );
       })}
