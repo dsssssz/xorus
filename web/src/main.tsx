@@ -14,7 +14,7 @@ import { Sculpture } from "./Sculpture";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { call, auth, ApiError, uploadPhoto, readPublicFeed, API } from "./api";
-import { CategoryIcon, Wordmark, XLoader, XWatermark, Icon, Avatar, AuthImg, PhotoViewer, PhotoButton, Nick, Sheet, Toaster, toast, useWide, usePoll, rub, num, ago, time, dateTime, dateShort, plural } from "./ui";
+import { CategoryIcon, Wordmark, XLoader, XWatermark, Icon, Avatar, AuthImg, PhotoViewer, PhotoButton, Nick, Sheet, Toaster, toast, useWide, usePoll, rub, num, ago, time, dateTime, dateShort, plural , XEmblem } from "./ui";
 import { dealCaption, OfferCard, OfferComposer, Tracker, ResultDownloads, Lock, type Offer, type Deal } from "./offer";
 import "./app.css";
 import "./discovery.css";
@@ -541,20 +541,226 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
   const marketBubble = useSlidingBubble<HTMLElement>('[aria-current="page"]', [services, market]);
   const sortBubble = useSlidingBubble<HTMLDivElement>(".sort-pill.on", [sort, services, count]);
   const modeBubble = useSlidingBubble<HTMLDivElement>('[aria-pressed="true"]', [mode, services]);
+  const [passIdx, setPassIdx] = useState(0);
+  const [passFlipped, setPassFlipped] = useState(false);
+  const [passHover, setPassHover] = useState<any>(null);
+  const [passInteracted, setPassInteracted] = useState(false);
+  const passDrag = useRef({ active: false, startX: 0, dx: 0, moved: false, suppressUntil: 0 });
+  const passWheelLock = useRef(0);
+  const passLastTap = useRef(0);
+  const stepPass = (dir: number) => {
+    setPassIdx(v => (v + dir + passPages) % passPages);
+    setPassInteracted(true);
+  };
+  const flipPass = () => {
+    setPassFlipped(v => !v);
+    setPassInteracted(true);
+  };
+  const onSceneDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 && e.pointerType === "mouse") return;
+    if ((e.target as HTMLElement).closest(".vx5-best-btn")) return;
+    passDrag.current = { active: true, startX: e.clientX, dx: 0, moved: false, suppressUntil: passDrag.current.suppressUntil };
+  };
+  const onSceneMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = passDrag.current;
+    if (!d.active) return;
+    const dx = e.clientX - d.startX;
+    d.dx = dx;
+    if (!d.moved && Math.abs(dx) > 6) {
+      d.moved = true;
+      e.currentTarget.classList.add("dragging");
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+    }
+    if (d.moved) {
+      const clamped = Math.max(-110, Math.min(110, dx));
+      e.currentTarget.style.setProperty("--drag-x", clamped.toFixed(1));
+    }
+  };
+  const endSceneDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = passDrag.current;
+    if (!d.active) return;
+    d.active = false;
+    e.currentTarget.classList.remove("dragging");
+    e.currentTarget.style.setProperty("--drag-x", "0");
+    if (d.moved) {
+      d.suppressUntil = Date.now() + 260;
+      if (Math.abs(d.dx) >= 48) stepPass(d.dx < 0 ? 1 : -1);
+    }
+  };
+  const onSceneWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || Math.abs(e.deltaX) < 24) return;
+    const now = Date.now();
+    if (now - passWheelLock.current < 350) return;
+    passWheelLock.current = now;
+    stepPass(e.deltaX > 0 ? 1 : -1);
+  };
+  const passAll = useMemo(() => [...(entries ?? [])].sort((a, b) => b.price - a.price), [entries]);
+  const passPages = Math.max(1, Math.ceil(passAll.length / 2));
+  const passSafe = passIdx % passPages;
+  const passMax = passAll.length ? passAll[0].price : 4200;
+  const passPair = useMemo(() => {
+    if (!passAll.length) return [];
+    const s = passSafe * 2;
+    return [passAll[s % passAll.length], passAll[(s + 1) % passAll.length]];
+  }, [passAll, passSafe]);
+  const passTickerTasks = useMemo(() => passAll.slice(0, 8), [passAll]);
+  const vx5Tone = (c: string) => ({
+    "ТГ-боты": "#2563EB",
+    "Превью и дизайн": "#7C3AED",
+    "Монтаж": "#D97706",
+    "Игры и Discord": "#059669",
+    "Оформление": "#DB2777",
+    "Тексты": "#0284C7",
+  }[c] || "#646974");
+  const onVx5Move = (e: React.PointerEvent<HTMLElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const nx = ((e.clientX - r.left) / r.width - 0.5) * 2;
+    const ny = ((e.clientY - r.top) / r.height - 0.5) * 2;
+    e.currentTarget.style.setProperty("--rx", nx.toFixed(3));
+    e.currentTarget.style.setProperty("--ry", ny.toFixed(3));
+    e.currentTarget.style.setProperty("--gx", (((e.clientX - r.left) / r.width) * 100).toFixed(1) + "%");
+    e.currentTarget.style.setProperty("--gy", (((e.clientY - r.top) / r.height) * 100).toFixed(1) + "%");
+  };
+  const onVx5Leave = (e: React.PointerEvent<HTMLElement>) => {
+    e.currentTarget.style.setProperty("--rx", "0");
+    e.currentTarget.style.setProperty("--ry", "0");
+    e.currentTarget.style.setProperty("--gx", "26%");
+    e.currentTarget.style.setProperty("--gy", "20%");
+    setPassHover(null);
+  };
   return <main className="page feed">
     {banner}
     {!!uid && !services && <GuestBookmarks key={uid} uid={uid}/>}
-    <section className="feed-hero">
-      <div className="feed-hero-copy">
-        <h1>{services ? "Услуги" : "Лента задач"}</h1>
-        <p className="test-status">Тестовый режим · реальных выплат нет</p>
-        {browsing && (!services || svcMode==="Каталог") && <div className="feed-stats num">
-          <span><FeedNumber value={data ? entries?.length : undefined} /> {services ? plural(count, "услуга", "услуги", "услуг") : plural(count, "задача", "задачи", "задач")}</span>
-          {!services && data?.stats.paid>0 && <span>Выплачено в тесте <FeedNumber money value={data.stats.paid} /></span>}
-          {!!count && entries && <span>{services ? "Средняя цена" : "Средний бюджет"} <FeedNumber money value={Math.round(entries.reduce((sum,t)=>sum+t.price,0)/count)} /></span>}
+    <section className="feed-hero feed-hero--vx5" onPointerMove={onVx5Move} onPointerLeave={onVx5Leave} style={passHover ? ({ "--sync-tone": vx5Tone(passHover.cat) } as React.CSSProperties) : undefined}>
+      <div className="vx5-watermark" aria-hidden="true">XORUS</div>
+      <div className="vx5-stage">
+        <div className="feed-hero-copy">
+          <h1>{services ? "Услуги" : "Лента задач"}</h1>
+          <p className="test-status">Тестовый режим · реальных выплат нет</p>
+          {browsing && (!services || svcMode==="Каталог") && <div className="feed-stats num">
+            <span><FeedNumber value={data ? entries?.length : undefined} /> {services ? plural(count, "услуга", "услуги", "услуг") : plural(count, "задача", "задачи", "задач")}</span>
+            {!services && data?.stats.paid>0 && <span>Выплачено в тесте <FeedNumber money value={data.stats.paid} /></span>}
+            {!!count && entries && <span>{services ? "Средняя цена" : "Средний бюджет"} <FeedNumber money value={Math.round(entries.reduce((sum,t)=>sum+t.price,0)/count)} /></span>}
+          </div>}
+        </div>
+        {p.wide && !services && !!passPair.length && <div className="vx5-center">
+          <div className="vx5-scene" onPointerDown={onSceneDown} onPointerMove={onSceneMove} onPointerUp={endSceneDrag} onPointerCancel={endSceneDrag} onWheel={onSceneWheel}>
+            <button type="button" className="vx5-glass vx5-glass-a" onMouseEnter={() => setPassHover(passPair[0])} onMouseLeave={() => setPassHover(null)} onClick={() => { if (Date.now() < passDrag.current.suppressUntil) return; go("/task/" + passPair[0].id); }}>
+              <span className="vx5-g-cat"><i className="vx5-dot" style={{ background: vx5Tone(passPair[0].cat) }} />{passPair[0].cat}</span>
+              <span className="vx5-g-title">{passPair[0].title}</span>
+              <div className="vx5-g-foot">
+                <strong className="vx5-g-price num">{passPair[0].price.toLocaleString("ru-RU")} ₽</strong>
+                <span className="vx5-g-arrow" aria-hidden="true">→</span>
+              </div>
+            </button>
+            <button type="button" className="vx5-glass vx5-glass-b" onMouseEnter={() => setPassHover(passPair[1])} onMouseLeave={() => setPassHover(null)} onClick={() => { if (Date.now() < passDrag.current.suppressUntil) return; go("/task/" + passPair[1].id); }}>
+              <span className="vx5-g-cat"><i className="vx5-dot" style={{ background: vx5Tone(passPair[1].cat) }} />{passPair[1].cat}</span>
+              <span className="vx5-g-title">{passPair[1].title}</span>
+              <div className="vx5-g-foot">
+                <strong className="vx5-g-price num">{passPair[1].price.toLocaleString("ru-RU")} ₽</strong>
+                <span className="vx5-g-arrow" aria-hidden="true">→</span>
+              </div>
+            </button>
+            <div
+              className={"vx5-card-tilt" + (passHover ? " synced" : "")}
+              role="button"
+              tabIndex={0}
+              aria-pressed={passFlipped}
+              aria-label={passFlipped ? "Перевернуть карту XORUS PASS на лицевую сторону" : "Перевернуть карту XORUS PASS на оборот"}
+              onDoubleClick={(e) => { if ((e.target as HTMLElement).closest(".vx5-best-btn")) return; flipPass(); }}
+              onPointerUp={(e) => {
+                if (e.pointerType !== "touch" || passDrag.current.moved) return;
+                if ((e.target as HTMLElement).closest(".vx5-best-btn")) return;
+                const now = Date.now();
+                if (now - passLastTap.current < 320) { passLastTap.current = 0; flipPass(); }
+                else passLastTap.current = now;
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flipPass(); }
+                else if (e.key === "ArrowRight") { e.preventDefault(); stepPass(1); }
+                else if (e.key === "ArrowLeft") { e.preventDefault(); stepPass(-1); }
+              }}
+            >
+              <div className={"vx5-flipper" + (passFlipped ? " flipped" : "")}>
+                <div className="vx5-metal vx5-face vx5-face-front">
+                  <div className="vx5-filament" aria-hidden="true" />
+                  <div className="vx5-foil" aria-hidden="true" />
+                  <div className="vx5-sheen" aria-hidden="true" />
+                  <div className="vx5-laser-x" aria-hidden="true"><XEmblem h={150} /></div>
+                  <div className="vx5-m-top">
+                    <span className="vx5-m-brand"><XEmblem h={13} /><span>XORUS</span><em className="vx5-m-pass">PASS</em></span>
+                    <span className="vx5-m-sbp">СБП · 0%</span>
+                  </div>
+                  <div className="vx5-m-mid">
+                    <svg className="vx5-emv" width="34" height="26" viewBox="0 0 34 26" fill="none" aria-hidden="true">
+                      <defs>
+                        <linearGradient id="vx5Emv" x1="0" y1="0" x2="34" y2="26" gradientUnits="userSpaceOnUse">
+                          <stop offset="0%" stopColor="#E2E8F0" stopOpacity="0.92"/>
+                          <stop offset="50%" stopColor="#94A3B8" stopOpacity="0.72"/>
+                          <stop offset="100%" stopColor="#CBD5E1" stopOpacity="0.88"/>
+                        </linearGradient>
+                      </defs>
+                      <rect x="0.75" y="0.75" width="32.5" height="24.5" rx="4.5" fill="url(#vx5Emv)" stroke="rgba(255,255,255,0.45)" strokeWidth="1"/>
+                      <path d="M11 1v24M23 1v24M1 9h10M23 9h10M1 17h10M23 17h10M11 13h12" stroke="rgba(15,18,24,0.48)" strokeWidth="1.05"/>
+                    </svg>
+                    <div className="vx5-m-nums">
+                      <strong className="vx5-m-val num">{passHover ? passHover.price.toLocaleString("ru-RU") + " ₽" : "до " + passMax.toLocaleString("ru-RU") + " ₽"}</strong>
+                      <span className="vx5-m-sub num">{passHover ? passHover.cat + " · Эскроу 72ч" : count + " " + plural(count, "задача", "задачи", "задач") + " · Эскроу 72ч"}</span>
+                    </div>
+                  </div>
+                  <div className="vx5-m-foot">
+                    <span className="vx5-m-id">XORUS · SAFE DEAL · 72H</span>
+                    <span className="vx5-m-holo">14+ · РФ</span>
+                  </div>
+                </div>
+                <div className="vx5-metal vx5-face vx5-face-back">
+                  <div className="vx5-magstripe" aria-hidden="true" />
+                  <div className="vx5-back-body">
+                    <div className="vx5-sig-row">
+                      <div className="vx5-sig-strip"><span>XORUS SAFE DEAL</span></div>
+                      <span className="vx5-cvv">CVV · 72H</span>
+                    </div>
+                    <div className="vx5-guarantees">
+                      <div><strong>0%</strong><span>исполнителю</span></div>
+                      <div><strong>72ч</strong><span>эскроу</span></div>
+                      <div><strong>500 ₽</strong><span>вывод СБП</span></div>
+                    </div>
+                    <div className="vx5-back-foot">
+                      <span className="vx5-m-id">XR · 2026 · {String(count).padStart(4, "0")}</span>
+                      <button type="button" className="vx5-best-btn" onClick={(e) => { e.stopPropagation(); if (passAll[0]) go("/task/" + passAll[0].id); }}>Лучшая задача →</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className="vx5-gesture-meta" aria-hidden="true">
+            <div className="vx5-dots">
+              {[0, 1, 2, 3, 4].map(i => <i key={i} className={passSafe % 5 === i ? "on" : ""} />)}
+            </div>
+            <span className={"vx5-hint-text" + (passInteracted ? " gone" : "")}>потяни ←→ · 2× клик — оборот</span>
+          </div>
         </div>}
+        {p.wide && <div className={"vx5-sculp" + (passHover ? " glowing" : "")}><Sculpture /></div>}
       </div>
-      {p.wide && <Sculpture />}
+      {p.wide && !services && !!passTickerTasks.length && <div className="vx5-hairline" aria-label="Живая лента задач и условий">
+        <div className="vx5-hairline-track">
+          {[0, 1].map(copy => <React.Fragment key={copy}>
+            {passTickerTasks.map((t, i) => <React.Fragment key={copy + "-" + t.id}>
+              <button type="button" className="vx5-hl-task" onClick={() => go("/task/" + t.id)}>
+                <i className="vx5-hl-dot" style={{ background: vx5Tone(t.cat) }} aria-hidden="true" />
+                <span className="vx5-hl-title">{t.title}</span>
+                <span className="vx5-hl-dash">—</span>
+                <strong className="num">{t.price.toLocaleString("ru-RU")} ₽</strong>
+              </button>
+              <span className="vx5-hl-sep" aria-hidden="true">·</span>
+              {i === 0 && <><span className="vx5-hl-fact">СБП от 500 ₽</span><span className="vx5-hl-sep" aria-hidden="true">·</span></>}
+              {i === 2 && <><span className="vx5-hl-fact">Эскроу 72ч</span><span className="vx5-hl-sep" aria-hidden="true">·</span></>}
+              {i === 4 && <><span className="vx5-hl-fact">0 ₽ комиссия исполнителя</span><span className="vx5-hl-sep" aria-hidden="true">·</span></>}
+            </React.Fragment>)}
+          </React.Fragment>)}
+        </div>
+      </div>}
     </section>
     <div className="feed-controls">
       <div className="feed-modes">
