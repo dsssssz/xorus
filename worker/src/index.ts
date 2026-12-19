@@ -14,7 +14,7 @@ export interface Env {
   ALLOWED_ORIGINS?: string;
   DEMO_LOGIN?: string;        // "1" — кнопки «Тестовый вход» работают
   ADMIN_KEY?: string;         // секрет: только для сброса тестовой базы
-  TG_ALERTS_ENABLED?: string; // "1" — включить оповещения (сейчас выключено)
+  TG_ALERTS_ENABLED?: string; // "1" — Telegram-уведомления включены
   TG_ALERT_BOT_TOKEN?: string;
   TG_ALERT_CHAT_ID?: string;
   XORUS_TG_TOKEN?: string;    // секрет: токен бота уведомлений XORUS (отдельный бот)
