@@ -27,7 +27,7 @@
  .feed .feed-hero {padding-block:8px;margin-block:0 10px}
  .feed .feed-hero h1 {font-size:22px}
  .feed .feed-stats {display:none}
- .feed .results-bar .sort-pill {display:none}
+ .feed .results-bar .sort-pill,.feed .results-bar .sort-track {display:none}
  .feed .results-bar {margin-block:5px;min-height:24px}
  .feed .feed-controls {gap:8px;margin-block:0 8px}
  .feed .feed-modes {gap:6px}
@@ -46,7 +46,7 @@
 .offer .o-sec .o-done {margin-top:12px}
 .offer .o-sec .o-title {margin:8px 0}
 .offer .o-sec .o-amt {margin:0}
-.feed .feed-hero .sculpture {width:160px}
+.feed .feed-hero .sculpture {width:clamp(250px,20vw,330px);margin-right:clamp(0%,2.5vw,3.5%)}
 .filter-panel .simple-check:has(:disabled) {opacity:.65}
 @media(max-width:740px){
  .feed .feed-hero {padding-block:5px;margin:0;border-bottom:0}
