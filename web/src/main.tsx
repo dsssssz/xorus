@@ -1,3 +1,4 @@
+import { CommandPalette, type SortKey } from "./CommandPalette";
 import {useLive,useDraft,PushControl,BlockList,FamilySafety,CoverPicker,Quarantine,Dashboard,type Platform} from "./Platform";
 import { skillPatterns, useSlidingBubble } from "./discovery";
 import {contextRisk} from "../../shared/safety";
@@ -294,7 +295,7 @@ function TaskCard({ t, saved, toggle,skill }: { skill?:string; t: any; saved: bo
 }
 const BUDGETS = [{ k: "", l: "Любой бюджет", compact: "Любой" }, { k: "lt1", l: "Меньше 1 000 ₽", compact: "< 1 000 ₽" }, { k: "1-3", l: "1 000 – 2 999 ₽", compact: "1 000–2 999 ₽" }, { k: "gt3", l: "от 3 000 ₽" }];
 function useFeedFilters() {
-  const [cat, setCat] = useState(""); const [budget, setBudget] = useState(""); const [sort, setSort] = useState<"new" | "price">("new");
+  const [cat, setCat] = useState(""); const [budget, setBudget] = useState(""); const [sort, setSort] = useState<SortKey>("new");
   const [mode, change] = useState("Все");
   const [days, setDays] = useState(0);
   const [easy, setEasy] = useState(false);
@@ -374,6 +375,7 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
     if (easy) l = l.filter(beginner);
     if (budget === "lt1") l = l.filter((t) => t.price < 1000); if (budget === "1-3") l = l.filter((t) => t.price >= 1000 && t.price < 3000); if (budget === "gt3") l = l.filter((t) => t.price >= 3000);
     if (sort === "price") l = [...l].sort((a, b) => b.price - a.price);
+    if (sort === "fast") l = [...l].sort((a, b) => a.days - b.days);
     return l;
   }, [all, cat, q, budget, sort, days, easy, mode, saved, matches]);
   const entries=services ? catalog:all;
@@ -388,7 +390,7 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
     {label:!services && easy?"Без опыта":"",remove:()=>setEasy(false)},
     {label:days?deadlineName(days):"",remove:()=>setDays(0)},
     {label:budget?BUDGETS.find(b=>b.k===budget)?.l:"",remove:()=>setBudget("")},
-    {label:sort==="price"?"Сначала дороже":"",remove:()=>setSort("new")}
+    {label:sort==="price"?"Выше бюджет":sort==="fast"?"Быстрее срок":"",remove:()=>setSort("new")}
   ].filter(x=>x.label);
   const panel = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -421,7 +423,7 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
       </fieldset>}
       <fieldset className="dock-budget"><legend>Сортировка</legend>
       <div className="seg" role="group" aria-label="Сортировка">
-        {(["new","price"] as const).map(k => <button key={k} className={sort===k?"on":""} aria-pressed={sort===k} onClick={()=>setSort(k)}>{k==="new"?"Новые":"Дороже"}</button>)}
+        {(["new","price","fast"] as const).map(k => <button key={k} className={sort===k?"on":""} aria-pressed={sort===k} onClick={()=>setSort(k)}>{k==="new"?"Новые":k==="price"?"Дороже":"Быстрее"}</button>)}
       </div>
       </fieldset>
     <button className="btn ghost sm" onClick={reset}>Сбросить фильтры</button>
@@ -446,14 +448,34 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
     </div>
   </>;
   const count=entries?.length ?? 0;
+  const [cmdOpen, setCmdOpen] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      const isCmdK = (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k";
+      const isSlash = !e.metaKey && !e.ctrlKey && !e.altKey && e.key === "/" &&
+        !(e.target as HTMLElement)?.closest?.("input,textarea,select,[contenteditable]");
+      if (!isCmdK && !isSlash) return;
+      if (document.querySelector(".sheet.on,.drawer.on,.filter-panel[open]")) return;
+      e.preventDefault();
+      setCmdOpen((v) => isCmdK ? !v : true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const catBubble = useSlidingBubble<HTMLDivElement>(".chip.on", [cat, services, data?.cats?.length, count]);
   const marketBubble = useSlidingBubble<HTMLElement>('[aria-current="page"]', [services, market]);
   return <main className="page feed">
     {banner}
     <section className="feed-hero">
       <div>
-        <h1>{services?"Услуги":u?"Привет, "+first:"Задачи для подростков"}</h1>
-        <p>{services?"Выбирай услугу по цене и сроку.":u?.role==="customer"?"Опубликуй задачу и выбери исполнителя.":"Выбирай онлайн-задачу и откликайся."} Тестовый режим.</p>
+        <h1>{services?"Услуги исполнителей":u?"Привет, "+first:"Бери онлайн-задачи и получай оплату"}</h1>
+        <p>{services?"Выбирай готовое предложение по бюджету и сроку.":u?.role==="customer"?"Опиши задачу, сравни отклики и зафиксируй бюджет.":"Выбирай задачу по силам, обсуждай детали в чате и работай через безопасную сделку."}</p>
+        <div className="trust-strip" aria-label="Преимущества площадки">
+          <span>Безопасная сделка</span>
+          <span>Понятный бюджет</span>
+          <span>Быстрый старт</span>
+        </div>
         <div className="feed-stats num">
           <span><FeedNumber value={data ? entries?.length : undefined}/> {services?plural(count,"услуга","услуги","услуг"):plural(count,"задача","задачи","задач")}</span>
           <span title="Выплачено в тестовом режиме"><FeedNumber money value={data?.stats.paid}/></span>
@@ -474,7 +496,7 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
     </div>}
     </div>
     <div className="feed-tools">
-      <Finder uid={uid} route={services?"/services":"/"} mobile={!p.wide} hits={data?list:undefined}/>
+      <Finder uid={uid} route={services?"/services":"/"} mobile={!p.wide} hits={data?list:undefined} onCommand={()=>setCmdOpen(true)}/>
       <button className="filters-button" aria-label="Фильтры" aria-expanded={options} onClick={()=>showOptions(true)}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M2 7h5m5 0h10M2 17h11m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
         Фильтры{chips.length>0 && " · "+chips.length}
@@ -491,13 +513,36 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
       </div>
     </div>
     {refinements}
+    <div className="results-bar">
+      <b className="results-count num" role="status">
+        {total} {services ? plural(total,"услуга","услуги","услуг") : plural(total,"задача","задачи","задач")}
+      </b>
+      <div className="sort-pills" role="group" aria-label="Сортировка">
+        {(["new","price","fast"] as const).map(k => (
+          <button key={k} type="button" className={"sort-pill"+(sort===k?" on":"")} aria-pressed={sort===k} onClick={()=>setSort(k)}>
+            {k==="new"?"Новые":k==="price"?"Выше бюджет":"Быстрее срок"}
+          </button>
+        ))}
+        {(chips.length>0 || cat) && <button type="button" className="sort-reset" onClick={reset}>Сбросить</button>}
+      </div>
+    </div>
     {chips.length>0 && <div className="applied-filters">
-      <b role="status">{total} {services ? plural(total,"услуга","услуги","услуг") : plural(total,"задача","задачи","задач")}</b>
       {chips.map(({label,remove},i)=><button key={i} onClick={remove} aria-label={"Убрать фильтр "+label}>
         <span>{label}</span><Icon n="x" s={13}/>
       </button>)}
-      <button className="clear-all" onClick={reset}>Сбросить</button>
     </div>}
+    <CommandPalette
+      open={cmdOpen}
+      onClose={()=>setCmdOpen(false)}
+      tasks={all}
+      cats={data?.cats || data?.platform?.cats || CATS}
+      services={services}
+      sort={sort}
+      onSelectCat={(c)=>setCat(c)}
+      onSort={(s)=>setSort(s)}
+      onOpenFilters={()=>showOptions(true)}
+      onCreateTask={()=>{ if (u) location.hash="#/new"; else askAuth({kind:"post",route:"/new"}); }}
+    />
     {services ?
       <Services onCount={setServiceCount} onCatalog={setCatalog} role={u?.role} consent={u?.consent} cats={data?.platform?.cats||CATS} {...{q,cat,budget,days,sort}} login={()=>askAuth({kind:"post",route:"/services"})}/>
     : grid}
@@ -1636,12 +1681,6 @@ function App() {
     if (v.build && v.build !== BUILD && sessionStorage.getItem("xorus-reloaded") !== v.build) { sessionStorage.setItem("xorus-reloaded", v.build); location.reload(); }
   } catch {}
 })();
-document.addEventListener("keydown",e=>{
-  if(e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.key!=="/" ||
-    (e.target as HTMLElement)?.closest?.("input,textarea,select,[contenteditable]") ||
-    document.querySelector(".sheet.on,.drawer.on,.filter-panel[open]"))return;
-  const input=document.querySelector<HTMLInputElement>(".finder input");
-  if(input){e.preventDefault();input.focus();}
-});
+/* CommandPalette handles ⌘K and / shortcuts inside Feed */
 installErrorReporter();
 createRoot(document.getElementById("root")!).render(<><App /><ScanStatus/></>);

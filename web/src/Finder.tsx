@@ -14,7 +14,7 @@ export function recordView(uid:number,id:number){
   try{sessionStorage.setItem("xorus-recent:"+uid,JSON.stringify([id,...recent(uid).filter(x=>x!==id)].slice(0,5)));}catch{}
 }
 
-export function Finder({uid=0,route,mobile,hits}:{uid?:number;route:string;mobile?:boolean;hits?:TaskHit[]}){
+export function Finder({uid=0,route,mobile,hits,onCommand}:{uid?:number;route:string;mobile?:boolean;hits?:TaskHit[];onCommand?:()=>void}){
   const [query,change]=useSearch();
   const [focus,setFocus]=useState(false),[selected,select]=useState(-1);
   const input=useRef<HTMLInputElement>(null);
@@ -58,7 +58,7 @@ export function Finder({uid=0,route,mobile,hits}:{uid?:number;route:string;mobil
           select(e.key==="ArrowDown"?(selected+1)%results.length:selected<=0?results.length-1:selected-1);
         }
       }}/>
-    {query?<button type="button" className="clear-query" aria-label="Очистить поиск" onMouseDown={e=>e.preventDefault()} onClick={()=>{change("");input.current?.focus();open();}}><Icon n="x" s={15}/></button>:!mobile&&<span className="kbd">/</span>}
+    {query?<button type="button" className="clear-query" aria-label="Очистить поиск" onMouseDown={e=>e.preventDefault()} onClick={()=>{change("");input.current?.focus();open();}}><Icon n="x" s={15}/></button>:!mobile&&<button type="button" className="kbd kbd-btn" aria-label="Быстрый поиск и команды (⌘K)" title="Быстрый поиск (⌘K)" onMouseDown={e=>e.preventDefault()} onClick={()=>{close();onCommand?.();}}>⌘K</button>}
     {show && <div className="suggest" onMouseDown={e=>e.preventDefault()}>
       <div className="suggest-title">{typed?"Найдено · "+hits!.length:"Недавно открывали"}
         {typed?<span>Бюджет</span>:<button onClick={()=>{try{sessionStorage.removeItem("xorus-recent:"+uid);}catch{}setRecent([]);close();}}>Очистить</button>}

@@ -15,20 +15,31 @@ const html = `<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#FFFFFF">
 <meta name="build" content="${BUILD}">
-<meta name="robots" content="noindex">
-<meta name="description" content="XORUS — площадка, где подростки 14–17 берут оплачиваемые онлайн-задачи. Тестовый режим.">
+<meta name="robots" content="index, follow">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://xorus-api.pitlane-taksimaga.workers.dev; font-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://xorus-api.pitlane-taksimaga.workers.dev wss://xorus-api.pitlane-taksimaga.workers.dev http://127.0.0.1:3497 ws://127.0.0.1:3497; worker-src 'self' blob:; base-uri 'self'; form-action 'self'">
+<meta name="description" content="Бери оплачиваемые онлайн-задачи или размещай заказы на XORUS: дизайн, монтаж, боты, тексты и музыка. Безопасная сделка, понятный бюджет и быстрый старт.">
+<link rel="canonical" href="https://dsssssz.github.io/xorus/">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="XORUS">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="format-detection" content="telephone=no">
-<meta property="og:title" content="XORUS">
-<meta property="og:description" content="Безопасная сделка для подростков 14–17 и их первых заказчиков. Тестовый режим.">
 <meta property="og:type" content="website">
+<meta property="og:locale" content="ru_RU">
+<meta property="og:site_name" content="XORUS">
+<meta property="og:url" content="https://dsssssz.github.io/xorus/">
+<meta property="og:title" content="XORUS — онлайн-задачи и безопасные сделки">
+<meta property="og:description" content="Выбирай онлайн-задачи по дизайну, монтажу, ботам и текстам или размещай заказ. Безопасная сделка и понятный бюджет.">
 <meta property="og:image" content="https://dsssssz.github.io/xorus/icons/icon-512.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="XORUS — онлайн-задачи и безопасные сделки">
+<meta name="twitter:description" content="Бери оплачиваемые онлайн-задачи или размещай заказы на XORUS. Безопасная сделка и быстрый старт.">
+<meta name="twitter:image" content="https://dsssssz.github.io/xorus/icons/icon-512.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<title>XORUS — тестовый режим</title>
+<title>XORUS — онлайн-задачи и безопасные сделки</title>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","name":"XORUS","url":"https://dsssssz.github.io/xorus/","logo":"https://dsssssz.github.io/xorus/icons/icon-512.png"},{"@type":"WebSite","name":"XORUS","url":"https://dsssssz.github.io/xorus/","inLanguage":"ru-RU","potentialAction":{"@type":"SearchAction","target":"https://dsssssz.github.io/xorus/#/?q={search_term_string}","query-input":"required name=search_term_string"}}]}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='57 179 862 625'%3E%3Cpolygon points='57,804 265,804 890,179 682,179'/%3E%3Cpolygon points='57,179 265,179 427,340 322,444'/%3E%3Cpolygon points='531,624 635,521 919,804 711,804'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://xorus-api.pitlane-taksimaga.workers.dev" crossorigin>
 <link rel="stylesheet" href="assets/${css}">
@@ -48,6 +59,8 @@ writeFileSync(root + "/docs/sw.js", sw);
 writeFileSync(root + "/docs/index.html", html);
 writeFileSync(root + "/docs/version.json", JSON.stringify({ build: BUILD }));
 writeFileSync(root + "/docs/.nojekyll", "");
+writeFileSync(root + "/docs/robots.txt", "User-agent: *\nAllow: /\nSitemap: https://dsssssz.github.io/xorus/sitemap.xml\n");
+writeFileSync(root + "/docs/sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>https://dsssssz.github.io/xorus/</loc><lastmod>2026-12-19</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>\n</urlset>\n');
 mkdirSync(root + "/docs/icons", { recursive: true });
 for (const f of readdirSync(root + "/web/icons")) copyFileSync(root + "/web/icons/" + f, root + "/docs/icons/" + f);
 writeFileSync(root + "/docs/manifest.webmanifest", JSON.stringify({ name: "XORUS", short_name: "XORUS", description: "Безопасные онлайн-задачи для подростков 14–17. Тестовый режим.", start_url: "./#/", scope: "./", display: "standalone", orientation: "portrait", background_color: "#ffffff", theme_color: "#ffffff", lang: "ru", icons: [{ src: "icons/icon-192.png", sizes: "192x192", type: "image/png" }, { src: "icons/icon-512.png", sizes: "512x512", type: "image/png" }, { src: "icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" }] }));
