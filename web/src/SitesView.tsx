@@ -63,8 +63,10 @@ function chipLabel(part: string) {
   return s ? s[0].toUpperCase() + s.slice(1) : s
 }
 
-function SiteIcon({ name }: { name: "compare" | "filter" | "budget" | "sort" | "pin" | "down" | "open" }) {
+function SiteIcon({ name }: { name: "compare" | "filter" | "budget" | "sort" | "pin" | "down" | "open" | "layers" | "return" }) {
   const paths = {
+    layers: "m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5",
+    return: "m8 5-5 5 5 5M3 10h12a5 5 0 0 1 0 10h-3",
     compare: "M3 5a2 2 0 0 1 2-2h5v18H5a2 2 0 0 1-2-2zM14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5z",
     filter: "M3 7h3m6 0h9M3 17h9m6 0h3M12 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0M18 17a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
     budget: "M4 6h16v12H4zM4 10h16m-12 4h3",
@@ -79,13 +81,37 @@ function SiteIcon({ name }: { name: "compare" | "filter" | "budget" | "sort" | "
 
 function ListingTitle({ item, expanded = false }: {item: Listing, expanded?: boolean}) {
   const [failed, setFailed] = useState(false)
-  const illustrated = !failed && !(item.kind === "asset" && item.preview)
-  return <div className="sh-cover" data-art={illustrated ? item.art : undefined}>
-    <span className="sh-niche">{niches[item.niche]}</span>
-    <h2 title={item.title}>{expanded ? item.title : item.headline}</h2>
-    <span className="sh-location"><SiteIcon name="pin"/>{item.city}</span>
-    {illustrated && <img className="sh-object" alt="" aria-hidden="true" draggable={false}
-      src={"./img/sites-object-" + item.art + ".webp"} onError={() => setFailed(true)}/>}
+  const [showParts, setShowParts] = useState(false)
+  const [drawingFailed, setDrawingFailed] = useState(false)
+  const id = useId()
+  const asset = item.kind === "asset"
+  const illustrated = !failed && !(asset && item.preview)
+  const canInspect = asset && !expanded
+  const parts = canInspect ? bundleParts(item) : []
+
+  return <div className="sh-cover" data-art={illustrated ? item.art : undefined} data-inspect={showParts}>
+    <div className="sh-face">
+      <div className="sh-caption">
+        <span className="sh-niche">{niches[item.niche]}</span>
+        <span className="sh-location"><SiteIcon name="pin"/>{item.city}</span>
+      </div>
+      <h2 title={item.title}>{expanded ? item.title : item.headline}</h2>
+      {illustrated && <img className="sh-object" alt="" draggable={false}
+        src={"./img/sites-object-" + item.art + ".webp"} onError={() => setFailed(true)}/>}
+    </div>
+    {canInspect && <>
+      <div className="sh-peek-panel" id={id} aria-hidden={!showParts}>
+        <strong>{item.headline}</strong>
+        <ul>{parts.map(part => <li key={part}><Icon n="check" s={14}/>{part}</li>)}</ul>
+        {!drawingFailed && <img className="sh-drawing" alt="" loading="lazy"
+          src={"./img/sites-plan-" + item.art + ".webp"} onError={() => setDrawingFailed(true)}/>}
+      </div>
+      <button type="button" className="sh-peek" aria-expanded={showParts} aria-controls={id}
+        onClick={() => setShowParts(value => !value)}>
+        <SiteIcon name={showParts ? "return" : "layers"}/>
+        {showParts ? "К обложке" : "Что входит"}
+      </button>
+    </>}
   </div>
 }
 
@@ -282,21 +308,6 @@ function Picker({ label, options, value, change, icon }: {
   </div>
 }
 
-function BundlePeek({ item }: {item: Asset}) {
-  const [open, setOpen] = useState(false)
-  const id = useId()
-  return <div className="sh-peek" data-open={open}>
-    <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(value => !value)}>
-      <span>Что входит</span>
-      <span className="sh-peek-summary" aria-hidden="true">{bundleParts(item).length}</span>
-      <SiteIcon name="down"/>
-    </button>
-    <div className="sh-peek-panel" id={id} aria-hidden={!open}>
-      <div><ul className="sh-bundle">{bundleParts(item).map(part => <li key={part}>{part}</li>)}</ul></div>
-    </div>
-  </div>
-}
-
 export function SitesView() {
   const [ready, setReady] = useState(true)
   const [assetFilters, setAssetFilters] = useState(initial)
@@ -356,13 +367,12 @@ export function SitesView() {
         const asset = item.kind === "asset"
         const selected = asset && pair.includes(item)
         const action = completed ? (asset ? "Забронировано" : "Отклик отправлен") : (asset ? "Подробнее" : "Откликнуться")
-        return <article key={item.title} className={"sh-card" + (selected ? " sh-picked" : "")}>
+        return <article key={item.title} data-scene={item.art} className={"sh-card" + (selected ? " sh-picked" : "")}>
           <ListingTitle item={item}/>
           <div className="sh-copy">
             {asset ? <>
               <Preview item={item}/>
               <Metrics item={item}/>
-              <BundlePeek item={item}/>
             </> : <>
               <p>{item.description}</p>
               <div className="sh-brief"><span><Icon n="clock" s={16}/>{duration(item.days)}</span>
