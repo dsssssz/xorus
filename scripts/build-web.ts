@@ -20,6 +20,7 @@ if (!out.success) { console.error(out.logs); process.exit(1); }
 const files = readdirSync(root + "/docs/assets");
 const js = files.find((f) => f.endsWith(".js")); const css = files.find((f) => f.endsWith(".css"));
 if (!js || !css) { console.error("нет js/css", files); process.exit(1); }
+writeFileSync(root + "/docs/assets/theme-init.js", `(()=>{try{if(localStorage.getItem("xorus_theme")==="dark"){const root=document.documentElement;root.setAttribute("data-theme","dark");root.style.colorScheme="dark";document.querySelector('meta[name="theme-color"]')?.setAttribute("content","#0B0B0C")}}catch{}})();`);
 const html = `<!doctype html>
 <html lang="ru">
 <head>
@@ -48,6 +49,7 @@ const html = `<!doctype html>
 <meta name="twitter:title" content="XORUS — онлайн-задачи и безопасные сделки">
 <meta name="twitter:description" content="Бери оплачиваемые онлайн-задачи или размещай заказы на XORUS. Безопасная сделка и быстрый старт.">
 <meta name="twitter:image" content="https://dsssssz.github.io/xorus/icons/icon-512.png">
+<script src="assets/theme-init.js"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>XORUS — онлайн-задачи и безопасные сделки</title>
@@ -77,7 +79,7 @@ for (const f of readdirSync(root + "/web/icons")) copyFileSync(root + "/web/icon
 mkdirSync(root + "/docs/img", { recursive: true });
 for (const f of readdirSync(root + "/web/img")) copyFileSync(root + "/web/img/" + f, root + "/docs/img/" + f);
 writeFileSync(root + "/docs/manifest.webmanifest", JSON.stringify({ name: "XORUS", short_name: "XORUS", description: "Биржа цифровых микрозадач: ТГ-боты, превью, монтаж, Discord и тексты. Безопасная сделка от 500 ₽.", start_url: "./#/", scope: "./", display: "standalone", orientation: "portrait", background_color: "#FFFFFF", theme_color: "#FFFFFF", lang: "ru", icons: [{ src: "icons/icon-192.png", sizes: "192x192", type: "image/png" }, { src: "icons/icon-512.png", sizes: "512x512", type: "image/png" }, { src: "icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" }] }));
-writeFileSync(root + "/docs/404.html", '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="0;url=./"><title>XORUS</title></head><body style="font-family:-apple-system,system-ui,sans-serif;padding:32px"><p>Такой страницы нет. <a href="./">Открыть XORUS</a></p></body></html>');
+writeFileSync(root + "/docs/404.html", '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#FFFFFF"><script src="assets/theme-init.js"></script><meta http-equiv="refresh" content="0;url=./"><title>XORUS</title></head><body style="font-family:-apple-system,system-ui,sans-serif;padding:32px"><p>Такой страницы нет. <a href="./">Открыть XORUS</a></p></body></html>');
 console.log("build", BUILD, js, css);
 
 // Same-origin OCR assets. Loaded only when a public photo is selected.

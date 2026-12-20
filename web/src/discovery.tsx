@@ -74,10 +74,6 @@ export function Bookmark({active, toggle}: {active: boolean; toggle: () => void}
   </button>;
 }
 
-document.documentElement.classList.remove("dark");
-document.documentElement.dataset.theme = "light";
-try { localStorage.removeItem("xorus-dark"); } catch {}
-document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#FFFFFF");
 
 // Explicit selection by the publisher. These pilot examples were manually curated.
 export const beginnerPrefix = "Без опыта. ";

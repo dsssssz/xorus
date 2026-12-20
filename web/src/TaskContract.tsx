@@ -89,6 +89,6 @@ export function ContractSwipeAction({onConfirm,labels}:{
     onClick={e=>{if(e.detail===0 || (labels && !g.moved && e.target===e.currentTarget && !g.fromThumb))void confirm()}}>
     <span ref={fill} className="brief-fill"/>
     <span aria-live="polite">{labels ? labels[status] : status==="ready"?"Потяни, чтобы откликнуться":status==="sent"?"✓ Отклик отправлен":"Отправляем…"}</span>
-    <span aria-hidden ref={thumb} className="brief-thumb">{status==="sent"?<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{pointerEvents:"none"}}><path d="M5 13l4 4L19 7"/></svg>:<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.15" strokeLinecap="round" strokeLinejoin="round" style={{pointerEvents:"none"}}><path d="M5 12h13.5"/><path d="M13 6.5 18.5 12 13 17.5"/></svg>}</span>
+    <span aria-hidden ref={thumb} className="brief-thumb">{status==="sent"?<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{pointerEvents:"none"}}><path d="M5 13l4 4L19 7"/></svg>:<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{pointerEvents:"none"}}><path d="M5 12h13.5"/><path d="M13 6.5 18.5 12 13 17.5"/></svg>}</span>
   </button>;
 }

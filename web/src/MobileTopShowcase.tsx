@@ -161,7 +161,7 @@ function Deck({ items, services, onOpen }: Props) {
           <span className="mobile-top-meta">
             <span>{item.cat}</span>
             <span><Icon n="lock" s={12} />Сейф 72ч</span>
-            <span aria-hidden="true">↗</span>
+            <span aria-hidden="true"><Icon n="arrow" s={14} sw={2} style={{transform:"rotate(-45deg)"}}/></span>
           </span>
           <span className="mobile-top-title">{item.title}</span>
           <span className="mobile-top-price num">

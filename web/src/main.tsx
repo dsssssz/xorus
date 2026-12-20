@@ -1,3 +1,4 @@
+import { toggleTheme, useTheme } from "./theme";
 import {LiveContractComposer} from "./LiveContractComposer";
 import { ChatDealBar, ChatDeliveryCard, ChatDeliverSheet } from "./ChatDealBar";
 import {TaskContract, ContractSwipeAction} from "./TaskContract";
@@ -13,6 +14,7 @@ import {contextRisk} from "../../shared/safety";
 import {Finder,recordView,ShareTask,LoadingCards} from "./Finder";
 import {searchItems} from "./taskSearch";
 import {Activity} from "./Activity";
+import { IncomeChart } from "./IncomeChart";
 import {Services, Candidates, Terms, ChatTools, Bubble, PaidMark} from "./Market";
 import {listingWarning} from "../../shared/listing";
 import { ProfileAwardsCard, ProfileHeroMetrics, ProfilePortfolioCard } from "./ProfileOverview";
@@ -33,6 +35,7 @@ import "./market.css";
 import "./finder.css";
 import "./titanium.css";
 import "./audit.css";
+import "./theme-obsidian.css";
 import { deliveryHelp,unsupportedResult } from "../../shared/delivery";
 import { History, DealFeedback } from "./reputation";
 import type { Reputation } from "../../shared/reviews";
@@ -1264,6 +1267,7 @@ function TgBlock() {
 /* ---------------- profile & wallet ---------------- */
 const LEDGER_LABEL: Record<string, string> = { topup: "Пополнение", hold: "На удержание", release: "Выплата", refund: "Возврат", withdraw: "Вывод", withdraw_fee: "Комиссия за вывод" };
 function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
+  const dark = useTheme() === "dark";
   const [w, setW] = useState<any>(null); const [mine, setMine] = useState<any[]>([]);
   const u = p.me.user;
   const [skinId] = useCardSkin();
@@ -1313,6 +1317,9 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
             </div>
           </div>
           {p.me.reputation && <ProfileHeroMetrics info={p.me.reputation} />}
+          <button className="theme-switch" aria-pressed={dark} aria-label="Тема «Обсидиан»" onClick={toggleTheme}>
+            <Icon n={dark ? "moon" : "sun"} s={18} sw={2} />{dark ? "Обсидиан" : "Светлая"}
+          </button>
         </div>
       </header>
 
@@ -1330,7 +1337,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
         <div className="profile-col-main">
           {u.role === "teen" && w && (
             <div className="bento-slot bento-income">
-              <Activity items={w.items} market={p.me.market} />
+              <IncomeChart items={w.items} held={w.heldIn} />
             </div>
           )}
           {u.role === "customer" && (

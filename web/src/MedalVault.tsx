@@ -1,6 +1,6 @@
 import React, {useEffect, useId, useRef} from "react";
 import type {badges, Reputation} from "../../shared/reviews";
-import {XEmblem} from "./ui";
+import {Icon,XEmblem} from "./ui";
 import "./medal-vault.css";
 
 type Award = ReturnType<typeof badges>[number];
@@ -98,7 +98,7 @@ function Sculpture({award,serial}:{award:Award;serial:string}) {
         </div>)}
       </div>
     </div>
-    <button type="button" onClick={()=>turn(180)}>↻ Оборот</button>
+    <button type="button" onClick={()=>turn(180)}><Icon n="rotate" s={14} sw={2}/> Оборот</button>
   </>;
 }
 

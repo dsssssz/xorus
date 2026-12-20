@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { CARD_SKINS, useCardSkin } from "./cardSkins";
 import { XorusCardVisual } from "./XorusWalletCard";
-import { plural } from "./ui";
+import { Icon, plural } from "./ui";
 
 export type PassTask = {
   id: number;
@@ -374,7 +374,7 @@ export function HeroPassCarousel({ tasks, count, maxPrice, tone, onOpenTask, onH
           <span className="vx5-g-title">{task.title}</span>
           <div className="vx5-g-foot">
             <strong className="vx5-g-price num">{task.price.toLocaleString("ru-RU")} ₽</strong>
-            <span className="vx5-g-arrow" aria-hidden="true">→</span>
+            <span className="vx5-g-arrow" aria-hidden="true"><Icon n="arrow" s={16} sw={2}/></span>
           </div>
         </button>
       ))}
@@ -426,7 +426,7 @@ export function HeroPassCarousel({ tasks, count, maxPrice, tone, onOpenTask, onH
               ]}
               serial={"XR · 2026 · " + String(count).padStart(4, "0")}
               backAction={{
-                label: "ЛУЧШАЯ ЗАДАЧА →",
+                label: <>ЛУЧШАЯ ЗАДАЧА <Icon n="arrow" s={12} sw={2}/></>,
                 onClick: () => {
                   if (tasks[0]) onOpenTask(tasks[0].id);
                 },
@@ -443,7 +443,7 @@ export function HeroPassCarousel({ tasks, count, maxPrice, tone, onOpenTask, onH
       <div className="vx5-dots">
         {[0, 1, 2, 3, 4].map(i => <i key={i} className={activeDot === i ? "on" : ""} />)}
       </div>
-      <span className={"vx5-hint-text" + (interacted ? " gone" : "")}>потяни ←→ · 2× клик — оборот</span>
+      <span className={"vx5-hint-text" + (interacted ? " gone" : "")}>потяни в сторону · 2× клик — оборот</span>
     </div>
   </div>;
 }

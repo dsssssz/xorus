@@ -1,0 +1,42 @@
+.bento-card.income-chart{gap:0}
+.income-chart{min-width:0;container-type:inline-size}
+.income-head,.income-head [role=group]{display:flex;align-items:center;justify-content:space-between}
+.income-head .h2{margin:0}
+.income-head button{min-width:44px;height:44px;border-radius:22px;font-size:13px;font-weight:600;color:var(--sub)}
+.income-head button[aria-pressed=true]{background:var(--primary);color:var(--on-primary)}
+.income-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+.income-value{font-size:clamp(28px,9cqw,40px);font-weight:700;letter-spacing:-.04em;line-height:1.25;font-variant-numeric:tabular-nums}
+.income-badge{font-size:12px;font-weight:600;padding:5px 10px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--line);color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
+.income-caption,.income-row strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.income-caption,.income-row span{color:var(--sub);font-size:13px}
+.income-plot{position:relative;height:168px;margin:30px 0 6px;color:var(--text);touch-action:pan-y;user-select:none;cursor:crosshair;outline:none}
+.income-plot svg{position:absolute;inset:0 44px 0 0;width:calc(100% - 44px);height:100%;display:block;overflow:visible}
+.income-line{fill:none;stroke:currentColor;stroke-width:1.8;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
+.income-line.dim{opacity:1}
+.income-plot.is-scrub .income-line.dim{opacity:.25}
+.income-cross{stroke:currentColor;stroke-width:1;stroke-dasharray:3 4;opacity:.45;vector-effect:non-scaling-stroke}
+.income-grid{position:absolute;inset:0;pointer-events:none}
+.income-grid div{position:absolute;left:0;right:0;border-top:1px dashed currentColor;opacity:1}
+.income-grid div::before{content:"";position:absolute;inset:-1px 44px 0 0;border-top:1px dashed currentColor;opacity:.08}
+.income-grid div{border:0}
+.income-grid em{position:absolute;right:0;top:-7px;font-style:normal;font-size:10.5px;line-height:14px;color:var(--mut);font-variant-numeric:tabular-nums}
+.income-dot,.income-pill{position:absolute;pointer-events:none}
+.income-plot .income-dot{width:22px;height:22px;transform:translate(-50%,-50%);border-radius:50%;background:color-mix(in srgb,currentColor 16%,transparent)}
+.income-plot .income-dot::after{content:"";position:absolute;inset:6px;border-radius:50%;background:currentColor;box-shadow:0 0 0 2px var(--bg)}
+.income-chart .income-plot{--px:calc(100% - 44px)}
+.income-dot,.income-pill{margin-left:0}
+.income-plot .income-pill{top:-28px;transform:translateX(-50%);white-space:nowrap;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--text);color:var(--bg);font-variant-numeric:tabular-nums}
+.income-empty{position:absolute;inset:auto 44px 22% 0;text-align:center;color:var(--sub);font-size:13px}
+.income-axis{display:flex;justify-content:space-between;margin:0 44px 10px 0;font-size:10.5px;color:var(--mut);font-variant-numeric:tabular-nums}
+.income-row{display:grid;grid-template-columns:58px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:12px 8px;margin:0 -8px;border-top:1px solid var(--line);font-size:14px;border-radius:10px;transition:background .18s;cursor:default}
+.income-row.is-on{background:var(--card2)}
+.income-row strong,.income-row b{font-weight:600}
+.income-row small{background:var(--card2);padding:4px 8px;border-radius:14px;font-size:11px}
+.income-row.is-on small{background:var(--bg)}
+.income-row b{white-space:nowrap;font-variant-numeric:tabular-nums}
+@container (max-width:440px){
+  .income-row{grid-template-columns:auto 1fr auto;gap:4px 8px}
+  .income-row strong{grid-area:1/1/2/3}
+  .income-row b{grid-area:1/3/3/4}
+  .income-row small{justify-self:start}
+}

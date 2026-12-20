@@ -33,12 +33,12 @@ const other=(await account("/auth/demo",{role:"teen16"})).token;
 const customer=(await account("/auth/demo",{role:"customer"})).token;
 const task=await account("/tasks",{title:"Обложка для нового подкаста",cat:"Превью и дизайн",price:2400,days:4,desc:"Нужна квадратная обложка для YouTube-подкаста про авто и игры. Подготовить два цветовых варианта."},customer);
 for(const [token,title,desc,cat,price,days] of [
- [teen,"Нарисую афишу","Сделаю два эскиза и подготовлю макет для печати в формате PDF.","Превью и дизайн",1600,3],
+ [teen,"Нарисую афишу","Сделаю два эскиза и подготовлю макет в формате JPG.","Превью и дизайн",1600,3],
  [other,"Добавлю субтитры к видео","Расставлю таймкоды и оформлю титры для ролика до пяти минут.","Монтаж",900,1],
  [teen,"Соберу презентацию","Оформлю до десяти слайдов по готовому тексту. Включена одна правка.","Превью и дизайн",2100,4],
- [other,"Смонтирую короткий ролик","Соберу видео до минуты, подберу переходы и выровняю громкость.","Монтаж",1800,2],
+ [other,"Составлю монтажный план","Распишу кадры, переходы и звуковые акценты для короткого ролика.","Монтаж",1800,2],
  [teen,"Проверю текст статьи","Исправлю опечатки и пунктуацию в тексте до трёх страниц.","Тексты",600,1],
- [other,"Соберу Telegram-бота для канала","Бот приёма заявок, меню и автоответы на Python или Node.js.","ТГ-боты",3500,4]
+ [other,"Напишу сценарий для бота","Подготовлю тексты меню и автоответов для приёма заявок.","ТГ-боты",3500,4]
 ] as const) await account("/services",{title,desc,cat,price,days},token);
 await account("/tasks/"+task.id+"/respond",{text:"Подготовлю два эскиза и финальный макет.",amount:2100,days:3},teen);
 await account("/tasks/"+task.id+"/respond",{text:"Могу сделать завтра.",amount:2500,days:1},other);
@@ -55,7 +55,7 @@ Bun.serve({hostname:process.env.DEMO_HOST||"127.0.0.1",port:Number(process.env.D
  }
  const name=path==='/'?'/index.html':path;
  if(/^\/assets\/ocr\/(worker\.min\.js|core\.js|(?:rus|eng)\.traineddata\.gz)$/.test(name))return new Response(Bun.file(join(root,name)));
- if(!/^\/(index\.html|version\.json|manifest\.webmanifest|icons\/[\w.-]+\.png|assets\/[\w.-]+\.(js|css))$/.test(name))return new Response('404',{status:404});
+ if(!/^\/(index\.html|version\.json|manifest\.webmanifest|img\/xorus-botanical\.webp|fonts\/onest-(latin|cyrillic)-wght-normal\.woff2|icons\/[\w.-]+\.png|assets\/[\w.-]+\.(js|css))$/.test(name))return new Response('404',{status:404});
  const file=Bun.file(join(root,name));
  if(!(await file.exists()))return new Response("404",{status:404});
  if(name.endsWith('.html'))return new Response((await file.text()).replace(/<script>if\("serviceWorker".*?<\/script>/,'').replace(/<link rel="preconnect".*>/,'').replace('<body>','<body><style>body:has(.convo) .demo-label{display:none}</style><div class="demo-label" style="background:#333;color:white;padding:6px;text-align:center;font-size:12px">Тестовый стенд · Только вымышленные данные · Войти → Тестовый вход</div>'),{headers:{'Content-Type':'text/html;charset=utf-8'}});
