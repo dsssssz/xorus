@@ -1,3 +1,4 @@
+import { CardGrid } from "./motion";
 import { useEffect, useRef, useState } from "react"
 import { rub, toast } from "./ui"
 import "./radar-sites.css"
@@ -180,7 +181,7 @@ export function RadarView() {
       <input type="search" aria-label="Поиск компаний" placeholder="Поиск по названию, адресу или телефону..." value={query} onChange={e => setQuery(e.target.value)}/>
       <Choices label="Приоритет" items={["Сначала перспективные", "Без сайта", "На шаблоне Tilda"]} value={sort} change={setSort}/>
     </div>
-    <div className="xr-grid">{visible.map(c =>
+    <CardGrid className="xr-grid">{visible.map(c =>
       <article className="xr-card" key={c.slug} onClick={() => setCurrent(c)}>
         <Badges c={c}/>
         <div><h3>{c.name}</h3><p>{c.address}</p></div>
@@ -192,7 +193,7 @@ export function RadarView() {
           <button className="xr-save-btn" aria-pressed={!!crm[c.slug]} onClick={e => { e.stopPropagation(); update(c, crm[c.slug] ? undefined : "saved") }}>
             {crm[c.slug] ? "✓ В базе" : "Сохранить"}
           </button></footer>
-      </article>)}</div>
+      </article>)}</CardGrid>
     {!visible.length && <p>Нет компаний по этим условиям. Попробуй другой город или измени фильтры.</p>}
     {current && <Profile c={current} stage={crm[current.slug]} save={s => update(current, s)} close={() => setCurrent(undefined)}/>}
   </section>

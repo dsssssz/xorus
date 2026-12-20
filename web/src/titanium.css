@@ -2668,3 +2668,16 @@ body:has(.filter-panel[open]) {overflow:hidden}
 }
 
 /* Specular cursor light — desktop fine pointer only (never sticks on iOS) */
+@media (max-width:767px) {
+  .card-grid {position:relative}
+  @media (prefers-reduced-motion:no-preference) {
+    .feed .tgrid .tcard:not(.service):active:not(:has(button:active)),
+    .card-grid .sh-card:has(.sh-primary:active),
+    .card-grid article.xr-card:active:not(:has(.xr-save-btn:active)) {
+      transform:scale(.992);
+      transition-duration:85ms;
+    }
+  }
+  .feed .tgrid.card-grid .tcard.service:active,
+  .feed .tgrid.card-grid .tcard:has(button:active) {transform:none}
+}

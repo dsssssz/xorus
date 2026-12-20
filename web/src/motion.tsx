@@ -66,3 +66,103 @@ export function useTaskOpening(id:number, drawer:boolean){
     return ()=>{reveal.cancel();clear();onLeave();};
   },[id,drawer]);
 }
+
+const mobileWidth = "(max-width: 767px)";
+const isMobileWidth = () => matchMedia(mobileWidth).matches;
+function subscribeMobileWidth(update: () => void) {
+  const media = matchMedia(mobileWidth);
+  media.addEventListener("change", update);
+  return () => media.removeEventListener("change", update);
+}
+
+type Cell = { x: number; y: number; height: number; animation?: Animation };
+
+// Move surviving cards from their last visual position. Individual translate
+// leaves transform free for the hover/press state, even halfway through a sort.
+export function CardGrid({className, desktopKey, children}: React.PropsWithChildren<{
+  className: string;
+  desktopKey?: string;
+}>) {
+  const mobile = React.useSyncExternalStore(subscribeMobileWidth, isMobileWidth, () => false);
+  const grid = React.useRef<HTMLDivElement>(null);
+  const last = React.useRef(new Map<HTMLElement, Cell>());
+  const width = React.useRef(0);
+
+  useLayoutEffect(() => {
+    if (!mobile) return;
+    const media = matchMedia("(prefers-reduced-motion: reduce)");
+    const stop = () => {
+      for (const cell of last.current.values()) cell.animation?.cancel();
+      last.current.clear();
+    };
+    media.addEventListener("change", stop);
+    return () => {
+      media.removeEventListener("change", stop);
+      stop();
+    };
+  }, [mobile]);
+
+  useLayoutEffect(() => {
+    const root = grid.current;
+    if (!mobile || !root || reduceMotion() || !root.animate || !CSS.supports("translate", "0px")) return;
+    const previous = last.current;
+    const nodes = Array.from(root.querySelectorAll<HTMLElement>(":scope > article, :scope > a.tcard"));
+    const old = Array.from(previous.keys());
+    if (nodes.length === old.length && nodes.every((node, i) => node === old[i])) return;
+
+    // Batch layout reads before starting or cancelling any animations.
+    const bounds = root.getBoundingClientRect();
+    const resized = width.current && width.current !== bounds.width;
+    width.current = bounds.width;
+    const next = new Map<HTMLElement, Cell>();
+    const moves = [];
+    for (const node of nodes) {
+      const cell = {x: node.offsetLeft, y: node.offsetTop, height: node.offsetHeight};
+      next.set(node, cell);
+      const before = previous.get(node);
+      const top = bounds.top + cell.y;
+      if (resized || top > innerHeight || top + cell.height < 0) continue;
+      if (before && before.x === cell.x && before.y === cell.y) {
+        next.set(node, {...cell, animation: before.animation});
+        continue;
+      }
+      let dx = 0, dy = 8, opacity = .52;
+      if (before) {
+        dx = before.x - cell.x;
+        dy = before.y - cell.y;
+        opacity = 1;
+        if (before.animation?.playState === "running") {
+          const style = getComputedStyle(node);
+          const [x, y] = style.translate.split(" ").map(parseFloat);
+          dx += x || 0;
+          dy += y || 0;
+          opacity = Number(style.opacity);
+        }
+        // Avoid sending text across several columns or through the toolbar.
+        if (Math.hypot(dx, dy) > 160) {
+          dx = Math.sign(dx) * 14;
+          dy = Math.sign(dy) * 16;
+          opacity = .68;
+        }
+      }
+      moves.push({node, dx, dy, opacity, entering: !before});
+    }
+    for (const [node, cell] of previous) {
+      if (next.get(node)?.animation !== cell.animation) cell.animation?.cancel();
+    }
+    last.current = next;
+    moves.forEach(({node, dx, dy, opacity, entering}, i) => {
+      const cell = next.get(node)!;
+      const animation = node.animate([
+        {translate: `${dx}px ${dy}px`, opacity},
+        {translate: "0px 0px", opacity: 1},
+      ], {
+        duration: entering ? 225 : 195, delay: entering ? Math.min(i * 12, 48) : 0,
+        easing: "cubic-bezier(.2,.8,.24,1)", fill: "backwards",
+      });
+      cell.animation = animation;
+    });
+  });
+  const classes = className + (mobile ? " card-grid" : desktopKey != null ? " feed-swap" : "");
+  return <div ref={grid} className={classes} key={mobile ? "mobile" : desktopKey}>{children}</div>;
+}
