@@ -1,0 +1,110 @@
+import React, {useRef, useState} from "react";
+import {ApiError, call} from "./api";
+import {useDraft, type Platform} from "./Platform";
+import {beginnerPrefix} from "./discovery";
+import {CategoryIcon, Icon, plural, rub, toast} from "./ui";
+import {ContractSwipeAction} from "./TaskContract";
+import {TASK_MIN, deliveryHelp, unsupportedResult} from "../../shared/delivery";
+import {listingWarning} from "../../shared/listing";
+import "./live-contract.css";
+
+type Draft = {title:string; desc:string; beginner:boolean; cat:string; price:string; days:string};
+type Props = {rates?:Platform; market?:boolean; uid:number; cats:string[]; onPublished:(id:number)=>void};
+
+function Preview({f,rates}:{f:Draft;rates?:Platform}) {
+  const price=+f.price || 0, days=+f.days;
+  const fee=rates?.fee ?? 5, payoutFee=rates?.withdraw ?? 3;
+  return <aside className="live-preview">
+    <header><strong>КОНТРАКТ · ЧЕРНОВИК</strong><b>Черновик контракта</b><span>Сейф-сделка · 72ч</span></header>
+    <div className="live-meta">
+      <CategoryIcon name={f.cat}/>{f.cat}
+      {f.beginner && <span>Без опыта</span>}
+      <time>{days ? days+" "+plural(days,"день","дня","дней") : "Без срока"}</time>
+    </div>
+    <section>
+      <h2>{f.title.trim() || <span>Название задачи появится здесь</span>}</h2>
+      <p>{f.desc.trim() || "Здесь появятся подробности ТЗ"}</p>
+    </section>
+    <dl>
+      <dt>Бюджет задачи</dt><dd>{rub(price)}</dd>
+      <dt>Исполнителю на руки <small>Комиссия площадки 0%</small></dt><dd>{rub(price)}</dd>
+      <dt>Вывод на СБП (−{payoutFee}%)</dt><dd>{rub(price-Math.round(price*payoutFee/100))}</dd>
+      <dt>К оплате заказчику (+{fee}%)</dt><dd>{rub(price+Math.round(price*fee/100))}</dd>
+    </dl>
+    <small>Автоприёмка через 72 ч после сдачи без спора. Тестовый режим, реальных выплат нет.</small>
+  </aside>;
+}
+
+export function LiveContractComposer({market,uid,cats,rates,onPublished}:Props) {
+  const [draft,setF,clear]=useDraft<Draft>(uid,"task",{title:"",desc:"",beginner:false,cat:cats[0]||"ТГ-боты",price:"1500",days:"2"});
+  const [published,setPublished]=useState<Draft>();
+  const f=published ?? draft;
+  const [e,setE]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [checked,verify]=useState<Draft>();
+  const [invalid,mark]=useState("");
+  const action=useRef<HTMLDivElement>(null);
+  const checkFirst=market && checked!==f;
+  React.useLayoutEffect(()=>{
+    if(e || checked===f) action.current?.scrollIntoView({block:"nearest"});
+  },[e,checked,f]);
+  const limit=1200-(f.beginner ? beginnerPrefix.length : 0);
+  const warning=listingWarning(f.title+" "+f.desc) || (unsupportedResult(f.desc) ? "Укажи поддерживаемый формат результата" : "");
+  function set<K extends keyof Draft>(k:K,v:Draft[K]) {
+    setE(""); mark(""); setF(x=>({...x,[k]:v}));
+  }
+  function reject(message:string,field="") {
+    mark(field); setE(message);
+    if(!matchMedia("(prefers-reduced-motion: reduce)").matches)
+      action.current?.querySelector(".brief-thumb")?.animate(
+        {translate:["0","4px","-4px","2px","0"]},{duration:280,delay:180});
+    return false;
+  }
+  async function submit() {
+    if(!f.title.trim())return reject("Добавь название задачи","title");
+    if(f.desc.trim().length<10 || f.desc.length>limit)return reject("Описание должно содержать от 10 до "+limit+" символов","desc");
+    if(!(Number(f.price)>=TASK_MIN))return reject("Минимальный бюджет — "+rub(TASK_MIN),"price");
+    if(!(Number(f.days)>=1))return reject("Укажи срок от 1 дня","days");
+    if(warning)return reject(warning);
+    setBusy(true); setE("");
+    try {
+      const r=await call(checkFirst?"/tasks/check":"/tasks",{
+        ...f,desc:(f.beginner ? beginnerPrefix : "")+f.desc,price:+f.price,days:+f.days,online:true
+      });
+      if(r.blocked)return reject("Автопроверка: "+r.reason);
+      if(checkFirst) { verify(f); return false; }
+      setPublished(f);
+      clear();
+      toast("Задача опубликована");
+      setTimeout(()=>{if(action.current)onPublished(r.id);},400);
+      return true;
+    } catch(x) {
+      return reject(x instanceof ApiError ? x.message : "Что-то пошло не так");
+    } finally { setBusy(false); }
+  }
+  return <main className="page view live-composer">
+    <fieldset disabled={busy || !!published}>
+      <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "14px 0" }}><button className="iconbtn" aria-label="Назад" onClick={() => history.back()}><Icon n="back" /></button><h1 className="h2">Разместить задачу</h1></div>
+      {(f.title||f.desc)&&<div className="sect"><small className="mut">Черновик в этой вкладке</small><button className="btn ghost sm" onClick={()=>{if(confirm("Удалить черновик?")){clear();mark("");setE("");verify(undefined);}}}>Очистить</button></div>}
+      <label className="field"><span>Что нужно сделать</span><input className="input" aria-invalid={invalid==="title"} value={f.title} maxLength={90} onChange={(x) => set("title", x.target.value)} placeholder="Например: обложка для подкаста" /></label>
+      <div className="field"><span>Категория</span><div className="live-chips">{cats.map((c) => <button aria-pressed={f.cat===c} key={c} className={"chip" + (f.cat === c ? " on" : "")} onClick={() => set("cat", c)}>{c}</button>)}</div></div>
+      <label className="simple-check"><input type="checkbox" checked={f.beginner} onChange={e => set("beginner",e.target.checked)}/>Можно без опыта</label>
+      <label className="field"><span>Подробности ТЗ <small>{f.desc.length} / {limit}</small></span><textarea className="input" rows={5} maxLength={limit} aria-invalid={invalid==="desc"} value={f.desc} onChange={(x) => set("desc", x.target.value)} placeholder="Что важно, какой результат, в каком виде сдать" /></label>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+        <label className="field"><span>Бюджет, ₽ (от {TASK_MIN})</span><input className="input num" inputMode="numeric" placeholder="1500" aria-invalid={invalid==="price"} value={f.price} onChange={(x) => set("price", x.target.value.replace(/\D/g, "").slice(0, 5))} /></label>
+        <label className="field"><span>Срок, дней</span><input className="input num" inputMode="numeric" placeholder="2" aria-invalid={invalid==="days"} value={f.days} onChange={(x) => set("days", x.target.value.replace(/\D/g, "").slice(0, 2))} /></label>
+      </div>
+      <small>{deliveryHelp}</small>
+      <p>Только онлайн. Автопроверка отсеивает опасные, ночные и офлайн-задачи, а также задания 18+. Не добавляй контакты и ссылки.</p>
+    </fieldset>
+    <Preview f={f} rates={rates}/>
+    <div className="live-action" ref={action}>
+      {(e || warning) && <p role="alert">{e || warning}</p>}
+      {!published && checked===f && !e && <p role="status">Проверка пройдена. Можно публиковать.</p>}
+      <ContractSwipeAction onConfirm={submit} labels={{
+        ready:checkFirst?"Потяни, чтобы проверить":"Потяни, чтобы опубликовать",
+        pending:checkFirst?"Проверяем…":"Публикуем…",sent:"Задача опубликована"
+      }}/>
+    </div>
+  </main>;
+}

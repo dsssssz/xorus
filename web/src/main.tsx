@@ -1,9 +1,10 @@
+import {LiveContractComposer} from "./LiveContractComposer";
 import { ChatDealBar, ChatDeliveryCard, ChatDeliverSheet } from "./ChatDealBar";
 import {TaskContract, ContractSwipeAction} from "./TaskContract";
 import { HeroPassCarousel } from "./HeroPassCarousel";
-import { DealEscrowTracker, DealPayoutOverlay } from "./DealEscrowScene";
+import { DealEscrowTracker, DealPayoutOverlay, DealVaultLockOverlay } from "./DealEscrowScene";
 import { MobileTopShowcase } from "./MobileTopShowcase";
-import { CommandPalette, type SortKey } from "./CommandPalette";
+import { CommandPalette, SearchButton, openPalette, type SortKey } from "./CommandPalette";
 import {useLive,useDraft,PushControl,BlockList,FamilySafety,CoverPicker,Quarantine,Dashboard,type Platform} from "./Platform";
 import { skillPatterns, useSlidingBubble } from "./discovery";
 import { initTactileSurface } from "./tactile";
@@ -32,10 +33,10 @@ import "./market.css";
 import "./finder.css";
 import "./titanium.css";
 import "./audit.css";
-import { TASK_MIN,deliveryHelp,unsupportedResult } from "../../shared/delivery";
+import { deliveryHelp,unsupportedResult } from "../../shared/delivery";
 import { History, DealFeedback } from "./reputation";
 import type { Reputation } from "../../shared/reviews";
-import { FeedNumber, Bookmark, beginner, beginnerPrefix, recommendations, useFavorites, useList, GuestBookmarks } from "./discovery";
+import { FeedNumber, Bookmark, beginner, recommendations, useFavorites, useList, GuestBookmarks } from "./discovery";
 import { NotFound, TermsCheck, LegalPage, HelpPage, ResetPassword, AccountBlock, GuardedImg, installErrorReporter, DocLinks } from "./account";
 
 declare const BUILD: string;
@@ -175,6 +176,7 @@ function GuestHead() {
   return (
     <header className="mhead">
       <Wordmark size={24} /><div style={{flex:1}}/>
+      <SearchButton mobile/>
       <GuestActions />
     </header>
   );
@@ -189,6 +191,7 @@ function GuestNav(p: { route: string }) {
         <a className={"navlink" + (r === "/" || r === "/services" || r.startsWith("/task") ? " on" : "")} href="#/">Лента</a>{B("deals", "Сделки")}{B("chats", "Чаты")}{B("profile", "Профиль")}
       </nav>
       <div style={{flex:1}}/>
+      <SearchButton/>
       <button className="btn ghost sm nav-post-btn" onClick={() => askAuth({ kind: "post", route: "/new" })}><Icon n="plus" s={15} /> Разместить задачу</button>
       <GuestActions />
     </header>
@@ -229,6 +232,7 @@ function TopNav(p: { me: Me; route: string; chats: number; onBell: () => void })
         </>)}
       </nav>
       <div style={{ flex: 1 }} />
+      <SearchButton/>
       <button className="iconbtn" style={{ width: 40, height: 40 }} aria-label="Уведомления" onClick={p.onBell}><Icon n="bell" s={19} />{p.me.unread ? <span className="badge">{p.me.unread}</span> : null}</button>
       {role === "customer" && <MagneticButton className="btn black sm create-task" onClick={() => go("/new")}><Icon n="plus" s={17} /> Разместить задачу</MagneticButton>}
       <a href="#/profile" aria-label="Профиль"><Avatar name={p.me.user.name} size={38} img={p.me.user.avatar} /></a>
@@ -239,6 +243,7 @@ function MobileHead(p: { me: Me; onBell: () => void }) {
   return (
     <header className="mhead">
       <Wordmark size={24} /><div style={{flex:1}}/>
+      <SearchButton mobile/>
       <div style={{ display: "flex", gap: 10 }}>
         <button className="iconbtn" aria-label="Уведомления" onClick={p.onBell}><Icon n="bell" s={20} />{p.me.unread ? <span className="badge">{p.me.unread}</span> : null}</button>
         <a href="#/profile" aria-label="Профиль"><Avatar name={p.me.user.name} size={44} img={p.me.user.avatar} /></a>
@@ -333,14 +338,15 @@ function useFeedFilters(uid:number,services:boolean) {
   const key="xorus-filters:"+uid+(services?":services":":tasks");
   const [last,set]=useState(()=>({key,value:readFilters(key)}));
   const value=last.key===key ? last.value : readFilters(key);
-  function patch(changes:Partial<Filters>) {
+  function patch(changes:Partial<Filters>, target=key) {
     const next={...value,...changes};
-    set({key,value:next});
-    try {sessionStorage.setItem(key,JSON.stringify(next))} catch {}
+    set({key:target,value:next});
+    try {sessionStorage.setItem(target,JSON.stringify(next))} catch {}
   }
   return {...value,setQ:(q:string)=>patch({q}),setCat:(cat:string)=>patch({cat}),
     setBudget:(budget:string)=>patch({budget}),setSort:(sort:SortKey)=>patch({sort}),
     change:(mode:string)=>patch({mode}),setDays:(days:number)=>patch({days}),setEasy:(easy:boolean)=>patch({easy}),
+    selectTaskCategory:(cat:string)=>patch({...initialFilters,cat},"xorus-filters:"+uid+":tasks"),
     reset:()=>patch(initialFilters)};
 }
 const deadlineName = (n: number) => !n ? "Любой срок" : n === 1 ? "За день" : "До " + n + " дней";
@@ -525,27 +531,6 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
     </div>
   </>;
   const count=entries?.length ?? 0;
-  const [cmdOpen, setCmdOpen] = useState(false);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
-      const isCmdK = (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k";
-      const isSlash = !e.metaKey && !e.ctrlKey && !e.altKey && e.key === "/" &&
-        !(e.target as HTMLElement)?.closest?.("input,textarea,select,[contenteditable]");
-      if (!isCmdK && !isSlash) return;
-      if (document.querySelector(".sheet.on,.drawer.on,.filter-panel[open]")) return;
-      e.preventDefault();
-      setCmdOpen((v) => isCmdK ? !v : true);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-  useEffect(() => {
-    const onCmd = () => setCmdOpen(true);
-    window.addEventListener("xorus-cmd", onCmd);
-    return () => window.removeEventListener("xorus-cmd", onCmd);
-  }, []);
-  const catsList = data?.cats || data?.platform?.cats || CATS;
   const catBubble = useSlidingBubble<HTMLDivElement>(".chip.on", [cat, services, data?.cats?.length, count]);
   const marketBubble = useSlidingBubble<HTMLElement>('[aria-current="page"]', [services, market]);
   const sortBubble = useSlidingBubble<HTMLDivElement>(".sort-pill.on", [sort, services, count]);
@@ -650,7 +635,7 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
         </div>}
       </div>
       {browsing && <div className="feed-tools">
-        <Finder query={q} change={setQ} uid={uid} route={services ? "/services" : "/"} mobile={!p.wide} hits={data ? list : undefined} onCommand={() => setCmdOpen(true)} />
+        <Finder query={q} change={setQ} uid={uid} route={services ? "/services" : "/"} mobile={!p.wide} hits={data ? list : undefined} onCommand={openPalette} />
         <button className="filters-button" aria-label="Фильтры" aria-expanded={options} onClick={() => showOptions(true)}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M2 7h5m5 0h10M2 17h11m5 0h4" /><circle cx="9.5" cy="7" r="2.5" /><circle cx="15.5" cy="17" r="2.5" /></svg>
           Фильтры{chips.length > 0 && " · " + chips.length}
@@ -690,19 +675,6 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
       </button>)}
     </div>}
     </>}
-    <CommandPalette
-      open={cmdOpen}
-      onClose={() => setCmdOpen(false)}
-      tasks={all}
-      cats={data?.cats || data?.platform?.cats || CATS}
-      services={services}
-      sort={sort}
-      onSelectCat={(c) => setCat(c)}
-      onSort={(s) => setSort(s)}
-      onOpenFilters={() => showOptions(true)}
-      canCreate={!u||u.role==="customer"}
-      onCreateTask={() => { if (u) location.hash = "#/new"; else askAuth({ kind: "post", route: "/new" }); }}
-    />
     {services ?
       <div className="feed-swap" key={"svc|"+uid}><Services onMode={setSvcMode} onCount={setServiceCount} onCatalog={setCatalog} role={u?.role} consent={u?.consent} cats={data?.platform?.cats || CATS} {...{ q, cat, budget, days, sort }} login={() => askAuth({ kind: "post", route: "/services" })} /></div>
       : grid}
@@ -845,63 +817,6 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
 }
 
 const CATS = ["ТГ-боты", "Превью и дизайн", "Монтаж", "Игры и Discord", "Оформление", "Тексты"];
-function CreateTask({market,uid,cats,rates}:{rates?:Platform;market?:boolean;uid:number;cats:string[]}) {
-  const [f, setF,clear] = useDraft<any>(uid,"task",{ title: "", desc: "", beginner: false, cat: cats[0]||"ТГ-боты", price: "1500", days: "2" });
-  const [e, setE] = useState(""); const [busy, setBusy] = useState(false);
-  const [checked,verify]=useState<any>();
-  const checkFirst=market && checked!==f;
-  const warning=listingWarning(f.title+" "+f.desc) || (unsupportedResult(f.desc) ? "Укажи поддерживаемый формат результата" : "");
-  const set = (k: string, v: any) => {setE("");setF((x: any) => ({ ...x, [k]: v }));};
-  const submit = async () => {
-    setBusy(true); setE("");
-    if (f.desc.trim().length < 10 || f.desc.length + (f.beginner ? beginnerPrefix.length : 0) > 1200) { setE("Проверь длину описания"); setBusy(false); return; }
-    try { const r: any = await call(checkFirst?"/tasks/check":"/tasks", { ...f, desc: (f.beginner ? beginnerPrefix : "") + f.desc, price: +f.price, days: +f.days, online: true }); if (r.blocked) setE("Автопроверка: " + r.reason); else if(checkFirst) verify(f); else { clear(); toast("Задача опубликована"); go("/task/" + r.id); } }
-    catch (x) { setE(err(x)); } finally { setBusy(false); }
-  };
-  return (
-    <div className="page view" style={{ maxWidth: 640 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "14px 0" }}><button className="iconbtn" aria-label="Назад" onClick={() => history.back()}><Icon n="back" /></button><h1 className="h2">Новая задача</h1></div>
-      {(f.title||f.desc)&&<div className="sect"><small className="mut">Черновик в этой вкладке</small><button className="btn ghost sm" onClick={()=>{if(confirm("Удалить черновик?")){clear();setE("");}}}>Очистить</button></div>}
-      <label className="field"><span>Что нужно сделать</span><input className="input" value={f.title} maxLength={90} onChange={(x) => set("title", x.target.value)} placeholder="Например: обложка для подкаста" /></label>
-      <div className="field"><span>Категория</span><div className="chips" style={{ flexWrap: "wrap" }}>{cats.map((c) => <button key={c} className={"chip" + (f.cat === c ? " on" : "")} onClick={() => set("cat", c)}>{c}</button>)}</div></div>
-      <label className="simple-check"><input type="checkbox" checked={f.beginner} onChange={e => set("beginner",e.target.checked)}/>Можно без опыта</label>
-      <label className="field"><span>Подробности</span><textarea className="input" rows={5} maxLength={1200 - (f.beginner ? beginnerPrefix.length : 0)} value={f.desc} onChange={(x) => set("desc", x.target.value)} placeholder="Что важно, какой результат, в каком виде сдать" /></label>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-        <label className="field"><span>Бюджет, ₽ (от {TASK_MIN})</span><input className="input num" inputMode="numeric" placeholder="1500" value={f.price} onChange={(x) => set("price", x.target.value.replace(/\D/g, "").slice(0, 5))} /></label>
-        <label className="field"><span>Срок, дней</span><input className="input num" inputMode="numeric" placeholder="2" value={f.days} onChange={(x) => set("days", x.target.value.replace(/\D/g, "").slice(0, 2))} /></label>
-      </div>
-      {(() => {
-        const pNum = +f.price || 0;
-        if(!rates)return <p>Проверь комиссию перед отправкой предложения.</p>;
-        const custFee = Math.round(pNum * rates.fee / 100);
-        const custTotal = pNum + custFee;
-        const sbpFee = Math.round(pNum * rates.withdraw / 100);
-        const teenNet = Math.max(0, pNum - sbpFee);
-        return <div className="fee-calc">
-          <div className="fee-calc-head"><Icon n="shield" s={15} /> <b>Калькулятор безопасной сделки</b></div>
-          {pNum < TASK_MIN ? (
-            <div className="fee-calc-warn">Минимальный бюджет задачи — {TASK_MIN} ₽.</div>
-          ) : (
-            <div className="fee-calc-rows num">
-              <div><span>Бюджет задачи</span><b>{rub(pNum)}</b></div>
-              <div><span>Комиссия сервиса (+{rates.fee}%)</span><b>+{rub(custFee)}</b></div>
-              <div className="fee-calc-total"><span>Итого к оплате заказчику</span><b>{rub(custTotal)}</b></div>
-              <div className="fee-calc-sub"><span>После тестового вывода (−{rates.withdraw}%)</span><b>{rub(teenNet)}</b></div>
-            </div>
-          )}
-          <small>Тестовый режим · реальных выплат нет. Автоприёмка через 72 ч без спора.</small>
-        </div>;
-      })()}
-      <p className="note">{deliveryHelp}</p>
-      <div className="note">Только онлайн. Задачи на месте, ночью, опасные и 18+ не публикуются — их отсекает автопроверка. Контакты и ссылки в тексте не нужны.</div>
-      {e && <div className="err">{e}</div>}
-      {warning && <p role="alert" className="err">{warning}</p>}
-      {checked===f && !e && <p role="status">Проверка пройдена. Можно публиковать.</p>}
-      <button className="btn black wide" style={{ marginTop: 14 }} disabled={busy||!!warning||+f.price<TASK_MIN} onClick={submit}>{checkFirst?"Проверить задачу":"Опубликовать"}</button>
-    </div>
-  );
-}
-
 /* ---------------- chats ---------------- */
 function HelpScreen(p: { help: any; onQuestions?: () => void; hasQuestions?: boolean }) {
   return (
@@ -934,6 +849,7 @@ function ChatList(p: { chats: any[]; active?: number }) {
 function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onReport: (x: { chatId: number; messageId?:number }) => void; onQuestions: () => void; refreshMe: () => void }) {
   const [c, setC] = useState<any>(null); const [text, setText] = useDraft<string>(p.me.user.id,"chat:"+p.id,""); const [busy, setBusy] = useState(false); const [compose, setCompose] = useState(false); const [e, setE] = useState("");
   const [deliveryId, setDeliveryId] = useState<number>();
+  const [vault, setVault] = useState<{ deal: Deal; feePct: number }>();
   const [payout, setPayout] = useState<Deal>();
   const [replyId,reply]=useState<number>();
   const ping=useRef(0);
@@ -1016,7 +932,10 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
     <OfferCard key={"o" + o.id} offer={o} deal={c.deal && c.deal.offerId === o.id ? c.deal : null} role={c.role} title={c.task.title} customer={names.customer} teen={names.teen} frozen={c.frozen || c.view !== "open"} busy={busy} perfBg={perfBg}
       onAccept={() => act("/offers/" + o.id + "/accept", {}, "Сделка заключена")} onDecline={() => act("/offers/" + o.id + "/decline", {}, "Предложение отклонено")}
       onDiscuss={() => { setText("По предложению: "); input.current?.focus(); }} onWithdraw={() => act("/offers/" + o.id + "/withdraw", {}, "Предложение отозвано")}
-      onPay={() => act("/deals/" + o.dealId + "/pay", {}, "Деньги на удержании (тест)")} onCancel={() => act("/deals/" + o.dealId + "/cancel", {}, "Сделка отменена")} onDeliver={(note,files) => act("/deals/" + o.dealId + "/deliver", { note,files }, "Работа сдана")}
+      onPay={async () => {
+        const result = await act("/deals/" + o.dealId + "/pay");
+        if (result?.deal) setVault({ deal: result.deal, feePct: o.feePercent ?? 5 });
+      }} onCancel={() => act("/deals/" + o.dealId + "/cancel", {}, "Сделка отменена")} onDeliver={(note,files) => act("/deals/" + o.dealId + "/deliver", { note,files }, "Работа сдана")}
       onAcceptWork={() => o.dealId && acceptWork(o.dealId)} onDispute={(reason) => act("/deals/" + o.dealId + "/dispute", { reason }, "Спор открыт")} onNoResponse={() => act("/deals/" + o.dealId + "/no-response", {}, "Передано модератору. Заказчик получил уведомление")} />
   );
   const convo = (
@@ -1071,6 +990,10 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
       <ChatDeliverSheet busy={busy} close={() => setDeliveryId(undefined)} submit={async (note, files) => {
         if (await act("/deals/" + deal.id + "/deliver", { note, files }, "Работа сдана")) setDeliveryId(undefined);
       }} />}
+    {vault && <DealVaultLockOverlay open onClose={() => setVault(undefined)}
+      lockedAmount={vault.deal.total} dealAmount={vault.deal.amount} feeAmount={vault.deal.fee}
+      feePct={vault.feePct} holderName={names.customer} dealId={vault.deal.id}
+      dealTitle={vault.deal.title} testMode={p.me.testMoney} />}
     {payout && <DealPayoutOverlay open onClose={() => setPayout(undefined)}
       payoutAmount={payout.settlement?.paid ?? payout.payout}
       currentBalance={Math.max(p.me.balance, payout.settlement?.paid ?? payout.payout)}
@@ -1172,6 +1095,7 @@ function formatAutoAccept(deliveredAt: number | null | undefined, nowMs: number)
 function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
   const [d, setD] = useState<Deal | null>(null); const [chat, setChat] = useState<any>(null); const [busy, setBusy] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [vaultOpen, setVaultOpen] = useState(false);
   const [payoutOpen, setPayoutOpen] = useState(false);
   const load = useCallback(async () => { try { const r: any = await call("/deals/" + p.id); setD(r.deal); setChat(await call("/chats/" + r.deal.chatId)); } catch (x) { toast(err(x)); } }, [p.id]);
   usePoll(load, 5000, [p.id],true);
@@ -1179,7 +1103,7 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
     const t = setInterval(() => setNowMs(Date.now()), 60000);
     return () => clearInterval(t);
   }, []);
-  const act = async (path: string, body: any, ok: string) => { setBusy(true); try { await call(path, body); toast(ok); await load(); p.refreshMe(); return true; } catch (x) { toast(err(x)); return false; } finally { setBusy(false); } };
+  const act = async (path: string, body: any, ok?: string) => { setBusy(true); try { await call(path, body); if (ok) toast(ok); await load(); p.refreshMe(); return true; } catch (x) { toast(err(x)); return false; } finally { setBusy(false); } };
   if (!d || !chat || d.id!==p.id || !chat.offers.some((o:Offer)=>o.id===d.offerId)) return <div className="empty"><XLoader />Загружаем сделку…</div>;
   const o: Offer = chat.offers.find((x: Offer) => x.id === d.offerId);
   const isTeen = d.role === "teen";
@@ -1212,6 +1136,7 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
         feePct={feePct}
         deliveredAt={deliveredAt}
         nowMs={nowMs}
+        onReplayVault={() => setVaultOpen(true)}
         onReplayPayout={() => setPayoutOpen(true)}
       />
 
@@ -1223,7 +1148,7 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
       <div className="deal-layout">
         <div className="deal-col-main">
           <OfferCard compact key={d.id} offer={o} deal={d} role={d.role} title={d.title} customer={isTeen ? d.other : p.me.user.name} teen={isTeen ? p.me.user.name : d.other} frozen={d.frozen||chat.blocked} busy={busy}
-            onPay={() => act("/deals/" + d.id + "/pay", {}, "Деньги на удержании (тест)")} onCancel={() => act("/deals/" + d.id + "/cancel", {}, "Сделка отменена")} onDeliver={(note,files) => act("/deals/" + d.id + "/deliver", { note,files }, "Работа сдана")}
+            onPay={async () => { if (await act("/deals/" + d.id + "/pay", {})) setVaultOpen(true); }} onCancel={() => act("/deals/" + d.id + "/cancel", {}, "Сделка отменена")} onDeliver={(note,files) => act("/deals/" + d.id + "/deliver", { note,files }, "Работа сдана")}
             onAcceptWork={async () => { if (await act("/deals/" + d.id + "/accept", {}, "Работа принята")) setPayoutOpen(true); }} onDispute={(reason) => act("/deals/" + d.id + "/dispute", { reason }, "Спор открыт")} onNoResponse={() => act("/deals/" + d.id + "/no-response", {}, "Передано модератору. Заказчик получил уведомление")} />
         </div>
         <div className="deal-col-side">
@@ -1260,6 +1185,9 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
           <div className="note"><b style={{ color: "var(--text)" }}>Тестовые деньги.</b> Платёжный сервис (ЮKassa или Т-Банк «Безопасная сделка») подключим к пилоту. Сейчас удержание и выплата только записываются в журнал.</div>
         </div>
       </div>
+      <DealVaultLockOverlay open={vaultOpen} onClose={() => setVaultOpen(false)}
+        lockedAmount={dealTotal} dealAmount={o.amount} feeAmount={dealFee} feePct={feePct}
+        holderName={isTeen ? d.other : p.me.user.name} dealId={d.id} dealTitle={d.title} testMode={p.me.testMoney} />
       <DealPayoutOverlay
         open={payoutOpen}
         onClose={() => setPayoutOpen(false)}
@@ -2004,10 +1932,6 @@ function App() {
     else if (i.kind === "report") toast("Ты вошёл. Нажми «Пожаловаться» ещё раз.");
   }, [me]);
   if (!ready) return <div style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center" }}><XLoader /></div>;
-  const legalSeg = route.split("/").filter(Boolean)[0] || "";
-  if (["terms", "privacy", "rules"].includes(legalSeg)) return <><LegalPage kind={legalSeg} standalone={!me} /><Toaster /></>;
-  if (legalSeg === "help") return <><HelpPage loggedIn={!!me} standalone /><Toaster /></>;
-  if (!me && route.startsWith("/parent/")) return <><ParentJoin token={route.slice(8)} me={null} onIn={refreshMe} /><Toaster /></>;
   const closeSheet = () => { setAuthIntent(null); const s = route.split("/").filter(Boolean)[0] || ""; if (s && s !== "task" && s !== "services") go("/"); };
   const onGuestIn = (role?: string) => {
     const i = authIntent; pendingIntent = i; setAuthIntent(null);
@@ -2017,12 +1941,26 @@ function App() {
     refreshMe();
   };
   if (!me && auth.token && down) return <><div className="view" style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: "24px 18px" }}><div style={{ maxWidth: 420, textAlign: "center" }}><Wordmark size={30} /><DownNote big message={down} onRetry={refreshMe} /></div></div><Toaster /></>;
+  const palette = <CommandPalette key={me?.user.id ?? 0} role={me?.user.role}
+    cats={me?.platform?.cats || CATS} stages={STAGE}
+    login={() => askAuth({kind:"generic"})}
+    post={() => me ? go("/new") : askAuth({kind:"post", route:"/new"})}
+    selectCategory={cat => { filters.selectTaskCategory(cat); go("/"); }} />;
+  const legalSeg = route.split("/").filter(Boolean)[0] || "";
+  const standalone = ["terms", "privacy", "rules"].includes(legalSeg)
+    ? <LegalPage kind={legalSeg} standalone={!me} />
+    : legalSeg === "help" ? <HelpPage loggedIn={!!me} standalone />
+    : !me && route.startsWith("/parent/") ? <ParentJoin token={route.slice(8)} me={null} onIn={refreshMe} /> : null;
+  if (standalone) return <>{palette}{standalone}
+    {!me && <AuthSheet intent={authIntent} onClose={closeSheet} onIn={onGuestIn} />}
+    <Toaster /></>;
   if (!me) {
     const gseg = route.split("/").filter(Boolean); const gtid = gseg[0] === "task" ? +gseg[1] : 0;
     const known = gseg[0]==="services" || !gseg[0] || gseg[0] === "task" || ["chats", "deals", "deal", "profile", "appeal", "new", "login"].includes(gseg[0]);
     const gscreen = !known ? <NotFound /> : <Feed filters={filters} me={null} wide={wide} onQuestions={() => {}} />;
     return (
       <div className="app">
+        {palette}
         {wide ? <GuestNav route={route}/> : <GuestHead />}
         <div className="route-view" key={gtid ? "feed" : gseg[0] || "feed"}>{gscreen}</div>
         {wide ? (<>
@@ -2072,11 +2010,12 @@ function App() {
   else if (seg[0] === "deal") screen = <DealPage id={+seg[1]} me={me} refreshMe={refreshMe} />;
   else if (seg[0] === "profile") screen = <Profile me={me} refreshMe={refreshMe} onLogout={logout} />;
   else if (seg[0] === "appeal") screen = <div className="page view" style={{ maxWidth: 680 }}><div style={{ display: "flex", alignItems: "center", gap: 12, margin: "14px 0" }}><button className="iconbtn" aria-label="Назад" onClick={() => go("/profile")}><Icon n="back" /></button><h1 className="h2" style={{ margin: 0 }}>Обжаловать решение</h1></div><Appeals onChanged={refreshMe} /></div>;
-  else if (seg[0] === "new" && role === "customer") screen = <CreateTask rates={me.platform} key={me.user.id} uid={me.user.id} cats={me.platform?.cats||CATS} market={me.market}/>;
+  else if (seg[0] === "new" && role === "customer") screen = <LiveContractComposer onPublished={id=>go("/task/"+id)} rates={me.platform} key={me.user.id} uid={me.user.id} cats={me.platform?.cats||CATS} market={me.market}/>;
   else screen = <Feed filters={filters} me={me} wide={wide} onQuestions={() => setQOpen(true)} />;
   return (
     <div className="app">
       {me.user.status === "review" && <div className="statusbar">Аккаунт на проверке</div>}
+      {palette}
       {wide ? <TopNav me={me} route={route} chats={0} onBell={() => setBell(true)} /> : chrome && <MobileHead me={me} onBell={() => setBell(true)} />}
       {role === "teen" && me.parent && !me.parent.consent && (seg.length === 0 || seg[0] === "profile") && <ConsentBar linked={me.parent.linked} />}
       {!!me.until&&me.until>Date.now()&&<div className="note ops-hold">Проверка до {dateTime(me.until)} · общение и новые заказы временно ограничены. <a className="btn line sm" href="#/help">Поддержка</a></div>}
@@ -2107,7 +2046,6 @@ function App() {
     if (v.build && v.build !== BUILD && sessionStorage.getItem("xorus-reloaded") !== v.build) { sessionStorage.setItem("xorus-reloaded", v.build); location.reload(); }
   } catch {}
 })();
-/* CommandPalette handles ⌘K and / shortcuts inside Feed */
 installErrorReporter();
 createRoot(document.getElementById("root")!).render(<><App /><ScanStatus/></>);
 

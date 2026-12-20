@@ -1,0 +1,35 @@
+.app .nav-cmdk-btn,.cmdk-head,.cmdk-foot,#cmdk-list button{display:flex;align-items:center;gap:10px}
+.app .nav-cmdk-btn,.cmdk-dialog{color:#141414;background:white;border:1px solid #0000001a;font-variant-numeric:tabular-nums}
+.app .nav-cmdk-btn{padding:0 12px;border-radius:22px;height:40px;font-size:14px;white-space:nowrap;flex:none}
+.nav-cmdk-btn kbd,.cmdk-dialog kbd{font:12px system-ui;border:1px solid #00000018;background:#fafafa;border-radius:5px;padding:2px 5px;color:#555}
+.app .mhead :is(.iconbtn,.btn.sm){min-width:44px;min-height:44px}
+body:has(.cmdk-dialog[open]){overflow:hidden}
+dialog.cmdk-dialog{margin:10dvh auto auto;width:min(620px,calc(100% - 24px));padding:0;border-radius:20px;box-shadow:0 24px 72px #0002,0 4px 16px #0001}
+.cmdk-dialog::backdrop{background:#14141438;backdrop-filter:blur(6px)}
+.cmdk-box{display:flex;flex-direction:column;max-height:76dvh}
+.cmdk-head{padding:8px 12px 8px 20px;border-bottom:1px solid #00000018;gap:6px}
+.cmdk-head input{height:44px;flex:1;min-width:0;font:inherit;font-size:17px;border:none;outline:none;padding:0 5px;background:white;color:inherit}
+.cmdk-head button{min-width:44px;height:44px}
+.cmdk-dialog svg,.nav-cmdk-btn svg{pointer-events:none;flex:none}
+#cmdk-list{padding:8px;overflow:auto;overscroll-behavior:contain}
+.cmdk-group,.cmdk-foot,#cmdk-list p{font-size:12px;color:#666;padding:12px}
+#cmdk-list button{padding:9px 12px;min-height:46px;width:100%;border-radius:11px;text-align:left;font-size:15px;font-weight:550;gap:14px}
+#cmdk-list button[aria-selected=true],.app .nav-cmdk-btn:hover{background:#f2f2f2}
+#cmdk-list span,#cmdk-list small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cmdk-list small{font-weight:400;color:#666;margin-top:3px}
+#cmdk-list b{margin-left:auto;white-space:nowrap}
+.cmdk-foot{border-top:1px solid #00000018;gap:6px;justify-content:flex-end;padding-inline:20px}
+@media(max-width:959px){
+ .cmdk-foot{display:none}
+ .app .topnav .nav-cmdk-btn{padding:0 8px;gap:5px}
+ .app .topnav .nav-post-btn{display:none}
+ .app .topnav nav{gap:9px!important;margin-left:0!important}
+}
+@media(max-width:759px){
+ dialog.cmdk-dialog{margin-top:4dvh}
+ .app .mhead:has(.guest-actions){gap:2px;padding-inline:10px}
+ .app .mhead .guest-actions{gap:3px}
+ .app .mhead .guest-actions .btn.sm{padding-inline:8px}
+}
+.cmdk-dialog .cmdk-head input:focus,.cmdk-dialog .cmdk-head input:focus-visible{outline:none!important;box-shadow:none!important;border:none!important}
+.cmdk-head:focus-within{border-color:#14141440}
