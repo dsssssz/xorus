@@ -1,3 +1,4 @@
+import { CardGrid } from "./motion";
 import {searchItems} from "./taskSearch";
 import {useSlidingBubble} from "./discovery";
 import React,{useEffect,useState} from "react";
@@ -166,7 +167,7 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
         {f.services.map((id:number)=>{const s=services.find(x=>x.id===id);return s&&<button key={id} className="service-link" onClick={()=>confirm(s)}>{s.title} · {rub(s.price)}</button>;})}
         <FavoritePerson favoriteId={f.favoriteId} saved refresh={reload}/></div>
       </article>)}
-    </> : <div className="grid tgrid">
+    </> : <CardGrid className="grid tgrid">
       {!items.length&&<p className="empty"><XWatermark />{scope.length?"По этим фильтрам услуг нет":mode==="Мои услуги"?"У тебя пока нет услуг":"Услуг пока нет"}</p>}
       {items.map(s=><article key={s.id} className="card tcard service">
         <div className="tcard-band">
@@ -193,7 +194,7 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
           </div>
         </div>
       </article>)}
-    </div>)}
+    </CardGrid>)}
     <Sheet open={open} onClose={()=>edit(false)} label="Новая услуга">
       <h2 className="h2">Новая услуга</h2>
       <label className="field"><span>Название</span><input className="input" placeholder="Сверстаю афишу" value={form.title} maxLength={90} onChange={e=>change({...form,title:e.target.value})}/></label>

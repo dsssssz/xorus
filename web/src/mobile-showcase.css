@@ -95,11 +95,7 @@
     padding: 13px 15px 12px;
     border-radius: 16px;
     box-sizing: border-box;
-    will-change: transform;
-  }
-
-  /* Active front card: deep obsidian studio contrast */
-  .mobile-top-card:first-child {
+    transform-origin: center bottom;
     z-index: 2;
     background: linear-gradient(155deg, #1b1c1f 0%, #101113 62%, #0a0a0c 100%);
     color: #f6f6f7;
@@ -113,18 +109,9 @@
   /* Peeking card behind: crisp architectural stack */
   .mobile-top-card:nth-child(2) {
     z-index: 1;
-    background: #ebedf0;
-    color: transparent;
-    border: 1px solid #d6d9df;
-    transform: translate3d(0, 7px, 0) scale(0.955);
-    transform-origin: center bottom;
+    opacity: .16;
+    transform: translate3d(0, 7px, 0) scale(.955);
     pointer-events: none;
-    box-shadow: 0 2px 8px rgba(15, 17, 21, 0.06);
-  }
-
-  .mobile-top-card:nth-child(2) * {
-    opacity: 0.18;
-    color: #4b5058;
   }
 
   .mobile-top-meta {
