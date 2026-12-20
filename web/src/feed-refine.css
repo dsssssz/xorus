@@ -1,0 +1,144 @@
+/* ==========================================================================
+   XORUS Feed Refinement — Header Theme Toggle, 1-Line Sort Bar & 3-Col Grid
+   Cards remain 100% native XORUS styling.
+   ========================================================================== */
+
+/* --- Header Theme Toggle (Sun / Moon) --- */
+.xhead-theme-btn {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border-radius: 11px;
+  border: 1px solid rgba(14, 16, 20, 0.09);
+  background: transparent;
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex: none;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.xhead-theme-btn.is-mobile {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 12px;
+}
+.xhead-theme-btn:hover {
+  background: rgba(14, 16, 20, 0.05);
+  border-color: rgba(14, 16, 20, 0.16);
+}
+.xhead-theme-btn:active {
+  transform: scale(0.94);
+}
+
+/* --- Subtle 1-Line Sort Bar (Desktop + Mobile) --- */
+.feed .results-bar.xref-bar {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: nowrap !important;
+  gap: 12px;
+  margin: 2px 0 16px !important;
+  padding: 0 2px;
+  min-height: 30px;
+}
+
+.feed .xref-count {
+  font-size: 13.5px;
+  font-weight: 560;
+  color: var(--sub);
+  white-space: nowrap;
+}
+
+.feed .xref-sort {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 16px;
+  flex: none;
+}
+
+.feed .xref-sort-btn {
+  position: relative;
+  display: inline-flex !important;
+  align-items: center;
+  min-height: 32px;
+  min-width: auto !important;
+  padding: 3px 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 520;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 150ms ease;
+}
+
+.feed .xref-sort-btn::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 1px;
+  height: 1.5px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 190ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.feed .xref-sort-btn:hover,
+.feed .xref-sort-btn.on {
+  color: var(--text);
+}
+
+.feed .xref-sort-btn.on {
+  font-weight: 640;
+}
+
+.feed .xref-sort-btn.on::after {
+  transform: scaleX(1);
+}
+
+.feed .xref-sort-reset {
+  min-height: 30px;
+  min-width: auto !important;
+  padding: 0 2px !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--sub);
+  font-size: 12.5px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* --- Balanced Native Grid (3 spacious columns at 1100-1759px) --- */
+@media (min-width: 1100px) and (max-width: 1759px) {
+  .feed .tgrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 18px !important;
+  }
+}
+
+@media (max-width: 759px) {
+  .feed .results-bar.xref-bar {
+    gap: 8px;
+  }
+  .feed .xref-sort {
+    gap: 12px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .feed .xref-sort::-webkit-scrollbar {
+    display: none;
+  }
+}

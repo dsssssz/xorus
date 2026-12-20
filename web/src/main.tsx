@@ -1,4 +1,4 @@
-import { toggleTheme, useTheme } from "./theme";
+import "./theme";
 import {LiveContractComposer} from "./LiveContractComposer";
 import { ChatDealBar, ChatDeliveryCard, ChatDeliverSheet } from "./ChatDealBar";
 import {TaskContract, ContractSwipeAction} from "./TaskContract";
@@ -15,7 +15,7 @@ import {Finder,recordView,ShareTask,LoadingCards} from "./Finder";
 import {searchItems} from "./taskSearch";
 import {Activity} from "./Activity";
 import { IncomeChart } from "./IncomeChart";
-import {Services, Candidates, Terms, ChatTools, Bubble, PaidMark} from "./Market";
+import {Services, SEED_SERVICES, Candidates, Terms, ChatTools, Bubble, PaidMark} from "./Market";
 import {listingWarning} from "../../shared/listing";
 import { ProfileAwardsCard, ProfileHeroMetrics, ProfilePortfolioCard } from "./ProfileOverview";
 import { XorusWalletCard } from "./XorusWalletCard";
@@ -35,7 +35,10 @@ import "./market.css";
 import "./finder.css";
 import "./titanium.css";
 import "./audit.css";
-import "./theme-obsidian.css";
+import "./feed-refine.css";
+import "./radar-sites.css";
+import { RadarView } from "./RadarView";
+import { SitesView } from "./SitesView";
 import { deliveryHelp,unsupportedResult } from "../../shared/delivery";
 import { History, DealFeedback } from "./reputation";
 import type { Reputation } from "../../shared/reviews";
@@ -175,11 +178,24 @@ function GuestActions() {
     <MagneticButton className="btn black sm" onClick={() => askAuth({ kind: "generic", signup: true })}>Регистрация</MagneticButton>
   </div>;
 }
+function MobileSectionBar({ route }: { route: string }) {
+  const seg = route.split("/").filter(Boolean)[0] || "";
+  if (seg && !["services", "radar", "sites", "task"].includes(seg)) return null;
+  const onFeed = !seg || seg === "services" || seg === "task";
+  return (
+    <div className="xm-secbar-wrap">
+      <nav className="xm-secbar" aria-label="Разделы">
+        <a className={onFeed ? "on" : ""} href="#/" aria-current={onFeed ? "page" : undefined}>Лента</a>
+        <a className={seg === "radar" ? "on" : ""} href="#/radar" aria-current={seg === "radar" ? "page" : undefined}>Радар</a>
+        <a className={seg === "sites" ? "on" : ""} href="#/sites" aria-current={seg === "sites" ? "page" : undefined}>Сайты</a>
+      </nav>
+    </div>
+  );
+}
 function GuestHead() {
   return (
     <header className="mhead">
       <Wordmark size={24} /><div style={{flex:1}}/>
-      <SearchButton mobile/>
       <GuestActions />
     </header>
   );
@@ -191,10 +207,9 @@ function GuestNav(p: { route: string }) {
     <header className="topnav">
       <Wordmark size={22} />
       <nav style={{ display: "flex", gap: 18, marginLeft: 12 }}>
-        <a className={"navlink" + (r === "/" || r === "/services" || r.startsWith("/task") ? " on" : "")} href="#/">Лента</a>{B("deals", "Сделки")}{B("chats", "Чаты")}{B("profile", "Профиль")}
+        <a className={"navlink" + (r === "/" || r === "/services" || r.startsWith("/task") ? " on" : "")} href="#/">Лента</a><a className={"navlink" + (r === "/radar" ? " on" : "")} href="#/radar">Радар</a><a className={"navlink" + (r === "/sites" ? " on" : "")} href="#/sites">Сайты</a>{B("deals", "Сделки")}{B("chats", "Чаты")}{B("profile", "Профиль")}
       </nav>
       <div style={{flex:1}}/>
-      <SearchButton/>
       <button className="btn ghost sm nav-post-btn" onClick={() => askAuth({ kind: "post", route: "/new" })}><Icon n="plus" s={15} /> Разместить задачу</button>
       <GuestActions />
     </header>
@@ -229,13 +244,14 @@ function TopNav(p: { me: Me; route: string; chats: number; onBell: () => void })
           {L("/mod/users", "Аккаунты", r === "/mod/users")}
         </>) : (<>
           {L("/", "Лента", r === "/" || r === "/services" || r.startsWith("/task"))}
+          {L("/radar", "Радар", r === "/radar")}
+          {L("/sites", "Сайты", r === "/sites")}
           {L("/deals", "Сделки", r.startsWith("/deal"))}
           {L("/chats", "Чаты", r.startsWith("/chats"), p.chats)}
           {L("/profile", "Профиль", r === "/profile")}
         </>)}
       </nav>
       <div style={{ flex: 1 }} />
-      <SearchButton/>
       <button className="iconbtn" style={{ width: 40, height: 40 }} aria-label="Уведомления" onClick={p.onBell}><Icon n="bell" s={19} />{p.me.unread ? <span className="badge">{p.me.unread}</span> : null}</button>
       {role === "customer" && <MagneticButton className="btn black sm create-task" onClick={() => go("/new")}><Icon n="plus" s={17} /> Разместить задачу</MagneticButton>}
       <a href="#/profile" aria-label="Профиль"><Avatar name={p.me.user.name} size={38} img={p.me.user.avatar} /></a>
@@ -246,7 +262,6 @@ function MobileHead(p: { me: Me; onBell: () => void }) {
   return (
     <header className="mhead">
       <Wordmark size={24} /><div style={{flex:1}}/>
-      <SearchButton mobile/>
       <div style={{ display: "flex", gap: 10 }}>
         <button className="iconbtn" aria-label="Уведомления" onClick={p.onBell}><Icon n="bell" s={20} />{p.me.unread ? <span className="badge">{p.me.unread}</span> : null}</button>
         <a href="#/profile" aria-label="Профиль"><Avatar name={p.me.user.name} size={44} img={p.me.user.avatar} /></a>
@@ -361,7 +376,8 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
   const [down, setDown] = useState("");
   const guest = !p.me;
   const market=!!(p.me?.market || data?.market);
-  const [catalog,setCatalog]=useState<{price:number;cat:string}[]>();
+  const [catalog,setCatalog]=useState<any[]>(SEED_SERVICES);
+  const [pickServiceId,setPickServiceId]=useState<number|null>(null);
   const services=useRoute()==="/services" && market;
   useFeedReturn(!!data);
   const [network, setNetwork] = useState(false);
@@ -581,23 +597,25 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
             {!!count && entries && <span>{services ? "Средняя цена" : "Средний бюджет"} <FeedNumber money value={Math.round(entries.reduce((sum,t)=>sum+t.price,0)/count)} /></span>}
           </div>}
         </div>
-        {p.wide && !services && !!passAll.length && (
+        {p.wide && browsing && (!services || svcMode === "Каталог") && !!passAll.length && (
           <HeroPassCarousel
+            key={services ? "svc" : "tasks"}
+            services={services}
             tasks={passAll}
             count={count}
             maxPrice={passMax}
             tone={vx5Tone}
-            onOpenTask={(id) => go("/task/" + id)}
+            onOpenTask={(id) => (services ? setPickServiceId(id) : go("/task/" + id))}
             onHoverTask={setPassHover}
           />
         )}
         {p.wide && <div className={"vx5-sculp" + (passHover ? " glowing" : "")}><Sculpture /></div>}
       </div>
-      {p.wide && !services && !!passTickerTasks.length && <div className="vx5-hairline" aria-label="Живая лента задач и условий">
+      {p.wide && browsing && (!services || svcMode === "Каталог") && !!passTickerTasks.length && <div className="vx5-hairline" aria-label="Живая лента предложений и условий">
         <div className="vx5-hairline-track">
           {[0, 1].map(copy => <React.Fragment key={copy}>
             {passTickerTasks.map((t, i) => <React.Fragment key={copy + "-" + t.id}>
-              <button type="button" className="vx5-hl-task" onClick={() => go("/task/" + t.id)}>
+              <button type="button" className="vx5-hl-task" onClick={() => (services ? setPickServiceId(t.id) : go("/task/" + t.id))}>
                 <i className="vx5-hl-dot" style={{ background: vx5Tone(t.cat) }} aria-hidden="true" />
                 <span className="vx5-hl-title">{t.title}</span>
                 <span className="vx5-hl-dash">—</span>
@@ -618,10 +636,7 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
         services={services}
         onOpen={(id) => {
           if (!services) go("/task/" + id);
-          else {
-            const hit = passAll.find((x) => x.id === id);
-            if (hit) setQ(hit.title);
-          }
+          else setPickServiceId(id);
         }}
       />
     )}
@@ -649,27 +664,24 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
       <div className="category-track" ref={catBubble.ref}>
         <span className="sliding-bubble" aria-hidden="true" style={catBubble.style} />
         {["", ...(data?.cats || data?.platform?.cats || CATS)].map(c =>
-          <button key={c} className={"chip" + (cat === c ? " on" : "")} aria-pressed={cat === c} onClick={() => setCat(cat === c ? "" : c)}>
+          <button key={c} data-cat={c || undefined} className={"chip" + (cat === c ? " on" : "")} aria-pressed={cat === c} onClick={() => setCat(cat === c ? "" : c)}>
             <CategoryIcon name={c || undefined} />{c || "Все"} <span>{c ? counts[c] || 0 : count}</span>
           </button>)}
       </div>
     </div>}
     {refinements}
     {browsing && <>
-    <div className="results-bar">
-      <b className="results-count num" role="status">
+    <div className="results-bar xref-bar">
+      <b className="xref-count num" role="status">
         {data === null ? <><XLoader h={14} />Загружаем…</> : total + " " + (services ? plural(total, "услуга", "услуги", "услуг") : plural(total, "задача", "задачи", "задач"))}{cat ? " · " + cat : ""}
       </b>
-      <div className="sort-pills" role="group" aria-label="Быстрая сортировка">
-        <div className="sort-track has-bubble" ref={sortBubble.ref}>
-          <span className="sliding-bubble" aria-hidden="true" style={sortBubble.style} />
-          {(["new", "price", "cheap", "fast"] as const).map(k => (
-            <button key={k} type="button" className={"sort-pill" + (sort === k ? " on" : "")} aria-pressed={sort === k} onClick={() => setSort(k)}>
-              {k === "new" ? "Новые" : k === "price" ? "Дороже" : k === "cheap" ? "Дешевле" : "Сначала короткие"}
-            </button>
-          ))}
-        </div>
-        {chips.length > 0 && <button type="button" className="sort-reset" onClick={reset}>Сбросить</button>}
+      <div className="xref-sort" role="group" aria-label="Быстрая сортировка">
+        {(["new", "price", "cheap"] as const).map(k => (
+          <button key={k} type="button" className={"xref-sort-btn" + (sort === k ? " on" : "")} aria-pressed={sort === k} onClick={() => setSort(k)}>
+            {k === "new" ? "Новые" : k === "price" ? "Дороже" : "Дешевле"}
+          </button>
+        ))}
+        {chips.length > 0 && <button type="button" className="xref-sort-reset" onClick={reset}>Сбросить</button>}
       </div>
     </div>
     {chips.length > 0 && <div className="applied-filters">
@@ -679,7 +691,7 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
     </div>}
     </>}
     {services ?
-      <div className="feed-swap" key={"svc|"+uid}><Services onMode={setSvcMode} onCount={setServiceCount} onCatalog={setCatalog} role={u?.role} consent={u?.consent} cats={data?.platform?.cats || CATS} {...{ q, cat, budget, days, sort }} login={() => askAuth({ kind: "post", route: "/services" })} /></div>
+      <div className="feed-swap" key={"svc|"+uid}><Services pickId={pickServiceId} onPickHandled={() => setPickServiceId(null)} onMode={setSvcMode} onCount={setServiceCount} onCatalog={setCatalog} role={u?.role} consent={u?.consent} cats={data?.platform?.cats || CATS} {...{ q, cat, budget, days, sort }} login={() => askAuth({ kind: "post", route: "/services" })} /></div>
       : grid}
     <footer className="feed-footer">Тестовый режим · автоприёмка через 72 ч после сдачи без спора</footer>
   </main>;
@@ -1267,7 +1279,6 @@ function TgBlock() {
 /* ---------------- profile & wallet ---------------- */
 const LEDGER_LABEL: Record<string, string> = { topup: "Пополнение", hold: "На удержание", release: "Выплата", refund: "Возврат", withdraw: "Вывод", withdraw_fee: "Комиссия за вывод" };
 function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
-  const dark = useTheme() === "dark";
   const [w, setW] = useState<any>(null); const [mine, setMine] = useState<any[]>([]);
   const u = p.me.user;
   const [skinId] = useCardSkin();
@@ -1317,9 +1328,6 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
             </div>
           </div>
           {p.me.reputation && <ProfileHeroMetrics info={p.me.reputation} />}
-          <button className="theme-switch" aria-pressed={dark} aria-label="Тема «Обсидиан»" onClick={toggleTheme}>
-            <Icon n={dark ? "moon" : "sun"} s={18} sw={2} />{dark ? "Обсидиан" : "Светлая"}
-          </button>
         </div>
       </header>
 
@@ -1939,7 +1947,7 @@ function App() {
     else if (i.kind === "report") toast("Ты вошёл. Нажми «Пожаловаться» ещё раз.");
   }, [me]);
   if (!ready) return <div style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center" }}><XLoader /></div>;
-  const closeSheet = () => { setAuthIntent(null); const s = route.split("/").filter(Boolean)[0] || ""; if (s && s !== "task" && s !== "services") go("/"); };
+  const closeSheet = () => { setAuthIntent(null); const s = route.split("/").filter(Boolean)[0] || ""; if (s && s !== "task" && s !== "services" && s !== "radar" && s !== "sites") go("/"); };
   const onGuestIn = (role?: string) => {
     const i = authIntent; pendingIntent = i; setAuthIntent(null);
     if (role === "moderator") { pendingIntent = null; go("/mod"); }
@@ -1963,12 +1971,12 @@ function App() {
     <Toaster /></>;
   if (!me) {
     const gseg = route.split("/").filter(Boolean); const gtid = gseg[0] === "task" ? +gseg[1] : 0;
-    const known = gseg[0]==="services" || !gseg[0] || gseg[0] === "task" || ["chats", "deals", "deal", "profile", "appeal", "new", "login"].includes(gseg[0]);
-    const gscreen = !known ? <NotFound /> : <Feed filters={filters} me={null} wide={wide} onQuestions={() => {}} />;
+    const known = gseg[0]==="services" || gseg[0]==="radar" || gseg[0]==="sites" || !gseg[0] || gseg[0] === "task" || ["chats", "deals", "deal", "profile", "appeal", "new", "login"].includes(gseg[0]);
+    const gscreen = !known ? <NotFound /> : gseg[0] === "radar" ? <RadarView /> : gseg[0] === "sites" ? <SitesView /> : <Feed filters={filters} me={null} wide={wide} onQuestions={() => {}} />;
     return (
       <div className="app">
         {palette}
-        {wide ? <GuestNav route={route}/> : <GuestHead />}
+        {wide ? <GuestNav route={route}/> : <><GuestHead /><MobileSectionBar route={route} /></>}
         <div className="route-view" key={gtid ? "feed" : gseg[0] || "feed"}>{gscreen}</div>
         {wide ? (<>
           <div className={"scrim" + (gtid ? " on" : "")} style={{ top: 64, zIndex: 39 }} onClick={() => go("/")} />
@@ -2000,7 +2008,7 @@ function App() {
   };
   let screen: React.ReactNode = null; let chrome = true; let full = false;
   const tid = seg[0] === "task" ? +seg[1] : 0;
-  if (seg[0] && !["services", "task", "chats", "deals", "deal", "profile", "appeal", "new", "mod", "parent"].includes(seg[0])) screen = <NotFound />;
+  if (seg[0] && !["services", "radar", "sites", "task", "chats", "deals", "deal", "profile", "appeal", "new", "mod", "parent"].includes(seg[0])) screen = <NotFound />;
   else if (role === "parent") {
     if (seg[0] === "parent" && seg[1]) screen = <ParentJoin token={seg[1]} me={me} onIn={refreshMe} />;
     else if (seg[0] === "profile") screen = <Profile me={me} refreshMe={refreshMe} onLogout={logout} />;
@@ -2017,13 +2025,15 @@ function App() {
   else if (seg[0] === "deal") screen = <DealPage id={+seg[1]} me={me} refreshMe={refreshMe} />;
   else if (seg[0] === "profile") screen = <Profile me={me} refreshMe={refreshMe} onLogout={logout} />;
   else if (seg[0] === "appeal") screen = <div className="page view" style={{ maxWidth: 680 }}><div style={{ display: "flex", alignItems: "center", gap: 12, margin: "14px 0" }}><button className="iconbtn" aria-label="Назад" onClick={() => go("/profile")}><Icon n="back" /></button><h1 className="h2" style={{ margin: 0 }}>Обжаловать решение</h1></div><Appeals onChanged={refreshMe} /></div>;
+  else if (seg[0] === "radar") screen = <RadarView />;
+  else if (seg[0] === "sites") screen = <SitesView />;
   else if (seg[0] === "new" && role === "customer") screen = <LiveContractComposer onPublished={id=>go("/task/"+id)} rates={me.platform} key={me.user.id} uid={me.user.id} cats={me.platform?.cats||CATS} market={me.market}/>;
   else screen = <Feed filters={filters} me={me} wide={wide} onQuestions={() => setQOpen(true)} />;
   return (
     <div className="app">
       {me.user.status === "review" && <div className="statusbar">Аккаунт на проверке</div>}
       {palette}
-      {wide ? <TopNav me={me} route={route} chats={0} onBell={() => setBell(true)} /> : chrome && <MobileHead me={me} onBell={() => setBell(true)} />}
+      {wide ? <TopNav me={me} route={route} chats={0} onBell={() => setBell(true)} /> : chrome && <><MobileHead me={me} onBell={() => setBell(true)} />{role !== "parent" && role !== "moderator" && <MobileSectionBar route={route} />}</>}
       {role === "teen" && me.parent && !me.parent.consent && (seg.length === 0 || seg[0] === "profile") && <ConsentBar linked={me.parent.linked} />}
       {!!me.until&&me.until>Date.now()&&<div className="note ops-hold">Проверка до {dateTime(me.until)} · общение и новые заказы временно ограничены. <a className="btn line sm" href="#/help">Поддержка</a></div>}
       <div className="route-view" key={tid ? "feed" : route.split("/").slice(1,3).join("/") || "feed"}>{screen}</div>

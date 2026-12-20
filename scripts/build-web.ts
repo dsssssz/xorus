@@ -20,7 +20,7 @@ if (!out.success) { console.error(out.logs); process.exit(1); }
 const files = readdirSync(root + "/docs/assets");
 const js = files.find((f) => f.endsWith(".js")); const css = files.find((f) => f.endsWith(".css"));
 if (!js || !css) { console.error("нет js/css", files); process.exit(1); }
-writeFileSync(root + "/docs/assets/theme-init.js", `(()=>{try{if(localStorage.getItem("xorus_theme")==="dark"){const root=document.documentElement;root.setAttribute("data-theme","dark");root.style.colorScheme="dark";document.querySelector('meta[name="theme-color"]')?.setAttribute("content","#0B0B0C")}}catch{}})();`);
+writeFileSync(root + "/docs/assets/theme-init.js", `(()=>{try{localStorage.removeItem("xorus_theme")}catch{}const r=document.documentElement;r.removeAttribute("data-theme");r.style.colorScheme="light";document.querySelector('meta[name="theme-color"]')?.setAttribute("content","#FFFFFF")})();`);
 const html = `<!doctype html>
 <html lang="ru">
 <head>

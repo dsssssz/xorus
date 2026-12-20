@@ -1,1 +1,1 @@
-(()=>{try{if(localStorage.getItem("xorus_theme")==="dark"){const root=document.documentElement;root.setAttribute("data-theme","dark");root.style.colorScheme="dark";document.querySelector('meta[name="theme-color"]')?.setAttribute("content","#0B0B0C")}}catch{}})();
+(()=>{try{localStorage.removeItem("xorus_theme")}catch{}const r=document.documentElement;r.removeAttribute("data-theme");r.style.colorScheme="light";document.querySelector('meta[name="theme-color"]')?.setAttribute("content","#FFFFFF")})();

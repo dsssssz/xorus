@@ -1,4 +1,3 @@
-import { toggleTheme, useTheme } from "./theme";
 import React, { useEffect, useRef, useState } from "react";
 import { call } from "./api";
 import { CategoryIcon, Icon, rub } from "./ui";
@@ -63,7 +62,6 @@ export function CommandPalette(p:Props) {
 }
 
 function PaletteDialog(p:Props & {close:()=>void}) {
-  const theme = useTheme();
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [query,setQuery] = useState("");
@@ -104,7 +102,6 @@ function PaletteDialog(p:Props & {close:()=>void}) {
   }
   if (!p.role || p.role==="customer") action("Разместить задачу","plus",p.post);
   action("Открыть ленту","grid",navigate("/"));
-  action(theme === "dark" ? "Включить светлую тему" : "Включить тему «Обсидиан»", theme === "dark" ? "sun" : "moon", toggleTheme);
   if (p.role) {
     action("Мои сделки","bag",navigate("/deals"));
     action("Чаты","chat",navigate("/chats"));
