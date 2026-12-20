@@ -1,3 +1,4 @@
+import { CardGrid } from "./motion";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { ApiError, call } from "./api"
 import { dateTime, Icon, plural, rub } from "./ui"
@@ -170,7 +171,7 @@ export function SiteAuctionsView({ meId, onSignIn }: { meId?: number, onSignIn: 
       {(query || kind) && <button className="auction-link" onClick={() => {setQuery(""); setKind("")}}>Сбросить фильтры</button>}
       {!query && !kind && !mine && data.canTrade && <button className="sh-primary" onClick={() => setCreating(true)}>Создать первый лот</button>}
     </div>}
-    <div className="sh-grid">
+    <CardGrid className="sh-grid">
       {lots?.map(lot => <article key={lot.id} className="sh-card auction-card">
         <div className="auction-card-top"><span>{titles[lot.kind]}</span><LotStatus lot={lot}/></div>
         <div className="sh-copy">
@@ -183,7 +184,7 @@ export function SiteAuctionsView({ meId, onSignIn }: { meId?: number, onSignIn: 
           <footer><LotPrice lot={lot}/><button className="sh-primary" onClick={() => setSelected(lot)}>Открыть лот</button></footer>
         </div>
       </article>)}
-    </div>
+    </CardGrid>
     {creating && <NewLot close={() => setCreating(false)} created={lot => {setCreating(false); changed(lot)}}/>}
     {selected && <LotDetails key={selected.id} lot={selected} meId={meId} canTrade={!!data?.canTrade} canModerate={!!data?.canModerate}
       close={() => setSelected(undefined)} refresh={refresh} changed={changed} onSignIn={onSignIn}/>}

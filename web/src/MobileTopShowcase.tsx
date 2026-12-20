@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { flushSync } from "react-dom";
 import { Icon, plural, rub } from "./ui";
 import "./mobile-showcase.css";
 
@@ -51,44 +52,82 @@ function Deck({ items, services, onOpen }: Props) {
   const [step, setStep] = useState(1);
   const drag = useRef<Drag | null>(null);
   const front = useRef<HTMLSpanElement>(null);
-  const settling = useRef(false);
+  const rear = useRef<HTMLSpanElement>(null);
+  const motion = useRef<{ finish: () => void; cancel: () => void } | null>(null);
   const suppressClick = useRef(false);
   const count = items.length;
   const adjacent = (direction: number) => (index + direction + count) % count;
+  const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  useEffect(() => {
+    const media = matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => {
+      if (!media.matches) return;
+      motion.current?.finish();
+      if (front.current) front.current.style.transform = "";
+      if (rear.current) rear.current.style.transform = rear.current.style.opacity = "";
+    };
+    media.addEventListener("change", update);
+    return () => {
+      media.removeEventListener("change", update);
+      motion.current?.cancel();
+    };
+  }, []);
 
   function settle(direction: number) {
     const card = front.current;
-    if (!card || settling.current || count === 1) return;
+    const back = rear.current;
+    if (!card || !back || drag.current) return;
+    // Finish the previous move before responding to another tap, without queuing swipes.
+    motion.current?.finish();
+    const animations: Animation[] = [];
+    const cancel = () => {
+      motion.current = null;
+      for (const animation of animations) {
+        animation.onfinish = null;
+        animation.cancel();
+      }
+      card.style.transform = back.style.transform = back.style.opacity = "";
+    };
     const finish = () => {
-      settling.current = false;
-      card.style.removeProperty("transform");
+      cancel();
       if (direction) {
-        setIndex(adjacent(direction));
-        setStep(1);
+        flushSync(() => {
+          setIndex(i => (i + direction + count) % count);
+          setStep(1);
+        });
       }
     };
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return finish();
+    if (reduced() || !card.animate) return finish();
 
-    settling.current = true;
     if (direction) setStep(direction);
-    const motion = card.animate([
-      { transform: card.style.transform || "none" },
-      { transform: direction ? `translate3d(${-direction * 110}%,0,0) rotate(${-direction * 3}deg)` : "none" }
-    ], {
-      duration: direction ? 205 : 310,
-      easing: direction ? "cubic-bezier(.25,.7,.35,1)" : "cubic-bezier(.2,1.35,.35,1)",
-      fill: "forwards"
-    });
-    motion.onfinish = () => {
-      motion.cancel();
-      finish();
+    const progress = Number(back.style.opacity || .16);
+    const timing: KeyframeAnimationOptions = {
+      duration: direction ? 255 - 105 * progress : 240,
+      easing: direction ? "cubic-bezier(.22,.72,.24,1)" : "cubic-bezier(.2,1.12,.36,1)",
+      fill: "both",
     };
+    // Two stable layers. React replaces their content only at the handoff.
+    animations.push(card.animate([
+      { transform: card.style.transform || "none" },
+      { transform: direction ? `translate3d(${-direction * 110}%,0,0) rotate(${-direction * 4}deg)` : "none" },
+    ], timing));
+    animations.push(back.animate([
+      { transform: back.style.transform || rearPose(0), opacity: progress },
+      { transform: rearPose(direction ? 1 : 0), opacity: direction ? 1 : .16 },
+    ], timing));
+    motion.current = { finish, cancel };
+    animations[0].onfinish = finish;
+  }
+
+  function rearPose(progress: number) {
+    return `translate3d(0,${7 * (1 - progress)}px,0) scale(${.955 + .045 * progress})`;
   }
 
   function start(e: PointerEvent<HTMLButtonElement>) {
     if (!e.isPrimary || e.button !== 0 || drag.current) return;
-    suppressClick.current = settling.current;
-    if (settling.current) return;
+    suppressClick.current = Boolean(motion.current);
+    motion.current?.finish();
     e.currentTarget.setPointerCapture(e.pointerId);
     drag.current = {
       id: e.pointerId, x: e.clientX, y: e.clientY,
@@ -108,13 +147,19 @@ function Deck({ items, services, onOpen }: Props) {
     }
     if (d.axis !== "x" || count === 1) return;
     const elapsed = e.timeStamp - d.time;
-    if (elapsed >= 8) {
+    if (elapsed >= 8 && e.clientX !== d.lastX) {
       d.velocity = (e.clientX - d.lastX) / elapsed;
       d.lastX = e.clientX;
       d.time = e.timeStamp;
     }
     const direction = dx < 0 ? 1 : -1;
     if (direction !== step) setStep(direction);
+    if (reduced()) return;
+    const progress = Math.min(1, Math.abs(dx) / (e.currentTarget.clientWidth * .6));
+    if (rear.current) {
+      rear.current.style.transform = rearPose(progress);
+      rear.current.style.opacity = String(.16 + .84 * progress);
+    }
     const angle = Math.max(-3, Math.min(3, dx / 65));
     if (front.current) front.current.style.transform = `translate3d(${dx}px,0,0) rotate(${angle}deg)`;
   }
@@ -152,12 +197,12 @@ function Deck({ items, services, onOpen }: Props) {
       onPointerDown={start} onPointerMove={move} onPointerUp={end}
       onPointerCancel={end} onLostPointerCapture={end}
       onClick={e => {
-        if (!settling.current && (!e.detail || !suppressClick.current)) onOpen(items[index].id);
+        if (!motion.current && (!e.detail || !suppressClick.current)) onOpen(items[index].id);
       }}>
       {(count > 1 ? [index, adjacent(step)] : [index]).map(i => {
         const item = items[i];
-        return <span key={item.id} className="mobile-top-card" aria-hidden={i !== index}
-          ref={i === index ? front : undefined}>
+        return <span key={i === index ? "front" : "back"} className="mobile-top-card" aria-hidden={i !== index}
+          ref={i === index ? front : rear}>
           <span className="mobile-top-meta">
             <span>{item.cat}</span>
             <span><Icon n="lock" s={12} />Сейф 72ч</span>

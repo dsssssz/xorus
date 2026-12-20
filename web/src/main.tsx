@@ -21,7 +21,7 @@ import { ProfileAwardsCard, ProfileHeroMetrics, ProfilePortfolioCard } from "./P
 import { XorusWalletCard } from "./XorusWalletCard";
 import { useCardSkin } from "./cardSkins";
 import { Kupol, Warning, SafetyHelp, rememberReport, ScanStatus, DealSafety, browserKey } from "./Kupol";
-import { MagneticButton, rememberCard, useFeedReturn, useTaskOpening } from "./motion";
+import { CardGrid, MagneticButton, rememberCard, useFeedReturn, useTaskOpening } from "./motion";
 import { Sculpture } from "./Sculpture";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -540,7 +540,7 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
       <div className="chips">{Object.keys(skillPatterns).map(k=><button key={k} aria-pressed={skills.includes(k)} className={"chip"+(skills.includes(k)?" on":"")} onClick={()=>pick(k)}>{k}</button>)}</div></div>}
     {mode === "Избранное" && <p className="mut">Здесь открытые задачи, сохранённые в этом браузере{!uid && " без входа"}.</p>}
     {retrying && !data && !down && <div role="status" className="note" style={{marginBottom:12}}>Лента загружается дольше обычного. Пробуем ещё раз…</div>}
-    <div className="grid tgrid feed-swap" key={[cat,sort,mode,q.trim()].join("|")}>
+    <CardGrid className="grid tgrid">
       {data === null ? (down ? <DownNote big message={down} onRetry={load} loading={loading} network={network} /> : <LoadingCards/>) : list.length ? list.map((t) =>
         <TaskCard key={t.id} fresh={!!previous && t.createdAt>previous} canReply={(!u||u.role==="teen") && !unsupportedResult(t.desc)} skill={mode==="Для тебя"?skills.find(k=>skillPatterns[k]?.test(t.title+" "+t.desc+" "+t.cat)):undefined} t={down ? {...t, customerPresence:null} : t} saved={saved.includes(t.id)} toggle={() => toggle(t.id)} />
       ) : <div className="empty" style={{gridColumn:"1 / -1"}}>
@@ -548,7 +548,7 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
         {mode === "Избранное" && !saved.length ? "Нажми на закладку в карточке, чтобы сохранить задачу." : mode === "Для тебя" && !matches.size ? "Выбери другую категорию или добавь задачу в избранное." : "Подходящих задач пока нет."}
         <div><button className="btn line sm" style={{marginTop:12}} onClick={() => {reset();}}>Все задачи</button></div>
       </div>}
-    </div>
+    </CardGrid>
   </>;
   const count=entries?.length ?? 0;
   const catBubble = useSlidingBubble<HTMLDivElement>(".chip.on", [cat, services, data?.cats?.length, count]);
@@ -568,6 +568,7 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
     "Тексты": "#0284C7",
   }[c] || "#646974");
   const onVx5Move = (e: React.PointerEvent<HTMLElement>) => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const r = e.currentTarget.getBoundingClientRect();
     const nx = ((e.clientX - r.left) / r.width - 0.5) * 2;
     const ny = ((e.clientY - r.top) / r.height - 0.5) * 2;

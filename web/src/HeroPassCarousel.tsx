@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CARD_SKINS, useCardSkin } from "./cardSkins";
 import { XorusCardVisual } from "./XorusWalletCard";
 import { Icon, plural } from "./ui";
@@ -49,7 +49,11 @@ export function HeroPassCarousel({ tasks, count, maxPrice, services, tone, onOpe
     hoveredSlot: null as number | null,
     raf: 0,
     lastFrame: 0,
-    wheelTimer: 0 as any,
+    wheelTime: -Infinity,
+    wheelDistance: 0,
+    pointer: null as number | null,
+    lifts: new Map<number, number>(),
+    reduced: false,
     lastTap: 0,
     base: 0,
     rx: 256,
@@ -77,21 +81,21 @@ export function HeroPassCarousel({ tasks, count, maxPrice, services, tone, onOpe
     const tilt = tiltRef.current;
     if (!tilt) return;
 
-    const k = Math.min(1, dt * 11);
+    const k = 1 - Math.exp(-14 * dt);
     st.smoothPtrX += (st.ptrX - st.smoothPtrX) * k;
     st.smoothPtrY += (st.ptrY - st.smoothPtrY) * k;
 
     const wantGyroY = clamp(-st.vel * 3.8, -14, 14);
     const wantGyroZ = clamp(-st.vel * 0.7, -2.5, 2.5);
-    st.gyroY += (wantGyroY - st.gyroY) * Math.min(1, dt * 14);
-    st.gyroZ += (wantGyroZ - st.gyroZ) * Math.min(1, dt * 14);
+    st.gyroY += (wantGyroY - st.gyroY) * k;
+    st.gyroZ += (wantGyroZ - st.gyroZ) * k;
 
-    const hasHover = !st.dragging && st.hoveredSlot !== null;
-    const rotY = hasHover ? -4 : (-6.5 + st.smoothPtrX * 8.5 + st.gyroY);
-    const rotX = hasHover ? 2 : (4.5 - st.smoothPtrY * 6.5);
-    const rotZ = hasHover ? 0 : st.gyroZ;
-    const tz = hasHover ? 8 : 26;
-    const sc = hasHover ? 0.968 : 1;
+    const lift = Math.max(0, ...st.lifts.values());
+    const rotY = -4 + (-2.5 + st.smoothPtrX * 8.5 + st.gyroY) * (1 - lift);
+    const rotX = 2 + (2.5 - st.smoothPtrY * 6.5) * (1 - lift);
+    const rotZ = st.gyroZ * (1 - lift);
+    const tz = 26 - 18 * lift;
+    const sc = 1 - .032 * lift;
 
     tilt.style.transform = `translateZ(${tz}px) rotateY(${rotY.toFixed(2)}deg) rotateX(${rotX.toFixed(2)}deg) rotateZ(${rotZ.toFixed(2)}deg) scale(${sc})`;
 
@@ -104,9 +108,14 @@ export function HeroPassCarousel({ tasks, count, maxPrice, services, tone, onOpe
     }
   };
 
-  const applyPoses = () => {
+  // Position and hover share one clock so leaving or reversing never restarts a CSS transition.
+  const applyPoses = (dt = 0) => {
+    let moving = false;
     const st = phys.current;
     const rx = st.rx;
+    for (const slot of st.lifts.keys()) {
+      if (!cardRefs.current.has(slot)) st.lifts.delete(slot);
+    }
     cardRefs.current.forEach((el, slot) => {
       const d = (slot - 0.5) - st.pos;
       const ad = Math.abs(d);
@@ -125,26 +134,29 @@ export function HeroPassCarousel({ tasks, count, maxPrice, services, tone, onOpe
       else if (ad > 0.65) opacity = Math.max(0, 1 - (ad - 0.65) / 0.67);
       else opacity = 0.44 + 0.56 * Math.min(1, ad / 0.42);
 
-      if (isHover) {
-        const pullX = x + (d < 0 ? 28 : -28);
-        el.style.transform = `translate3d(${pullX.toFixed(1)}px, ${(y - 8).toFixed(1)}px, 74px) rotateY(0deg) rotateZ(0deg) scale(1.045)`;
-        el.style.opacity = "1";
-        el.style.zIndex = "22";
-        el.style.pointerEvents = "auto";
-        el.classList.add("is-hover");
-      } else {
-        el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) rotateY(${rotY.toFixed(2)}deg) rotateZ(${rotZ.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
-        el.style.opacity = opacity.toFixed(3);
-        el.style.zIndex = ad < 0.34 ? "2" : "5";
-        el.style.pointerEvents = opacity > 0.62 && ad >= 0.32 ? "auto" : "none";
-        el.classList.remove("is-hover");
-      }
+      const goal = isHover && !st.reduced ? 1 : 0;
+      const prev = st.lifts.get(slot) ?? 0;
+      let lift = goal + (prev - goal) * Math.exp(-19 * dt);
+      if (st.reduced || Math.abs(lift - goal) < .002) lift = goal;
+      else moving = true;
+      if (lift) st.lifts.set(slot, lift);
+      else st.lifts.delete(slot);
+
+      const tx = x - Math.sign(d) * 9 * lift;
+      el.style.transform = `translate3d(${tx.toFixed(2)}px, ${(y - 3 * lift).toFixed(2)}px, ${(z + 52 * lift).toFixed(2)}px) rotateY(${(rotY * (1 - lift)).toFixed(2)}deg) rotateZ(${(rotZ * (1 - lift)).toFixed(2)}deg) scale(${(scale + .04 * lift).toFixed(4)})`;
+      el.style.opacity = opacity.toFixed(3);
+      el.style.zIndex = lift > .12 ? "22" : ad < .34 ? "2" : "5";
+      const interactive = opacity > .62 && ad >= .32;
+      el.style.pointerEvents = interactive ? "auto" : "none";
+      el.tabIndex = interactive ? 0 : -1;
+      el.classList.toggle("is-hover", isHover);
     });
+    return moving;
   };
 
   const syncBase = () => {
     const st = phys.current;
-    const nextBase = Math.floor(st.pos);
+    const nextBase = Math.round(st.pos);
     if (nextBase !== st.base) {
       st.base = nextBase;
       setBaseIdx(nextBase);
@@ -156,23 +168,32 @@ export function HeroPassCarousel({ tasks, count, maxPrice, services, tone, onOpe
     if (st.raf) return;
     st.lastFrame = performance.now();
     const tick = (now: number) => {
-      const dt = Math.min(0.032, Math.max(0.001, (now - st.lastFrame) / 1000));
+      const dt = Math.min(0.100, Math.max(0.001, (now - st.lastFrame) / 1000));
       st.lastFrame = now;
 
-      if (!st.dragging) {
-        const stiffness = 148;
-        const damping = 18.5;
-        const acc = (st.target - st.pos) * stiffness - st.vel * damping;
-        st.vel += acc * dt;
-        st.pos += st.vel * dt;
+      if (st.reduced) {
+        st.pos = st.target;
+        st.vel = st.ptrX = st.ptrY = st.smoothPtrX = st.smoothPtrY = st.gyroY = st.gyroZ = 0;
+      } else if (!st.dragging) {
+        // Closed-form critically damped spring, in cards/second.
+        const omega = 18;
+        const offset = st.pos - st.target;
+        const v = st.vel + omega * offset;
+        const decay = Math.exp(-omega * dt);
+        st.pos = st.target + (offset + v * dt) * decay;
+        st.vel = (st.vel - omega * v * dt) * decay;
       }
 
       syncBase();
-      applyPoses();
+      const lifting = applyPoses(dt);
       applyCardGyro(dt);
 
+      if (st.dragging) {
+        st.raf = 0;
+        return;
+      }
       const settled =
-        !st.dragging &&
+        !lifting &&
         Math.abs(st.target - st.pos) < 0.0012 &&
         Math.abs(st.vel) < 0.004 &&
         Math.abs(st.gyroY) < 0.03 &&
@@ -199,14 +220,51 @@ export function HeroPassCarousel({ tasks, count, maxPrice, services, tone, onOpe
     st.raf = requestAnimationFrame(tick);
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     applyPoses();
     applyCardGyro(0.016);
   }, [slots]);
 
+  const clearHover = () => {
+    if (phys.current.hoveredSlot === null) return;
+    phys.current.hoveredSlot = null;
+    setHovered(null);
+    onHoverTask(null);
+  };
+
+  const endDrag = (cancelled: boolean) => {
+    const st = phys.current;
+    if (st.pointer === null) return;
+    st.pointer = null;
+    st.dragging = false;
+    sceneRef.current?.classList.remove("dragging");
+    if (st.moved) {
+      st.suppressUntil = Date.now() + 180;
+      if (cancelled || performance.now() - st.lastT > 85) st.vel = 0;
+      const dragged = st.startPos - (st.lastX - st.startX) / 230;
+      st.target = Math.round(cancelled ? st.startPos : dragged + clamp(st.vel * .11, -.85, .85));
+    }
+    startLoop();
+  };
+
   useEffect(() => {
     const el = sceneRef.current;
     if (!el) return;
+    const st = phys.current;
+    const media = matchMedia("(prefers-reduced-motion: reduce)");
+    const updateMotion = () => {
+      st.reduced = media.matches;
+      startLoop();
+    };
+    updateMotion();
+    media.addEventListener("change", updateMotion);
+    const blur = () => {
+      clearHover();
+      st.ptrX = st.ptrY = 0;
+      endDrag(true);
+      startLoop();
+    };
+    window.addEventListener("blur", blur);
     const measure = () => {
       const w = el.getBoundingClientRect().width;
       if (w > 0) {
@@ -222,19 +280,14 @@ export function HeroPassCarousel({ tasks, count, maxPrice, services, tone, onOpe
     const onWheel = (e: WheelEvent) => {
       if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || Math.abs(e.deltaX) < 2) return;
       e.preventDefault();
-      const st = phys.current;
-      st.pos += e.deltaX / 260;
-      st.vel = clamp(e.deltaX / 24, -10, 10);
-      st.target = Math.round(st.pos);
-      setInteracted(true);
-      syncBase();
-      applyPoses();
-      startLoop();
-      clearTimeout(st.wheelTimer);
-      st.wheelTimer = setTimeout(() => {
-        st.target = Math.round(st.pos);
-        startLoop();
-      }, 130);
+      if (st.pointer !== null) return;
+      const delta = e.deltaX * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 260 : 1);
+      if (e.timeStamp - st.wheelTime > 150 || delta * st.wheelDistance < 0) st.wheelDistance = 0;
+      st.wheelTime = e.timeStamp;
+      st.wheelDistance += delta;
+      if (Math.abs(st.wheelDistance) < 70) return;
+      st.wheelDistance = 0;
+      stepTo(Math.sign(delta));
     };
     el.addEventListener("wheel", onWheel, { passive: false });
 
@@ -242,12 +295,16 @@ export function HeroPassCarousel({ tasks, count, maxPrice, services, tone, onOpe
       ro.disconnect();
       el.removeEventListener("wheel", onWheel);
       cancelAnimationFrame(phys.current.raf);
-      clearTimeout(phys.current.wheelTimer);
+      st.raf = 0;
+      media.removeEventListener("change", updateMotion);
+      window.removeEventListener("blur", blur);
     };
   }, []);
 
   const stepTo = (delta: number) => {
     const st = phys.current;
+    if (st.dragging) return;
+    clearHover();
     st.target = Math.round(st.target) + delta;
     setInteracted(true);
     startLoop();
@@ -262,7 +319,9 @@ export function HeroPassCarousel({ tasks, count, maxPrice, services, tone, onOpe
     if (e.button !== 0 && e.pointerType === "mouse") return;
     if ((e.target as HTMLElement).closest(".vx5-best-btn")) return;
     const st = phys.current;
-    st.dragging = true;
+    if (!e.isPrimary || st.pointer !== null) return;
+    st.pointer = e.pointerId;
+    st.suppressUntil = 0;
     st.startX = e.clientX;
     st.startPos = st.pos;
     st.lastX = e.clientX;
@@ -273,14 +332,16 @@ export function HeroPassCarousel({ tasks, count, maxPrice, services, tone, onOpe
 
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const st = phys.current;
+    if (!e.isPrimary) return;
     const rect = e.currentTarget.getBoundingClientRect();
-    if (rect.width > 0 && rect.height > 0) {
+    if (!st.reduced && rect.width > 0 && rect.height > 0) {
       st.ptrX = clamp(((e.clientX - rect.left) / rect.width - 0.5) * 2, -1, 1);
       st.ptrY = clamp(((e.clientY - rect.top) / rect.height - 0.5) * 2, -1, 1);
       startLoop();
     }
-    if (!st.dragging) return;
+    if (st.pointer !== e.pointerId) return;
     const dx = e.clientX - st.startX;
+    if (!st.moved && Math.abs(dx) <= 7) return;
     const now = performance.now();
     const dt = Math.max(0.004, (now - st.lastT) / 1000);
     const instVel = -(e.clientX - st.lastX) / (dt * 230);
@@ -288,44 +349,33 @@ export function HeroPassCarousel({ tasks, count, maxPrice, services, tone, onOpe
     st.lastX = e.clientX;
     st.lastT = now;
 
-    if (!st.moved && Math.abs(dx) > 7) {
-      st.moved = true;
-      st.hoveredSlot = null;
-      setHovered(null);
-      onHoverTask(null);
+    if (!st.moved) {
+      st.dragging = st.moved = true;
+      clearHover();
       setInteracted(true);
       e.currentTarget.classList.add("dragging");
       try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
     }
-    if (st.moved) {
+    if (!st.reduced) {
       st.pos = st.startPos - dx / 230;
-      st.target = st.pos;
-      syncBase();
-      applyPoses();
-      applyCardGyro(dt);
-    }
-  };
-
-  const onPointerLeave = () => {
-    const st = phys.current;
-    st.ptrX = 0;
-    st.ptrY = 0;
-    startLoop();
-  };
-
-  const onPointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
-    const st = phys.current;
-    if (!st.dragging) return;
-    st.dragging = false;
-    e.currentTarget.classList.remove("dragging");
-    if (st.moved) {
-      st.suppressUntil = Date.now() + 260;
-      st.target = Math.round(st.pos + st.vel * 0.24);
       startLoop();
     }
   };
 
-  const activeDot = ((baseIdx % 5) + 5) % 5;
+  const onPointerLeave = (e: React.PointerEvent<HTMLDivElement>) => {
+    const st = phys.current;
+    if (!e.currentTarget.hasPointerCapture(e.pointerId)) endDrag(true);
+    st.ptrX = st.ptrY = 0;
+    clearHover();
+    startLoop();
+  };
+
+  const onPointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (phys.current.pointer === e.pointerId) endDrag(e.type !== "pointerup");
+  };
+
+  const dots = Math.min(n, 5);
+  const activeDot = ((baseIdx % n + n) % n) % dots;
 
   return <div className="vx5-center">
     <div
@@ -336,6 +386,7 @@ export function HeroPassCarousel({ tasks, count, maxPrice, services, tone, onOpe
       onPointerLeave={onPointerLeave}
       onPointerUp={onPointerEnd}
       onPointerCancel={onPointerEnd}
+      onLostPointerCapture={onPointerEnd}
     >
       {slots.map(({ slot, task, key }) => (
         <button
@@ -347,19 +398,15 @@ export function HeroPassCarousel({ tasks, count, maxPrice, services, tone, onOpe
           type="button"
           className="vx5-glass vx5-orbit-card"
           onMouseEnter={() => {
-            if (phys.current.dragging) return;
+            if (phys.current.dragging || Math.abs(phys.current.vel) > .35) return;
             phys.current.hoveredSlot = slot;
             setHovered(task);
             onHoverTask(task);
-            applyPoses();
             startLoop();
           }}
           onMouseLeave={() => {
             if (phys.current.hoveredSlot === slot) {
-              phys.current.hoveredSlot = null;
-              setHovered(null);
-              onHoverTask(null);
-              applyPoses();
+              clearHover();
               startLoop();
             }
           }}
@@ -380,7 +427,6 @@ export function HeroPassCarousel({ tasks, count, maxPrice, services, tone, onOpe
         </button>
       ))}
 
-      {/* Layer 1: Gentle idle levitation */}
       <div className="hero-pass-float">
         {/* Layer 2: rAF-driven cursor tilt + live gyroscopic coupling to carousel spin */}
         <div
@@ -442,7 +488,7 @@ export function HeroPassCarousel({ tasks, count, maxPrice, services, tone, onOpe
 
     <div className="vx5-gesture-meta" aria-hidden="true">
       <div className="vx5-dots">
-        {[0, 1, 2, 3, 4].map(i => <i key={i} className={activeDot === i ? "on" : ""} />)}
+        {Array.from({ length: dots }, (_, i) => <i key={i} className={activeDot === i ? "on" : ""} />)}
       </div>
       <span className={"vx5-hint-text" + (interacted ? " gone" : "")}>потяни в сторону · 2× клик — оборот</span>
     </div>

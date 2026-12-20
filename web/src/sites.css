@@ -206,3 +206,11 @@ html:has(.sh-popup[open]) {overflow:hidden}
   .sh-results {font-size:12px}
   .sh-filter-button {font-size:13px}
 }
+
+@media (prefers-reduced-motion:no-preference) {
+  .sh-popup[open] {animation:sh-open 225ms cubic-bezier(.2,.8,.25,1)}
+  .sh-popup[open]::backdrop {animation:sh-dim 160ms ease-out}
+  @keyframes sh-open {from {transform:translateY(var(--sh-rise,12px));opacity:.3}}
+  @keyframes sh-dim {from {opacity:0}}
+  @media (max-width:767px) {.sh-popup {--sh-rise:26px}}
+}

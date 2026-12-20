@@ -1,3 +1,4 @@
+import { CardGrid } from "./motion";
 import { SiteAuctionsView } from "./SiteAuctionsView"
 import { SitesDialog } from "./SitesDialog"
 import { call } from "./api"
@@ -297,7 +298,7 @@ export function SitesView({ auctions, meId, onNavigate, onSignIn }: {
       {niche > 0 && <button onClick={() => setFilters({...filters,niche:0})}>{niches[niche]}<Icon n="x" s={15}/></button>}
       {budget > 0 && <button onClick={() => setFilters({...filters,budget:0})}>{budgets[budget]}<Icon n="x" s={15}/></button>}
     </div>}
-    <div className="sh-grid">
+    <CardGrid className="sh-grid">
       {visible.map((item, index) => {
         const completed = done.includes(item)
         const asset = item.kind === "asset"
@@ -334,7 +335,7 @@ export function SitesView({ auctions, meId, onNavigate, onSignIn }: {
           </div>
         </article>
       })}
-    </div>
+    </CardGrid>
     {!count && <div className="sh-empty">
       <h2>{ready ? "Подходящих сайтов нет" : "Подходящих заказов нет"}</h2>
       <button className="sh-primary" onClick={() => setFilters(initial)}>Сбросить поиск и фильтры</button>
