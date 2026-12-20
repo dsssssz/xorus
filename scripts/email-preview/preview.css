@@ -1,0 +1,38 @@
+* {box-sizing:border-box}
+html {background:#f5f6f8;color:#121419;font-family:Inter,system-ui,-apple-system,sans-serif}
+body {margin:0}
+.mail-preview-header {
+  min-height:64px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 clamp(20px,5vw,70px);background:#fff;border-bottom:1px solid #e3e5e9;
+}
+.mail-preview-header a {color:inherit;text-decoration:none;font-size:14px;font-weight:650}
+.mail-preview {
+  width:min(940px,100%);margin:0 auto;padding:clamp(34px,10vh,116px) 20px;
+  display:grid;grid-template-columns:320px minmax(0,464px);gap:clamp(25px,8vw,95px);align-items:start;
+}
+.mail-preview-aside {padding:10px 0}
+.mail-kicker {font-size:12px;font-weight:650;letter-spacing:.08em;text-transform:uppercase}
+.mail-preview-aside h2 {margin:14px 0 0;font-size:35px;line-height:1.04;letter-spacing:-.05em}
+.mail-preview-aside > p {color:#505762;max-width:31ch;line-height:1.55}
+.mail-fixture {background:#fff;border:1px solid #dbdfe6;border-radius:14px;padding:12px 14px;display:grid;gap:3px;margin:17px 0}
+.mail-fixture span {font-size:13px;color:#535963}
+.mail-fixture b {letter-spacing:.15em;font-variant-numeric:tabular-nums}
+.mail-demo-tabs {display:flex;gap:6px;flex-wrap:wrap}
+.mail-demo-tabs button {
+  min-height:44px;background:white;color:#282d37;border:1px solid #d9dde4;border-radius:24px;
+  padding:7px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer
+}
+.mail-demo-tabs button[aria-pressed=true] {background:#1b1d23;color:white;border-color:#1b1d23}
+.email-edit label {display:block;margin:20px 0 5px;font-size:14px;font-weight:650}
+.email-edit input {
+  width:100%;margin-bottom:14px;padding:10px 12px;min-height:44px;color:#13151a;
+  border:1px solid #cbd1db;border-radius:12px;font:inherit
+}
+@media (max-width:720px) {
+  .mail-preview {grid-template-columns:minmax(0,464px);justify-content:center;gap:18px;padding:20px 16px 40px}
+  .mail-preview-aside {order:1}
+  .mail-preview-aside h2 {font-size:24px}
+}
+.mail-preview-header .wm {display:inline-flex;align-items:center;font-size:23px}
+.mail-preview-header .wm-mark {display:flex;align-items:center}
+.mail-preview-header .wm {font-weight:800;letter-spacing:-.03em}
