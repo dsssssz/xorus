@@ -25,7 +25,7 @@ export interface Env {
 }
 type DurableObjectNamespace = any; type DurableObjectState = any;
 
-const VERSION = "1.0.0";
+const VERSION = "1.0.1";
 const DAY = 86400000;
 const MINUTE = 60000;
 // Join only the active customer's session signals. Never expose an account ID or timestamp.
