@@ -7,6 +7,7 @@ import { DealEscrowTracker, DealPayoutOverlay, DealVaultLockOverlay } from "./De
 import { MobileTopShowcase } from "./MobileTopShowcase";
 import { CommandPalette, SearchButton, openPalette, type SortKey } from "./CommandPalette";
 import {useLive,useDraft,PushControl,BlockList,FamilySafety,CoverPicker,Quarantine,Dashboard,type Platform} from "./Platform";
+import { useFeedBubble } from "./feedSilver";
 import { skillPatterns, useSlidingBubble } from "./discovery";
 import { initTactileSurface } from "./tactile";
 initTactileSurface();
@@ -37,6 +38,7 @@ import "./titanium.css";
 import "./audit.css";
 import "./feed-refine.css";
 import "./radar-sites.css";
+import "./feedSilver.css";
 import { RadarView } from "./RadarView";
 import { SitesView } from "./SitesView";
 import { deliveryHelp,unsupportedResult } from "../../shared/delivery";
@@ -550,10 +552,10 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
     </CardGrid>
   </>;
   const count=entries?.length ?? 0;
-  const catBubble = useSlidingBubble<HTMLDivElement>(".chip.on", [cat, services, data?.cats?.length, count]);
+  const catBubble = useFeedBubble(p.wide && browsing && (!services || !!count), ".chip.on", [cat, services, data?.cats?.length, count]);
   const marketBubble = useSlidingBubble<HTMLElement>('[aria-current="page"]', [services, market]);
   const sortBubble = useSlidingBubble<HTMLDivElement>(".sort-pill.on", [sort, services, count]);
-  const modeBubble = useSlidingBubble<HTMLDivElement>('[aria-pressed="true"]', [mode, services]);
+  const modeBubble = useFeedBubble(p.wide && !services, '[aria-pressed="true"]', [mode, services]);
   const [passHover, setPassHover] = useState<any>(null);
   const passAll = useMemo(() => [...(entries ?? [])].sort((a, b) => b.price - a.price), [entries]);
   const passMax = passAll.length ? passAll[0].price : 4200;
