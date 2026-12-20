@@ -1,4 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { SiteAuctionsView } from "./SiteAuctionsView"
+import { SitesDialog } from "./SitesDialog"
+import { call } from "./api"
+import { useEffect, useState, type ReactNode } from "react"
 import { Icon, plural, rub, toast } from "./ui"
 import "./sites.css"
 
@@ -95,31 +98,12 @@ function Metrics({ item }: {item: Asset}) {
     <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
 }
 
-function Popup({ title, close, children, wide = false }: {
-  title: string, close: () => void, children: ReactNode, wide?: boolean
-}) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const el = ref.current!
-    el.showModal()
-    return () => el.close()
-  }, [])
-  return <dialog ref={ref} className={"sh-popup" + (wide ? " sh-wide" : "")} aria-label={title}
-    onCancel={close} onClick={e => { if (e.target === e.currentTarget) close() }}>
-    <div className="sh-inner">
-      <header className="sh-top"><strong>{title}</strong>
-        <button aria-label="Закрыть" onClick={close}><Icon n="x" s={20}/></button>
-      </header>
-      {children}
-    </div>
-  </dialog>
-}
 
 function Details({ item, close, complete, done }: {
   item: Listing, close: () => void, complete: () => void, done: boolean
 }) {
   const asset = item.kind === "asset"
-  return <Popup title={asset ? "Готовый сайт" : "Заказ на разработку"} close={close}>
+  return <SitesDialog title={asset ? "Готовый сайт" : "Заказ на разработку"} close={close}>
     <div className="sh-details">
       {asset && <Cover item={item}/>}
       <p className="sh-meta">{niches[item.niche]} · {item.city}</p>
@@ -155,7 +139,7 @@ function Details({ item, close, complete, done }: {
         </form>}
       </>}
     </div>
-  </Popup>
+  </SitesDialog>
 }
 
 function duration(days: number) {
@@ -168,7 +152,7 @@ function Compare({ pair, open, close }: { pair: Asset[], open: (item: Asset) => 
       {pair.map(item => <div key={item.title}>{cell(item)}</div>)}
     </div>
   }
-  return <Popup title="Сравнение сайтов" close={close} wide>
+  return <SitesDialog title="Сравнение сайтов" close={close} wide>
     <div className="sh-pair">
       <div className="sh-pair-row">
         {pair.map(item => <button key={item.title} onClick={() => open(item)}>
@@ -186,7 +170,7 @@ function Compare({ pair, open, close }: { pair: Asset[], open: (item: Asset) => 
       <div className="sh-pair-row">{pair.map(item =>
         <button key={item.title} className="sh-primary" onClick={() => open(item)}>Открыть <SiteIcon name="open"/></button>)}</div>
     </div>
-  </Popup>
+  </SitesDialog>
 }
 
 const initial = { query: "", niche: 0, budget: 0, sort: 0 }
@@ -225,7 +209,7 @@ function MobileFilters({ filters, ready, apply, close }: {
         onClick={() => setDraft({...draft, [key]: i})}>{name}</button>)}
     </fieldset>
   }
-  return <Popup title="Фильтры" close={close}>
+  return <SitesDialog title="Фильтры" close={close}>
     <div className="sh-filter-sheet">
       {group("niche","Ниша",niches)}
       {group("budget","Бюджет",budgets)}
@@ -234,10 +218,20 @@ function MobileFilters({ filters, ready, apply, close }: {
         <button className="sh-primary" onClick={() => apply(draft)}>Показать · {filterItems(ready,draft).length}</button>
       </div></footer>
     </div>
-  </Popup>
+  </SitesDialog>
 }
 
-export function SitesView() {
+export function SitesView({ auctions, meId, onNavigate, onSignIn }: {
+  auctions: boolean, meId?: number, onNavigate: (path: string) => void, onSignIn: () => void
+}) {
+  const [auctionsEnabled, setAuctionsEnabled] = useState<boolean>()
+  useEffect(() => {
+    let mounted = true
+    call<{siteAuctions?: boolean}>("/health")
+      .then(result => { if (mounted) setAuctionsEnabled(result.siteAuctions === true) })
+      .catch(() => { if (mounted) setAuctionsEnabled(false) })
+    return () => { mounted = false }
+  }, [])
   const [ready, setReady] = useState(true)
   const [assetFilters, setAssetFilters] = useState(initial)
   const [orderFilters, setOrderFilters] = useState(initial)
@@ -267,16 +261,21 @@ export function SitesView() {
     }
   }
 
-  return <section className="site-hub" aria-label="Сайты">
+  return <section className={"site-hub" + (auctions ? " sh-auction-page" : "")} aria-label="Сайты">
     <div className="sh-heading">
       <h1>Сайты</h1>
       <span className="sh-demo">Демо</span>
-      <span className="sh-safe"><Icon n="shield" s={17}/>Эскроу 72 ч</span>
+      {!auctions && <span className="sh-safe"><Icon n="shield" s={17}/>Эскроу 72 ч</span>}
     </div>
     <div className="sh-modes" role="group" aria-label="Витрина">
-      <button aria-pressed={ready} onClick={() => setReady(true)}>Готовые сайты <span>{assets.length}</span></button>
-      <button aria-pressed={!ready} data-orders="" onClick={() => setReady(false)}>Заказы<span className="sh-extra"> на разработку</span> <span>{orders.length}</span></button>
+      <button aria-pressed={!auctions && ready} onClick={() => {setReady(true); onNavigate("/sites")}}>Готовые сайты <span>{assets.length}</span></button>
+      <button aria-pressed={!auctions && !ready} data-orders="" onClick={() => {setReady(false); onNavigate("/sites")}}>Заказы<span className="sh-extra"> на разработку</span> <span>{orders.length}</span></button>
+      {(auctionsEnabled || auctions) && <button aria-pressed={auctions} onClick={() => onNavigate("/sites/auctions")}>Аукционы</button>}
     </div>
+    {auctions ? auctionsEnabled
+      ? <SiteAuctionsView key={meId ?? 0} meId={meId} onSignIn={onSignIn}/>
+      : <div className="sh-empty" role="status">{auctionsEnabled === undefined ? "Загрузка…" : "Аукционы пока недоступны"}</div>
+    : <>
     <div className="sh-tools">
       <label className="sh-search"><Icon n="search" s={18}/>
         <input type="search" aria-label={ready ? "Поиск сайтов" : "Поиск заказов"} placeholder="Название, город" value={query}
@@ -355,5 +354,6 @@ export function SitesView() {
       setCurrent(undefined)
       toast(current.kind === "asset" ? "Демо · сайт забронирован на 72 часа" : "Демо · отклик отправлен")
     }}/>}
+    </>}
   </section>
 }

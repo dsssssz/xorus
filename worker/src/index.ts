@@ -1,3 +1,4 @@
+import { AUCTION_SCHEMA, AuctionError, SiteAuctions } from "./auctions";
 import { resultTypes, resultLimit, unsupportedResult, deliveryHelp } from "../../shared/delivery";
 import {Live,validEndpoint} from "./live";
 import {contextRisk} from "../../shared/safety";
@@ -13,6 +14,7 @@ export interface Env {
   PRIV: any;                 // KV: фразы и пороги Купола (ключ kupol-rules), не в репозитории
   SEED_JSON?: string;        // секрет: тестовые аккаунты и инвайт-коды
   ALLOWED_ORIGINS?: string;
+  SITE_AUCTIONS?: string; // "test" enables bids on an isolated test instance
   DEMO_LOGIN?: string;        // "1" — кнопки «Тестовый вход» работают
   ADMIN_KEY?: string;         // секрет: только для сброса тестовой базы
   TG_ALERTS_ENABLED?: string; // "1" — Telegram-уведомления включены
@@ -143,6 +145,7 @@ function isAdmin(req: Request, env: Env) {
 const json = (d: unknown, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { "Content-Type": "application/json; charset=utf-8" } });
 
 const SCHEMA = [
+  ...AUCTION_SCHEMA,
   "CREATE TABLE IF NOT EXISTS platform(id INTEGER PRIMARY KEY,cats TEXT,fee INTEGER,withdraw INTEGER,notice TEXT,revision INTEGER)",
   "CREATE TABLE IF NOT EXISTS blocks(owner INTEGER,peer INTEGER,chat_id INTEGER,created_at INTEGER,PRIMARY KEY(owner,peer))",
   "CREATE TABLE IF NOT EXISTS browser_keys(digest TEXT,user_id INTEGER,expires_at INTEGER,PRIMARY KEY(digest,user_id))",
@@ -398,11 +401,11 @@ export class XorusDB {
   }
   // Bump the marker name whenever SCHEMA or migrate() changes.
   initSchema() {
-    if (this.one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_v7'")) return;
+    if (this.one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_v8'")) return;
     this.tx(() => {
       for (const stmt of SCHEMA) this.sql.exec(stmt);
       this.migrate();
-      this.sql.exec("CREATE TABLE schema_v7(version INTEGER)");
+      this.sql.exec("CREATE TABLE schema_v8(version INTEGER)");
     });
   }
   /** ежедневный бэкап в KV (03:00 МСК), хранится 7 дней */
@@ -421,7 +424,7 @@ export class XorusDB {
     this.sql.exec("DELETE FROM demo_logins WHERE rowid IN (SELECT rowid FROM demo_logins WHERE start <= ? LIMIT 100)", now - 3600000);
   }
   async backup(): Promise<{ key: string; bytes: number; withFiles: boolean }> {
-    const SKIP = new Set(["schema_v1", "schema_v2", "schema_v3", "schema_v4", "schema_v5", "schema_v6", "schema_v7", "browser_keys", "sessions", "mfa_codes", "rl", "tg_tokens", "demo_logins", "file_chunks", "pw_resets", "errlog"]);
+    const SKIP = new Set(["schema_v1", "schema_v2", "schema_v3", "schema_v4", "schema_v5", "schema_v6", "schema_v7", "schema_v8", "browser_keys", "sessions", "mfa_codes", "rl", "tg_tokens", "demo_logins", "file_chunks", "pw_resets", "errlog"]);
     const tables = this.q("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'").map((t) => t.name as string);
     const out: Record<string, any[]> = {};
     for (const t of tables) if (!SKIP.has(t)) out[t] = this.q("SELECT * FROM " + t);
@@ -582,7 +585,7 @@ export class XorusDB {
       }
       return out instanceof Response ? out : json(out);
     } catch (e: any) {
-      if (e instanceof HttpError) return json({ error: e.message }, e.status);
+      if (e instanceof HttpError || e instanceof AuctionError) return json({ error: e.message }, e.status);
       try { this.run("INSERT INTO errlog(src,msg,path,created_at) VALUES('api',?,?,?)", String(e?.stack || e).slice(0, 1500), new URL(req.url).pathname.replace(/(\/parent\/invite\/).*/, "$1…").slice(0, 120), Date.now()); this.run("DELETE FROM errlog WHERE id < (SELECT MAX(id) - 500 FROM errlog)"); } catch {}
       return unavailable(corsHeaders(req, this.env));
     }
@@ -765,11 +768,15 @@ export class XorusDB {
       }
     }
 
-    if (p === "/health") return { ok: !!this.one("SELECT 1 AS x"), version: VERSION, errors24h: this.one("SELECT COUNT(*) AS n FROM errlog WHERE src='api' AND created_at>?", Date.now() - DAY).n, market:true, registrationOpen: true, demoLogin: this.env.DEMO_LOGIN === "1", payments: this.pay.mode, kupolRules: validRules(this.rules), kupolVersion:4, realtime:this.live.supported(), tgAlerts: this.tgOn(), tg: this.tgOn() };
+    if (p === "/health") return { ok: !!this.one("SELECT 1 AS x"), version: VERSION, errors24h: this.one("SELECT COUNT(*) AS n FROM errlog WHERE src='api' AND created_at>?", Date.now() - DAY).n, market:true, registrationOpen: true, siteAuctions: this.env.SITE_AUCTIONS === "test", demoLogin: this.env.DEMO_LOGIN === "1", payments: this.pay.mode, kupolRules: validRules(this.rules), kupolVersion:4, realtime:this.live.supported(), tgAlerts: this.tgOn(), tg: this.tgOn() };
 
     // ---------- гостям: только чтение, без входа ----------
     // Видно: заголовок, описание, цена, срок, категория, ник заказчика, число его завершённых сделок, число откликов.
     // Гостям не передаём профили, аватары, идентификаторы участников и историю их общения.
+    if (p === "/public/site-auctions" && M === "GET" && this.env.SITE_AUCTIONS === "test") {
+      this.guestLimit(req, "auctions", 60);
+      return new SiteAuctions(this).list(null, false);
+    }
     if (p === "/public/services" && M === "GET"){
       this.guestLimit(req,"pub",60);
       return {services:this.services().map(s=>this.serviceCard(s))};
@@ -992,6 +999,19 @@ export class XorusDB {
 
     const me = this.auth(req);
     const isMod = me.role === "moderator";
+    if (this.env.SITE_AUCTIONS === "test") {
+      if (p === "/site-auctions" && M === "GET") {
+        this.burst("auction:view:" + me.id, 60, 60000);
+        return new SiteAuctions(this).list(me, url.searchParams.get("mine") === "1");
+      }
+      if (p === "/site-auctions" && M === "POST") {
+        if (!validRules(this.rules)) throw new HttpError(503, "Проверка безопасности временно недоступна");
+        return new SiteAuctions(this).create(me, b, (title, text) => this.listingRisk(title, text));
+      }
+      if ((r = m(/^\/site-auctions\/(\d+)\/(bid|cancel)$/)) && M === "POST") {
+        return new SiteAuctions(this).change(me, Number(r[1]), r[2] === "bid" ? "bid" : "cancel", b);
+      }
+    }
     if(p==="/live-ticket" && M==="POST"){
       if(!this.live.supported())throw new HttpError(404,"Обычное обновление");
       this.burst("live:"+me.id,40,60000);

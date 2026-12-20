@@ -62,7 +62,7 @@ const STAGE: Record<string, string> = { accepted: "Ждёт оплаты", held:
 const REPORT_REASONS = ["Просят фото или встречу", "Просят личные данные", "Зовут в другой мессенджер", "Просят платить вне XORUS", "Угрозы или шантаж", "Оскорбления или давление", "Неподходящий контент (18+)", "Обман или подозрительная задача", "Другое"];
 
 /* ---------------- гость: смотрит без входа, окно входа — только после нажатия ---------------- */
-type Intent = { kind: "respond" | "write" | "chats" | "deals" | "profile" | "post" | "report" | "generic"; signup?: boolean; route?: string; taskId?: number; text?: string };
+type Intent = { kind: "respond" | "write" | "chats" | "deals" | "profile" | "post" | "report" | "auction" | "generic"; signup?: boolean; route?: string; taskId?: number; text?: string };
 let pendingIntent: Intent | null = null; // что человек хотел сделать до входа (в памяти: страница при входе не перезагружается)
 const askAuth = (i: Intent) => window.dispatchEvent(new CustomEvent("xorus-auth", { detail: i }));
 const INTENT_TEXT: Record<Intent["kind"], [string, string]> = {
@@ -73,6 +73,7 @@ const INTENT_TEXT: Record<Intent["kind"], [string, string]> = {
   profile: ["Войди, чтобы открыть профиль", "Профиль, баланс и настройки — после входа."],
   post: ["Войди, чтобы создать задачу", "Задачи публикуют заказчики."],
   report: ["Войди, чтобы пожаловаться", "Жалобу видит только модератор. Другая сторона не узнает, кто пожаловался."],
+  auction: ["Войди, чтобы участвовать", "Смотреть лоты можно без входа. Для ставок нужен тестовый аккаунт."],
   generic: ["Войти в XORUS", "Смотреть задачи можно и без входа."],
 };
 function AuthForm(p: { signup?: boolean; customer?: boolean; onIn: (role?: string) => void; title?: string; lead?: string }) {
@@ -1972,7 +1973,7 @@ function App() {
   if (!me) {
     const gseg = route.split("/").filter(Boolean); const gtid = gseg[0] === "task" ? +gseg[1] : 0;
     const known = gseg[0]==="services" || gseg[0]==="radar" || gseg[0]==="sites" || !gseg[0] || gseg[0] === "task" || ["chats", "deals", "deal", "profile", "appeal", "new", "login"].includes(gseg[0]);
-    const gscreen = !known ? <NotFound /> : gseg[0] === "radar" ? <RadarView /> : gseg[0] === "sites" ? <SitesView /> : <Feed filters={filters} me={null} wide={wide} onQuestions={() => {}} />;
+    const gscreen = !known ? <NotFound /> : gseg[0] === "radar" ? <RadarView /> : gseg[0] === "sites" ? <SitesView auctions={gseg[1] === "auctions"} onNavigate={go} onSignIn={() => askAuth({kind:"auction", route:"/sites/auctions"})}/> : <Feed filters={filters} me={null} wide={wide} onQuestions={() => {}} />;
     return (
       <div className="app">
         {palette}
@@ -2026,7 +2027,7 @@ function App() {
   else if (seg[0] === "profile") screen = <Profile me={me} refreshMe={refreshMe} onLogout={logout} />;
   else if (seg[0] === "appeal") screen = <div className="page view" style={{ maxWidth: 680 }}><div style={{ display: "flex", alignItems: "center", gap: 12, margin: "14px 0" }}><button className="iconbtn" aria-label="Назад" onClick={() => go("/profile")}><Icon n="back" /></button><h1 className="h2" style={{ margin: 0 }}>Обжаловать решение</h1></div><Appeals onChanged={refreshMe} /></div>;
   else if (seg[0] === "radar") screen = <RadarView />;
-  else if (seg[0] === "sites") screen = <SitesView />;
+  else if (seg[0] === "sites") screen = <SitesView auctions={seg[1] === "auctions"} meId={me.user.id} onNavigate={go} onSignIn={() => askAuth({kind:"auction", route:"/sites/auctions"})}/>;
   else if (seg[0] === "new" && role === "customer") screen = <LiveContractComposer onPublished={id=>go("/task/"+id)} rates={me.platform} key={me.user.id} uid={me.user.id} cats={me.platform?.cats||CATS} market={me.market}/>;
   else screen = <Feed filters={filters} me={me} wide={wide} onQuestions={() => setQOpen(true)} />;
   return (
