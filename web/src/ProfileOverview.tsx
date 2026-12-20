@@ -1,7 +1,7 @@
+import { useSilverBubble } from "./SilverBubble";
 import { MedalVault, MedalTile } from "./MedalVault";
 import {badges} from "../../shared/reviews";
 import {call} from "./api";
-import {useSlidingBubble} from "./discovery";
 import {toast} from "./ui";
 import React, { useEffect, useRef, useState } from "react";
 import type { Reputation } from "../../shared/reviews";
@@ -110,7 +110,7 @@ export function ProfileHeroMetrics({ info }: { info: Reputation }) {
 
 export function ProfilePortfolioCard({ info, uid, market, refresh }: { info: Reputation; uid: number; market?: boolean; refresh: () => void }) {
   const { badge, layout, busy, save } = useProfileStyle(info, uid, market, refresh);
-  const layoutBubble = useSlidingBubble<HTMLDivElement>('[aria-pressed="true"]', [layout]);
+  const layoutBubble = useSilverBubble<HTMLDivElement>('[aria-pressed="true"]', [layout]);
   const works = info.portfolio ?? [];
   const hasPortfolio = Array.isArray(info.portfolio);
   const recentReviews = info.recent ?? [];

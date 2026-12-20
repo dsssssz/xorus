@@ -1,3 +1,4 @@
+import { SilverBubble } from "./SilverBubble";
 import React, { useId, useMemo, useState } from "react";
 import { plural, rub } from "./ui";
 import "./income-chart.css";
@@ -79,6 +80,7 @@ export function IncomeChart({ items }: { items: Operation[]; held?: number }) {
     <div className="income-head">
       <h2 className="h2">Доход</h2>
       <div role="group" aria-label="Период">
+        <SilverBubble />
         {[7, 30, 0].map(n => <button key={n} aria-pressed={days === n}
           onClick={() => { reset(); setDays(n); }}>{n ? n + "Д" : "Всё"}</button>)}
       </div>

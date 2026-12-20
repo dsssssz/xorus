@@ -1,4 +1,5 @@
-import {FeedNumber, useSlidingBubble} from "./discovery";
+import { useSilverBubble } from "./SilverBubble";
+import {FeedNumber} from "./discovery";
 import React,{useEffect,useState} from "react";
 import {rub} from "./ui";
 import {call} from "./api";
@@ -25,7 +26,7 @@ function periods(range:number,today:number){
 
 export function Activity({items,data,market,deals}:{items:Item[];data?:Insights;market?:boolean;deals?:{at:number}[]}){
   const [range,choose]=useState(0),[selected,select]=useState<number>();
-  const rangeBubble=useSlidingBubble<HTMLDivElement>('[aria-pressed="true"]',[range]);
+  const rangeBubble=useSilverBubble<HTMLDivElement>('[aria-pressed="true"]',[range]);
   const [loaded,set]=useState<Insights>();
   useEffect(()=>{
     if(!market)return;

@@ -1,3 +1,4 @@
+import { SilverBubble } from "./SilverBubble";
 import React,{useEffect,useRef,useState} from "react";
 import {API,auth,call} from "./api";
 import {Icon,Sheet,toast,usePoll,dateTime} from "./ui";
@@ -132,7 +133,7 @@ export function CoverPicker({value,refresh}:{value:string;refresh:()=>void}){
   return <><Cover name={value}/><button className="edit-art btn line sm" onClick={()=>{show(true);set(value);}}>Обложка</button>
     <Sheet open={open} onClose={()=>show(false)} label="Обложка профиля">
       <h2 className="h2">Обложка профиля</h2><Cover name={choice}/>
-      <div className="chips cover-choices">{Object.entries(covers).map(([k,v])=><button key={k} className={"chip"+(choice===k?" on":"")} aria-pressed={choice===k} onClick={()=>set(k)}>{v}</button>)}</div>
+      <div className="chips cover-choices"><SilverBubble />{Object.entries(covers).map(([k,v])=><button key={k} className={"chip"+(choice===k?" on":"")} aria-pressed={choice===k} onClick={()=>set(k)}>{v}</button>)}</div>
       <p className="mut">Обложка также видна в карточке репутации.</p>
       <div className="sect"><button className="btn ghost" onClick={()=>show(false)}>Отмена</button>
         <button className="btn black" disabled={busy} onClick={async()=>{wait(true);try{await call("/profile/cover",{cover:choice});refresh();show(false);}catch(e){toast((e as Error).message);}finally{wait(false);}}}>Сохранить</button></div>
@@ -145,7 +146,7 @@ export function Quarantine({c,refresh}:{c:any;refresh:()=>void}){
   const current=c.quarantineUntil>Date.now();
   return <details className="card ops-hold"><summary>Карантин заказчика{current?" до "+dateTime(c.quarantineUntil):""}</summary>
     <p>Временно ограничивает публикации, общение и новые сделки. Поддержка, жалобы и споры остаются доступны.</p>
-    <div className="chips">{[1,6,24,0].map(n=><button key={n} disabled={!n&&!current} onClick={()=>choose(n)} className={"chip"+(n===hours?" on":"")}>{n?n+" ч":"Снять"}</button>)}</div>
+    <div className="chips"><SilverBubble />{[1,6,24,0].map(n=><button key={n} disabled={!n&&!current} onClick={()=>choose(n)} className={"chip"+(n===hours?" on":"")}>{n?n+" ч":"Снять"}</button>)}</div>
     <textarea className="input" placeholder="Причина для журнала" value={reason} onChange={e=>set(e.target.value)}/>
     <button className="btn black" disabled={busy||reason.trim().length<5} onClick={async()=>{wait(true);try{await call("/mod/quarantine",{caseId:c.id,hours,reason});set("");refresh();}catch(e){toast((e as Error).message);}finally{wait(false);}}}>Применить</button>
   </details>;
