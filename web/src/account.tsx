@@ -1,5 +1,6 @@
+import { clientLogScreen, clientLogSummary, clientLogKind } from "../../shared/client-log";
 import React, { useEffect, useState } from "react";
-import { call } from "./api";
+import { ApiError, call } from "./api";
 import { Icon, Sheet, toast, AuthImg } from "./ui";
 
 const go = (p: string) => { if (location.hash !== "#" + p) location.hash = p; };
@@ -217,8 +218,23 @@ export function GuardedImg(p: { id: number; pre: boolean }) {
 
 /* ---------------- отчёты об ошибках сайта (без личных данных) ---------------- */
 export function installErrorReporter() {
-  let n = 0; const seen = new Set<string>();
-  const send = (msg: string) => { const k = msg.slice(0, 120); if (n >= 5 || seen.has(k)) return; n++; seen.add(k); call("/client-log", { msg: msg.slice(0, 800), where: location.hash.slice(0, 60) + " · " + (document.querySelector('meta[name="build"]')?.getAttribute("content") || "") }).catch(() => {}); };
-  window.addEventListener("error", (e) => send(String(e.message || e.error)));
-  window.addEventListener("unhandledrejection", (e) => { const r: any = e.reason; if (r && typeof r.status === "number") return; send("promise: " + String(r?.message || r)); });
+  const seen = new Set<string>();
+  const send = (event: "error" | "promise", kind: unknown, line?: number, column?: number) => {
+    const data = {
+      event, kind: clientLogKind(kind), line, column,
+      screen: clientLogScreen(location.hash),
+      build: document.querySelector('meta[name="build"]')?.getAttribute("content"),
+    };
+    const summary = clientLogSummary(data);
+    const key = summary.message + " " + summary.screen;
+    if (seen.size >= 5 || seen.has(key)) return;
+    seen.add(key);
+    call("/client-log", data).catch(() => {});
+  };
+  window.addEventListener("error", event =>
+    send("error", event.error instanceof Error ? event.error.name : null, event.lineno, event.colno));
+  window.addEventListener("unhandledrejection", event => {
+    if (event.reason instanceof ApiError) return;
+    send("promise", event.reason instanceof Error ? event.reason.name : null);
+  });
 }

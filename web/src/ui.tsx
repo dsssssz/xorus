@@ -116,7 +116,16 @@ export function AuthImg(p: { id: number; alt: string; className?: string; style?
 }
 export function PhotoViewer() {
   const [src, setSrc] = useState("");
-  useEffect(() => { const h = (e: Event) => setSrc((e as CustomEvent).detail); window.addEventListener("xorus-photo", h); return () => window.removeEventListener("xorus-photo", h); }, []);
+  useEffect(() => {
+    const show = (event: Event) => setSrc((event as CustomEvent).detail);
+    const clear = () => setSrc("");
+    window.addEventListener("xorus-photo", show);
+    window.addEventListener("xorus-session-change", clear);
+    return () => {
+      window.removeEventListener("xorus-photo", show);
+      window.removeEventListener("xorus-session-change", clear);
+    };
+  }, []);
   useEffect(() => { if (!src) return; const k = (e: KeyboardEvent) => { if (e.key === "Escape") setSrc(""); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [src]);
   if (!src) return null;
   return <div className="photoview" role="dialog" aria-label="Фото" onClick={() => setSrc("")}><img src={src} alt="Фото" /><button className="iconbtn" aria-label="Закрыть" onClick={() => setSrc("")}><Icon n="x" /></button></div>;

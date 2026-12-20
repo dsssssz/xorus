@@ -1,3 +1,4 @@
+import { clientLogSummary } from "../../shared/client-log";
 import { resultTypes, resultLimit, unsupportedResult, deliveryHelp } from "../../shared/delivery";
 import {Live,validEndpoint} from "./live";
 import {contextRisk} from "../../shared/safety";
@@ -27,6 +28,9 @@ type DurableObjectNamespace = any; type DurableObjectState = any;
 const VERSION = "1.0.0";
 const DAY = 86400000;
 const MINUTE = 60000;
+const BACKUP_EXCLUDED = new Set([
+  "browser_keys", "sessions", "mfa_codes", "rl", "tg_tokens", "demo_logins", "pw_resets", "errlog",
+]);
 // Join only the active customer's session signals. Never expose an account ID or timestamp.
 const TASK_SELECT = `SELECT t.*, u.name AS cust_name,
   CASE WHEN u.role='customer' AND u.status='active' THEN u.last_logout END AS last_logout,
@@ -421,10 +425,10 @@ export class XorusDB {
     this.sql.exec("DELETE FROM demo_logins WHERE rowid IN (SELECT rowid FROM demo_logins WHERE start <= ? LIMIT 100)", now - 3600000);
   }
   async backup(): Promise<{ key: string; bytes: number; withFiles: boolean }> {
-    const SKIP = new Set(["schema_v1", "schema_v2", "schema_v3", "schema_v4", "schema_v5", "schema_v6", "schema_v7", "browser_keys", "sessions", "mfa_codes", "rl", "tg_tokens", "demo_logins", "file_chunks", "pw_resets", "errlog"]);
-    const tables = this.q("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'").map((t) => t.name as string);
     const out: Record<string, any[]> = {};
-    for (const t of tables) if (!SKIP.has(t)) out[t] = this.q("SELECT * FROM " + t);
+    for (const table of this.backupTables()) {
+      if (table !== "file_chunks") out[table] = this.q('SELECT * FROM "' + table + '"');
+    }
     const fileBytes = Number(this.one("SELECT COALESCE(SUM(LENGTH(data)),0) AS n FROM file_chunks").n);
     const withFiles = fileBytes < 12_000_000;
     if (withFiles) out.file_chunks = this.q("SELECT file_id, idx, data FROM file_chunks").map((c) => { const u = new Uint8Array(c.data); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return { file_id: c.file_id, idx: c.idx, data_b64: btoa(s) }; });
@@ -433,28 +437,72 @@ export class XorusDB {
     await this.env.PRIV.put(key, body, { expirationTtl: 8 * DAY / 1000, metadata: { at: Date.now(), bytes: body.length, withFiles } });
     return { key, bytes: body.length, withFiles };
   }
+  private backupTables(): string[] {
+    return this.q("SELECT name FROM sqlite_master WHERE type='table'")
+      .map(row => String(row.name))
+      .filter(name => /^[a-z][a-z_0-9]*$/.test(name) &&
+        !name.startsWith("sqlite_") && !/^schema_v\d+$/.test(name) && !BACKUP_EXCLUDED.has(name));
+  }
+
   async restore(key: string) {
     if (!/^backup-\d{4}-\d{2}-\d{2}$/.test(key)) throw bad("Некорректный ключ бэкапа");
-    const raw = await this.env.PRIV.get(key); if (!raw) throw new HttpError(404, "Бэкап не найден");
-    const dump = JSON.parse(raw); if (dump.v !== 1) throw bad("Неизвестный формат бэкапа");
-    const tables = this.q("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'").map((t) => t.name);
-    for (const t of tables) this.sql.exec("DROP TABLE IF EXISTS " + t);
-    this.initSchema();
-    let rows = 0;
-    for (const [t, list] of Object.entries(dump.tables as Record<string, any[]>)) {
-      if (!/^[a-z_]+$/.test(t)) continue;
-      for (const row of list) {
-        if (t === "file_chunks") { const bin = atob(row.data_b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); this.sql.exec("INSERT INTO file_chunks(file_id,idx,data) VALUES(?,?,?)", row.file_id, row.idx, u.buffer); rows++; continue; }
-        const cols = Object.keys(row).filter((c) => /^[a-z_0-9]+$/.test(c));
-        this.sql.exec("INSERT INTO " + t + "(" + cols.join(",") + ") VALUES(" + cols.map(() => "?").join(",") + ")", ...cols.map((c) => row[c]));
-        rows++;
-      }
+    const raw = await this.env.PRIV.get(key);
+    if (!raw) throw new HttpError(404, "Бэкап не найден");
+
+    let dump;
+    try { dump = JSON.parse(raw); }
+    catch { throw bad("Не удалось прочитать бэкап"); }
+    if (dump?.v !== 1 || !dump.tables || typeof dump.tables !== "object" || Array.isArray(dump.tables)) {
+      throw bad("Неизвестный формат бэкапа");
     }
-    this.migrate();
+    const tables = this.backupTables();
+    const allowed = new Set(tables);
+    const data = dump.tables as Record<string, unknown>;
+    if (["users", "tasks", "ledger", "files"].some(table => !Array.isArray(data[table]))) {
+      throw bad("В бэкапе отсутствуют обязательные таблицы");
+    }
+    if (dump.withFiles !== true || !Array.isArray(data.file_chunks)) {
+      throw bad("В бэкапе нет содержимого файлов. Для восстановления нужна полная копия");
+    }
+
+    // Treat file metadata and contents as one snapshot. Roll back all changes on any error.
+    const rows = this.tx(() => {
+      let count = 0;
+      for (const table of tables) this.sql.exec('DELETE FROM "' + table + '"');
+      for (const [table, list] of Object.entries(data)) {
+        if (!allowed.has(table) || !Array.isArray(list)) throw bad("Бэкап не соответствует схеме базы");
+        const columns = new Set(this.q("SELECT name FROM pragma_table_info(?)", table).map(row => row.name));
+        for (const row of list) {
+          if (!row || typeof row !== "object" || Array.isArray(row)) throw bad("Некорректная запись в бэкапе");
+          if (table === "file_chunks") {
+            if (typeof row.data_b64 !== "string") throw bad("В бэкапе повреждены файлы");
+            let bytes: Uint8Array;
+            try { bytes = Uint8Array.from(atob(row.data_b64), byte => byte.charCodeAt(0)); }
+            catch { throw bad("В бэкапе повреждены файлы"); }
+            this.sql.exec("INSERT INTO file_chunks(file_id,idx,data) VALUES(?,?,?)", row.file_id, row.idx, bytes.buffer);
+          } else {
+            const names = Object.keys(row);
+            if (!names.length || !names.every(name => columns.has(name))) throw bad("Бэкап не соответствует схеме базы");
+            const fields = names.map(name => '"' + name + '"').join(",");
+            this.sql.exec('INSERT INTO "' + table + '"(' + fields + ") VALUES(" + names.map(() => "?").join(",") + ")",
+              ...names.map(name => row[name]));
+          }
+          count++;
+        }
+      }
+      const invalidFiles = this.one(`SELECT 1 FROM files f LEFT JOIN file_chunks c ON c.file_id=f.id
+        GROUP BY f.id HAVING COALESCE(SUM(LENGTH(c.data)),0)<>f.size OR MIN(c.idx)<>0 OR MAX(c.idx)<>COUNT(c.idx)-1 LIMIT 1`);
+      const orphanChunks = this.one("SELECT 1 FROM file_chunks c LEFT JOIN files f ON f.id=c.file_id WHERE f.id IS NULL LIMIT 1");
+      if (invalidFiles || orphanChunks) throw bad("Не все файлы в бэкапе целы");
+      this.migrate();
+      for (const table of BACKUP_EXCLUDED) this.sql.exec('DELETE FROM "' + table + '"');
+      return count;
+    });
     this.hits.clear();
-    return { ok: true, key, rows, withFiles: !!dump.withFiles };
+    this.guestHits.clear();
+    return { ok: true, key, rows, withFiles: true };
   }
-  /** Новые колонки в уже существующих таблицах (ALTER — не UPDATE, журналы только на добавление не страдают) */
+
   migrate() {
     const add = (t: string, c: string, def: string) => { if (!this.one("SELECT 1 AS x FROM pragma_table_info('" + t + "') WHERE name=?", c)) { this.sql.exec("ALTER TABLE " + t + " ADD COLUMN " + c + " " + def); return true; } return false; };
     add("cases","quarantine_user","INTEGER");
@@ -810,9 +858,9 @@ export class XorusDB {
       return { errors: this.q("SELECT * FROM errlog ORDER BY id DESC LIMIT 100") };
     }
     if (p === "/client-log" && M === "POST") {
-      // ошибки сайта у людей: без личных данных, только текст ошибки и экран
-      this.burst("clog:" + (req.headers.get("CF-Connecting-IP") || "?"), 20, 3600000);
-      this.run("INSERT INTO errlog(src,msg,path,created_at) VALUES('web',?,?,?)", String(b.msg || "").slice(0, 800), String(b.where || "").replace(/[0-9a-f]{16,}/gi, "…").slice(0, 120), Date.now());
+      this.burst("clog:" + ipKey, 20, 3600000);
+      const log = clientLogSummary(b);
+      this.run("INSERT INTO errlog(src,msg,path,created_at) VALUES('web',?,?,?)", log.message, log.screen, Date.now());
       this.run("DELETE FROM errlog WHERE id < (SELECT MAX(id) - 500 FROM errlog)");
       return { ok: true };
     }
@@ -1698,7 +1746,11 @@ export class XorusDB {
       const f = this.one("SELECT * FROM files WHERE id=?", +r[1]);
       if (!f || !this.canSee(me, f)) throw new HttpError(404, "Файл не найден");
       const parts = this.q("SELECT data FROM file_chunks WHERE file_id=? ORDER BY idx", f.id).map((x) => new Uint8Array(x.data));
-      const out = new Uint8Array(parts.reduce((a, x) => a + x.length, 0)); let o = 0; for (const x of parts) { out.set(x, o); o += x.length; }
+      const size = parts.reduce((total, chunk) => total + chunk.length, 0);
+      if (size !== f.size || !size) throw new HttpError(404, "Файл недоступен");
+      const out = new Uint8Array(size);
+      let offset = 0;
+      for (const chunk of parts) { out.set(chunk, offset); offset += chunk.length; }
       if (f.kind.startsWith("result-")) return new Response(out,{headers:{
         "Content-Type":"application/octet-stream","Content-Disposition":'attachment; filename="result-'+f.id+'.'+f.kind.slice(7)+'"',
         "Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"
@@ -2399,17 +2451,18 @@ export class XorusDB {
     });
   }
   canSee(me: any, f: any): boolean {
-    if(f.kind.startsWith("result-")){
-      if(me.role==="moderator")return true;
-      const d=this.dealFor(me,f.ref_id);
-      const chat=this.chatFor(me,d.chat_id);
-      return !chat.frozen && !chat.restricted && !this.block(d.customer_id,d.teen_id) && me.status==="active";
+    if (me.role === "moderator") return true;
+    if (f.kind === "deal" || f.kind.startsWith("result-")) {
+      const deal = this.one(`SELECT d.customer_id, d.teen_id, c.frozen, c.restricted
+        FROM deals d JOIN chats c ON c.id=d.chat_id WHERE d.id=?`, f.ref_id);
+      if (!deal || (deal.customer_id !== me.id && deal.teen_id !== me.id)) return false;
+      if (f.kind === "deal" && f.owner_id === me.id) return true;
+      return !deal.frozen && !deal.restricted && !this.block(deal.customer_id, deal.teen_id) && me.status === "active";
     }
-    if (me.role === "moderator" || f.owner_id === me.id) return true;
+    if (f.owner_id === me.id) return true;
     if (f.kind === "chat") {
       return !!this.one("SELECT 1 FROM chats c JOIN messages m ON m.chat_id=c.id WHERE c.id=? AND (c.teen_id=? OR c.customer_id=?) AND m.kind='image' AND m.body=? AND m.deleted=0 AND m.held=0", f.ref_id, me.id, me.id, String(f.id));
     }
-    if (f.kind === "deal") { const d = this.one("SELECT teen_id, customer_id FROM deals WHERE id=?", f.ref_id); return !!d && (d.teen_id === me.id || d.customer_id === me.id); }
     if (f.kind === "avatar") {
       if (f.astatus !== "approved") return false;
       if (this.one("SELECT 1 AS x FROM chats WHERE (teen_id=? AND customer_id=?) OR (teen_id=? AND customer_id=?)", f.owner_id, me.id, me.id, f.owner_id)) return true;

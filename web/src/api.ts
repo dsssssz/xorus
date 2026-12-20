@@ -3,13 +3,36 @@ import {photoContact} from "../../shared/safety";
 const qsRaw = new URLSearchParams(location.search).get("api");
 const qsApi = qsRaw && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(qsRaw) && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? qsRaw : null;
 export const API = (qsApi || "https://xorus-api.pitlane-taksimaga.workers.dev") + "/api";
-const KEY = "xorus-token-v1";
+export const AUTH_STORAGE_KEY = "xorus-token-v1";
 export const auth = {
-  get token() { try { return localStorage.getItem(KEY) || ""; } catch { return ""; } },
-  set(t: string) {
-    try{if(t!==auth.token)for(const k of Object.keys(sessionStorage))if(k.startsWith("xorus-draft:")||(!t && k.startsWith("xorus-filters:")))sessionStorage.removeItem(k);}catch{}
-    try { t ? localStorage.setItem(KEY, t) : localStorage.removeItem(KEY); syncFileCache(t); } catch {} },
+  get token() { try { return localStorage.getItem(AUTH_STORAGE_KEY) || ""; } catch { return ""; } },
+  set(token: string) {
+    const changed = token !== auth.token;
+    try {
+      if (token) localStorage.setItem(AUTH_STORAGE_KEY, token);
+      else localStorage.removeItem(AUTH_STORAGE_KEY);
+    } catch { return; }
+    if (changed) clearSessionData(token);
+  },
 };
+
+function clearSessionData(token: string) {
+  try {
+    for (const key of Object.keys(sessionStorage)) {
+      if (key.startsWith("xorus-draft:") || key.startsWith("xorus-filters:")) sessionStorage.removeItem(key);
+    }
+  } catch {}
+  syncFileCache(token);
+  window.dispatchEvent(new Event("xorus-session-change"));
+}
+export function isAuthStorageChange(event: StorageEvent) {
+  return event.storageArea === localStorage &&
+    (event.key === null || (event.key === AUTH_STORAGE_KEY && event.oldValue !== event.newValue));
+}
+
+window.addEventListener("storage", event => {
+  if (isAuthStorageChange(event)) clearSessionData(auth.token);
+});
 export class ApiError extends Error { constructor(public status: number, msg: string) { super(msg); } }
 export async function call<T = any>(path: string, body?: unknown): Promise<T> {
   const controller = new AbortController();
@@ -20,11 +43,12 @@ export async function call<T = any>(path: string, body?: unknown): Promise<T> {
 
 async function requestJSON<T>(path: string, body: unknown, signal: AbortSignal): Promise<T> {
   const reading = body === undefined;
-  const isPublic = reading && (path === "/health" || path.startsWith("/public/"));
+  const isPublic = path === "/client-log" || (reading && (path === "/health" || path.startsWith("/public/")));
   // Avoid a CORS preflight on anonymous reads. Never send a session to public routes.
   const headers: Record<string,string> = {};
   if (!reading) headers["Content-Type"] = "application/json";
-  if (!isPublic && auth.token) headers.Authorization = "Bearer " + auth.token;
+  const token = isPublic ? "" : auth.token;
+  if (token) headers.Authorization = "Bearer " + token;
   let r: Response, raw: string;
   try {
     r = await fetch(API + path, { signal, method: reading ? "GET" : "POST", headers, body: reading ? undefined : JSON.stringify(body) });
@@ -33,9 +57,10 @@ async function requestJSON<T>(path: string, body: unknown, signal: AbortSignal):
     throw new ApiError(0, navigator.onLine === false ? "Нет подключения к интернету." :
       signal.aborted ? "Сервер не ответил за 15 секунд." : "Не удалось связаться с сервером XORUS.");
   }
+  if (!isPublic && token !== auth.token) throw new ApiError(0, "Аккаунт изменился");
   let j: any = null; try { j = JSON.parse(raw); } catch {}
   if (!r.ok) {
-    if (r.status === 401 && !isPublic) { auth.set(""); window.dispatchEvent(new Event("xorus-logout")); }
+    if (r.status === 401 && token) { auth.set(""); window.dispatchEvent(new Event("xorus-logout")); }
     if (r.status === 429) throw new ApiError(429, j?.error || "Слишком много запросов. Попробуй чуть позже.");
     if (r.status === 503 && j?.error?.startsWith?.("Проверка безопасности")) throw new ApiError(503,j.error);
     if (r.status >= 500) throw new ApiError(r.status, "Сервер XORUS временно недоступен (" + r.status + ").");
@@ -98,19 +123,40 @@ function syncFileCache(token: string) {
   for (const pending of urlCache.values()) pending.then(url => URL.revokeObjectURL(url), () => {});
   urlCache.clear();
 }
+async function fetchFile(id: number, token: string): Promise<Blob> {
+  const response = await fetch(API + "/files/" + id, {
+    headers: token ? { Authorization: "Bearer " + token } : {},
+    cache: "no-store",
+  });
+  if (!response.ok) throw new ApiError(response.status, "Файл недоступен");
+  const file = await response.blob();
+  if (token !== auth.token) throw new ApiError(0, "Аккаунт изменился");
+  return file;
+}
+
 export function fileUrl(id: number): Promise<string> {
   const token = auth.token;
   syncFileCache(token);
-  let p = urlCache.get(id);
-  if (!p) {
-    p = fetch(API + "/files/" + id, { headers: token ? { Authorization: "Bearer " + token } : {} })
-      .then((r) => { if (!r.ok) throw new ApiError(r.status, "Фото недоступно"); return r.blob(); })
-      .then((b) => URL.createObjectURL(b));
-    p.catch(() => { if (urlCache.get(id) === p) urlCache.delete(id); });
-    urlCache.set(id, p);
+  let pending = urlCache.get(id);
+  if (!pending) {
+    pending = fetchFile(id, token).then(file => URL.createObjectURL(file));
+    urlCache.set(id, pending);
+    pending.catch(() => { if (urlCache.get(id) === pending) urlCache.delete(id); });
   }
-  return p;
+  return pending;
 }
+
+export async function downloadFile(id: number, name: string) {
+  // Check access again on every download, including after a review or a block.
+  const file = await fetchFile(id, auth.token);
+  const url = URL.createObjectURL(file);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
 // Сжатие на телефоне: любое фото (jpeg/png/webp/heic) перерисовывается в canvas → JPEG до 1 МБ. Перерисовка убирает EXIF и GPS; сервер вычищает ещё раз.
 export async function compressImage(f: File): Promise<string> {
   if (!/^image\//.test(f.type) && !/\.(heic|heif|jpe?g|png|webp)$/i.test(f.name)) throw new ApiError(400, "Можно загрузить только фото");

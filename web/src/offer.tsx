@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { rub, num, dateShort, dateTime, plural } from "./ui";
 
-import { fileUrl } from "./api";
+import { downloadFile } from "./api";
 import { toast } from "./ui";
 import { resultLimit, resultTypes, TASK_MIN, deliveryHelp, unsupportedResult } from "../../shared/delivery";
 type Settlement = {paid:number; refunded:number; fee:number};
@@ -33,10 +33,7 @@ export function Lock(p: { open?: boolean; s?: number }) {
 export function ResultDownloads({files}:{files:Deal["results"]}) {
   return <>{files?.map((file,i)=><button className="btn line wide" key={file.id} onClick={async()=>{
     try {
-      const link=document.createElement("a");
-      link.href=await fileUrl(file.id);
-      link.download="result-"+file.id+"."+file.ext;
-      link.click();
+      await downloadFile(file.id, "result-" + file.id + "." + file.ext);
     } catch {toast("Не удалось скачать результат")}
   }}>Скачать файл {i+1} · {file.ext.toUpperCase()} · {Math.ceil(file.size/1024)} КБ</button>)}</>;
 }

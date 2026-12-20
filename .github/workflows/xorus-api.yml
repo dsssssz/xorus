@@ -36,6 +36,7 @@ jobs:
       - run: bun scripts/test-search.ts
       - run: bun scripts/test-kupol.ts
       - run: bun scripts/test-platform.ts
+      - run: bun scripts/test-hardening.ts
       - run: bun build worker/src/index.ts --target browser --format esm --outdir "$RUNNER_TEMP/worker"
 
   publish:

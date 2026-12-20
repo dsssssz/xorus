@@ -25,7 +25,7 @@ import { MagneticButton, rememberCard, useFeedReturn, useTaskOpening } from "./m
 import { Sculpture } from "./Sculpture";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { call, auth, ApiError, uploadPhoto, readPublicFeed, API } from "./api";
+import { call, auth, ApiError, uploadPhoto, readPublicFeed, API, isAuthStorageChange } from "./api";
 import { CategoryIcon, Wordmark, XLoader, XWatermark, Icon, Avatar, AuthImg, PhotoViewer, PhotoButton, Nick, Sheet, Toaster, toast, useWide, usePoll, rub, num, ago, time, dateTime, dateShort, plural , XEmblem } from "./ui";
 import { dealCaption, OfferCard, OfferComposer, Tracker, ResultDownloads, Lock, type Offer, type Deal } from "./offer";
 import "./app.css";
@@ -1912,7 +1912,17 @@ function App() {
   }, []);
   const [bell, setBell] = useState(false); const [qOpen, setQOpen] = useState(false); const [report, setReport] = useState<any>(null);
   const [authIntent, setAuthIntent] = useState<Intent | null>(null); const [down, setDown] = useState("");
-  const refreshMe = useCallback(() => { if (!auth.token) { setMe(null); setReady(true); return; } call<Me>(document.visibilityState === "visible" ? "/me?visible=1" : "/me").then((m) => { setMe(m); setDown(""); setReady(true); }).catch((x) => { setDown(err(x)); setReady(true); }); }, []);
+  const refreshMe = useCallback(() => {
+    const token = auth.token;
+    if (!token) { setMe(null); setReady(true); return; }
+    call<Me>(document.visibilityState === "visible" ? "/me?visible=1" : "/me").then(me => {
+      if (auth.token !== token) return;
+      setMe(me); setDown(""); setReady(true);
+    }).catch(error => {
+      if (!auth.token) { setMe(null); setReady(true); }
+      else if (auth.token === token) { setDown(err(error)); setReady(true); }
+    });
+  }, []);
   useLive(me?.live && !me.mfa?.required && me.user.status!=="banned"?me.user.id:undefined);
   usePoll(refreshMe, 20000, [],true);
   useEffect(()=>{
@@ -1924,8 +1934,23 @@ function App() {
     return ()=>navigator.serviceWorker?.removeEventListener("message",open);
   },[me?.user.id]);
   useEffect(() => {
+    const syncAccount = (event: StorageEvent) => {
+      if (!isAuthStorageChange(event)) return;
+      setMe(null);
+      setReady(false);
+      setBell(false);
+      setQOpen(false);
+      setReport(null);
+      setAuthIntent(null);
+      setDown("");
+      refreshMe();
+    };
     window.addEventListener("online", refreshMe);
-    return () => window.removeEventListener("online", refreshMe);
+    window.addEventListener("storage", syncAccount);
+    return () => {
+      window.removeEventListener("online", refreshMe);
+      window.removeEventListener("storage", syncAccount);
+    };
   }, [refreshMe]);
   useEffect(() => { const f = () => setMe(null); window.addEventListener("xorus-logout", f); const g = () => setQOpen(true); window.addEventListener("xorus-questions", g); return () => { window.removeEventListener("xorus-logout", f); window.removeEventListener("xorus-questions", g); }; }, []);
   const scrollSection = wide && route.startsWith("/task/") ? "" : route.split("/")[1];
@@ -1995,7 +2020,12 @@ function App() {
     );
   }
   const role = me.user.role; const seg = route.split("/").filter(Boolean);
-  const logout = async () => { try { await call("/auth/logout", {}); } catch {} auth.set(""); setMe(null); go("/"); };
+  const logout = async () => {
+    const token = auth.token;
+    try { await call("/auth/logout", {}); } catch {}
+    if (auth.token && auth.token !== token) return;
+    auth.set(""); setMe(null); go("/");
+  };
   if (me.mfa?.required) return <><MfaScreen me={me} onLogout={logout} onDone={refreshMe} /><Toaster /></>;
   if (role === "teen" && me.parent?.blockedUntil) return <><div className="view" style={{ minHeight: "100dvh", padding: "calc(20px + var(--safe-t)) 18px" }}><div style={{ maxWidth: 520, margin: "0 auto" }}><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><Wordmark size={24} /><div style={{flex:1}}/><button className="btn ghost sm" onClick={logout}><Icon n="logout" s={18} /> Выйти</button></div><div className="paused" style={{ marginTop: 22, textAlign: "left" }}><Lock s={22} /><div style={{ fontWeight: 800, fontSize: 22, marginTop: 8 }}>Аккаунт приостановлен родителем</div><div className="mut" style={{ marginTop: 6, lineHeight: 1.5 }}>До {dateTime(me.parent.blockedUntil)}. Деньги на удержании никуда не денутся. Если что-то случилось — поговори с родителем; помощь всегда можно найти в профиле, раздел «Безопасность».</div></div></div></div><Toaster /></>;
   if (me.user.status === "banned") return <><BannedScreen me={me} onLogout={logout} onChanged={refreshMe} /><Toaster /><PhotoViewer /></>;
