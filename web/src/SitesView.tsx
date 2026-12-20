@@ -1,5 +1,5 @@
 import { CardGrid } from "./motion"
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useId, useRef, useState, type ReactNode } from "react"
 import { Icon, plural, rub, toast } from "./ui"
 import "./sites.css"
 
@@ -7,28 +7,28 @@ const niches = ["Все ниши", "Авто и детейлинг", "Бьюти
 const budgets = ["Любой бюджет", "До 50 000 ₽", "50–120 000 ₽", "От 120 000 ₽"]
 const sorts = ["Сначала новые", "По выручке", "Сначала дешевле", "Сначала дороже"]
 
-function asset(cover: string, title: string, niche: number, city: string, price: number, revenue: number, leads: string, base: string,
-  bundle: string, description: string, sources: string, seller: string) {
-  return { cover, kind: "asset" as const, title, niche, city, price, revenue, leads, base, bundle, description, sources, seller }
+function asset(title: string, niche: number, city: string, price: number, revenue: number, leads: string, base: string,
+  bundle: string, description: string, sources: string, seller: string, preview?: { src: string, alt: string }) {
+  return { preview, kind: "asset" as const, title, niche, city, price, revenue, leads, base, bundle, description, sources, seller }
 }
 const assets = [
-  asset("detailing", "Готовый сайт детейлинг-студии + 340 заявок/мес", 1, "Краснодар", 145000, 210000, "340 заявок", "620 клиентов",
+  asset("Готовый сайт детейлинг-студии + 340 заявок/мес", 1, "Краснодар", 145000, 210000, "340 заявок", "620 клиентов",
     "Домен + код + база + CRM", "Клиенты выбирают пакет ухода и отправляют фото авто для оценки.", "Яндекс Карты, поиск по районам, повторные визиты", "Денис · 4,9"),
-  asset("accessories", "Интернет-магазин автоаксессуаров с базой 1 200 клиентов", 5, "Москва", 290000, 380000, "190 заказов", "1 200 клиентов",
+  asset("Интернет-магазин автоаксессуаров с базой 1 200 клиентов", 5, "Москва", 290000, 380000, "190 заказов", "1 200 клиентов",
     "Домен + код + поставщики + база", "Каталог с подбором по марке авто и синхронизацией остатков.", "Поиск по артикулам, Директ, рассылка", "Мария · 5,0"),
-  asset("barber", "Лендинг + CRM для барбершопа в Краснодаре", 2, "Краснодар", 48000, 95000, "140 заявок", "410 клиентов",
+  asset("Лендинг + CRM для барбершопа в Краснодаре", 2, "Краснодар", 48000, 95000, "140 заявок", "410 клиентов",
     "Домен + код + виджет записи", "Запись к мастеру со свободными окнами и напоминанием о визите.", "2ГИС, VK, прямые переходы", "Илья · 4,8"),
-  asset("dental", "Сайт стоматологической клиники с SEO-трафиком", 4, "Санкт-Петербург", 185000, 260000, "220 заявок", "4 800",
+  asset("Сайт стоматологической клиники с SEO-трафиком", 4, "Санкт-Петербург", 185000, 260000, "220 заявок", "4 800",
     "Домен + код + SEO-ядро", "Страницы врачей и услуг с формой записи на консультацию.", "Органический поиск, статьи о лечении", "Елена · 4,9"),
-  asset("gaming", "Агрегатор компьютерных клубов города", 7, "Казань", 110000, 130000, "310 броней", "9 200",
+  asset("Агрегатор компьютерных клубов города", 7, "Казань", 110000, 130000, "310 броней", "9 200",
     "Домен + код + админка + 14 партнёров", "Сравнение клубов по тарифам, видеокартам и свободным местам.", "Поиск, игровые сообщества, партнёры", "Артём · 4,7"),
-  asset("coffee", "Витрина авторской кофейни + бот предзаказа", 3, "Москва", 64000, 115000, "480 заказов", "950 клиентов",
+  asset("Витрина авторской кофейни + бот предзаказа", 3, "Москва", 64000, 115000, "480 заказов", "950 клиентов",
     "Домен + сайт + TG-бот", "Сезонное меню с выбором добавок и выдачей к нужному времени.", "Telegram, QR-коды на стаканах, карты", "Лиза · 5,0"),
-  asset("auto", "Сайт автосервиса с калькулятором ТО", 1, "Екатеринбург", 79000, 165000, "175 заявок", "3 100",
+  asset("Сайт автосервиса с калькулятором ТО", 1, "Екатеринбург", 79000, 165000, "175 заявок", "3 100",
     "Домен + код + калькулятор", "Расчёт цены работ по пробегу с подбором расходников.", "Поиск по моделям авто, карты", "Роман · 4,8"),
-  asset("school", "Онлайн-школа подготовки к ЕГЭ + база 850 лидов", 6, "Москва", 230000, 310000, "95 оплат", "850 лидов",
+  asset("Онлайн-школа подготовки к ЕГЭ + база 850 лидов", 6, "Москва", 230000, 310000, "95 оплат", "850 лидов",
     "Домен + лендинг + база + автоворонка", "Пробный тест ведёт к подбору курса и оплате занятий.", "Вебинары, VK, рекомендации учеников", "Анна · 4,9"),
-  asset("interior", "Лендинг студии дизайна интерьеров с квизом", 7, "Санкт-Петербург", 42000, 80000, "68 заявок", "1 900",
+  asset("Лендинг студии дизайна интерьеров с квизом", 7, "Санкт-Петербург", 42000, 80000, "68 заявок", "1 900",
     "Домен + код + квиз + аналитика", "Портфолио квартир с расчётом бюджета по площади и стилю.", "Подборки интерьеров, Директ", "Михаил · 4,8")
 ]
 function order(title: string, niche: number, city: string, price: number, days: number, stack: string, customer: string, description: string) {
@@ -59,10 +59,11 @@ function chipLabel(part: string) {
   return s ? s[0].toUpperCase() + s.slice(1) : s
 }
 
-function SiteIcon({ name }: { name: "compare" | "filter" | "sort" | "pin" | "down" | "open" }) {
+function SiteIcon({ name }: { name: "compare" | "filter" | "budget" | "sort" | "pin" | "down" | "open" }) {
   const paths = {
     compare: "M3 5a2 2 0 0 1 2-2h5v18H5a2 2 0 0 1-2-2zM14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5z",
     filter: "M3 7h3m6 0h9M3 17h9m6 0h3M12 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0M18 17a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
+    budget: "M4 6h16v12H4zM4 10h16m-12 4h3",
     sort: "M7 20V4m-4 4 4-4 4 4m6-4v16m-4-4 4 4 4-4",
     pin: "M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
     down: "m6 9 6 6 6-6",
@@ -72,9 +73,13 @@ function SiteIcon({ name }: { name: "compare" | "filter" | "sort" | "pin" | "dow
     strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]}/></svg>
 }
 
-function Cover({ item, lazy = false }: { item: Asset, lazy?: boolean }) {
-  return <img alt="" width="1000" height="480" loading={lazy ? "lazy" : "eager"}
-    src={"./img/sites-" + item.cover + ".webp"}/>
+function Preview({ item }: {item: Asset}) {
+  const [failed, setFailed] = useState(false)
+  if (!item.preview || failed) return null
+  return <div className="sh-preview">
+    <img alt={item.preview.alt} src={item.preview.src} loading="lazy"
+      onError={() => setFailed(true)}/>
+  </div>
 }
 
 function bundleParts(item: Asset) {
@@ -122,7 +127,7 @@ function Details({ item, close, complete, done }: {
   const asset = item.kind === "asset"
   return <Popup title={asset ? "Готовый сайт" : "Заказ на разработку"} close={close}>
     <div className="sh-details">
-      {asset && <Cover item={item}/>}
+      {asset && <Preview item={item}/>}
       <p className="sh-meta">{niches[item.niche]} · {item.city}</p>
       <h2>{item.title}</h2>
       <p>{item.description}</p>
@@ -173,7 +178,7 @@ function Compare({ pair, open, close }: { pair: Asset[], open: (item: Asset) => 
     <div className="sh-pair">
       <div className="sh-pair-row">
         {pair.map(item => <button key={item.title} onClick={() => open(item)}>
-          <Cover item={item}/><b>{item.title} <SiteIcon name="open"/></b></button>)}
+          <Preview item={item}/><b>{item.title} <SiteIcon name="open"/></b></button>)}
       </div>
       {row("Цена сайта", item => <strong>{rub(item.price)}</strong>)}
       {row("Выручка за месяц", item => rub(item.revenue))}
@@ -203,46 +208,82 @@ function filterItems(ready: boolean, {query, niche, budget, sort}: Filters) {
     .sort((a, b) => [0, priority(b) - priority(a), a.price - b.price, b.price - a.price][sort])
 }
 
-function Picker({ label, options, value, change, sort }: {
-  label: string, options: string[], value: number, change: (value: number) => void, sort?: boolean
+function Picker({ label, options, value, change, icon }: {
+  label: string, options: string[], value: number, change: (value: number) => void,
+  icon: "filter" | "budget" | "sort"
 }) {
-  return <label className={"sh-picker" + (sort ? " sh-sort" : "")}>
-    {sort && <SiteIcon name="sort"/>}
-    <span>{options[value]}</span>
-    <SiteIcon name="down"/>
-    <select aria-label={label} value={value} onChange={event => change(+event.target.value)}>
-      {options.map((name, i) => <option value={i} key={name}>{name}</option>)}
-    </select>
-  </label>
+  const [open, setOpen] = useState(false)
+  const id = useId()
+  const root = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const selected = useRef<HTMLButtonElement>(null)
+  const sort = icon === "sort"
+
+  useEffect(() => {
+    if (!open) return
+    selected.current?.focus({ preventScroll: true })
+    const outside = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false)
+    }
+    document.addEventListener("pointerdown", outside)
+    return () => document.removeEventListener("pointerdown", outside)
+  }, [open])
+
+  function close() {
+    setOpen(false)
+    trigger.current?.focus({ preventScroll: true })
+  }
+
+  return <div ref={root} className={"sh-picker" + (sort ? " sh-sort" : "")}
+    onBlur={event => {
+      if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+    }}
+    onKeyDown={event => {
+      if (!open) return
+      if (event.key === "Escape") {
+        event.preventDefault()
+        event.stopPropagation()
+        close()
+      } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        const choices = Array.from(root.current!.querySelectorAll<HTMLButtonElement>(".sh-options button"))
+        const current = choices.indexOf(document.activeElement as HTMLButtonElement)
+        const next = current === -1 ? value : (current + (event.key === "ArrowDown" ? 1 : -1) + choices.length) % choices.length
+        event.preventDefault()
+        choices[next]?.focus()
+      }
+    }}>
+    <button ref={trigger} type="button" className="sh-pick-trigger" aria-expanded={open} aria-controls={open ? id : undefined}
+      onClick={() => setOpen(value => !value)}>
+      <SiteIcon name={icon}/>
+      <span className="sh-pick-value"><small>{label}</small><strong>{options[value]}</strong></span>
+      <SiteIcon name="down"/>
+    </button>
+    {open && <div className="sh-options" role="group" id={id} aria-label={label}>
+      {options.map((name, i) => <button key={name} ref={i === value ? selected : undefined}
+        type="button" aria-pressed={i === value} onClick={() => {change(i); close()}}>
+        <span>{name}</span>{i === value && <Icon n="check" s={16}/>}
+      </button>)}
+    </div>}
+  </div>
 }
 
-function MobileFilters({ filters, ready, apply, close }: {
-  filters: Filters, ready: boolean, apply: (f: Filters) => void, close: () => void
-}) {
-  const [draft, setDraft] = useState(filters)
-  function group(key: "niche" | "budget", label: string, options: string[]) {
-    return <fieldset><legend>{label}</legend>
-      {options.map((name,i) => <button key={name} aria-pressed={draft[key] === i}
-        onClick={() => setDraft({...draft, [key]: i})}>{name}</button>)}
-    </fieldset>
-  }
-  return <Popup title="Фильтры" close={close}>
-    <div className="sh-filter-sheet">
-      {group("niche","Ниша",niches)}
-      {group("budget","Бюджет",budgets)}
-      <footer className="sh-action"><div>
-        <button onClick={() => setDraft({...draft, niche:0, budget:0})}>Сбросить</button>
-        <button className="sh-primary" onClick={() => apply(draft)}>Показать · {filterItems(ready,draft).length}</button>
-      </div></footer>
+function BundlePeek({ item }: {item: Asset}) {
+  const [open, setOpen] = useState(false)
+  const id = useId()
+  return <div className="sh-peek" data-open={open}>
+    <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(value => !value)}>
+      Что входит <SiteIcon name="down"/>
+    </button>
+    <div className="sh-peek-panel" id={id} aria-hidden={!open}>
+      <div><ul className="sh-bundle">{bundleParts(item).map(part => <li key={part}>{part}</li>)}</ul></div>
     </div>
-  </Popup>
+  </div>
 }
 
 export function SitesView() {
   const [ready, setReady] = useState(true)
   const [assetFilters, setAssetFilters] = useState(initial)
   const [orderFilters, setOrderFilters] = useState(initial)
-  const [filtering, setFiltering] = useState(false)
   const [current, setCurrent] = useState<Listing>()
   const [done, setDone] = useState<Listing[]>([])
   const [pair, setPair] = useState<Asset[]>([])
@@ -283,50 +324,46 @@ export function SitesView() {
         <input type="search" aria-label={ready ? "Поиск сайтов" : "Поиск заказов"} placeholder="Название, город" value={query}
           onChange={event => setFilters({...filters,query:event.target.value})}/>
       </label>
-      <Picker label="Ниша" value={niche} options={niches} change={niche => setFilters({...filters,niche})}/>
-      <Picker label="Бюджет" value={budget} options={budgets} change={budget => setFilters({...filters,budget})}/>
-      <button className="sh-filter-button" onClick={() => setFiltering(true)}>
-        <SiteIcon name="filter"/>Фильтры{filterCount > 0 && " · " + filterCount}
-      </button>
+      <Picker label="Ниша" icon="filter" value={niche} options={niches} change={niche => setFilters({...filters,niche})}/>
+      <Picker label="Бюджет" icon="budget" value={budget} options={budgets} change={budget => setFilters({...filters,budget})}/>
     </div>
     <div className="sh-results">
       <span aria-live="polite">{count} {countLabel}</span>
       {(filterCount > 0 || query) && <button onClick={() => setFilters(initial)}>Сбросить</button>}
-      <Picker label="Сортировка" sort options={ready ? sorts : ["Сначала новые","Сначала короткие","Сначала дешевле","Сначала дороже"]}
+      <Picker label="Сортировка" icon="sort" options={ready ? sorts : ["Сначала новые","Сначала короткие","Сначала дешевле","Сначала дороже"]}
         value={sort} change={sort => setFilters({...filters,sort})}/>
     </div>
-    {filterCount > 0 && <div className="sh-chosen">
-      {niche > 0 && <button onClick={() => setFilters({...filters,niche:0})}>{niches[niche]}<Icon n="x" s={15}/></button>}
-      {budget > 0 && <button onClick={() => setFilters({...filters,budget:0})}>{budgets[budget]}<Icon n="x" s={15}/></button>}
-    </div>}
     <CardGrid className="sh-grid">
-      {visible.map((item, index) => {
+      {visible.map(item => {
         const completed = done.includes(item)
         const asset = item.kind === "asset"
         const selected = asset && pair.includes(item)
         const action = completed ? (asset ? "Забронировано" : "Отклик отправлен") : (asset ? "Подробнее" : "Откликнуться")
         return <article key={item.title} className={"sh-card" + (selected ? " sh-picked" : "")}>
-          {asset && <>
-            <div className="sh-art"><Cover item={item} lazy={index >= 3}/></div>
-            <button className="sh-compare" aria-pressed={selected}
-              aria-label={(selected ? "Убрать из сравнения " : "Сравнить ") + item.title} onClick={() => toggle(item)}>
-              {selected ? <Icon n="check" s={16}/> : <SiteIcon name="compare"/>}
-              {selected ? "В сравнении" : "Сравнить"}
-            </button>
-          </>}
           <div className="sh-copy">
-            <div className="sh-meta">
-              <span>{niches[item.niche]}</span>
-              <span><SiteIcon name="pin"/>{item.city}</span>
+            <div className="sh-card-heading">
+              <div className="sh-meta">
+                <span>{niches[item.niche]}</span>
+                <span><SiteIcon name="pin"/>{item.city}</span>
+              </div>
+              {asset && <button className="sh-compare" type="button" aria-pressed={selected}
+                aria-label={(selected ? "Убрать из сравнения " : "Сравнить ") + item.title}
+                title={selected ? "Убрать из сравнения" : "Сравнить"} onClick={() => toggle(item)}>
+                {selected ? <Icon n="check" s={16}/> : <SiteIcon name="compare"/>}
+              </button>}
             </div>
             <h2>{item.title}</h2>
-            {asset ? <Metrics item={item}/> : <>
+            {asset ? <>
+              <Preview item={item}/>
+              <Metrics item={item}/>
+              <BundlePeek item={item}/>
+            </> : <>
               <p>{item.description}</p>
               <div className="sh-brief"><span>{item.stack}</span><span><Icon n="clock" s={16}/>{duration(item.days)}</span>
                 <span>{item.customer}</span></div>
             </>}
             <footer>
-              <strong>{rub(item.price)}</strong>
+              <div className="sh-card-price"><small>{asset ? "Цена сайта" : "Бюджет"}</small><strong>{rub(item.price)}</strong></div>
               <button className={"sh-primary" + (completed ? " sh-done" : "")} onClick={() => setCurrent(item)}
                 aria-label={action + " · " + item.title}>
                 {action}
@@ -344,12 +381,10 @@ export function SitesView() {
     {!!count && ready && <p className="sh-avg">Средняя выручка по всем готовым сайтам · {rub(avg)} в месяц</p>}
     {ready && pair.length > 0 && <div className="sh-tray" role="region" aria-label="Выбрано для сравнения">
       {pair.map(item => <button key={item.title} title={item.title} aria-label={"Убрать " + item.title} onClick={() => toggle(item)}>
-        <Cover item={item}/><Icon n="x" s={14}/></button>)}
+        <span>{item.title}</span><Icon n="x" s={14}/></button>)}
       {pair.length === 1 ? <span role="status">Выбери второй сайт</span> :
         <button className="sh-primary" onClick={() => setComparing(true)}>Сравнить два сайта</button>}
     </div>}
-    {filtering && <MobileFilters filters={filters} ready={ready} close={() => setFiltering(false)}
-      apply={next => {setFilters(next); setFiltering(false)}}/>}
     {comparing && <Compare pair={pair} close={() => setComparing(false)} open={item => {setComparing(false); setCurrent(item)}}/>}
     {current && <Details item={current} close={() => setCurrent(undefined)} done={done.includes(current)} complete={() => {
       setDone([...done, current])
