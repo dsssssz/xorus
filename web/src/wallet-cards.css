@@ -852,3 +852,6 @@
   .xwallet-customize-btn,
   .xwallet-flip-icon { transition: none; }
 }
+.xcard-plaque-btn {position:relative}
+.xcard-plaque-btn::after {content:"";position:absolute;inset:-12px 0}
+.xcard-plaque-btn svg,.xwallet-flip-icon svg {vertical-align:middle}

@@ -514,3 +514,17 @@
 .profile-sheet .guard-summary p,.profile-sheet .protect p{font-size:14px;line-height:1.45;margin:4px 0}
 .guard-open.attention{background:var(--text);color:var(--bg);border-radius:20px;padding:0 12px;min-height:34px}
 .risk-note{background:var(--card);border-radius:16px;padding:14px 16px;margin:12px 0}
+.profile-identity-bar .theme-switch{width:auto;align-self:center;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:44px;padding:0 16px;border:1px solid var(--edge);
+  background:var(--card);border-radius:24px;font-size:14px;font-weight:600;
+}
+.theme-switch:hover{background:var(--card2)}
+@media(max-width:740px){
+  /* Extend the hit area without moving the label or adjacent content. */
+  .profile-phones a,.chat-safety :is(.show-history,.guard-open),.chead a.mut{position:relative}
+  .profile-phones a::after,.chat-safety :is(.show-history,.guard-open)::after,.chead a.mut::after{
+    content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+    min-width:44px;min-height:44px;width:100%;height:100%;
+  }
+}

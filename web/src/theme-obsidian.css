@@ -1,0 +1,131 @@
+html[data-theme="dark"] {
+  color-scheme:dark;
+  --bg:#0B0B0C;
+  --card:#131315;
+  --surface:var(--card);
+  --card-band:#19191C;
+  --card2:#1C1C20;
+  --hover:#242429;
+  --fill:var(--card2);
+  --track:var(--card2);
+  --edge:rgba(255,255,255,.09);
+  --hover-edge:rgba(255,255,255,.16);
+  --line:var(--edge);
+  --divider:var(--edge);
+  --text:#F5F5F7;
+  --ink:var(--text);
+  --sub:#A1A1AA;
+  --mut:var(--sub);
+  --muted:#71717A;
+  --primary:var(--text);
+  --on-primary:var(--bg);
+  --focus:var(--text);
+  --rim:inset 0 0 0 1px var(--edge);
+  --control-rim:var(--rim);
+  --bevel:none;
+  background:var(--bg);
+
+  body {background:var(--bg)}
+  ::placeholder {color:var(--sub)}
+  :is(.app .topnav,.app .mhead,.tabbar,.modbar,.drawer,.sheet,.sheet.task-sheet,.market .service,.suggest,.cmdk-dialog,
+      .cmdk-head input,.deal-stepper-card,.deal-escrow,.card.deal-vault,.cd,.live-preview,.profile-avatar-ring) {
+    background:var(--card);color:var(--text);border-color:var(--edge);box-shadow:none;
+    backdrop-filter:none;-webkit-backdrop-filter:none;
+  }
+  :is(.cmdk-dialog,.drawer,.sheet.task-sheet,.suggest,.cd-sheet) {background:var(--card-band);box-shadow:var(--rim),0 20px 60px #0008}
+  .avbtn {box-shadow:0 0 0 1px var(--hover-edge)}
+  .cmdk-head input {background:transparent}
+  .cmdk-dialog::backdrop,.filter-panel::backdrop {background:#000a;backdrop-filter:none}
+  :is(.cmdk-head,.cmdk-foot,.cd *,.brief-contract *,.live-composer *,.vault-path li span,.vault-receipt,.vault-clock) {border-color:var(--edge)}
+  :is(.cmdk-group,.cmdk-foot,#cmdk-list p,#cmdk-list small) {color:var(--sub)}
+  #cmdk-list button[aria-selected=true] {background:var(--hover)}
+
+  /* Controls and secondary surfaces */
+  :is(.btn.line,.btn.ghost,.filters-button,.sort-reset,.kbd-btn,.app .nav-cmdk-btn,.cmdk-dialog kbd,
+      .nav-cmdk-btn kbd,.feed-tools .finder,.input,.live-composer .field .input,.live-chips .chip,
+      .cd button,.cd a,.cd textarea,.vault-receipt .btn,.xwallet-flip-btn,.xwallet-customize-btn,
+      .profile-banner .edit-art.btn,.chips .chip,.sort-pill) {
+    background:var(--card2);border-color:var(--edge);color:var(--text);box-shadow:none;
+  }
+  .cd input::file-selector-button {background:var(--card2);color:var(--text);border-color:var(--edge)}
+  :is(.btn.line,.btn.ghost,.filters-button,.sort-reset,.app .nav-cmdk-btn,.theme-switch,.vault-receipt .btn,
+      .filter-panel .simple-check.filter-toggle,.chips .chip,.sort-pill,.tcard-pill,.awards-medal-tile):hover,
+  .feed-tools .finder:focus-within,.xwallet-customize-btn[aria-expanded=true] {
+    background:var(--hover);color:var(--text);border-color:var(--hover-edge);box-shadow:none;
+  }
+  :is(.btn.black,.cd button.cd-primary,.live-chips .chip.on,.brief-head b,.vault-badge,.payout-credit,
+      .vault-path [data-done=true] span,.deal-step.done .deal-step-dot,.wallet-action .btn,.mint-close,
+      .chips .chip.on,.sort-pill.on,.tabbar .plus) {
+    background:var(--primary)!important;color:var(--on-primary)!important;border-color:transparent;box-shadow:none;
+  }
+  :is(.escrow-strip,.fee-calc,.trust-strip span,.tcard-pill,.filter-panel .simple-check.filter-toggle,
+      .deal-status-pill,.deal-step-dot,.deal-escrow-state,.deal-countdown,.vault-clock,.vault-receipt,
+      .vault-path li span,.cd-pill,.brief-cost,.brief-confirmed,.live-preview :is(header,.live-meta) span,
+      .live-action p,.portfolio-empty,.portfolio-preview-item,.portfolio-empty-icon,.awards-medal-tile,
+      .ledger-total-pill,.profile-earned,.consentbar,.preimg,.stamp,.tag.test) {
+    background:var(--card2);color:var(--text);border-color:var(--edge);box-shadow:none;
+  }
+  :is(.wm,.filter-toggle-label,.fee-calc-warn,.feed .tcard-band .tprice,.deal-step-label,.deal-escrow-amount,
+      .deal-escrow-row b,.deal-countdown-head,.deal-tl-note,.vault-path li:is([data-done=true],[aria-current]),
+      .cd-amount b,.brief-contract,.brief-head code,.brief-cost b,.brief-cost dd,.brief-spec p,
+      .page.live-composer,.income-plot,.faq p,.mobile-top-card:nth-child(2) *) {color:var(--text)}
+  :is(.vault-head,.vault-amounts dt,.vault-path li,.cd-title span,.cd-amount,.cd-info,.cd-row > span:not(.cd-pill),
+      .cd-card time,.cd-sheet > span,.brief-head>div,.brief-head span,.brief-cost>div,.brief-cost dl,.brief-cost small,
+      .live-composer :is(small,p),.live-preview h2 span,.doclinks a,.preimg small,.vx5-hint-text) {color:var(--sub)}
+  :is(.cd-track i,.vault-track,.deal-countdown-bar,.awards-progress,.mobile-top-head button i,.sheet-grab,
+      .deal-tl-dot,.vx5-dots i,.filter-panel .simple-check input) {background:var(--muted)}
+  :is(.cd-track .filled,.vault-track span,.deal-countdown-bar>span,.deal-tl-item.latest .deal-tl-dot,
+      .awards-progress>span,.mobile-top-head button i[data-current=true],.vx5-dots i.on,.online-dot,
+      .tcard-pill.fresh i,.filter-panel .simple-check input:checked) {background:var(--text)}
+  .presence.online::before,.trust-strip span::before,.deal-step.done::before,.deal-step.current::before {background:var(--text)}
+  .deal-step::before,.deal-tl-item::before,.profile-metric-cell+.profile-metric-cell::before {background:var(--edge)}
+  .filter-panel .simple-check input:checked::before {background:var(--bg)}
+  .live-composer input[type=checkbox] {accent-color:var(--text)}
+  .live-composer .input:focus {border-color:var(--sub)}
+
+  /* Segmented controls retain their animated selection. */
+  :is(.feed .market-switch,.feed .discovery-tabs.has-bubble,.market-tabs.has-bubble,
+      .sort-track.has-bubble,.filter-panel .has-bubble) {
+    background:var(--card2);border-color:var(--edge);box-shadow:none;
+  }
+  .sliding-bubble {background:var(--text)!important;box-shadow:none!important;border-color:transparent!important}
+  .sliding-bubble::after {background:none}
+  :is(.feed .market-switch a[aria-current=page],.feed .discovery-tabs.has-bubble button[aria-pressed=true],
+      .market-tabs.has-bubble button[aria-pressed=true],.feed .category-scroll .chip.on,.category-scroll .chip.on span,
+      .sort-track.has-bubble .sort-pill.on,.filter-panel .seg.has-bubble button.on,
+      .filter-panel .deadline > .has-bubble label.on span,.filter-panel .deadline > .has-bubble input:checked+span,
+      .filter-panel .dock-budget > .has-bubble button[aria-pressed=true],.xwallet-swatch[aria-pressed=true]) {
+    color:var(--bg)!important;
+  }
+  :is(.feed .category-scroll .chip:not(.on),.feed .discovery-tabs button[aria-pressed=false],
+      .sort-track.has-bubble .sort-pill:not(.on),.filter-panel .seg button:not(.on),
+      .filter-panel .dock-budget button[aria-pressed=false],.filter-panel .deadline label:not(.on) span):hover {
+    color:var(--text)!important;background:var(--hover);
+  }
+
+  /* Feed, wallet and profile */
+  .tcard-band,.mobile-top-card:nth-child(2),.profile-hero-metrics,.xwallet-dock,
+  .vx5-glass,.vx5-pager,.vx5-orbit-card.is-hover {
+    background:var(--card-band);color:var(--text);border-color:var(--edge);box-shadow:var(--rim);backdrop-filter:none;
+  }
+  .vx5-glass:hover,.vx5-pager button:hover {background:var(--hover);box-shadow:var(--rim)}
+  :is(.vx5-pager button,.vx5-glass:hover .vx5-g-arrow,.vx5-hl-task,.vx5-hl-sep) {color:var(--text)}
+  .vx5-pager-div {background:var(--hover-edge)}
+  .vx5-sculp::before,.vx5-sculp::after,.sculpture:before {background:none}
+  .vx5-dot,.vx5-hl-dot {background:var(--sub)!important}
+  .vx5-center,.xcard-face,.kupol-orb {filter:grayscale(1)}
+  .vault-amounts,.sheet .field .input {border-color:var(--edge)}
+  .vx5-filament {background:var(--edge);box-shadow:none}
+  .vx5-best-btn,.vx5-best-btn:hover {background:var(--text);color:var(--bg)}
+  .profile-header[data-card-skin] {--banner-a:var(--card);--banner-b:var(--hover);--banner-glow:#ffffff0d}
+  .profile-banner,.profile-avatar-ring,.portfolio-empty,.awards-medal-tile {border-color:var(--edge)}
+  .awards-medal-tile:not(.is-earned) .mint-mini {background:var(--hover);color:var(--sub);box-shadow:var(--rim);text-shadow:none}
+  .mint-mini,.mint-stage,.mint-strip,.xwallet-deck,.xwallet-swatches,.vx5-metal,.mobile-top-card,.profile-art {filter:grayscale(1)}
+  .bub.me,.sugg,.qbanner,.statusbar,.err {background:var(--hover);color:var(--text)}
+
+  /* Both contract flows share the same thumb and progress fill. */
+  button.brief-swipe,.live-action .brief-swipe {background:var(--bg);color:var(--text);box-shadow:inset 0 0 0 1px var(--hover-edge)}
+  .brief-swipe .brief-thumb {background:var(--text);color:var(--bg)}
+  .brief-swipe .brief-fill {background:var(--hover)}
+  .brief-swipe:enabled span[aria-live] {background:none;color:var(--text);animation:none}
+}

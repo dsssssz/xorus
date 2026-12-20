@@ -1,3 +1,4 @@
+import { toggleTheme, useTheme } from "./theme";
 import React, { useEffect, useRef, useState } from "react";
 import { call } from "./api";
 import { CategoryIcon, Icon, rub } from "./ui";
@@ -62,6 +63,7 @@ export function CommandPalette(p:Props) {
 }
 
 function PaletteDialog(p:Props & {close:()=>void}) {
+  const theme = useTheme();
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [query,setQuery] = useState("");
@@ -102,6 +104,7 @@ function PaletteDialog(p:Props & {close:()=>void}) {
   }
   if (!p.role || p.role==="customer") action("Разместить задачу","plus",p.post);
   action("Открыть ленту","grid",navigate("/"));
+  action(theme === "dark" ? "Включить светлую тему" : "Включить тему «Обсидиан»", theme === "dark" ? "sun" : "moon", toggleTheme);
   if (p.role) {
     action("Мои сделки","bag",navigate("/deals"));
     action("Чаты","chat",navigate("/chats"));
@@ -154,7 +157,7 @@ function PaletteDialog(p:Props & {close:()=>void}) {
         </React.Fragment>)}
         {loading ? <p>Загружаем…</p> : failed ? <p>Часть данных недоступна</p> : !active && <p>Ничего не найдено</p>}
       </div>
-      <div className="cmdk-foot"><kbd>↑</kbd><kbd>↓</kbd> навигация · <kbd>↵</kbd> открыть · <kbd>esc</kbd> закрыть</div>
+      <div className="cmdk-foot"><kbd><Icon n="arrow" s={12} sw={2} style={{transform:"rotate(-90deg)"}}/></kbd><kbd><Icon n="arrow" s={12} sw={2} style={{transform:"rotate(90deg)"}}/></kbd> навигация · <kbd><Icon n="enter" s={12} sw={2}/></kbd> открыть · <kbd>esc</kbd> закрыть</div>
     </div>
   </dialog>;
 }

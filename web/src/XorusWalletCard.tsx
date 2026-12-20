@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { CARD_SKINS, CARD_SKIN_ORDER, useCardSkin, type CardSkin } from "./cardSkins";
 import { useSlidingBubble } from "./discovery";
-import { rub } from "./ui";
+import { Icon, rub } from "./ui";
 
 // Preload Centurion botanical artwork once so skin switching never flickers
 if (typeof window !== "undefined" && typeof Image !== "undefined") {
@@ -106,7 +106,7 @@ export type XorusCardVisualProps = {
   ribbonBottom: string;
   backStats: [CardStat, CardStat, CardStat];
   serial: string;
-  backAction?: { label: string; onClick: () => void };
+  backAction?: { label: React.ReactNode; onClick: () => void };
   showFilament?: boolean;
   valKey?: string | number;
 };
@@ -688,7 +688,7 @@ export function XorusWalletCard({
                 ]}
                 serial={serial}
                 backAction={{
-                  label: "ЛИЦЕВАЯ ↻",
+                  label: <>ЛИЦЕВАЯ <Icon n="rotate" s={12} sw={2}/></>,
                   onClick: toggleFlip,
                 }}
               />
@@ -760,7 +760,7 @@ export function XorusWalletCard({
             onClick={toggleFlip}
             aria-pressed={flipped}
           >
-            <span className="xwallet-flip-icon" aria-hidden="true">↻</span> {flipped ? "Лицевая" : "Оборот"}
+            <span className="xwallet-flip-icon" aria-hidden="true"><Icon n="rotate" s={14} sw={2}/></span> {flipped ? "Лицевая" : "Оборот"}
           </button>
           <button
             type="button"
@@ -769,7 +769,7 @@ export function XorusWalletCard({
             aria-expanded={pickerOpen}
             onClick={() => setPickerOpen((v) => !v)}
           >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <rect x="3" y="6" width="14" height="10" rx="2.2" />
               <path d="M7 10h2" />
               <path d="M7 16v1.8A2.2 2.2 0 0 0 9.2 20h9.6a2.2 2.2 0 0 0 2.2-2.2v-5.6A2.2 2.2 0 0 0 18.8 10H17" />
