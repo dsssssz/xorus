@@ -1,6 +1,6 @@
+import { useSilverBubble, SilverBubble } from "./SilverBubble";
 import { CardGrid } from "./motion";
 import {searchItems} from "./taskSearch";
-import {useSlidingBubble} from "./discovery";
 import React,{useEffect,useState} from "react";
 import {call} from "./api";
 import {XWatermark,XLoader,CategoryIcon,Icon,Sheet,toast,rub,plural} from "./ui";
@@ -138,7 +138,7 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
   useEffect(()=>onCount(items.length),[items.length,onCount]);
   const pending=data?.orders?.filter((o:any)=>o.state==="pending").length;
   const warning=listingWarning(form.title+" "+form.desc) || (unsupportedResult(form.desc)?deliveryHelp:"");
-  const tabsBubble=useSlidingBubble<HTMLDivElement>('[aria-pressed="true"]',[mode,role,pending]);
+  const tabsBubble=useSilverBubble<HTMLDivElement>('[aria-pressed="true"]',[mode,role,pending]);
   return <section className="market">
     {role && <div className="market-tabs has-bubble" ref={tabsBubble.ref}>
       <span className="sliding-bubble" aria-hidden="true" />
@@ -221,7 +221,7 @@ export function Candidates({id}:{id:number}){
   return <><button className="btn line wide" onClick={load}>Сравнить отклики</button>
     <Sheet open={open} onClose={()=>show(false)} label="Сравнить отклики">
       <div className="sect"><h2 className="h2">Отклики · {rows.length}</h2><button className="btn ghost sm" onClick={()=>show(false)}>Закрыть</button></div>
-      <div className="seg">{[["rating","Рейтинг"],["price","Цена"],["days","Срок"]].map(([key,title])=><button key={key} className={sort===key?"on":""} onClick={()=>choose(key)}>{title}</button>)}</div>
+      <div className="seg"><SilverBubble />{[["rating","Рейтинг"],["price","Цена"],["days","Срок"]].map(([key,title])=><button key={key} className={sort===key?"on":""} onClick={()=>choose(key)}>{title}</button>)}</div>
       {!rows.length&&<p className="empty"><XWatermark />Пока нет доступных откликов.</p>}
       {sorted.map(x=><div className="candidate" key={x.chatId}>
         <div className="trow"><b>{x.name} · ★ {x.reputation?.rating??"—"}</b><FavoritePerson chatId={x.chatId} saved={x.saved} refresh={load}/></div>

@@ -1,3 +1,4 @@
+import { SilverBubble } from "./SilverBubble";
 import React, { useEffect, useState } from "react";
 import { call } from "./api";
 import { Icon, Sheet, toast, AuthImg } from "./ui";
@@ -114,7 +115,7 @@ export function HelpPage(p: { loggedIn: boolean; standalone?: boolean }) {
       <div className="sect"><span className="h2">Написать в поддержку</span></div>
       {p.loggedIn ? (sent ? <div className="card"><b>Обращение № {sent} отправлено</b><p className="mut" style={{ margin: "6px 0 0" }}>Ответ придёт в уведомления{" "}(и в Telegram, если он подключён). Обычно отвечаем в течение дня.</p><button className="btn line sm" style={{ marginTop: 10 }} onClick={() => setSent(0)}>Написать ещё</button></div> : (
         <div className="card">
-          <div className="chips" role="radiogroup" aria-label="Тема">{["Аккаунт", "Деньги", "Сделка", "Безопасность", "Другое"].map((t) => <button key={t} type="button" role="radio" aria-checked={topic === t} className={"chip" + (topic === t ? " on" : "")} onClick={() => setTopic(t)}>{t}</button>)}</div>
+          <div className="chips" role="radiogroup" aria-label="Тема"><SilverBubble />{["Аккаунт", "Деньги", "Сделка", "Безопасность", "Другое"].map((t) => <button key={t} type="button" role="radio" aria-checked={topic === t} className={"chip" + (topic === t ? " on" : "")} onClick={() => setTopic(t)}>{t}</button>)}</div>
           <label className="field" style={{ marginTop: 10 }}><span>Что случилось</span><textarea className="input" rows={4} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} placeholder="Опиши вопрос. Не пиши пароли и коды." /></label>
           <button className="btn black wide" disabled={busy || text.trim().length < 10} onClick={send}>Отправить</button>
         </div>

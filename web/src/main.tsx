@@ -1,3 +1,4 @@
+import { useSilverBubble, SilverBubble, type SilverMemory } from "./SilverBubble";
 import "./theme";
 import {LiveContractComposer} from "./LiveContractComposer";
 import { ChatDealBar, ChatDeliveryCard, ChatDeliverSheet } from "./ChatDealBar";
@@ -7,8 +8,7 @@ import { DealEscrowTracker, DealPayoutOverlay, DealVaultLockOverlay } from "./De
 import { MobileTopShowcase } from "./MobileTopShowcase";
 import { CommandPalette, SearchButton, openPalette, type SortKey } from "./CommandPalette";
 import {useLive,useDraft,PushControl,BlockList,FamilySafety,CoverPicker,Quarantine,Dashboard,type Platform} from "./Platform";
-import { useFeedBubble } from "./feedSilver";
-import { skillPatterns, useSlidingBubble } from "./discovery";
+import { skillPatterns } from "./discovery";
 import { initTactileSurface } from "./tactile";
 initTactileSurface();
 import {contextRisk} from "../../shared/safety";
@@ -38,7 +38,7 @@ import "./titanium.css";
 import "./audit.css";
 import "./feed-refine.css";
 import "./radar-sites.css";
-import "./feedSilver.css";
+import "./silverBubble.css";
 import { RadarView } from "./RadarView";
 import { SitesView } from "./SitesView";
 import { deliveryHelp,unsupportedResult } from "../../shared/delivery";
@@ -113,17 +113,17 @@ function AuthForm(p: { signup?: boolean; customer?: boolean; onIn: (role?: strin
       <div>
         <h1 className="h1" style={{ marginTop: 6, fontSize: 26, paddingRight: 52 }}>{mode === "in" ? p.title || "Вход" : "Регистрация"}</h1>
         <div className="sub" style={{ marginBottom: 16 }}>{mode === "in" ? p.lead : "Используй вымышленные данные и отдельный пароль."} Деньги в XORUS тестовые.</div>
-        <div className="seg">
+        <div className="seg"><SilverBubble />
           <button disabled={busy} className={mode === "in" ? "on" : ""} onClick={() => switchMode("in")}>Вход</button>
           <button disabled={busy} className={mode === "up" ? "on" : ""} onClick={() => switchMode("up")}>Регистрация</button>
         </div>
         {mode === "up" && (<>
           {legacy && <p className="note" role="status">Регистрация станет доступна после обновления сервера. Если аккаунт уже есть, выбери «Вход».</p>}
-          <div className="field"><span>Роль</span><div className="seg">
+          <div className="field"><span>Роль</span><div className="seg"><SilverBubble />
             <button className={f.role === "teen" ? "on" : ""} onClick={() => {set("role", "teen"); setE("");}}>Исполнитель</button>
             <button className={f.role === "customer" ? "on" : ""} onClick={() => {set("role", "customer"); setE("");}}>Заказчик</button>
           </div></div>
-          <div className="field"><span>Возраст</span><div className="seg">
+          <div className="field"><span>Возраст</span><div className="seg"><SilverBubble />
             <button type="button" className={f.ageBand === "under18" ? "on" : ""} onClick={() => set("ageBand", "under18")}>14–17 лет</button>
             <button type="button" className={f.ageBand === "18+" ? "on" : ""} onClick={() => set("ageBand", "18+")}>18 и старше</button>
           </div></div>
@@ -209,6 +209,7 @@ function GuestNav(p: { route: string }) {
     <header className="topnav">
       <Wordmark size={22} />
       <nav style={{ display: "flex", gap: 18, marginLeft: 12 }}>
+        <SilverBubble />
         <a className={"navlink" + (r === "/" || r === "/services" || r.startsWith("/task") ? " on" : "")} href="#/">Лента</a><a className={"navlink" + (r === "/radar" ? " on" : "")} href="#/radar">Радар</a><a className={"navlink" + (r === "/sites" ? " on" : "")} href="#/sites">Сайты</a>{B("deals", "Сделки")}{B("chats", "Чаты")}{B("profile", "Профиль")}
       </nav>
       <div style={{flex:1}}/>
@@ -239,6 +240,7 @@ function TopNav(p: { me: Me; route: string; chats: number; onBell: () => void })
     <header className="topnav">
       <Wordmark size={22} />
       <nav style={{ display: "flex", gap: 18, marginLeft: 12 }}>
+        <SilverBubble />
         {role === "parent" ? (<>{L("/", "Ребёнок", r === "/")}{L("/profile", "Профиль", r === "/profile")}</>) : role === "moderator" ? (<>
           {L("/mod", "Дела", r === "/" || r.startsWith("/mod/case") || r === "/mod", p.me.openCases)}
           {L("/mod/appeals", "Апелляции", r.startsWith("/mod/appeals"))}
@@ -370,7 +372,7 @@ function useFeedFilters(uid:number,services:boolean) {
     reset:()=>patch(initialFilters)};
 }
 const deadlineName = (n: number) => !n ? "Любой срок" : n === 1 ? "За день" : "До " + n + " дней";
-function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wide: boolean; onQuestions: () => void }) {
+function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnType<typeof useFeedFilters>; me: Me | null; wide: boolean; onQuestions: () => void }) {
   const [data, setData] = useState<any>(null);
   const {q,setQ}=p.filters;
   const {cat, setCat, budget, setBudget, sort, setSort, mode, change, days, setDays, easy, setEasy} = p.filters;
@@ -482,10 +484,10 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
   const [serviceCount,setServiceCount]=useState(0);
   const total=services ? serviceCount : list.length;
   const beginnerCount = useMemo(() => all.filter(beginner).length, [all]);
-  const filterModeBubble = useSlidingBubble<HTMLDivElement>(".on", [mode, services, options]);
-  const filterDaysBubble = useSlidingBubble<HTMLDivElement>("label.on", [days, options]);
-  const filterBudgetBubble = useSlidingBubble<HTMLDivElement>('button[aria-pressed="true"]', [budget, options]);
-  const filterSortBubble = useSlidingBubble<HTMLDivElement>(".on", [sort, options]);
+  const filterModeBubble = useSilverBubble<HTMLDivElement>(".on", [mode, services, options]);
+  const filterDaysBubble = useSilverBubble<HTMLDivElement>("label.on", [days, options]);
+  const filterBudgetBubble = useSilverBubble<HTMLDivElement>('button[aria-pressed="true"]', [budget, options]);
+  const filterSortBubble = useSilverBubble<HTMLDivElement>(".on", [sort, options]);
   const refinements = <dialog ref={panel} className="filter-panel" aria-label="Фильтры"
     onCancel={()=>showOptions(false)} onClick={e=>{if(e.target===panel.current)showOptions(false)}}>
     <div className="refine">
@@ -552,10 +554,9 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
     </CardGrid>
   </>;
   const count=entries?.length ?? 0;
-  const catBubble = useFeedBubble(p.wide && browsing && (!services || !!count), ".chip.on", [cat, services, data?.cats?.length, count]);
-  const marketBubble = useSlidingBubble<HTMLElement>('[aria-current="page"]', [services, market]);
-  const sortBubble = useSlidingBubble<HTMLDivElement>(".sort-pill.on", [sort, services, count]);
-  const modeBubble = useFeedBubble(p.wide && !services, '[aria-pressed="true"]', [mode, services]);
+  const catBubble = useSilverBubble<HTMLDivElement>(".chip.on", [cat, services, data?.cats?.length, count]);
+  const marketBubble = useSilverBubble<HTMLElement>('[aria-current="page"]', [services, market], p.marketMotion);
+  const modeBubble = useSilverBubble<HTMLDivElement>('[aria-pressed="true"]', [mode, services]);
   const [passHover, setPassHover] = useState<any>(null);
   const passAll = useMemo(() => [...(entries ?? [])].sort((a, b) => b.price - a.price), [entries]);
   const passMax = passAll.length ? passAll[0].price : 4200;
@@ -678,6 +679,7 @@ function Feed(p: { filters: ReturnType<typeof useFeedFilters>; me: Me | null; wi
         {data === null ? <><XLoader h={14} />Загружаем…</> : total + " " + (services ? plural(total, "услуга", "услуги", "услуг") : plural(total, "задача", "задачи", "задач"))}{cat ? " · " + cat : ""}
       </b>
       <div className="xref-sort" role="group" aria-label="Быстрая сортировка">
+        <SilverBubble />
         {(["new", "price", "cheap"] as const).map(k => (
           <button key={k} type="button" className={"xref-sort-btn" + (sort === k ? " on" : "")} aria-pressed={sort === k} onClick={() => setSort(k)}>
             {k === "new" ? "Новые" : k === "price" ? "Дороже" : "Дешевле"}
@@ -1458,7 +1460,7 @@ function Questions(p: { open: boolean; onClose: () => void; onDone: () => void }
         <div className="eyebrow">{q.gentle ? "Только если хочешь" : q.neutral ? "Обычная проверка · можно пропустить" : "Проверка · ответь до " + dateTime(q.dueAt)}</div>
         <p style={{ fontSize: 15.5, lineHeight: 1.5 }}>{q.intro}</p>
         {q.items.map((it: any, i: number) => (
-          <div key={i} className="field"><span style={{ color: "var(--text)", fontSize: 15 }}>{it.q}</span><div className="chips" style={{ flexWrap: "wrap" }}>{it.o.map((o: string) => <button key={o} className={"chip" + (ans[i] === o ? " on" : "")} onClick={() => setAns({ ...ans, [i]: o })}>{o}</button>)}</div></div>
+          <div key={i} className="field"><span style={{ color: "var(--text)", fontSize: 15 }}>{it.q}</span><div className="chips" style={{ flexWrap: "wrap" }}><SilverBubble />{it.o.map((o: string) => <button key={o} className={"chip" + (ans[i] === o ? " on" : "")} onClick={() => setAns({ ...ans, [i]: o })}>{o}</button>)}</div></div>
         ))}
         <label className="field"><span>Своими словами (необязательно)</span><textarea className="input" rows={3} maxLength={600} value={own} onChange={(e) => setOwn(e.target.value)} /></label>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
@@ -1478,7 +1480,7 @@ function Report(p: { target: any; onClose: () => void; onDone: (r: any) => void 
     <Sheet open={!!p.target} onClose={()=>{if(!busy)p.onClose();}} label="Пожаловаться">
       <div className="sect"><h2 className="h2">{p.target?.messageId?"Жалоба на сообщение":"Пожаловаться"}</h2><button className="btn ghost sm" disabled={busy} onClick={p.onClose}>Отмена</button></div>
       <div className="mut" style={{ margin: "4px 0 12px" }}>{p.target?.chatId ? "После отправки жалобы чат приостановится для обоих участников." : "Задачу проверит модератор."} Текст жалобы увидит модератор.</div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>{REPORT_REASONS.map((r) => <button key={r} className={"chip" + (reason === r ? " on" : "")} style={{ justifyContent: "flex-start", minHeight: 44, height:"auto", whiteSpace:"normal", textAlign:"left", borderRadius: 14 }} onClick={() => setReason(r)}>{r}</button>)}</div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}><SilverBubble />{REPORT_REASONS.map((r) => <button key={r} className={"chip" + (reason === r ? " on" : "")} style={{ justifyContent: "flex-start", minHeight: 44, height:"auto", whiteSpace:"normal", textAlign:"left", borderRadius: 14 }} onClick={() => setReason(r)}>{r}</button>)}</div>
       <textarea className="input" rows={2} maxLength={300} style={{ marginTop: 10, minHeight: 64 }} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Расскажи подробнее (необязательно)" />
       <button className="btn black wide" style={{ marginTop: 12 }} disabled={!reason || busy} onClick={submit}>Отправить жалобу</button>
     </Sheet>
@@ -1585,16 +1587,17 @@ function CaseCard(p: { id: number; onChanged: () => void; wide: boolean }) {
       <div className="card">{c.log.map((l: any, i: number) => <div key={i} className="logi"><b>{dateTime(l.at)}</b> · <Nick name={l.actor} role={l.actorRole} /> · {l.detail}</div>)}</div>
       <Sheet open={!!mode} onClose={() => setMode("")} label="Решение">
         <h2 className="h2">{c.type==="quiet"?(mode==="escalate"?"Остановить чат и открыть дело":"Ответить и закрыть"):mode === "approve" ? "Утвердить: " + c.suggestionLabel : mode === "change" ? "Изменить решение" : "Нужен ещё ответ"}</h2>
-        {mode === "change" && <div className="chips" style={{ flexWrap: "wrap", margin: "12px 0" }}>{Object.entries(d.decisions).filter(([k]) => c.type==="repeat"?["close","warn","ban","hide_profile"].includes(k):c.type === "avatar" ? k.startsWith("avatar_") : k.startsWith("avatar_") ? false : (c.type === "hold_ban" || c.type === "hold_ban_teen" || c.type === "no_response") ? ["pay_teen", "split", "refund"].includes(k) : (c.deal?.moneyHeld || !["pay_teen", "refund", "split"].includes(k))).map(([k, v]: any) => <button key={k} className={"chip" + (dec === k ? " on" : "")} onClick={() => setDec(k)}>{v}</button>)}</div>}
-        {mode === "change" && c.teenInfo && c.adultInfo && ["warn", "hide_profile", "ban"].includes(dec) && <div style={{ margin: "0 0 12px" }}><div className="mut" style={{ marginBottom: 6 }}>К кому применить меру</div><div className="seg"><button className={target === "adult" ? "on" : ""} onClick={() => setTarget("adult")}>Заказчик</button><button className={target === "teen" ? "on" : ""} onClick={() => setTarget("teen")}>Подросток</button></div>{target === "teen" && <div className="note" style={{ marginTop: 8 }}>Подросток сможет обжаловать решение. Другие сделки с деньгами на удержании проверит модератор.</div>}</div>}
+        {mode === "change" && <div className="chips" style={{ flexWrap: "wrap", margin: "12px 0" }}><SilverBubble />{Object.entries(d.decisions).filter(([k]) => c.type==="repeat"?["close","warn","ban","hide_profile"].includes(k):c.type === "avatar" ? k.startsWith("avatar_") : k.startsWith("avatar_") ? false : (c.type === "hold_ban" || c.type === "hold_ban_teen" || c.type === "no_response") ? ["pay_teen", "split", "refund"].includes(k) : (c.deal?.moneyHeld || !["pay_teen", "refund", "split"].includes(k))).map(([k, v]: any) => <button key={k} className={"chip" + (dec === k ? " on" : "")} onClick={() => setDec(k)}>{v}</button>)}</div>}
+        {mode === "change" && c.teenInfo && c.adultInfo && ["warn", "hide_profile", "ban"].includes(dec) && <div style={{ margin: "0 0 12px" }}><div className="mut" style={{ marginBottom: 6 }}>К кому применить меру</div><div className="seg"><SilverBubble /><button className={target === "adult" ? "on" : ""} onClick={() => setTarget("adult")}>Заказчик</button><button className={target === "teen" ? "on" : ""} onClick={() => setTarget("teen")}>Подросток</button></div>{target === "teen" && <div className="note" style={{ marginTop: 8 }}>Подросток сможет обжаловать решение. Другие сделки с деньгами на удержании проверит модератор.</div>}</div>}
         {needsMoney && <div style={{ marginBottom: 12 }}>
           <div className="mut">Куда пойдут деньги</div>
           <div className="chips" style={{ flexWrap: "wrap", marginTop: 6 }}>
+            <SilverBubble />
             {[["teen", "Исполнителю"], ["split", "Пополам"], ["customer", "Вернуть заказчику"]].map(([key, label]) =>
               <button key={key} style={{ minHeight: 44 }} aria-pressed={money === key} className={"chip" + (money === key ? " on" : "")} onClick={() => setMoney(key)}>{label}</button>)}
           </div>
         </div>}
-        {mode === "more" && <div className="seg" style={{ margin: "12px 0" }}><button className={side === "teen" ? "on" : ""} onClick={() => setSide("teen")}>Подросток</button><button className={side === "adult" ? "on" : ""} onClick={() => setSide("adult")} disabled={c.level === "critical" || c.type === "hold_ban"}>Заказчик</button></div>}
+        {mode === "more" && <div className="seg" style={{ margin: "12px 0" }}><SilverBubble /><button className={side === "teen" ? "on" : ""} onClick={() => setSide("teen")}>Подросток</button><button className={side === "adult" ? "on" : ""} onClick={() => setSide("adult")} disabled={c.level === "critical" || c.type === "hold_ban"}>Заказчик</button></div>}
         <label className="field"><span>{c.type==="quiet"?"Ответ автору обращения (будет отправлен)":c.type==="repeat"&&mode==="change"?"Подтверждения нарушения, помимо совпадения браузера":"Причина (обязательно, попадёт в журнал)"}</span><textarea className="input" rows={3} maxLength={400} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
         <button className="btn black wide" disabled={reason.trim().length < 3 || busy || (needsMoney && !money)} onClick={submit}>Записать</button>
       </Sheet>
@@ -1609,7 +1612,7 @@ function ModCases(p: { id?: number; wide: boolean; refreshMe: () => void }) {
   const listEl = (
     <div className="modlist">
       <h1 className="h1" style={{ margin: "6px 0 12px" }}>Дела</h1><a className="btn line wide" style={{marginBottom:12}} href="#/mod/dashboard">Обзор платформы</a>
-      <div className="seg" style={{ marginBottom: 12 }}><button className={tab === "open" ? "on" : ""} onClick={() => setTab("open")}>Открытые</button><button className={tab === "decided" ? "on" : ""} onClick={() => setTab("decided")}>Решённые</button></div>
+      <div className="seg" style={{ marginBottom: 12 }}><SilverBubble /><button className={tab === "open" ? "on" : ""} onClick={() => setTab("open")}>Открытые</button><button className={tab === "decided" ? "on" : ""} onClick={() => setTab("decided")}>Решённые</button></div>
       {!list ? <div className="empty"><XLoader />Загружаем…</div> : !list.length ? <div className="empty">Дел нет</div> : (<>
         {night.length > 0 && <div className="eyebrow" style={{ margin: "6px 0 8px" }}>Вне смены — первыми</div>}
         {night.map((c) => <CaseItem key={c.id} c={c} on={p.id === c.id} />)}
@@ -1842,8 +1845,8 @@ function AppealCard(p: { id: number; onChanged: () => void; wide: boolean }) {
       ) : (
         <div style={{ marginTop: 14 }}>
           <div className="eyebrow" style={{ marginBottom: 6 }}>Итог апелляции</div>
-          <div className="seg"><button className={out === "uphold" ? "on" : ""} onClick={() => setOut("uphold")}>Оставить</button><button className={out === "lift" ? "on" : ""} onClick={() => setOut("lift")}>Снять</button><button className={out === "reduce" ? "on" : ""} disabled={!softer.length} onClick={() => { setOut("reduce"); setTo(softer[0]?.[0] || ""); }}>Смягчить</button></div>
-          {out === "reduce" && <div className="seg" style={{ marginTop: 8 }}>{softer.map(([k, l]) => <button key={k} className={to === k ? "on" : ""} onClick={() => setTo(k)}>{l}</button>)}</div>}
+          <div className="seg"><SilverBubble /><button className={out === "uphold" ? "on" : ""} onClick={() => setOut("uphold")}>Оставить</button><button className={out === "lift" ? "on" : ""} onClick={() => setOut("lift")}>Снять</button><button className={out === "reduce" ? "on" : ""} disabled={!softer.length} onClick={() => { setOut("reduce"); setTo(softer[0]?.[0] || ""); }}>Смягчить</button></div>
+          {out === "reduce" && <div className="seg" style={{ marginTop: 8 }}><SilverBubble />{softer.map(([k, l]) => <button key={k} className={to === k ? "on" : ""} onClick={() => setTo(k)}>{l}</button>)}</div>}
           <textarea className="input" rows={3} style={{ marginTop: 10 }} maxLength={1000} value={reason} onChange={(x) => setReason(x.target.value)} placeholder="Причина — её увидит автор апелляции" />
           <button className="btn black wide" style={{ marginTop: 10 }} disabled={busy || !out || reason.trim().length < 5 || (out === "reduce" && !to)} onClick={decide}>Принять решение</button>
         </div>
@@ -1858,7 +1861,7 @@ function ModAppeals(p: { id?: number; wide: boolean }) {
   const listEl = (
     <div className="modlist">
       <h1 className="h1" style={{ margin: "6px 0 12px" }}>Апелляции</h1>
-      <div className="seg" style={{ marginBottom: 12 }}><button className={tab === "open" ? "on" : ""} onClick={() => setTab("open")}>Ждут</button><button className={tab === "decided" ? "on" : ""} onClick={() => setTab("decided")}>Рассмотрены</button></div>
+      <div className="seg" style={{ marginBottom: 12 }}><SilverBubble /><button className={tab === "open" ? "on" : ""} onClick={() => setTab("open")}>Ждут</button><button className={tab === "decided" ? "on" : ""} onClick={() => setTab("decided")}>Рассмотрены</button></div>
       {!list ? <div className="empty"><XLoader />Загружаем…</div> : !list.length ? <div className="empty">Апелляций нет</div> : list.map((a) => (
         <a key={a.id} className={"casei" + (p.id === a.id ? " on" : "")} href={"#/mod/appeals/" + a.id} style={{ display: "block", textDecoration: "none" }}>
           <div className="eyebrow">№ {a.id} · {ago(a.createdAt)}</div>
@@ -1905,6 +1908,7 @@ function ModUsers() {
 function App() {
   const route = useRoute(); const { wide, desk } = useWide();
   const [me, setMe] = useState<Me | null>(null); const [ready, setReady] = useState(false);
+  const marketMotion = useRef<SilverMemory>(null);
   const filters = useFeedFilters(me?.user.id??0,route==="/services");
   useEffect(() => {
     const sync = () => document.documentElement.classList.toggle("scrolled", window.scrollY > 8);
@@ -1974,7 +1978,7 @@ function App() {
   if (!me) {
     const gseg = route.split("/").filter(Boolean); const gtid = gseg[0] === "task" ? +gseg[1] : 0;
     const known = gseg[0]==="services" || gseg[0]==="radar" || gseg[0]==="sites" || !gseg[0] || gseg[0] === "task" || ["chats", "deals", "deal", "profile", "appeal", "new", "login"].includes(gseg[0]);
-    const gscreen = !known ? <NotFound /> : gseg[0] === "radar" ? <RadarView /> : gseg[0] === "sites" ? <SitesView /> : <Feed filters={filters} me={null} wide={wide} onQuestions={() => {}} />;
+    const gscreen = !known ? <NotFound /> : gseg[0] === "radar" ? <RadarView /> : gseg[0] === "sites" ? <SitesView /> : <Feed marketMotion={marketMotion} filters={filters} me={null} wide={wide} onQuestions={() => {}} />;
     return (
       <div className="app">
         {palette}
@@ -2030,7 +2034,7 @@ function App() {
   else if (seg[0] === "radar") screen = <RadarView />;
   else if (seg[0] === "sites") screen = <SitesView />;
   else if (seg[0] === "new" && role === "customer") screen = <LiveContractComposer onPublished={id=>go("/task/"+id)} rates={me.platform} key={me.user.id} uid={me.user.id} cats={me.platform?.cats||CATS} market={me.market}/>;
-  else screen = <Feed filters={filters} me={me} wide={wide} onQuestions={() => setQOpen(true)} />;
+  else screen = <Feed marketMotion={marketMotion} filters={filters} me={me} wide={wide} onQuestions={() => setQOpen(true)} />;
   return (
     <div className="app">
       {me.user.status === "review" && <div className="statusbar">Аккаунт на проверке</div>}

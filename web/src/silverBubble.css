@@ -1,0 +1,71 @@
+/* Opt-in desktop rows only. Each indicator is positioned in its own scroll space. */
+[data-silver-track] {
+  position:relative;
+  isolation:isolate;
+}
+[data-silver-track] > :is(button,a,label) {
+  position:relative;
+  z-index:1;
+}
+[data-silver-track] > :is(button,a):is([aria-pressed],.on,.chip,.navlink) {
+  background:transparent !important;
+  box-shadow:none !important;
+}
+[data-silver-track] > :is(button,a):is(.on,[aria-pressed=true],[aria-current=page]) {
+  color:#0e1014 !important;
+  border-color:transparent !important;
+}
+:is(.xr-row,.xr-device-switch)[data-silver-track] > button[aria-pressed] {
+  border-radius:999px;
+}
+:is(.seg,.sh-modes,.xr-segment,.xr-device-switch,.has-bubble)[data-silver-track]:not(.category-track) {
+  border-radius:999px;
+}
+.filter-panel .dock-budget > [data-silver-track] {border-radius:20px}
+.topnav [data-silver-track] .navlink,
+.feed [data-silver-track] .xref-sort-btn {
+  border-radius:999px !important;
+  justify-content:center;
+  padding-inline:10px !important;
+  margin-inline:-8px;
+  white-space:nowrap;
+}
+.topnav [data-silver-track] .navlink::after,
+.feed [data-silver-track] .xref-sort-btn::after {display:none}
+.feed [data-silver-track] .xref-sort-btn {font-weight:560}
+
+@media (max-width:1099px) {
+  .topnav [data-silver-track] .navlink {padding-inline:5px !important;margin-inline:-3px}
+}
+
+[data-silver-track] > span.sliding-bubble[data-silver],
+.feed [data-silver-track] > .sliding-bubble[data-silver] {
+  border:0;
+  background:none;
+  box-shadow:none;
+  border-radius:0;
+  overflow:visible;
+  will-change:auto;
+  transition:none !important;
+  filter:drop-shadow(0 1px 1px #10182226) drop-shadow(0 3px 4px #14171c15);
+}
+[data-silver-track] > .sliding-bubble[data-silver]::before,
+[data-silver-track] > .sliding-bubble[data-silver]::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  opacity:1;
+  transition:none;
+  transform:none;
+  clip-path:var(--rim);
+  background:linear-gradient(165deg,#777f89,#fdfefe 19%,#818995 43%,#fff 63%,#646e7b 89%,#b5bdc6);
+}
+[data-silver-track] > .sliding-bubble[data-silver]::after {
+  clip-path:var(--surface);
+  background:
+    radial-gradient(ellipse 52% 24% at 40% 8%,#fff 5%,#ffffffe6 35%,transparent 100%),
+    radial-gradient(ellipse 53% 10% at 57% 92%,#fff9,transparent),
+    linear-gradient(112deg,transparent 9%,#fff8 23%,transparent 42%,#535f721f 64%,#fff9 78%,transparent 93%),
+    linear-gradient(#9da5af 0%,#fdfefe 15%,#f1f3f6 37%,#c4cbd2 64%,#e0e5e9 83%,#a7afb8 94%,#6f7781);
+}
+.feed .category-track[data-silver-track] .chip.on span {color:#343b46;opacity:1}

@@ -1,3 +1,4 @@
+import { SilverBubble } from "./SilverBubble";
 import { CardGrid } from "./motion";
 import { useEffect, useRef, useState } from "react"
 import { rub, toast } from "./ui"
@@ -69,7 +70,7 @@ function loadCRM(): CRM {
 function Choices({ items, value, change, label }: {
   items: string[], value: number, change: (index: number) => void, label: string
 }) {
-  return <div className="xr-row" role="group" aria-label={label}>{items.map((item, i) =>
+  return <div className="xr-row" role="group" aria-label={label}><SilverBubble />{items.map((item, i) =>
     <button key={item} aria-pressed={i === value} onClick={() => change(i)}>{item}</button>)}</div>
 }
 
@@ -154,7 +155,7 @@ export function RadarView() {
         </div>
       </div>
     </div>
-    <div className="xr-segment">
+    <div className="xr-segment"><SilverBubble />
       <button aria-pressed={!mine} onClick={() => setMine(false)}>Все компании ({companies.length})</button>
       <button aria-pressed={mine} onClick={() => setMine(true)}>Моя база ({saved.length})</button>
     </div>
@@ -274,9 +275,9 @@ function Profile({ c, stage, save, close }: { c: Company, stage?: Stage, save: (
     <div className="xr-stack">
       <header className="xr-row"><h2>{c.name}</h2><button className="xr-push" aria-label="Закрыть" onClick={close}>×</button></header>
       <p>{c.address}</p><Badges c={c}/>
-      <div className="xr-row">{(Object.keys(stages) as Stage[]).map(s =>
+      <div className="xr-row"><SilverBubble />{(Object.keys(stages) as Stage[]).map(s =>
         <button key={s} aria-pressed={stage === s} onClick={() => mark(s)}>{stages[s]}</button>)}</div>
-      <div className="xr-segment">
+      <div className="xr-segment"><SilverBubble />
         <button aria-pressed={!demo} onClick={() => setDemo(false)}>Профиль и сообщение</button>
         <button aria-pressed={demo} onClick={() => setDemo(true)}>Собрать демо (4 шага)</button>
       </div>
@@ -299,7 +300,7 @@ function Profile({ c, stage, save, close }: { c: Company, stage?: Stage, save: (
           <button className="xr-main" onClick={() => setDemo(true)}>Перейти к сборке демо →</button>
         </footer>
       </> : <>
-        <div className="xr-row">{steps.map((s, i) => <button key={s} disabled={!approved && i !== 0} aria-pressed={step === i} onClick={() => setStep(i)}>({i + 1}) {s}</button>)}</div>
+        <div className="xr-row"><SilverBubble />{steps.map((s, i) => <button key={s} disabled={!approved && i !== 0} aria-pressed={step === i} onClick={() => setStep(i)}>({i + 1}) {s}</button>)}</div>
         {step === 0 ? <>
           <section className="xr-card">
             <h3><span className="xr-logo">{c.initials}</span> {c.name}</h3>
@@ -328,7 +329,7 @@ function Profile({ c, stage, save, close }: { c: Company, stage?: Stage, save: (
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></svg>
                 <span>safe-view.xorus.demo/{c.slug}</span>
               </span>
-              <div className="xr-device-switch xr-push" role="group" aria-label="Формат превью">
+              <div className="xr-device-switch xr-push" role="group" aria-label="Формат превью"><SilverBubble />
                 <button type="button" aria-pressed={previewMode === "desktop"} onClick={() => setPreviewMode("desktop")}>Desktop</button>
                 <button type="button" aria-pressed={previewMode === "mobile"} onClick={() => setPreviewMode("mobile")}>Mobile</button>
               </div>

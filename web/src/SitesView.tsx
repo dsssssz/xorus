@@ -1,3 +1,4 @@
+import { SilverBubble } from "./SilverBubble";
 import { CardGrid } from "./motion"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Icon, plural, rub, toast } from "./ui"
@@ -277,6 +278,7 @@ export function SitesView() {
     <div className="sh-modes" role="group" aria-label="Витрина">
       <button aria-pressed={ready} onClick={() => setReady(true)}>Готовые сайты <span>{assets.length}</span></button>
       <button aria-pressed={!ready} data-orders="" onClick={() => setReady(false)}>Заказы<span className="sh-extra"> на разработку</span> <span>{orders.length}</span></button>
+      <SilverBubble />
     </div>
     <div className="sh-tools">
       <label className="sh-search"><Icon n="search" s={18}/>

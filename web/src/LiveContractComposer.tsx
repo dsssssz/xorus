@@ -1,3 +1,4 @@
+import { SilverBubble } from "./SilverBubble";
 import React, {useRef, useState} from "react";
 import {ApiError, call} from "./api";
 import {useDraft, type Platform} from "./Platform";
@@ -87,7 +88,7 @@ export function LiveContractComposer({market,uid,cats,rates,onPublished}:Props) 
       <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "14px 0" }}><button className="iconbtn" aria-label="Назад" onClick={() => history.back()}><Icon n="back" /></button><h1 className="h2">Разместить задачу</h1></div>
       {(f.title||f.desc)&&<div className="sect"><small className="mut">Черновик в этой вкладке</small><button className="btn ghost sm" onClick={()=>{if(confirm("Удалить черновик?")){clear();mark("");setE("");verify(undefined);}}}>Очистить</button></div>}
       <label className="field"><span>Что нужно сделать</span><input className="input" aria-invalid={invalid==="title"} value={f.title} maxLength={90} onChange={(x) => set("title", x.target.value)} placeholder="Например: обложка для подкаста" /></label>
-      <div className="field"><span>Категория</span><div className="live-chips">{cats.map((c) => <button aria-pressed={f.cat===c} key={c} className={"chip" + (f.cat === c ? " on" : "")} onClick={() => set("cat", c)}>{c}</button>)}</div></div>
+      <div className="field"><span>Категория</span><div className="live-chips"><SilverBubble />{cats.map((c) => <button aria-pressed={f.cat===c} key={c} className={"chip" + (f.cat === c ? " on" : "")} onClick={() => set("cat", c)}>{c}</button>)}</div></div>
       <label className="simple-check"><input type="checkbox" checked={f.beginner} onChange={e => set("beginner",e.target.checked)}/>Можно без опыта</label>
       <label className="field"><span>Подробности ТЗ <small>{f.desc.length} / {limit}</small></span><textarea className="input" rows={5} maxLength={limit} aria-invalid={invalid==="desc"} value={f.desc} onChange={(x) => set("desc", x.target.value)} placeholder="Что важно, какой результат, в каком виде сдать" /></label>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
