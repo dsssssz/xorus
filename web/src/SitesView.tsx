@@ -7,42 +7,46 @@ const niches = ["Все ниши", "Авто и детейлинг", "Бьюти
 const budgets = ["Любой бюджет", "До 50 000 ₽", "50–120 000 ₽", "От 120 000 ₽"]
 const sorts = ["Сначала новые", "По выручке", "Сначала дешевле", "Сначала дороже"]
 
-function asset(title: string, niche: number, city: string, price: number, revenue: number, leads: string, base: string,
+// These are decorative objects for the category, separate from a real site screenshot.
+type Artwork = "detailing" | "accessories" | "barber" | "dental" | "gaming" | "coffee" | "auto" | "school" | "interior"
+  | "medical" | "comb" | "pen" | "hanger"
+
+function asset(art: Artwork, headline: string, title: string, niche: number, city: string, price: number, revenue: number, leads: string, base: string,
   bundle: string, description: string, sources: string, seller: string, preview?: { src: string, alt: string }) {
-  return { preview, kind: "asset" as const, title, niche, city, price, revenue, leads, base, bundle, description, sources, seller }
+  return { art, headline, preview, kind: "asset" as const, title, niche, city, price, revenue, leads, base, bundle, description, sources, seller }
 }
 const assets = [
-  asset("Готовый сайт детейлинг-студии + 340 заявок/мес", 1, "Краснодар", 145000, 210000, "340 заявок", "620 клиентов",
+  asset("detailing", "Сайт студии детейлинга", "Готовый сайт детейлинг-студии + 340 заявок/мес", 1, "Краснодар", 145000, 210000, "340 заявок", "620 клиентов",
     "Домен + код + база + CRM", "Клиенты выбирают пакет ухода и отправляют фото авто для оценки.", "Яндекс Карты, поиск по районам, повторные визиты", "Денис · 4,9"),
-  asset("Интернет-магазин автоаксессуаров с базой 1 200 клиентов", 5, "Москва", 290000, 380000, "190 заказов", "1 200 клиентов",
+  asset("accessories", "Магазин автоаксессуаров", "Интернет-магазин автоаксессуаров с базой 1 200 клиентов", 5, "Москва", 290000, 380000, "190 заказов", "1 200 клиентов",
     "Домен + код + поставщики + база", "Каталог с подбором по марке авто и синхронизацией остатков.", "Поиск по артикулам, Директ, рассылка", "Мария · 5,0"),
-  asset("Лендинг + CRM для барбершопа в Краснодаре", 2, "Краснодар", 48000, 95000, "140 заявок", "410 клиентов",
+  asset("barber", "Барбершоп с CRM", "Лендинг + CRM для барбершопа в Краснодаре", 2, "Краснодар", 48000, 95000, "140 заявок", "410 клиентов",
     "Домен + код + виджет записи", "Запись к мастеру со свободными окнами и напоминанием о визите.", "2ГИС, VK, прямые переходы", "Илья · 4,8"),
-  asset("Сайт стоматологической клиники с SEO-трафиком", 4, "Санкт-Петербург", 185000, 260000, "220 заявок", "4 800",
+  asset("dental", "Стоматология с SEO-трафиком", "Сайт стоматологической клиники с SEO-трафиком", 4, "Санкт-Петербург", 185000, 260000, "220 заявок", "4 800",
     "Домен + код + SEO-ядро", "Страницы врачей и услуг с формой записи на консультацию.", "Органический поиск, статьи о лечении", "Елена · 4,9"),
-  asset("Агрегатор компьютерных клубов города", 7, "Казань", 110000, 130000, "310 броней", "9 200",
+  asset("gaming", "Агрегатор ПК-клубов", "Агрегатор компьютерных клубов города", 7, "Казань", 110000, 130000, "310 броней", "9 200",
     "Домен + код + админка + 14 партнёров", "Сравнение клубов по тарифам, видеокартам и свободным местам.", "Поиск, игровые сообщества, партнёры", "Артём · 4,7"),
-  asset("Витрина авторской кофейни + бот предзаказа", 3, "Москва", 64000, 115000, "480 заказов", "950 клиентов",
+  asset("coffee", "Кофейня с ботом предзаказа", "Витрина авторской кофейни + бот предзаказа", 3, "Москва", 64000, 115000, "480 заказов", "950 клиентов",
     "Домен + сайт + TG-бот", "Сезонное меню с выбором добавок и выдачей к нужному времени.", "Telegram, QR-коды на стаканах, карты", "Лиза · 5,0"),
-  asset("Сайт автосервиса с калькулятором ТО", 1, "Екатеринбург", 79000, 165000, "175 заявок", "3 100",
+  asset("auto", "Автосервис с расчётом ТО", "Сайт автосервиса с калькулятором ТО", 1, "Екатеринбург", 79000, 165000, "175 заявок", "3 100",
     "Домен + код + калькулятор", "Расчёт цены работ по пробегу с подбором расходников.", "Поиск по моделям авто, карты", "Роман · 4,8"),
-  asset("Онлайн-школа подготовки к ЕГЭ + база 850 лидов", 6, "Москва", 230000, 310000, "95 оплат", "850 лидов",
+  asset("school", "Подготовка к ЕГЭ", "Онлайн-школа подготовки к ЕГЭ + база 850 лидов", 6, "Москва", 230000, 310000, "95 оплат", "850 лидов",
     "Домен + лендинг + база + автоворонка", "Пробный тест ведёт к подбору курса и оплате занятий.", "Вебинары, VK, рекомендации учеников", "Анна · 4,9"),
-  asset("Лендинг студии дизайна интерьеров с квизом", 7, "Санкт-Петербург", 42000, 80000, "68 заявок", "1 900",
+  asset("interior", "Студия интерьеров", "Лендинг студии дизайна интерьеров с квизом", 7, "Санкт-Петербург", 42000, 80000, "68 заявок", "1 900",
     "Домен + код + квиз + аналитика", "Портфолио квартир с расчётом бюджета по площади и стилю.", "Подборки интерьеров, Директ", "Михаил · 4,8")
 ]
-function order(title: string, niche: number, city: string, price: number, days: number, stack: string, customer: string, description: string) {
-  return { kind: "order" as const, title, niche, city, price, days, stack, customer, description }
+function order(art: Artwork, headline: string, title: string, niche: number, city: string, price: number, days: number, stack: string, customer: string, description: string) {
+  return { art, headline, kind: "order" as const, title, niche, city, price, days, stack, customer, description }
 }
 const orders = [
-  order("Лендинг студии полировки", 1, "Краснодар", 35000, 6, "Tilda", "Олег", "Покажи работы до и после, добавь прайс и форму оценки по фото."),
-  order("Запись в салон на Петроградской", 2, "Санкт-Петербург", 42000, 7, "Webflow", "Алина", "Нужны профили мастеров, портфолио и интеграция с виджетом записи."),
-  order("Меню для кофейни у парка", 3, "Казань", 15000, 3, "Tilda", "Тимур", "Собери мобильное меню для QR-кода. Фото и состав напитков есть."),
-  order("Сайт семейной клиники", 4, "Москва", 85000, 14, "React / Next", "Вера", "Перенеси каталог услуг и подключи запись через API клиники."),
-  order("Витрина локального бренда одежды", 5, "Екатеринбург", 72000, 12, "Под ключ", "Нина", "Добавь фильтры по размеру, корзину, оплату и доставку в пункты выдачи."),
-  order("Страница курса по иллюстрации", 6, "Москва", 28000, 5, "Webflow", "Полина", "Нужны программа, галерея работ и сбор заявок в Telegram."),
-  order("Бронирование ПК в игровом клубе", 7, "Казань", 68000, 10, "React / Next", "Руслан", "Сделай интерактивную схему зала с выбором места и тарифа."),
-  order("Калькулятор для шиномонтажа", 1, "Краснодар", 50000, 8, "Под ключ", "Максим", "Рассчитай стоимость по диаметру колёс и добавь выбор времени визита.")
+  order("detailing", "Лендинг студии полировки", "Лендинг студии полировки", 1, "Краснодар", 35000, 6, "Tilda", "Олег", "Покажи работы до и после, добавь прайс и форму оценки по фото."),
+  order("comb", "Запись в салон", "Запись в салон на Петроградской", 2, "Санкт-Петербург", 42000, 7, "Webflow", "Алина", "Нужны профили мастеров, портфолио и интеграция с виджетом записи."),
+  order("coffee", "Меню кофейни", "Меню для кофейни у парка", 3, "Казань", 15000, 3, "Tilda", "Тимур", "Собери мобильное меню для QR-кода. Фото и состав напитков есть."),
+  order("medical", "Семейная клиника", "Сайт семейной клиники", 4, "Москва", 85000, 14, "React / Next", "Вера", "Перенеси каталог услуг и подключи запись через API клиники."),
+  order("hanger", "Витрина бренда одежды", "Витрина локального бренда одежды", 5, "Екатеринбург", 72000, 12, "Под ключ", "Нина", "Добавь фильтры по размеру, корзину, оплату и доставку в пункты выдачи."),
+  order("pen", "Курс иллюстрации", "Страница курса по иллюстрации", 6, "Москва", 28000, 5, "Webflow", "Полина", "Нужны программа, галерея работ и сбор заявок в Telegram."),
+  order("gaming", "Бронирование ПК", "Бронирование ПК в игровом клубе", 7, "Казань", 68000, 10, "React / Next", "Руслан", "Сделай интерактивную схему зала с выбором места и тарифа."),
+  order("detailing", "Калькулятор шиномонтажа", "Калькулятор для шиномонтажа", 1, "Краснодар", 50000, 8, "Под ключ", "Максим", "Рассчитай стоимость по диаметру колёс и добавь выбор времени визита.")
 ]
 type Asset = typeof assets[number]
 type Listing = Asset | typeof orders[number]
@@ -71,6 +75,18 @@ function SiteIcon({ name }: { name: "compare" | "filter" | "budget" | "sort" | "
   }
   return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
     strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]}/></svg>
+}
+
+function ListingTitle({ item, expanded = false }: {item: Listing, expanded?: boolean}) {
+  const [failed, setFailed] = useState(false)
+  const illustrated = !failed && !(item.kind === "asset" && item.preview)
+  return <div className="sh-cover" data-art={illustrated ? item.art : undefined}>
+    <span className="sh-niche">{niches[item.niche]}</span>
+    <h2 title={item.title}>{expanded ? item.title : item.headline}</h2>
+    <span className="sh-location"><SiteIcon name="pin"/>{item.city}</span>
+    {illustrated && <img className="sh-object" alt="" aria-hidden="true" draggable={false}
+      src={"./img/sites-object-" + item.art + ".webp"} onError={() => setFailed(true)}/>}
+  </div>
 }
 
 function Preview({ item }: {item: Asset}) {
@@ -128,8 +144,7 @@ function Details({ item, close, complete, done }: {
   return <Popup title={asset ? "Готовый сайт" : "Заказ на разработку"} close={close}>
     <div className="sh-details">
       {asset && <Preview item={item}/>}
-      <p className="sh-meta">{niches[item.niche]} · {item.city}</p>
-      <h2>{item.title}</h2>
+      <ListingTitle item={item} expanded/>
       <p>{item.description}</p>
       {asset ? <>
         <Metrics item={item}/>
@@ -204,7 +219,7 @@ function filterItems(ready: boolean, {query, niche, budget, sort}: Filters) {
   const priority = (item: Listing) => item.kind === "asset" ? item.revenue : -item.days
   return items.filter(item => (!niche || item.niche === niche) &&
     [true, item.price <= 50000, item.price >= 50000 && item.price <= 120000, item.price >= 120000][budget] &&
-    [item.title, item.city, niches[item.niche], item.kind === "order" ? item.stack : ""].join(" ").toLowerCase().includes(q))
+    [item.title, item.headline, item.city, niches[item.niche], item.kind === "order" ? item.stack : ""].join(" ").toLowerCase().includes(q))
     .sort((a, b) => [0, priority(b) - priority(a), a.price - b.price, b.price - a.price][sort])
 }
 
@@ -272,7 +287,9 @@ function BundlePeek({ item }: {item: Asset}) {
   const id = useId()
   return <div className="sh-peek" data-open={open}>
     <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(value => !value)}>
-      Что входит <SiteIcon name="down"/>
+      <span>Что входит</span>
+      <span className="sh-peek-summary" aria-hidden="true">{bundleParts(item).length}</span>
+      <SiteIcon name="down"/>
     </button>
     <div className="sh-peek-panel" id={id} aria-hidden={!open}>
       <div><ul className="sh-bundle">{bundleParts(item).map(part => <li key={part}>{part}</li>)}</ul></div>
@@ -340,30 +357,24 @@ export function SitesView() {
         const selected = asset && pair.includes(item)
         const action = completed ? (asset ? "Забронировано" : "Отклик отправлен") : (asset ? "Подробнее" : "Откликнуться")
         return <article key={item.title} className={"sh-card" + (selected ? " sh-picked" : "")}>
+          <ListingTitle item={item}/>
           <div className="sh-copy">
-            <div className="sh-card-heading">
-              <div className="sh-meta">
-                <span>{niches[item.niche]}</span>
-                <span><SiteIcon name="pin"/>{item.city}</span>
-              </div>
-              {asset && <button className="sh-compare" type="button" aria-pressed={selected}
-                aria-label={(selected ? "Убрать из сравнения " : "Сравнить ") + item.title}
-                title={selected ? "Убрать из сравнения" : "Сравнить"} onClick={() => toggle(item)}>
-                {selected ? <Icon n="check" s={16}/> : <SiteIcon name="compare"/>}
-              </button>}
-            </div>
-            <h2>{item.title}</h2>
             {asset ? <>
               <Preview item={item}/>
               <Metrics item={item}/>
               <BundlePeek item={item}/>
             </> : <>
               <p>{item.description}</p>
-              <div className="sh-brief"><span>{item.stack}</span><span><Icon n="clock" s={16}/>{duration(item.days)}</span>
-                <span>{item.customer}</span></div>
+              <div className="sh-brief"><span><Icon n="clock" s={16}/>{duration(item.days)}</span>
+                <span>{item.stack}</span><span>{item.customer}</span></div>
             </>}
             <footer>
               <div className="sh-card-price"><small>{asset ? "Цена сайта" : "Бюджет"}</small><strong>{rub(item.price)}</strong></div>
+              {asset && <button className="sh-compare" type="button" aria-pressed={selected}
+                aria-label={(selected ? "Убрать из сравнения " : "Сравнить ") + item.title}
+                title={selected ? "Убрать из сравнения" : "Сравнить"} onClick={() => toggle(item)}>
+                {selected ? <Icon n="check" s={16}/> : <SiteIcon name="compare"/>}
+              </button>}
               <button className={"sh-primary" + (completed ? " sh-done" : "")} onClick={() => setCurrent(item)}
                 aria-label={action + " · " + item.title}>
                 {action}
