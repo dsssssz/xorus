@@ -122,24 +122,12 @@ export function FamilySafety({child,change,busy}:{child:any;change:(limits:any)=
   </section>;
 }
 
-const covers={none:"Без обложки",orbit:"Орбита",grid:"Сетка",wave:"Волна",facet:"Грани"};
+export const profileCovers={none:"Без обложки",orbit:"Орбита",grid:"Сетка",wave:"Волна",facet:"Грани"};
 export function Cover({name}:{name?:string}){
   return !name||name==="none"?null:<div className={"profile-art art-"+name} aria-hidden="true">
     <span>XORUS</span><i/><i/><i/><i/><i/><i/><i/><i/>
   </div>;
 }
-export function CoverPicker({value,refresh}:{value:string;refresh:()=>void}){
-  const [open,show]=useState(false),[choice,set]=useState(value),[busy,wait]=useState(false);
-  return <><Cover name={value}/><button className="edit-art btn line sm" onClick={()=>{show(true);set(value);}}>Обложка</button>
-    <Sheet open={open} onClose={()=>show(false)} label="Обложка профиля">
-      <h2 className="h2">Обложка профиля</h2><Cover name={choice}/>
-      <div className="chips cover-choices"><SilverBubble />{Object.entries(covers).map(([k,v])=><button key={k} className={"chip"+(choice===k?" on":"")} aria-pressed={choice===k} onClick={()=>set(k)}>{v}</button>)}</div>
-      <p className="mut">Обложка также видна в карточке репутации.</p>
-      <div className="sect"><button className="btn ghost" onClick={()=>show(false)}>Отмена</button>
-        <button className="btn black" disabled={busy} onClick={async()=>{wait(true);try{await call("/profile/cover",{cover:choice});refresh();show(false);}catch(e){toast((e as Error).message);}finally{wait(false);}}}>Сохранить</button></div>
-    </Sheet></>;
-}
-
 export function Quarantine({c,refresh}:{c:any;refresh:()=>void}){
   const [reason,set]=useState(""),[hours,choose]=useState(1),[busy,wait]=useState(false);
   if(!c.canQuarantine||c.status!=="open")return null;

@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
-
-export type CardSkinId = "centurion" | "platinum" | "gold" | "emerald" | "obsidian";
+import { createContext, useContext } from "react";
+import type { CardSkinId } from "../../shared/card-tiers";
+export type { CardSkinId } from "../../shared/card-tiers";
 
 export type CardSkin = {
   id: CardSkinId;
@@ -41,9 +41,9 @@ export type CardSkin = {
   sigBg: string;
   sigBorder: string;
   sigText: string;
-  cvvBg: string;
-  cvvBorder: string;
-  cvvText: string;
+
+
+
   guarBg: string;
   guarBorder: string;
   guarStrong: string;
@@ -62,14 +62,10 @@ export type CardSkin = {
 };
 
 export const CARD_SKIN_ORDER: CardSkinId[] = [
-  "centurion",
-  "platinum",
-  "gold",
-  "emerald",
-  "obsidian",
+  "obsidian", "emerald", "gold", "rose", "platinum", "centurion",
 ];
 
-export const CARD_SKINS: Record<CardSkinId, CardSkin> = {
+const coreSkins: Record<Exclude<CardSkinId, "rose">, CardSkin> = {
   centurion: {
     id: "centurion",
     name: "Centurion",
@@ -111,9 +107,9 @@ export const CARD_SKINS: Record<CardSkinId, CardSkin> = {
       "repeating-linear-gradient(-45deg, rgba(222, 216, 200, 0.10) 0 2px, transparent 2px 5px), rgba(222, 216, 200, 0.07)",
     sigBorder: "rgba(222, 216, 200, 0.24)",
     sigText: "#DED8C8",
-    cvvBg: "rgba(222, 216, 200, 0.11)",
-    cvvBorder: "rgba(222, 216, 200, 0.28)",
-    cvvText: "#F3EFE6",
+
+
+
     guarBg: "rgba(222, 216, 200, 0.05)",
     guarBorder: "rgba(222, 216, 200, 0.22)",
     guarStrong: "#F3EFE6",
@@ -173,9 +169,9 @@ export const CARD_SKINS: Record<CardSkinId, CardSkin> = {
       "repeating-linear-gradient(-45deg, rgba(24, 28, 36, 0.09) 0 2px, transparent 2px 5px), rgba(255, 255, 255, 0.56)",
     sigBorder: "rgba(24, 28, 36, 0.22)",
     sigText: "#1E2430",
-    cvvBg: "rgba(255, 255, 255, 0.68)",
-    cvvBorder: "rgba(24, 28, 36, 0.24)",
-    cvvText: "#141821",
+
+
+
     guarBg: "rgba(255, 255, 255, 0.46)",
     guarBorder: "rgba(24, 28, 36, 0.18)",
     guarStrong: "#11151D",
@@ -235,9 +231,9 @@ export const CARD_SKINS: Record<CardSkinId, CardSkin> = {
       "repeating-linear-gradient(-45deg, rgba(61, 43, 16, 0.10) 0 2px, transparent 2px 5px), rgba(255, 246, 220, 0.44)",
     sigBorder: "rgba(61, 43, 16, 0.24)",
     sigText: "#2F1F09",
-    cvvBg: "rgba(255, 246, 220, 0.52)",
-    cvvBorder: "rgba(61, 43, 16, 0.26)",
-    cvvText: "#241705",
+
+
+
     guarBg: "rgba(255, 247, 224, 0.34)",
     guarBorder: "rgba(61, 43, 16, 0.22)",
     guarStrong: "#241705",
@@ -296,9 +292,9 @@ export const CARD_SKINS: Record<CardSkinId, CardSkin> = {
       "repeating-linear-gradient(-45deg, rgba(229, 211, 168, 0.11) 0 2px, transparent 2px 5px), rgba(229, 211, 168, 0.08)",
     sigBorder: "rgba(229, 211, 168, 0.26)",
     sigText: "#EBDAB2",
-    cvvBg: "rgba(229, 211, 168, 0.13)",
-    cvvBorder: "rgba(229, 211, 168, 0.30)",
-    cvvText: "#FAF3E3",
+
+
+
     guarBg: "rgba(229, 211, 168, 0.06)",
     guarBorder: "rgba(229, 211, 168, 0.24)",
     guarStrong: "#FAF3E3",
@@ -358,9 +354,9 @@ export const CARD_SKINS: Record<CardSkinId, CardSkin> = {
       "repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.08) 0 2px, transparent 2px 5px), rgba(255, 255, 255, 0.05)",
     sigBorder: "rgba(255, 255, 255, 0.18)",
     sigText: "#D4DAE4",
-    cvvBg: "rgba(255, 255, 255, 0.09)",
-    cvvBorder: "rgba(255, 255, 255, 0.22)",
-    cvvText: "#F4F6FA",
+
+
+
     guarBg: "rgba(255, 255, 255, 0.04)",
     guarBorder: "rgba(255, 255, 255, 0.16)",
     guarStrong: "#F4F6FA",
@@ -379,59 +375,76 @@ export const CARD_SKINS: Record<CardSkinId, CardSkin> = {
   },
 };
 
-export const CARD_SKIN_KEY = "xorus_card_skin";
-export const CARD_SKIN_EVENT = "xorus:card-skin";
+const roseMetal = "linear-gradient(116deg,#9b6254 0%,#d99b86 20%,#fce5d6 43%,#e0ad98 58%,#ab6e5c 86%,#dba28c 100%)";
 
-function isCardSkinId(v: unknown): v is CardSkinId {
-  return typeof v === "string" && v in CARD_SKINS;
-}
+export const CARD_SKINS: Record<CardSkinId, CardSkin> = {
+  ...coreSkins,
+  rose: {
+    ...coreSkins.gold,
+    id: "rose",
+    name: "Rose",
+    subtitle: "Розовый металл · уровень Gold",
+    isLight: true,
+    minimalFrame: true,
+    frontBg: roseMetal,
+    backBg: "linear-gradient(135deg,#d49b87,#f2d4c2 48%,#ac745f)",
+    border: "#a66b5a",
+    shadow: "0 22px 40px -20px #773c3a65",
+    frameStroke: "#754338",
+    vignetteCorner: "#834d3f",
+    brandGrad: ["#6e3d33", "#2f1e1b", "#633d34"],
+    brandShadow: "0 1px 0 #ffe6d3",
+    chipGrad: ["#f5d6c3", "#a36252", "#e8b59f"],
+    chipStroke: "#895443",
+    chipLine: "#6d433b",
+    medBg: ["#e6a894", "#854f45", "#59342e"],
+    medBezel: ["#ffdac7", "#ad7766", "#f7d8c6"],
+    medRing: "#f6d5bd",
+    medHatch: "#ffc9b0",
+    medUndercut: "#502d2b",
+    medXGrad: ["#ffeadb", "#d9a797", "#fdd6b9"],
+    medXStroke: "#793f33",
+    valColor: "#2a1917",
+    subColor: "#472822",
+    textShadow: "0 1px 0 #ffe6d380",
+    ribbonFill: "#f3cebb",
+    ribbonStroke: "#a26555",
+    ribbonText: "#563129",
+    sinceNumBg: "#f7d9c6",
+    sinceNumColor: "#522d28",
+    magstripeBg: "linear-gradient(90deg,#764338,#bd8470,#77463a)",
+    magstripeBorder: "#935647",
+    sigBg: "#f1cbb8",
+    sigBorder: "#b5806e",
+    sigText: "#472822",
 
-export function getSavedCardSkin(): CardSkinId {
-  try {
-    const raw = localStorage.getItem(CARD_SKIN_KEY);
-    if (isCardSkinId(raw)) return raw;
-  } catch {
-    // ignore storage errors
-  }
-  return "centurion";
-}
 
-export function saveCardSkin(id: CardSkinId): void {
-  try {
-    localStorage.setItem(CARD_SKIN_KEY, id);
-  } catch {
-    // ignore storage errors
-  }
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent<CardSkinId>(CARD_SKIN_EVENT, { detail: id }));
-  }
-}
 
-export function useCardSkin(): [CardSkinId, (id: CardSkinId) => void] {
-  const [skinId, setSkinId] = useState<CardSkinId>(getSavedCardSkin);
+    guarBg: "#fff0e55e",
+    guarBorder: "#8b503a44",
+    guarStrong: "#2d1915",
+    guarSub: "#422821",
+    serialColor: "#4b2923",
+    btnBg: "#f2ccb9",
+    btnBorder: "#a46a5a",
+    btnText: "#482720",
+    btnHoverBg: "#ffe0cd",
+    btnHoverBorder: "#884e3f",
+    btnHoverText: "#3d201a",
+    sheenHighlight: "#fff0e1ad",
+    sheenGlow: "#ffdcc596",
+    swatchBg: roseMetal,
+    swatchRing: "#a76157",
+  },
+};
 
-  useEffect(() => {
-    const onCustom = (e: Event) => {
-      const detail = (e as CustomEvent<unknown>).detail;
-      if (isCardSkinId(detail)) setSkinId(detail);
-    };
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === CARD_SKIN_KEY) {
-        setSkinId(isCardSkinId(e.newValue) ? e.newValue : "centurion");
-      }
-    };
-    window.addEventListener(CARD_SKIN_EVENT, onCustom);
-    window.addEventListener("storage", onStorage);
-    return () => {
-      window.removeEventListener(CARD_SKIN_EVENT, onCustom);
-      window.removeEventListener("storage", onStorage);
-    };
-  }, []);
+type CardSelection = { skin: CardSkinId; select: (id: CardSkinId) => Promise<void> };
+export const CardSelectionContext = createContext<CardSelection>({
+  skin: "centurion", // Public showcase uses the existing display artwork.
+  select: async () => {},
+});
 
-  const select = useCallback((id: CardSkinId) => {
-    setSkinId(id);
-    saveCardSkin(id);
-  }, []);
-
-  return [skinId, select];
+export function useCardSkin() {
+  const { skin, select } = useContext(CardSelectionContext);
+  return [skin, select] as const;
 }

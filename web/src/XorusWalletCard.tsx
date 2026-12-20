@@ -1,7 +1,8 @@
+import { skinThreshold, type CardProgress } from "../../shared/card-tiers";
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { CARD_SKINS, CARD_SKIN_ORDER, useCardSkin, type CardSkin } from "./cardSkins";
 import { useSlidingBubble } from "./discovery";
-import { Icon, rub } from "./ui";
+import { Icon, rub, toast } from "./ui";
 
 // Preload Centurion botanical artwork once so skin switching never flickers
 if (typeof window !== "undefined" && typeof Image !== "undefined") {
@@ -75,9 +76,6 @@ function skinCssVars(skin: CardSkin): React.CSSProperties {
     "--xc-sig-bg": skin.sigBg,
     "--xc-sig-border": skin.sigBorder,
     "--xc-sig-text": skin.sigText,
-    "--xc-cvv-bg": skin.cvvBg,
-    "--xc-cvv-border": skin.cvvBorder,
-    "--xc-cvv-text": skin.cvvText,
     "--xc-guar-bg": skin.guarBg,
     "--xc-guar-border": skin.guarBorder,
     "--xc-guar-strong": skin.guarStrong,
@@ -104,8 +102,9 @@ export type XorusCardVisualProps = {
   secondaryLine: string;
   ribbonTop: string;
   ribbonBottom: string;
-  backStats: [CardStat, CardStat, CardStat];
-  serial: string;
+  backStats?: [CardStat, CardStat, CardStat];
+  progress?: CardProgress;
+  serial?: string;
   backAction?: { label: React.ReactNode; onClick: () => void };
   showFilament?: boolean;
   valKey?: string | number;
@@ -120,6 +119,7 @@ export function XorusCardVisual({
   ribbonTop,
   ribbonBottom,
   backStats,
+  progress,
   serial,
   backAction,
   showFilament,
@@ -279,17 +279,18 @@ export function XorusCardVisual({
           <div className="xcard-magstripe" aria-hidden="true" />
           <div className="xcard-back-body">
             <div className="xcard-sig-row">
-              <div className="xcard-sig-strip"><span>XORUS SAFE DEAL</span></div>
-              <span className="xcard-cvv">CVV · 72H</span>
+              <div className="xcard-sig-strip"><span>{progress ? "Уровень " + progress.level : "XORUS SAFE DEAL"}</span></div>
             </div>
-            <div className="xcard-guarantees">
+            {progress ? <div className="xcard-level-next">
+              {progress.next ? <>До {progress.next.level} осталось <b>{rub(progress.next.remaining)}</b></> : "Максимальный уровень достигнут"}
+            </div> : backStats && <div className="xcard-guarantees">
               {backStats.map((st, idx) => (
                 <div key={idx}>
                   <strong>{st.strong}</strong>
                   <span>{st.label}</span>
                 </div>
               ))}
-            </div>
+            </div>}
             <div className="xcard-back-foot">
               <span className="xcard-serial">{serial}</span>
               {backAction && (
@@ -316,8 +317,7 @@ type WalletCardProps = {
   balance?: number;
   held?: number;
   holderName: string;
-  userId: number;
-  withdrawMin?: number;
+  progress: CardProgress;
   children: React.ReactNode;
 };
 
@@ -327,14 +327,14 @@ export function XorusWalletCard({
   balance,
   held,
   holderName,
-  userId,
-  withdrawMin = 500,
+  progress,
   children,
 }: WalletCardProps) {
   const [skinId, setSkinId] = useCardSkin();
   const [flipped, setFlipped] = useState(false);
   const [sweeping, setSweeping] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [savingSkin, setSavingSkin] = useState(false);
   const stageRef = useRef<HTMLElement>(null);
   const flipperRef = useRef<HTMLDivElement>(null);
   const sweepTimerRef = useRef<number>(0);
@@ -390,7 +390,6 @@ export function XorusWalletCard({
   const displayName = (holderName || "XORUS").trim().toUpperCase().slice(0, 18);
   const balanceText = balance == null ? "—" : rub(balance);
   const heldText = held == null ? "—" : rub(held);
-  const serial = `XR · 2026 · ${String(userId || 1).padStart(4, "0")}`;
 
   const applyTransform = useCallback(() => {
     const el = flipperRef.current;
@@ -517,13 +516,18 @@ export function XorusWalletCard({
   }, [startLoop]);
 
   const handleSkinPick = useCallback(
-    (nextId: (typeof CARD_SKIN_ORDER)[number]) => {
-      if (nextId === skinId) return;
+    async (nextId: (typeof CARD_SKIN_ORDER)[number]) => {
+      if (savingSkin || nextId === skinId || skinThreshold(nextId) > progress.earned) return;
       const prevIdx = CARD_SKIN_ORDER.indexOf(skinId);
       const nextIdx = CARD_SKIN_ORDER.indexOf(nextId);
       const dir = nextIdx > prevIdx ? 1 : -1;
 
-      setSkinId(nextId);
+      setSavingSkin(true);
+      try { await setSkinId(nextId); }
+      catch (error) {
+        toast(error instanceof Error ? error.message : "Не удалось сохранить оформление");
+        return;
+      } finally { setSavingSkin(false); }
 
       // Tactile metallic micro-impulse + light-wave sweep
       const s = phys.current;
@@ -541,7 +545,7 @@ export function XorusWalletCard({
         sweepTimerRef.current = window.setTimeout(() => setSweeping(false), 620);
       });
     },
-    [skinId, setSkinId, startLoop]
+    [skinId, setSkinId, startLoop, savingSkin, progress.earned]
   );
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -681,12 +685,7 @@ export function XorusWalletCard({
                 secondaryLine={`${displayName} · СБП 0%`}
                 ribbonTop={hasHeld ? "В ЭСКРОУ" : "SAFE DEAL"}
                 ribbonBottom={hasHeld ? heldText : "72H"}
-                backStats={[
-                  { strong: balanceText, label: "доступно" },
-                  { strong: heldText, label: "в эскроу" },
-                  { strong: `от ${withdrawMin} ₽`, label: "вывод СБП" },
-                ]}
-                serial={serial}
+                progress={progress}
                 backAction={{
                   label: <>ЛИЦЕВАЯ <Icon n="rotate" s={12} sw={2}/></>,
                   onClick: toggleFlip,
@@ -706,6 +705,8 @@ export function XorusWalletCard({
               {CARD_SKIN_ORDER.map((id) => {
                 const s = CARD_SKINS[id];
                 const active = id === skinId;
+                const threshold = skinThreshold(id);
+                const locked = threshold > progress.earned;
                 return (
                   <button
                     key={id}
@@ -713,6 +714,9 @@ export function XorusWalletCard({
                     className="xwallet-swatch"
                     tabIndex={pickerOpen ? 0 : -1}
                     aria-pressed={active}
+                    disabled={locked || savingSkin}
+                    data-locked={locked || undefined}
+                    aria-label={locked ? s.name + ", открывается при " + rub(threshold) + " заработка" : s.name}
                     data-skin-pick={id}
                     style={{
                       "--swatch-ring": s.swatchRing,
@@ -734,6 +738,7 @@ export function XorusWalletCard({
                       </span>
                     </span>
                     <span className="xwallet-swatch-label">{s.name}</span>
+                    {locked && <small className="xwallet-swatch-threshold">{rub(threshold)}</small>}
                   </button>
                 );
               })}
