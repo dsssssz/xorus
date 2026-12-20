@@ -1,3 +1,4 @@
+import { cardProgress, isCardSkinId, skinThreshold } from "../../shared/card-tiers";
 import { resultTypes, resultLimit, unsupportedResult, deliveryHelp } from "../../shared/delivery";
 import {Live,validEndpoint} from "./live";
 import {contextRisk} from "../../shared/safety";
@@ -398,11 +399,11 @@ export class XorusDB {
   }
   // Bump the marker name whenever SCHEMA or migrate() changes.
   initSchema() {
-    if (this.one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_v7'")) return;
+    if (this.one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_v8'")) return;
     this.tx(() => {
       for (const stmt of SCHEMA) this.sql.exec(stmt);
       this.migrate();
-      this.sql.exec("CREATE TABLE schema_v7(version INTEGER)");
+      this.sql.exec("CREATE TABLE schema_v8(version INTEGER)");
     });
   }
   /** ежедневный бэкап в KV (03:00 МСК), хранится 7 дней */
@@ -421,7 +422,7 @@ export class XorusDB {
     this.sql.exec("DELETE FROM demo_logins WHERE rowid IN (SELECT rowid FROM demo_logins WHERE start <= ? LIMIT 100)", now - 3600000);
   }
   async backup(): Promise<{ key: string; bytes: number; withFiles: boolean }> {
-    const SKIP = new Set(["schema_v1", "schema_v2", "schema_v3", "schema_v4", "schema_v5", "schema_v6", "schema_v7", "browser_keys", "sessions", "mfa_codes", "rl", "tg_tokens", "demo_logins", "file_chunks", "pw_resets", "errlog"]);
+    const SKIP = new Set(["schema_v1", "schema_v2", "schema_v3", "schema_v4", "schema_v5", "schema_v6", "schema_v7", "schema_v8", "browser_keys", "sessions", "mfa_codes", "rl", "tg_tokens", "demo_logins", "file_chunks", "pw_resets", "errlog"]);
     const tables = this.q("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'").map((t) => t.name as string);
     const out: Record<string, any[]> = {};
     for (const t of tables) if (!SKIP.has(t)) out[t] = this.q("SELECT * FROM " + t);
@@ -492,6 +493,8 @@ export class XorusDB {
     add("sessions", "active_at", "INTEGER");
     this.sql.exec("CREATE INDEX IF NOT EXISTS session_activity ON sessions(user_id,active_at)");
     add("users", "verified_by", "INTEGER");
+    add("users", "card_skin", "TEXT");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS real_release_by_user ON ledger(user_id,deal_id) WHERE type='release' AND test=0 AND amount>0");
     add("chats", "inquiry", "INTEGER DEFAULT 0");
     add("users", "demo", "INTEGER DEFAULT 0"); add("users", "avatar_id", "INTEGER"); add("case_evidence", "file_id", "INTEGER");
     if (add("sessions", "mfa", "INTEGER DEFAULT 1")) this.sql.exec("UPDATE sessions SET mfa=0 WHERE user_id IN (SELECT id FROM users WHERE role='moderator')"); add("users", "tg_ever", "INTEGER DEFAULT 0"); add("users", "parent_contact", "TEXT"); add("deals", "delivered_at", "INTEGER");
@@ -506,6 +509,20 @@ export class XorusDB {
     this.run("INSERT INTO ledger(user_id,deal_id,type,amount,note,created_at) VALUES(?,?,?,?,?,?)", user, deal, type, amount, note, Date.now());
     if (type === "release" && user > 0) this.notifyParent(user, "Выплата за сделку: " + amount + " ₽");
   }
+  cardEarnings(userId: number) {
+    // Paid and split settlements each have one final performer release.
+    // Group by deal so a duplicate release can't advance the level twice.
+    return Number(this.one(`
+      SELECT COALESCE(SUM(credited),0) AS total FROM (
+        SELECT MAX(l.amount) AS credited
+        FROM ledger l JOIN deals d ON d.id=l.deal_id AND d.teen_id=l.user_id
+        WHERE l.user_id=? AND l.type='release' AND l.test=0 AND l.amount>0
+          AND d.stage IN ('paid','split')
+        GROUP BY l.deal_id
+      )
+    `, userId).total);
+  }
+
   balance(user: number) { return Number(this.one("SELECT COALESCE(SUM(amount),0) AS s FROM ledger WHERE user_id=?", user).s); }
 
   async seed() {
@@ -1088,7 +1105,7 @@ export class XorusDB {
       let parent: any = null;
       if (me.role === "teen") { const pl = this.one("SELECT consent, blocked_until FROM parent_links WHERE teen_id=?", me.id); parent = { linked: !!pl, consent: !!me.consent, blockedUntil: pl && pl.blocked_until > Date.now() ? pl.blocked_until : null }; }
       const limits=me.role==="teen"?this.one("SELECT no_orders,no_photos FROM parent_links WHERE teen_id=?",me.id):null;
-      return { market:true, platform:this.platform(),live:this.live.supported(),until,limits,cover:me.cover,user: this.pub(me), reputation: ["teen", "customer"].includes(me.role) ? this.reputation(me.id, me.role) : undefined, avatarPending: !!(me.avatar_id && this.one("SELECT 1 AS x FROM files WHERE id=? AND astatus='pending'", me.avatar_id)), balance: this.balance(me.id), unread, questions: qs, openCases, testMoney: this.pay.mode === "test", mfa, parent };
+      return { market:true, platform:this.platform(),live:this.live.supported(),until,limits,cover:me.cover,card:cardProgress(this.cardEarnings(me.id),me.card_skin),user: this.pub(me), reputation: ["teen", "customer"].includes(me.role) ? this.reputation(me.id, me.role) : undefined, avatarPending: !!(me.avatar_id && this.one("SELECT 1 AS x FROM files WHERE id=? AND astatus='pending'", me.avatar_id)), balance: this.balance(me.id), unread, questions: qs, openCases, testMoney: this.pay.mode === "test", mfa, parent };
     }
 
     // Marketplace. A customer sends a structured request, never unsolicited free text.
@@ -1241,6 +1258,17 @@ export class XorusDB {
     if (p === "/tg/unlink" && M === "POST") { this.run("DELETE FROM pw_resets WHERE user_id=?", me.id); this.run("DELETE FROM tg_links WHERE user_id=?", me.id); this.run("DELETE FROM tg_tokens WHERE user_id=?", me.id); return { ok: true }; }
 
     // ---------- аккаунт: профиль, пароль, удаление ----------
+    if (p === "/profile/card-skin" && M === "POST") {
+      const skin: unknown = b.skin;
+      if (!isCardSkinId(skin)) throw bad("Выбери оформление карты");
+      this.burst("card-skin:" + me.id, 30, 60000);
+      return this.tx(() => {
+        const earned = this.cardEarnings(me.id);
+        if (skinThreshold(skin) > earned) throw new HttpError(403, "Этот дизайн ещё закрыт");
+        this.run("UPDATE users SET card_skin=? WHERE id=?", skin, me.id);
+        return { card: cardProgress(earned, skin) };
+      });
+    }
     if (p === "/me/profile" && M === "GET") return { name: me.name, about: me.about || "", login: me.login, termsAt: me.terms_at ?? null, tgLinked: !!this.one("SELECT 1 AS x FROM tg_links WHERE user_id=?", me.id) };
     if (p === "/me/profile" && M === "POST") {
       this.burst("prof:" + me.id, 20, 3600000);
@@ -1248,7 +1276,9 @@ export class XorusDB {
       if (name.length < 2) throw bad("Имя — минимум 2 символа");
       if (name !== me.name && reservedNick(name)) throw bad("Такой ник нельзя: он похож на служебное слово");
       for (const t of [name, about]) { const v = check(t, this.rules); if (v.severity) throw bad(v.rules.includes("contact") ? "В профиле не должно быть контактов и ссылок: всё общение — в чате XORUS" : "Текст не прошёл автопроверку безопасности"); }
-      this.run("UPDATE users SET name=?1, about=?2 WHERE id=?3 AND (name IS NOT ?1 OR about IS NOT ?2)", name, about || null, me.id);
+      const cover = b.cover ?? me.cover ?? "none";
+      if (!["none", "orbit", "grid", "wave", "facet"].includes(cover)) throw bad("Выбери обложку");
+      this.run("UPDATE users SET name=?1, about=?2, cover=?3 WHERE id=?4 AND (name IS NOT ?1 OR about IS NOT ?2 OR cover IS NOT ?3)", name, about || null, cover, me.id);
       return { ok: true, user: this.pub(this.one("SELECT * FROM users WHERE id=?", me.id)) };
     }
     if (p === "/me/password" && M === "POST") {

@@ -1,3 +1,4 @@
+import { cardProgress, type CardProgress, type CardSkinId } from "../../shared/card-tiers";
 import { useSilverBubble, SilverBubble, type SilverMemory } from "./SilverBubble";
 import "./theme";
 import {LiveContractComposer} from "./LiveContractComposer";
@@ -7,7 +8,7 @@ import { HeroPassCarousel } from "./HeroPassCarousel";
 import { DealEscrowTracker, DealPayoutOverlay, DealVaultLockOverlay } from "./DealEscrowScene";
 import { MobileTopShowcase } from "./MobileTopShowcase";
 import { CommandPalette, SearchButton, openPalette, type SortKey } from "./CommandPalette";
-import {useLive,useDraft,PushControl,BlockList,FamilySafety,CoverPicker,Quarantine,Dashboard,type Platform} from "./Platform";
+import {useLive,useDraft,PushControl,BlockList,FamilySafety,Cover,Quarantine,Dashboard,type Platform} from "./Platform";
 import { skillPatterns } from "./discovery";
 import { initTactileSurface } from "./tactile";
 initTactileSurface();
@@ -20,7 +21,7 @@ import {Services, SEED_SERVICES, Candidates, Terms, ChatTools, Bubble, PaidMark}
 import {listingWarning} from "../../shared/listing";
 import { ProfileAwardsCard, ProfileHeroMetrics, ProfilePortfolioCard } from "./ProfileOverview";
 import { XorusWalletCard } from "./XorusWalletCard";
-import { useCardSkin } from "./cardSkins";
+import { CardSelectionContext, useCardSkin } from "./cardSkins";
 import { Kupol, Warning, SafetyHelp, rememberReport, ScanStatus, DealSafety, browserKey } from "./Kupol";
 import { CardGrid, MagneticButton, rememberCard, useFeedReturn, useTaskOpening } from "./motion";
 import { Sculpture } from "./Sculpture";
@@ -45,10 +46,10 @@ import { deliveryHelp,unsupportedResult } from "../../shared/delivery";
 import { History, DealFeedback } from "./reputation";
 import type { Reputation } from "../../shared/reviews";
 import { FeedNumber, Bookmark, beginner, recommendations, useFavorites, useList, GuestBookmarks } from "./discovery";
-import { NotFound, TermsCheck, LegalPage, HelpPage, ResetPassword, AccountBlock, GuardedImg, installErrorReporter, DocLinks } from "./account";
+import { NotFound, TermsCheck, LegalPage, HelpPage, ResetPassword, AccountBlock, ProfileEdit, GuardedImg, installErrorReporter, DocLinks } from "./account";
 
 declare const BUILD: string;
-type Me = { live?:boolean;platform?:Platform;cover?:string;until?:number;limits?:{no_orders:number;no_photos:number}; market?:boolean; reputation?: Reputation; user: { id: number; login: string; name: string; role: "teen" | "customer" | "moderator" | "parent"; ageBand: string | null; consent: boolean; status: string; avatar?: number | null }; balance: number; unread: number; questions: number; openCases: number; testMoney: boolean; parent?: { linked: boolean; consent: boolean; blockedUntil: number | null } | null; mfa?: { required: boolean; tgLinked: boolean; canLink: boolean; bot: string | null } | null };
+type Me = { card?: CardProgress; live?:boolean;platform?:Platform;cover?:string;until?:number;limits?:{no_orders:number;no_photos:number}; market?:boolean; reputation?: Reputation; user: { id: number; login: string; name: string; role: "teen" | "customer" | "moderator" | "parent"; ageBand: string | null; consent: boolean; status: string; avatar?: number | null }; balance: number; unread: number; questions: number; openCases: number; testMoney: boolean; parent?: { linked: boolean; consent: boolean; blockedUntil: number | null } | null; mfa?: { required: boolean; tgLinked: boolean; canLink: boolean; bot: string | null } | null };
 
 const go = (p: string) => { if (location.hash !== "#" + p) location.hash = p; };
 function useRoute() {
@@ -1308,21 +1309,19 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
     <div className="page view profile-page">
       <header className="profile-header" data-card-skin={skinId} data-has-cover={hasCover ? "true" : "false"}>
         <div className="profile-banner">
-          {p.me.platform && ["teen", "customer"].includes(u.role) && (
-            <CoverPicker value={p.me.cover || "none"} refresh={p.refreshMe} />
-          )}
+          <Cover name={p.me.cover} />
+          <ProfileEdit user={u} cover={p.me.cover || "none"} photosAllowed={!p.me.limits?.no_photos} refresh={p.refreshMe} />
         </div>
 
         <div className="profile-identity-bar">
           <div className="profile-id">
             <div className="profile-avatar-ring">
               <Avatar name={u.name} size={76} dark img={u.avatar} />
-              <PhotoButton className="avbtn" label="Сменить фото профиля" onPick={async (f) => { try { await uploadPhoto(f, "avatar"); toast(u.role === "moderator" ? "Фото обновлено" : "Фото отправлено на проверку. Пока модератор не одобрит, другие видят только инициалы"); p.refreshMe(); } catch (x) { toast(err(x)); } }}><Icon n="camera" s={16} /></PhotoButton>
             </div>
             <div className="profile-id-copy">
               <h1 className="h1"><Nick name={u.name} role={u.role} /></h1>
               <div className="tmeta">
-                {u.role !== "moderator" && <span className="tag ink">{ROLE[u.role]}</span>}
+                <span className="tag ink">{ROLE[u.role]}</span>
                 {u.ageBand && u.ageBand !== "18+" && <span className="tag">{AGE[u.ageBand]}</span>}
                 {u.role === "teen" && <span className="tag out">{u.consent ? "Согласие родителя есть" : "Нет согласия родителя"}</span>}
                 {p.me.reputation?.verified && <span className="tag"><Icon n="shield" s={13} /> Проверен</span>}
@@ -1374,7 +1373,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
               )}
               {w.items.length ? (
                 <>
-                  <div className="ledger-list">{w.items.slice(0, expanded ? w.items.length : 4).map((l: any) => <div key={l.id} className="logi" style={{ display: "flex", justifyContent: "space-between", gap: 10 }}><span><b>{LEDGER_LABEL[l.type] || l.type}</b>{l.title ? " · " + l.title : ""}<br /><span className="mut">{dateTime(l.at)} · тест</span></span><b className="num" style={{ whiteSpace: "nowrap" }}>{l.amount > 0 ? "+" : "−"}{rub(Math.abs(l.amount))}</b></div>)}</div>
+                  <div className="ledger-list">{w.items.slice(0, expanded ? w.items.length : 4).map((l: any) => <div key={l.id} className="logi" style={{ display: "flex", justifyContent: "space-between", gap: 10 }}><span><b>{LEDGER_LABEL[l.type] || l.type}</b>{l.title ? " · " + l.title : ""}<br /><span className="mut">{dateTime(l.at)}{l.test && " · тест"}</span></span><b className="num" style={{ whiteSpace: "nowrap" }}>{l.amount > 0 ? "+" : "−"}{rub(Math.abs(l.amount))}</b></div>)}</div>
                   {w.items.length > 4 && <button className="btn ghost sm wide" aria-expanded={expanded} onClick={() => expand(!expanded)}>{expanded ? "Свернуть" : "Показать ещё " + (w.items.length - 4)}</button>}
                 </>
               ) : <div className="note">Здесь появятся пополнения, удержания и выплаты.</div>}
@@ -1389,8 +1388,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
                 balance={w?.balance}
                 held={u.role === "teen" ? w?.heldIn : w?.heldOut}
                 holderName={u.name}
-                userId={u.id}
-                withdrawMin={wMin}
+                progress={p.me.card ?? cardProgress(0, undefined)}
               >
                 {walletError ? <button className="btn line sm" onClick={load}>Повторить загрузку</button>
                   : u.role === "customer" ? <button className="btn black sm" onClick={topup}>Пополнить +5 000</button>
@@ -1413,9 +1411,9 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
             <div className="profile-phones">Помощь <a href="tel:112">112</a> · <a href="tel:124">124</a> · <a href="tel:88002000122">8 800 2000 122</a></div>
           </div>
           <section className="card bento-card profile-settings">
-            <AccountBlock role={u.role} onLogout={p.onLogout} refreshMe={p.refreshMe} />
+            <AccountBlock role={u.role} onLogout={p.onLogout} />
             <TgBlock />
-            <button className="btn ghost wide" style={{ marginTop: 14 }} onClick={p.onLogout}><Icon n="logout" s={18} /> Выйти</button>
+            <button className="profile-logout" onClick={p.onLogout}>Выйти</button>
           </section>
         </div>
       </div>
@@ -2035,7 +2033,13 @@ function App() {
   else if (seg[0] === "sites") screen = <SitesView />;
   else if (seg[0] === "new" && role === "customer") screen = <LiveContractComposer onPublished={id=>go("/task/"+id)} rates={me.platform} key={me.user.id} uid={me.user.id} cats={me.platform?.cats||CATS} market={me.market}/>;
   else screen = <Feed marketMotion={marketMotion} filters={filters} me={me} wide={wide} onQuestions={() => setQOpen(true)} />;
+  const selectSkin = async (id: CardSkinId) => {
+    const token = auth.token;
+    const { card } = await call<{ card: CardProgress }>("/profile/card-skin", { skin: id });
+    if (auth.token === token) setMe(current => current?.user.id === me.user.id ? { ...current, card } : current);
+  };
   return (
+    <CardSelectionContext.Provider value={{ skin: me.card?.selected ?? "obsidian", select: selectSkin }}>
     <div className="app">
       {me.user.status === "review" && <div className="statusbar">Аккаунт на проверке</div>}
       {palette}
@@ -2059,6 +2063,7 @@ function App() {
       <Report target={report} onClose={() => setReport(null)} onDone={onReportDone} />
       <Toaster /><PhotoViewer />
     </div>
+    </CardSelectionContext.Provider>
   );
 }
 

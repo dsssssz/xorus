@@ -425,7 +425,6 @@ export function HeroPassCarousel({ tasks, count, maxPrice, services, tone, onOpe
                 { strong: "72ч", label: "эскроу" },
                 { strong: "500 ₽", label: "вывод СБП" },
               ]}
-              serial={"XR · 2026 · " + String(count).padStart(4, "0")}
               backAction={{
                 label: <>ЛУЧШАЯ ЗАДАЧА <Icon n="arrow" s={12} sw={2}/></>,
                 onClick: () => {

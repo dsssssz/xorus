@@ -1,7 +1,8 @@
+import { Cover, profileCovers } from "./Platform";
 import { SilverBubble } from "./SilverBubble";
 import React, { useEffect, useState } from "react";
-import { call } from "./api";
-import { Icon, Sheet, toast, AuthImg } from "./ui";
+import { call, uploadPhoto } from "./api";
+import { Avatar, Icon, PhotoButton, Sheet, toast, AuthImg } from "./ui";
 
 const go = (p: string) => { if (location.hash !== "#" + p) location.hash = p; };
 const errText = (x: any) => (x && x.message) || "Что-то пошло не так";
@@ -162,32 +163,104 @@ export function ResetPassword(p: { onBack: () => void; initialLogin?: string }) 
 }
 
 /* ---------------- настройки аккаунта в профиле ---------------- */
-export function AccountBlock(p: { role: string; demo?: boolean; onLogout: () => void; refreshMe: () => void }) {
-  const [sheet, setSheet] = useState<"" | "profile" | "password" | "delete">("");
-  const [prof, setProf] = useState<{ name: string; about: string }>({ name: "", about: "" });
+type ProfileEditProps = {
+  user: { name: string; role: string; avatar?: number | null };
+  cover: string;
+  photosAllowed: boolean;
+  refresh: () => void;
+};
+
+export function ProfileEdit(p: ProfileEditProps) {
+  const [open, setOpen] = useState(false);
+  return <>
+    <button className="btn line profile-edit" onClick={() => setOpen(true)}>Редактировать профиль</button>
+    <Sheet open={open} onClose={() => setOpen(false)} label="Редактировать профиль">
+      {open && <ProfileFields {...p} close={() => setOpen(false)} />}
+    </Sheet>
+  </>;
+}
+
+function ProfileFields({ user, cover, photosAllowed, refresh, close }: ProfileEditProps & { close: () => void }) {
+  const [name, setName] = useState(user.name);
+  const [about, setAbout] = useState("");
+  const [choice, setChoice] = useState(cover);
+  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let current = true;
+    call<{ about: string }>("/me/profile").then(profile => {
+      if (!current) return;
+      setAbout(profile.about);
+      setReady(true);
+    }).catch(err => { if (current) setError(errText(err)); });
+    return () => { current = false; };
+  }, []);
+
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    if (!ready || busy || name.trim().length < 2) return;
+    setBusy(true);
+    setError("");
+    try {
+      await call("/me/profile", { name, about, cover: choice });
+      refresh();
+      toast("Профиль сохранён");
+      close();
+    } catch (error) { setError(errText(error)); }
+    finally { setBusy(false); }
+  }
+
+  async function changePhoto(file: File) {
+    setBusy(true);
+    setError("");
+    try {
+      await uploadPhoto(file, "avatar");
+      toast(user.role === "moderator" ? "Фото обновлено" : "Фото отправлено на проверку");
+      refresh();
+    } catch (error) { setError(errText(error)); }
+    finally { setBusy(false); }
+  }
+
+  return <form className="profile-edit-form" onSubmit={save}>
+    <h2 className="h2">Редактировать профиль</h2>
+    <div className="profile-edit-photo">
+      <Avatar size={54} name={user.name} img={user.avatar} dark />
+      <PhotoButton className="btn line sm" label="Сменить аватар" disabled={busy || !photosAllowed} onPick={changePhoto}>
+        <Icon n="camera" s={16} /> Сменить аватар
+      </PhotoButton>
+    </div>
+    <label className="field"><span>Имя или ник</span><input className="input" maxLength={40} value={name} onChange={event => setName(event.currentTarget.value)} /></label>
+    <label className="field"><span>О себе</span><textarea className="input" rows={3} maxLength={300} disabled={!ready} value={about} onChange={event => setAbout(event.currentTarget.value)} /></label>
+    <fieldset className="profile-cover-field">
+      <legend>Обложка</legend>
+      <Cover name={choice} />
+      <div className="chips cover-choices"><SilverBubble />{Object.entries(profileCovers).map(([id, label]) =>
+        <button key={id} type="button" className={"chip" + (choice === id ? " on" : "")}
+          aria-pressed={choice === id} onClick={() => setChoice(id)}>{label}</button>)}</div>
+    </fieldset>
+    {error && <p className="err" role="alert">{error}</p>}
+    <div className="sect"><button type="button" className="btn ghost" onClick={close}>Отмена</button>
+      <button type="submit" className="btn black" disabled={!ready || busy || name.trim().length < 2}>Сохранить</button></div>
+  </form>;
+}
+
+export function AccountBlock(p: { role: string; demo?: boolean; onLogout: () => void }) {
+  const [sheet, setSheet] = useState<"" | "password" | "delete">("");
   const [pw, setPw] = useState({ old: "", password: "" }); const [delPw, setDelPw] = useState(""); const [busy, setBusy] = useState(false); const [e, setE] = useState("");
-  const open = (s: typeof sheet) => { setE(""); setSheet(s); if (s === "profile") call("/me/profile").then((r: any) => setProf({ name: r.name, about: r.about })).catch(() => {}); };
+  const open = (next: typeof sheet) => { setE(""); setSheet(next); };
   const run = async (fn: () => Promise<void>) => { setBusy(true); setE(""); try { await fn(); } catch (x) { setE(errText(x)); } finally { setBusy(false); } };
-  const saveProf = () => run(async () => { await call("/me/profile", prof); toast("Профиль сохранён"); setSheet(""); p.refreshMe(); });
   const savePw = () => run(async () => { await call("/me/password", pw); toast("Пароль изменён. Другие входы завершены"); setPw({ old: "", password: "" }); setSheet(""); });
   const del = () => run(async () => { await call("/me/delete", { password: delPw }); toast("Аккаунт удалён"); p.onLogout(); });
   const Row = (q: { label: string; onClick: () => void; ic: string }) => <button type="button" className="setrow" onClick={q.onClick}><Icon n={q.ic} s={18} /><span>{q.label}</span><Icon n="chev" s={16} /></button>;
   return (<>
     <div className="sect"><span className="h2">Аккаунт</span></div>
     <div className="card setlist">
-      {p.role !== "moderator" && <Row ic="user" label="Имя и «о себе»" onClick={() => open("profile")} />}
       <Row ic="lock" label="Сменить пароль" onClick={() => open("password")} />
       <Row ic="shield" label="Правила и документы" onClick={() => go("/terms")} />
       <Row ic="chat" label="Помощь и поддержка" onClick={() => go("/help")} />
       {p.role !== "moderator" && <Row ic="x" label="Удалить аккаунт" onClick={() => open("delete")} />}
     </div>
-    <Sheet open={sheet === "profile"} onClose={() => setSheet("")} label="Профиль">
-      <h2 className="h2">Имя и «о себе»</h2>
-      <label className="field"><span>Имя или ник</span><input className="input" maxLength={40} value={prof.name} onChange={(x) => setProf({ ...prof, name: x.target.value })} /></label>
-      <label className="field"><span>О себе (без контактов и ссылок)</span><textarea className="input" rows={3} maxLength={300} value={prof.about} onChange={(x) => setProf({ ...prof, about: x.target.value })} placeholder="Что умеешь, чем занимаешься" /></label>
-      {e && <div className="err">{e}</div>}
-      <button className="btn black wide" disabled={busy || prof.name.trim().length < 2} onClick={saveProf}>Сохранить</button>
-    </Sheet>
     <Sheet open={sheet === "password"} onClose={() => setSheet("")} label="Пароль">
       <h2 className="h2">Сменить пароль</h2>
       <label className="field"><span>Текущий пароль</span><input className="input" type="password" autoComplete="current-password" value={pw.old} onChange={(x) => setPw({ ...pw, old: x.target.value })} /></label>

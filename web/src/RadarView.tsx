@@ -18,12 +18,12 @@ const offers = [
   ["профессиональный уход за авто", "Мойка|1700", "Полировка|12000", "Химчистка|8500", "Керамика|19000"]
 ]
 const statuses = ["Нет сайта", "Шаблон • Tilda", "Устаревший сайт", "Свой сайт"]
-function business(slug: string, name: string, city: number, street: string, niche: number, site: number, score: number, value: number, audit: string) {
+function business(slug: string, name: string, city: number, street: string, niche: number, site: number, audit: string) {
   const issues = audit.split(", ")
   const [headline, ...items] = offers[niche]
   return {
     slug, name, city: cities[city], place: places[city], address: cities[city] + ", " + street,
-    niche: niches[niche], status: statuses[site], site, score, value: value * 1000, issues, audit,
+    niche: niches[niche], status: statuses[site], site, issues, audit,
     headline, services: items.map(item => {
       const [service, price] = item.split("|")
       return { service, price: Number(price) }
@@ -33,24 +33,24 @@ function business(slug: string, name: string, city: number, street: string, nich
   }
 }
 const companies = [
-  business("lagunov", "Студия Павла Лагунова", 1, "Красная ул., 176", 0, 0, 98, 40, "Нет онлайн-записи, цены только в соцсетях"),
-  business("lab23", "Detailing Lab 23", 1, "Уральская ул., 114", 7, 1, 96, 46, "Нет калькулятора, фото грузятся 6,4 с, нет записи"),
-  business("zerno", "Кофейня Зерно", 0, "Пятницкая ул., 31", 2, 2, 93, 28, "Меню только в PDF, нет предзаказа"),
-  business("cyberarena", "CyberArena Pro", 3, "ул. Баумана, 58", 4, 0, 91, 52, "Бронь по телефону, нет схемы зала"),
-  business("garage24", "СТО Гараж 24", 4, "ул. Щорса, 7", 1, 0, 89, 39, "Нет прайса, запись только по телефону"),
-  business("belaya", "ДентСтудио Белая", 2, "Литейный пр., 42", 6, 1, 88, 65, "Нет расписания, не указаны цены, нет фото врачей"),
-  business("forma", "Форма Фитнес", 0, "ул. Вавилова, 64", 3, 2, 85, 58, "Нет расписания групп, нет пробного визита"),
-  business("akademiya", "Учебный центр Код+", 2, "Каменноостровский пр., 27", 5, 1, 84, 48, "Нет программы курса, нет формы заявки"),
-  business("kofe", "Обжарка и Тост", 1, "Северная ул., 324", 2, 0, 82, 26, "Нет меню на сайте, не указаны часы работы"),
-  business("avtolux", "АвтоЛюкс Сервис", 0, "Варшавское ш., 95", 1, 1, 79, 45, "Старый шаблон, не работает форма звонка"),
-  business("barber", "Барбершоп Цех", 3, "ул. Пушкина, 19", 0, 1, 77, 35, "Нет выбора мастера, неудобно на телефоне"),
-  business("arena5", "Арена 5 Киберклуб", 4, "пр. Ленина, 52", 4, 2, 75, 49, "Тарифы устарели, нет брони на ночь"),
-  business("shine", "Shine Studio", 2, "ул. Рубинштейна, 14", 7, 2, 74, 54, "Нет примеров до и после, медленная галерея"),
-  business("ulybka", "Клиника Улыбка+", 1, "ул. 40-летия Победы, 60", 6, 3, 71, 62, "Сложная навигация, нет записи в один клик"),
-  business("speak", "Школа SpeakLab", 0, "Мясницкая ул., 22", 5, 3, 68, 42, "Нет теста уровня, слабая мобильная версия"),
-  business("iron", "Iron Club", 4, "ул. Малышева, 71", 3, 3, 66, 51, "Абонементы не на первом экране"),
-  business("mayak", "Ателье волос Маяк", 3, "ул. Чистопольская, 36", 0, 2, 62, 33, "Нет фото работ, устаревшие цены"),
-  business("turbomotors", "ТурбоМоторс", 1, "Ростовское ш., 12", 1, 3, 60, 44, "Не виден телефон, нет расчёта ТО")
+  business("lagunov", "Студия Павла Лагунова", 1, "Красная ул., 176", 0, 0, "Нет онлайн-записи, цены только в соцсетях"),
+  business("lab23", "Detailing Lab 23", 1, "Уральская ул., 114", 7, 1, "Нет калькулятора, фото грузятся 6,4 с, нет записи"),
+  business("zerno", "Кофейня Зерно", 0, "Пятницкая ул., 31", 2, 2, "Меню только в PDF, нет предзаказа"),
+  business("cyberarena", "CyberArena Pro", 3, "ул. Баумана, 58", 4, 0, "Бронь по телефону, нет схемы зала"),
+  business("garage24", "СТО Гараж 24", 4, "ул. Щорса, 7", 1, 0, "Нет прайса, запись только по телефону"),
+  business("belaya", "ДентСтудио Белая", 2, "Литейный пр., 42", 6, 1, "Нет расписания, не указаны цены, нет фото врачей"),
+  business("forma", "Форма Фитнес", 0, "ул. Вавилова, 64", 3, 2, "Нет расписания групп, нет пробного визита"),
+  business("akademiya", "Учебный центр Код+", 2, "Каменноостровский пр., 27", 5, 1, "Нет программы курса, нет формы заявки"),
+  business("kofe", "Обжарка и Тост", 1, "Северная ул., 324", 2, 0, "Нет меню на сайте, не указаны часы работы"),
+  business("avtolux", "АвтоЛюкс Сервис", 0, "Варшавское ш., 95", 1, 1, "Старый шаблон, не работает форма звонка"),
+  business("barber", "Барбершоп Цех", 3, "ул. Пушкина, 19", 0, 1, "Нет выбора мастера, неудобно на телефоне"),
+  business("arena5", "Арена 5 Киберклуб", 4, "пр. Ленина, 52", 4, 2, "Тарифы устарели, нет брони на ночь"),
+  business("shine", "Shine Studio", 2, "ул. Рубинштейна, 14", 7, 2, "Нет примеров до и после, медленная галерея"),
+  business("ulybka", "Клиника Улыбка+", 1, "ул. 40-летия Победы, 60", 6, 3, "Сложная навигация, нет записи в один клик"),
+  business("speak", "Школа SpeakLab", 0, "Мясницкая ул., 22", 5, 3, "Нет теста уровня, слабая мобильная версия"),
+  business("iron", "Iron Club", 4, "ул. Малышева, 71", 3, 3, "Абонементы не на первом экране"),
+  business("mayak", "Ателье волос Маяк", 3, "ул. Чистопольская, 36", 0, 2, "Нет фото работ, устаревшие цены"),
+  business("turbomotors", "ТурбоМоторс", 1, "Ростовское ш., 12", 1, 3, "Не виден телефон, нет расчёта ТО")
 ].map((c, i) => ({ ...c, phone: "+7 (900) 000-23-" + (10 + i) }))
 
 type Company = typeof companies[number]
@@ -64,7 +64,7 @@ function loadCRM(): CRM {
     if (data && typeof data === "object") return Object.fromEntries(companies
       .filter(c => Object.hasOwn(stages, data[c.slug])).map(c => [c.slug, data[c.slug]]))
   } catch { /* Storage may be unavailable. */ }
-  return { lagunov: "working", lab23: "demo_sent", zerno: "meeting" }
+  return {}
 }
 
 function Choices({ items, value, change, label }: {
@@ -75,21 +75,8 @@ function Choices({ items, value, change, label }: {
 }
 
 function Badges({ c }: { c: Company }) {
-  const filled = Math.max(1, Math.min(5, Math.ceil((c.score - 50) / 10)))
   return <div className="xr-row xr-badges">
-    <span className="xr-tag">{c.status}</span>
-    <span className="xr-tag xr-push" title={c.audit}>
-      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-        <path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>
-      </svg>
-      {c.issues.length}
-    </span>
-    <span className="xr-score-wrap" title={"Индекс перспективности: " + c.score + " из 100"}>
-      <span className="xr-meter" aria-hidden="true">
-        {[1, 2, 3, 4, 5].map(n => <i key={n} className={n <= filled ? "on" : undefined}/>)}
-      </span>
-      <strong className="xr-tag xr-score">↗ +{c.score}</strong>
-    </span>
+    <strong className="xr-tag">{c.status}</strong>
   </div>
 }
 
@@ -97,6 +84,7 @@ const digits = (s: string) => s.replace(/\D/g, "")
 export function RadarView() {
   const [crm, setCRM] = useState(loadCRM)
   const [mine, setMine] = useState(false)
+  const [stageFilter, setStageFilter] = useState<"all" | Exclude<Stage, "saved">>("all")
   const [locations, setLocations] = useState(["Все города", ...cities])
   const [city, setCity] = useState(0)
   const [extra, setExtra] = useState("")
@@ -115,51 +103,33 @@ export function RadarView() {
     setCRM(next)
   }
   const saved = companies.filter(c => crm[c.slug])
-  const total = saved.reduce((sum, c) => sum + c.value, 0)
-  const count = (stage: Stage) => saved.filter(c => crm[c.slug] === stage).length
-  const funnelTotal = Math.max(saved.length, 1)
-  const funnelParts = [
-    { label: "В базе", value: count("saved"), tone: "s1" },
-    { label: "В работе", value: count("working"), tone: "s2" },
-    { label: "Демо отправлено", value: count("demo_sent"), tone: "s3" },
-    { label: "Ждут встречу", value: count("meeting"), tone: "s4" }
-  ]
+  const stagesForFilter = [
+    { id: "all", label: "В базе", count: saved.length },
+    { id: "working", label: "В работе", count: saved.filter(c => crm[c.slug] === "working").length },
+    { id: "demo_sent", label: "Демо отправлено", count: saved.filter(c => crm[c.slug] === "demo_sent").length },
+    { id: "meeting", label: "Ждут встречи", count: saved.filter(c => crm[c.slug] === "meeting").length },
+  ] as const
   const q = query.trim().toLowerCase()
   const visible = (mine ? saved : companies).filter(c =>
+    (!mine || stageFilter === "all" || crm[c.slug] === stageFilter) &&
     (!city || c.city === locations[city]) && (!selected.length || selected.includes(c.niche)) &&
     (!sort || c.site === sort - 1) && ((c.name + " " + c.address).toLowerCase().includes(q) ||
     (/^[+()\d\s-]+$/.test(q) && digits(q) && digits(c.phone).includes(digits(q)))))
-    .sort((a, b) => b.score - a.score)
   return <section className="xr-root">
-    <div className="xr-head">
-      <h2>Сводка</h2>
-      <span className="xr-live" aria-label="Радар активен">
-        <span className="xr-live-dot" aria-hidden="true"/>
-        РАДАР АКТИВЕН
-      </span>
-    </div>
-    <div className="xr-summary-box">
-      <div className="xr-summary">
-        {[saved.length, count("working"), count("demo_sent"), count("meeting"), rub(total)].map((v, i) =>
-          <div key={i}><span>{["В базе", "В работе", "Демо отправлено", "Ждут встречу", "Потенциал"][i]}</span>
-            <strong>{v}</strong>{i === 4 && <small>Ср. чек {rub(total / (saved.length || 1))} · Заработано 0 ₽</small>}</div>)}
-      </div>
-      <div className="xr-funnel" aria-label="Прогресс воронки">
-        <div className="xr-funnel-meta">
-          {funnelParts.map(p => <span key={p.label}><i className={"xr-fseg " + p.tone}/>{p.label} <b>{p.value}</b></span>)}
-        </div>
-        <div className="xr-funnel-bar">
-          {saved.length > 0 ? funnelParts.filter(p => p.value > 0).map(p =>
-            <span key={p.label} className={"xr-fseg " + p.tone} style={{ width: (p.value / funnelTotal * 100) + "%" }} title={p.label + ": " + p.value}/>
-          ) : <span className="xr-fseg s0" style={{ width: "100%" }}/>}
-        </div>
-      </div>
-    </div>
     <div className="xr-segment"><SilverBubble />
       <button aria-pressed={!mine} onClick={() => setMine(false)}>Все компании ({companies.length})</button>
-      <button aria-pressed={mine} onClick={() => setMine(true)}>Моя база ({saved.length})</button>
+      <button aria-pressed={mine} onClick={() => { setMine(true); if (!mine) setStageFilter("all") }}>Моя база ({saved.length})</button>
     </div>
+    {mine && <div className="xr-base-scroll"><div className="xr-row xr-base-stages" role="group" aria-label="Статус компании"><SilverBubble />
+      {stagesForFilter.map(({id, label, count}) =>
+        <button key={id} type="button" aria-pressed={stageFilter === id}
+          onClick={() => setStageFilter(id)}>{label} <span>{count}</span></button>)}
+    </div></div>}
     <div className="xr-row">
+      <input type="search" aria-label="Поиск компаний" placeholder="Поиск по названию, адресу или телефону..." value={query} onChange={e => setQuery(e.target.value)}/>
+      <Choices label="Сайт" items={["Любой сайт", "Без сайта", "На шаблоне Tilda"]} value={sort} change={setSort}/>
+    </div>
+    <div className="xr-filter-scroll"><div className="xr-row xr-city-controls">
       <Choices items={locations} label="Город" value={city} change={setCity}/>
       <form className="xr-add" onSubmit={e => {
         e.preventDefault()
@@ -173,20 +143,16 @@ export function RadarView() {
         <input placeholder="Добавить город..." aria-label="Новый город" value={extra} onChange={e => setExtra(e.target.value)}/>
         <button aria-label="Добавить город">+</button>
       </form>
-    </div>
-    <div className="xr-row">{niches.map(n => {
+    </div></div>
+    <div className="xr-filter-scroll"><div className="xr-row xr-niche-controls">{niches.map(n => {
       const active = selected.includes(n)
       return <button key={n} aria-pressed={active} onClick={() => setSelected(active ? selected.filter(x => x !== n) : [...selected, n])}>{active && "✓ "}{n}</button>
-    })}{!!selected.length && <button onClick={() => setSelected([])}>Сбросить</button>}</div>
-    <div className="xr-row">
-      <input type="search" aria-label="Поиск компаний" placeholder="Поиск по названию, адресу или телефону..." value={query} onChange={e => setQuery(e.target.value)}/>
-      <Choices label="Приоритет" items={["Сначала перспективные", "Без сайта", "На шаблоне Tilda"]} value={sort} change={setSort}/>
-    </div>
+    })}{!!selected.length && <button onClick={() => setSelected([])}>Сбросить</button>}</div></div>
     <CardGrid className="xr-grid">{visible.map(c =>
       <article className="xr-card" key={c.slug} onClick={() => setCurrent(c)}>
         <Badges c={c}/>
         <div><h3>{c.name}</h3><p>{c.address}</p></div>
-        <div className="xr-row xr-meta-line"><span>{c.niche}</span><strong className="xr-push">≈ {rub(c.value)}</strong></div>
+        <div className="xr-row xr-meta-line"><span>{c.niche}</span>{mine && crm[c.slug] && <span className="xr-push">{stages[crm[c.slug]!]}</span>}</div>
         <div className="xr-issues" aria-label="Найденные проблемы сайта">
           {c.issues.map(issue => <span key={issue} className="xr-issue-chip">{issue}</span>)}
         </div>
@@ -195,7 +161,7 @@ export function RadarView() {
             {crm[c.slug] ? "✓ В базе" : "Сохранить"}
           </button></footer>
       </article>)}</CardGrid>
-    {!visible.length && <p>Нет компаний по этим условиям. Попробуй другой город или измени фильтры.</p>}
+    {!visible.length && <p>{mine && !saved.length ? "Сохрани компании из списка, чтобы добавить их в базу." : "По этим фильтрам компаний нет."}</p>}
     {current && <Profile c={current} stage={crm[current.slug]} save={s => update(current, s)} close={() => setCurrent(undefined)}/>}
   </section>
 }

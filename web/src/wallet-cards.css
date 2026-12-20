@@ -289,21 +289,13 @@
   color: var(--xc-sig-text);
 }
 
-.xcard-cvv {
-  height: 6.8cqw;
-  padding: 0 2.6cqw;
-  border-radius: 1.6cqw;
-  background: var(--xc-cvv-bg);
-  border: 1px solid var(--xc-cvv-border);
-  color: var(--xc-cvv-text);
-  display: inline-flex;
-  align-items: center;
-  font-size: 2.6cqw;
-  font-weight: 750;
-  letter-spacing: 0.12em;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+.xcard-level-next {
+  color:var(--xc-guar-strong);
+  font-size:clamp(11px,3.8cqw,20px);
+  line-height:1.35;
+  padding:2cqw 0;
 }
+.xcard-level-next b {white-space:nowrap}
 
 .xcard-guarantees {
   display: grid;
@@ -581,7 +573,7 @@
 .xwallet-swatches {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 5px;
   padding: 0;
   border-radius: 17px;
@@ -855,3 +847,13 @@
 .xcard-plaque-btn {position:relative}
 .xcard-plaque-btn::after {content:"";position:absolute;inset:-12px 0}
 .xcard-plaque-btn svg,.xwallet-flip-icon svg {vertical-align:middle}
+
+.xwallet-swatch-threshold {font-size:11px;font-variant-numeric:tabular-nums}
+.xwallet-swatch[data-locked] .xwallet-swatch-card {opacity:.55}
+.xwallet-swatch:disabled {cursor:default}
+.xwallet-swatch:disabled:active {transform:none}
+.wallet-stage.xwallet-stage[data-skin="rose"] {
+  --xwallet-aura-core:#d7988039;
+  --xwallet-aura-halo:#e8c1aa2f;
+  --xwallet-floor-tint:#834c3a45;
+}
