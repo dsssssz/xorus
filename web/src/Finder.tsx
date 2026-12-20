@@ -1,3 +1,4 @@
+import {shortcut} from "./CommandPalette";
 import React,{useEffect,useId,useRef,useState} from "react";
 import {Icon,rub,plural,toast} from "./ui";
 
@@ -58,7 +59,7 @@ export function Finder({uid=0,route,mobile,hits,onCommand,query,change}:{query:s
           select(e.key==="ArrowDown"?(selected+1)%results.length:selected<=0?results.length-1:selected-1);
         }
       }}/>
-    {query?<button type="button" className="clear-query" aria-label="Очистить поиск" onMouseDown={e=>e.preventDefault()} onClick={()=>{change("");input.current?.focus();open();}}><Icon n="x" s={15}/></button>:!mobile&&<button type="button" className="kbd kbd-btn" aria-label="Быстрый поиск и команды (⌘K)" title="Быстрый поиск (⌘K)" onMouseDown={e=>e.preventDefault()} onClick={()=>{close();onCommand?.();}}>⌘K</button>}
+    {query?<button type="button" className="clear-query" aria-label="Очистить поиск" onMouseDown={e=>e.preventDefault()} onClick={()=>{change("");input.current?.focus();open();}}><Icon n="x" s={15}/></button>:!mobile&&<button type="button" className="kbd kbd-btn" aria-label="Быстрый поиск и команды" title={shortcut} onMouseDown={e=>e.preventDefault()} onClick={()=>{close();onCommand?.();}}>{shortcut}</button>}
     {show && <div className="suggest" onMouseDown={e=>e.preventDefault()}>
       <div className="suggest-title">{typed?"Найдено · "+hits!.length:"Недавно открывали"}
         {typed?<span>Бюджет</span>:<button onClick={()=>{try{sessionStorage.removeItem("xorus-recent:"+uid);}catch{}setRecent([]);close();}}>Очистить</button>}

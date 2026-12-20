@@ -23,7 +23,7 @@ function stepOf(stage: string | null) {
 
 export function Lock(p: { open?: boolean; s?: number }) {
   return (
-    <svg className={"lock" + (p.open ? " open" : "")} width={p.s ?? 14} height={p.s ?? 14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden="true">
+    <svg className={"lock" + (p.open ? " open" : "")} width={p.s ?? 14} height={p.s ?? 14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
       <rect x="5" y="11" width="14" height="10" rx="2.5" />
       <path className="shackle" d="M8 11V8a4 4 0 0 1 8 0v3" />
     </svg>

@@ -32,9 +32,12 @@ export function TaskContract({t,rates,beginner}:{t:Brief;rates?:{withdraw:number
   </>;
 }
 
-export function ContractSwipeAction({onConfirm}:{onConfirm:()=>Promise<boolean>}){
+export function ContractSwipeAction({onConfirm,labels}:{
+  onConfirm:()=>Promise<boolean>;
+  labels?:{ready:string;pending:string;sent:string};
+}){
   const track=useRef<HTMLButtonElement>(null),thumb=useRef<HTMLSpanElement>(null),fill=useRef<HTMLSpanElement>(null);
-  const gesture=useRef({id:-1,start:0,max:0,moved:false,pending:false});
+  const gesture=useRef({id:-1,start:0,max:0,moved:false,fromThumb:false,pending:false});
   const g=gesture.current;
   const [status,setStatus]=useState<"ready"|"pending"|"sent">("ready");
   function paint(x:number){
@@ -61,7 +64,10 @@ export function ContractSwipeAction({onConfirm}:{onConfirm:()=>Promise<boolean>}
   }
   return <button type="button" ref={track} className="brief-swipe" disabled={status!=="ready"}
     onPointerDown={e=>{
-      if(!e.isPrimary || e.button!==0 || !(e.target instanceof Node && thumb.current?.contains(e.target)) || g.pending)return;
+      if(!e.isPrimary || e.button!==0 || g.pending)return;
+      g.moved=false;
+      g.fromThumb=!!thumb.current?.contains(e.target as Node);
+      if(!g.fromThumb)return;
       e.currentTarget.setPointerCapture(e.pointerId);
       Object.assign(g,{start:e.clientX,max:e.currentTarget.clientWidth-56,id:e.pointerId,moved:false});
       e.currentTarget.classList.add("dragging");
@@ -80,9 +86,9 @@ export function ContractSwipeAction({onConfirm}:{onConfirm:()=>Promise<boolean>}
     }}
     onPointerCancel={e=>{if(g.id===e.pointerId)cancel()}}
     onLostPointerCapture={e=>{if(g.id===e.pointerId)cancel()}}
-    onClick={e=>{if(e.detail===0)void confirm()}}>
+    onClick={e=>{if(e.detail===0 || (labels && !g.moved && e.target===e.currentTarget && !g.fromThumb))void confirm()}}>
     <span ref={fill} className="brief-fill"/>
-    <span aria-live="polite">{status==="ready"?"Потяни, чтобы откликнуться":status==="sent"?"✓ Отклик отправлен":"Отправляем…"}</span>
-    <span aria-hidden ref={thumb} className="brief-thumb">{status==="sent"?<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{pointerEvents:"none"}}><path d="M5 13l4 4L19 7"/></svg>:<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.15" strokeLinecap="round" strokeLinejoin="round" style={{pointerEvents:"none"}}><path d="M5 12h13.5"/><path d="M13 6.5 18.5 12 13 17.5"/></svg>}</span>
+    <span aria-live="polite">{labels ? labels[status] : status==="ready"?"Потяни, чтобы откликнуться":status==="sent"?"✓ Отклик отправлен":"Отправляем…"}</span>
+    <span aria-hidden ref={thumb} className="brief-thumb">{status==="sent"?<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{pointerEvents:"none"}}><path d="M5 13l4 4L19 7"/></svg>:<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.15" strokeLinecap="round" strokeLinejoin="round" style={{pointerEvents:"none"}}><path d="M5 12h13.5"/><path d="M13 6.5 18.5 12 13 17.5"/></svg>}</span>
   </button>;
 }

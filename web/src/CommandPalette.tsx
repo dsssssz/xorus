@@ -1,225 +1,160 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { CategoryIcon, Icon, plural, rub } from "./ui";
-import { searchItems, type TaskHit } from "./taskSearch";
+import React, { useEffect, useRef, useState } from "react";
+import { call } from "./api";
+import { CategoryIcon, Icon, rub } from "./ui";
+import type { Deal } from "./offer";
+import type { TaskHit } from "./taskSearch";
+import "./command-palette.css";
 
 export type SortKey = "new" | "price" | "cheap" | "fast";
+export const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K";
+export function openPalette() { window.dispatchEvent(new Event("xorus-cmd")); }
 
-type CmdItem = {
-  id: string;
-  group: "Действия" | "Категории" | "Задачи";
-  label: string;
-  meta?: string;
-  price?: string;
-  cat?: string;
-  icon?: string;
-  run: () => void;
-};
+function SearchIcon() {
+  return <Icon n="search" s={19} sw={2} style={{pointerEvents:"none"}}/>;
+}
 
-export function CommandPalette(p: {
-  open: boolean;
-  onClose: () => void;
-  tasks: TaskHit[];
+export function SearchButton({mobile=false}) {
+  return <button className={mobile ? "iconbtn" : "nav-cmdk-btn"} aria-label="Поиск" onClick={openPalette}>
+    <SearchIcon/>{!mobile && <>Поиск <kbd>{shortcut}</kbd></>}
+  </button>;
+}
+
+type Props = {
+  role?: string;
   cats: string[];
-  services: boolean;
-  sort: SortKey;
-  onSelectCat: (c: string) => void;
-  onSort: (s: SortKey) => void;
-  onOpenFilters: () => void;
-  canCreate:boolean;
-  onCreateTask: () => void;
-}) {
-  const [q, setQ] = useState("");
-  const [idx, setIdx] = useState(0);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
+  stages: Record<string,string>;
+  login: () => void;
+  post: () => void;
+  selectCategory: (cat:string) => void;
+};
+type Item = {
+  group:string; label:string; run:()=>void; icon?:string; cat?:string;
+  meta?:string; price?:number; search?:string;
+};
+type Chat = {id:number; other:string; title:string};
+const navigate = (path:string) => () => { location.hash = path; };
+const normalize = (s:string) => s.toLowerCase().replace(/ё/g,"е").replace(/(\d)\s+(?=\d)/g,"$1");
 
+export function CommandPalette(p:Props) {
+  const [open,setOpen] = useState(false);
   useEffect(() => {
-    if (!p.open) return;
-    setQ("");
-    setIdx(0);
-    const raf = requestAnimationFrame(() => inputRef.current?.focus());
-    return () => cancelAnimationFrame(raf);
-  }, [p.open]);
-
-  const items = useMemo<CmdItem[]>(() => {
-    const query = q.trim().toLowerCase();
-    const actions: CmdItem[] = [
-      {
-        id: "act-create",
-        group: "Действия",
-        label: "Разместить задачу",
-        meta: "Создать новое задание",
-        icon: "plus",
-        run: () => { p.onClose(); p.onCreateTask(); },
-      },
-      {
-        id: "act-switch",
-        group: "Действия",
-        label: p.services ? "Перейти к задачам" : "Перейти к услугам",
-        meta: p.services ? "Лента задач" : "Каталог услуг",
-        icon: p.services ? "case" : "grid",
-        run: () => { p.onClose(); location.hash = p.services ? "#/" : "#/services"; },
-      },
-      {
-        id: "act-filters",
-        group: "Действия",
-        label: "Открыть фильтры",
-        meta: "Срок, бюджет, без опыта",
-        icon: "filter",
-        run: () => { p.onClose(); p.onOpenFilters(); },
-      },
-      {
-        id: "sort-new",
-        group: "Действия",
-        label: "Сортировка: Новые",
-        meta: p.sort === "new" ? "Выбрано" : "Сначала свежие",
-        icon: "spark",
-        run: () => { p.onSort("new"); p.onClose(); },
-      },
-      {
-        id: "sort-price",
-        group: "Действия",
-        label: "Сортировка: Выше бюджет",
-        meta: p.sort === "price" ? "Выбрано" : "От дорогих к доступным",
-        icon: "spark",
-        run: () => { p.onSort("price"); p.onClose(); },
-      },
-      {
-        id: "sort-cheap",
-        group: "Действия",
-        label: "Сортировка: Дешевле",
-        meta: p.sort === "cheap" ? "Выбрано" : "От 500 ₽ и выше",
-        icon: "spark",
-        run: () => { p.onSort("cheap"); p.onClose(); },
-      },
-      {
-        id: "sort-fast",
-        group: "Действия",
-        label: "Сортировка: Сначала короткие",
-        meta: p.sort === "fast" ? "Выбрано" : "Короткие сроки первыми",
-        icon: "spark",
-        run: () => { p.onSort("fast"); p.onClose(); },
-      },
-    ];
-
-    if(!p.canCreate)actions.splice(actions.findIndex(item=>item.id==="act-create"),1);
-    const catItems: CmdItem[] = ["", ...p.cats].map((c) => ({
-      id: "cat-" + (c || "all"),
-      group: "Категории" as const,
-      label: c || "Все категории",
-      meta: "Показать раздел",
-      cat: c,
-      run: () => { p.onSelectCat(c); p.onClose(); },
-    }));
-
-    const matchedTasks = (query ? searchItems(p.tasks, q) : p.tasks).slice(0, query ? 8 : 5);
-    const taskItems: CmdItem[] = matchedTasks.map((t) => ({
-      id: "task-" + t.id,
-      group: "Задачи",
-      label: t.title,
-      meta: `${t.cat} · ${t.days} ${plural(t.days, "день", "дня", "дней")}`,
-      price: rub(t.price),
-      cat: t.cat,
-      run: () => { p.onClose(); location.hash = "#/task/" + t.id; },
-    }));
-
-    if (!query) {
-      return [...taskItems, ...actions.slice(0, 3), ...catItems];
+    const blocked = () => document.querySelector("dialog[open]:not(.cmdk-dialog)");
+    const show = () => { if (!blocked()) setOpen(true); };
+    function key(e:KeyboardEvent) {
+      if (e.defaultPrevented || e.repeat || blocked()) return;
+      if ((e.metaKey || e.ctrlKey) && (e.code==="KeyK" || e.key.toLowerCase()==="k")) {
+        e.preventDefault();
+        setOpen(v=>!v);
+      } else if (e.key==="/" && !e.metaKey && !e.ctrlKey && !e.altKey &&
+        !(e.target as HTMLElement)?.closest?.("input,textarea,select,[contenteditable]")) {
+        e.preventDefault();
+        show();
+      }
     }
-    const matchText = (it: CmdItem) =>
-      it.label.toLowerCase().includes(query) || (it.meta || "").toLowerCase().includes(query);
-    return [
-      ...taskItems,
-      ...actions.filter(matchText),
-      ...catItems.filter(matchText),
+    window.addEventListener("keydown",key);
+    window.addEventListener("xorus-cmd",show);
+    return () => {
+      window.removeEventListener("keydown",key);
+      window.removeEventListener("xorus-cmd",show);
+    };
+  },[]);
+  return open ? <PaletteDialog {...p} close={()=>setOpen(false)}/> : null;
+}
+
+function PaletteDialog(p:Props & {close:()=>void}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const [query,setQuery] = useState("");
+  const [index,setIndex] = useState(0);
+  const [tasks,setTasks] = useState<TaskHit[]>([]);
+  const [cats,setCats] = useState(p.cats);
+  const [deals,setDeals] = useState<Deal[]>([]);
+  const [chats,setChats] = useState<Chat[]>([]);
+  const [loading,setLoading] = useState(true);
+  const [failed,setFailed] = useState(false);
+
+  React.useLayoutEffect(()=>{
+    const node=dialog.current!;
+    node.showModal();
+    input.current?.focus();
+    return ()=>node.close();
+  },[]);
+  useEffect(()=>{
+    const requests = [
+      call(p.role ? "/tasks" : "/public/tasks").then(r=>{
+        setTasks(r.tasks);
+        setCats(r.cats || r.platform?.cats || p.cats);
+      })
     ];
-  }, [q, p.tasks, p.cats, p.services, p.sort, p.canCreate]);
+    if (p.role) requests.push(
+      call("/deals").then(r=>setDeals(r.deals)),
+      call("/chats").then(r=>setChats(r.chats))
+    );
+    Promise.allSettled(requests).then(results=>{
+      setFailed(results.some(r=>r.status==="rejected"));
+      setLoading(false);
+    });
+  },[]);
 
-  useEffect(() => {
-    setIdx((prev) => (items.length ? Math.min(prev, items.length - 1) : 0));
-  }, [items.length]);
+  const items:Item[]=[];
+  function action(label:string,icon:string,run:()=>void) {
+    items.push({group:"Быстрые действия",label,icon,run});
+  }
+  if (!p.role || p.role==="customer") action("Разместить задачу","plus",p.post);
+  action("Открыть ленту","grid",navigate("/"));
+  if (p.role) {
+    action("Мои сделки","bag",navigate("/deals"));
+    action("Чаты","chat",navigate("/chats"));
+    action("Профиль","user",navigate("/profile"));
+  } else action("Войти","user",p.login);
+  for (const cat of cats) items.push({group:"Категории",label:cat,cat,run:()=>p.selectCategory(cat)});
+  for (const t of tasks) items.push({group:"Задачи из ленты",label:t.title,cat:t.cat,meta:t.cat,
+    search:t.desc,price:t.price,run:navigate("/task/"+t.id)});
+  const group="Мои сделки и чаты";
+  for (const d of deals) items.push({group,label:d.title,icon:"bag",meta:p.stages[d.stage] || "На проверке",
+    price:d.amount,run:navigate("/deal/"+d.id)});
+  for (const c of chats) items.push({group,label:c.other,icon:"chat",meta:c.title,run:navigate("/chats/"+c.id)});
 
-  useEffect(() => {
-    if (!p.open) return;
-    const active = listRef.current?.querySelector<HTMLElement>('[aria-selected="true"]');
-    active?.scrollIntoView({ block: "nearest" });
-  }, [idx, p.open]);
+  const q=normalize(query.trim());
+  const results=items.filter(it=>!q || [it.label,it.meta,it.search,it.price].some(v=>normalize(String(v??"")).includes(q)));
+  const active=results[index];
+  useEffect(()=>{
+    dialog.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({block:"nearest"});
+  },[index,query,results.length]);
+  function change(value:string) { setQuery(value); setIndex(0); input.current?.focus(); }
+  function choose(it:Item) { p.close(); it.run(); }
 
-  if (!p.open) return null;
-
-  let lastGroup = "";
-  return (
-    <div
-      className="cmdk-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Быстрый поиск и команды"
-      onMouseDown={(e) => { if (e.target === e.currentTarget) p.onClose(); }}
-    >
-      <div className="cmdk-box">
-        <div className="cmdk-head">
-          <Icon n="search" s={18} />
-          <input
-            ref={inputRef}
-            className="cmdk-input"
-            value={q}
-            onChange={(e) => { setQ(e.target.value); setIdx(0); }}
-            placeholder="Найти задачу, категорию или действие..."
-            aria-label="Быстрый поиск и команды"
-            autoComplete="off"
-            onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing) return;
-              if (e.key === "Escape") { e.preventDefault(); p.onClose(); }
-              else if (e.key === "ArrowDown" && items.length) {
-                e.preventDefault();
-                setIdx((i) => (i + 1) % items.length);
-              } else if (e.key === "ArrowUp" && items.length) {
-                e.preventDefault();
-                setIdx((i) => (i <= 0 ? items.length - 1 : i - 1));
-              } else if (e.key === "Enter" && items[idx]) {
-                e.preventDefault();
-                items[idx].run();
-              }
-            }}
-          />
-          <button type="button" className="cmdk-esc" onClick={p.onClose} aria-label="Закрыть">Esc</button>
-        </div>
-        <div className="cmdk-list" ref={listRef} role="listbox">
-          {items.length ? items.map((it, i) => {
-            const showGroup = it.group !== lastGroup;
-            lastGroup = it.group;
-            return (
-              <React.Fragment key={it.id}>
-                {showGroup && <div className="cmdk-group">{it.group}</div>}
-                <button
-                  type="button"
-                  role="option"
-                  aria-selected={idx === i}
-                  className={"cmdk-item" + (idx === i ? " on" : "")}
-                  onMouseEnter={() => setIdx(i)}
-                  onClick={it.run}
-                >
-                  <span className="cmdk-ico">
-                    {it.group === "Категории" || it.group === "Задачи"
-                      ? <CategoryIcon name={it.cat || undefined} />
-                      : <Icon n={it.icon || "spark"} s={16} />}
-                  </span>
-                  <span className="cmdk-text">
-                    <b>{it.label}</b>
-                    {it.meta && <small>{it.meta}</small>}
-                  </span>
-                  {it.price && <strong className="cmdk-price num">{it.price}</strong>}
-                </button>
-              </React.Fragment>
-            );
-          }) : <div className="cmdk-empty">Ничего не найдено. Попробуй другой запрос.</div>}
-        </div>
-        <div className="cmdk-foot">
-          <span><kbd>↑</kbd><kbd>↓</kbd> выбор</span>
-          <span><kbd>↵</kbd> открыть</span>
-          <span><kbd>Esc</kbd> закрыть</span>
-        </div>
+  return <dialog className="cmdk-dialog" ref={dialog} aria-label="Поиск и команды"
+    onCancel={p.close} onClick={e=>{if(e.target===e.currentTarget)p.close();}}>
+    <div className="cmdk-box">
+      <div className="cmdk-head">
+        <SearchIcon/>
+        <input ref={input} role="combobox" aria-expanded="true" aria-controls="cmdk-list"
+          aria-activedescendant={active ? "cmd-"+index : undefined} aria-label="Поиск и команды"
+          placeholder="Поиск задач и команд" value={query} onChange={e=>change(e.target.value)}
+          onKeyDown={e=>{
+            if(e.nativeEvent.isComposing || !results.length)return;
+            if(e.key==="ArrowDown" || e.key==="ArrowUp") {
+              e.preventDefault();
+              setIndex((index+(e.key==="ArrowDown"?1:-1)+results.length)%results.length);
+            } else if(e.key==="Enter" && active) { e.preventDefault(); choose(active); }
+          }}/>
+        {query && <button aria-label="Очистить" onClick={()=>change("")}><Icon n="x" sw={2}/></button>}
+        <button aria-label="Закрыть" onClick={p.close}><kbd>ESC</kbd></button>
       </div>
+      <div id="cmdk-list" role="listbox">
+        {results.map((it,i)=><React.Fragment key={i}>
+          {it.group!==results[i-1]?.group && <div className="cmdk-group">{it.group}</div>}
+          <button role="option" tabIndex={-1} id={"cmd-"+i} aria-selected={i===index}
+            onMouseMove={()=>setIndex(i)} onClick={()=>choose(it)}>
+            {it.cat ? <CategoryIcon name={it.cat}/> : <Icon n={it.icon!} sw={2} s={17}/>}
+            <span>{it.label}{it.meta && <small>{it.meta}</small>}</span>
+            {it.price!=null && <b>{rub(it.price)}</b>}
+          </button>
+        </React.Fragment>)}
+        {loading ? <p>Загружаем…</p> : failed ? <p>Часть данных недоступна</p> : !active && <p>Ничего не найдено</p>}
+      </div>
+      <div className="cmdk-foot"><kbd>↑</kbd><kbd>↓</kbd> навигация · <kbd>↵</kbd> открыть · <kbd>esc</kbd> закрыть</div>
     </div>
-  );
+  </dialog>;
 }
