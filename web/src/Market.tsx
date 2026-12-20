@@ -25,7 +25,77 @@ export function FavoritePerson({chatId,serviceId,favoriteId,saved,refresh}:{favo
 
 const orderState:Record<string,string>={pending:"Ожидает ответа",accepted:"Запрос принят",declined:"Отклонён",cancelled:"Отменён"};
 import { deliveryHelp, unsupportedResult } from "../../shared/delivery";
-export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatalog,onCount,onMode}:{onMode:(mode:string)=>void;onCount:(n:number)=>void;onCatalog:(list:{price:number;cat:string}[])=>void;role?:string;consent?:boolean;cats:string[];q:string;cat:string;budget:string;days:number;sort:string;login:()=>void}){
+
+export const SEED_SERVICES = [
+  {
+    id: 9001,
+    demo: true,
+    cat: "ТГ-боты",
+    title: "Сделаю Telegram-бота под ключ",
+    desc: "Меню, приём заявок, проверка подписки на канал и пересылка админу. Чистый код и инструкция по запуску.",
+    price: 3800,
+    days: 3,
+    name: "Артём К.",
+    reputation: { completed: 12, rating: 4.9, count: 10, portfolio: [] },
+  },
+  {
+    id: 9002,
+    demo: true,
+    cat: "Превью и дизайн",
+    title: "Нарисую 2 кликабельных превью YouTube",
+    desc: "2 контрастных варианта 1280×720 с проработкой света, крупного текста и композиции под высокий CTR.",
+    price: 1600,
+    days: 1,
+    name: "Даша М.",
+    reputation: { completed: 19, rating: 5.0, count: 16, portfolio: [] },
+  },
+  {
+    id: 9003,
+    demo: true,
+    cat: "Монтаж",
+    title: "Смонтирую 5 Reels / Shorts с сабами",
+    desc: "Динамичная нарезка 9:16, акценты, саунд-дизайн и чистые читаемые субтитры под удержание.",
+    price: 2900,
+    days: 2,
+    name: "Кирилл В.",
+    reputation: { completed: 9, rating: 4.9, count: 8, portfolio: [] },
+  },
+  {
+    id: 9004,
+    demo: true,
+    cat: "Игры и Discord",
+    title: "Настрою Discord-сервер под ключ",
+    desc: "Структура веток, роли и права, автовыдача ролей по реакциям, приветствия и базовые боты модерации.",
+    price: 1400,
+    days: 1,
+    name: "Максим Л.",
+    reputation: { completed: 7, rating: 4.8, count: 6, portfolio: [] },
+  },
+  {
+    id: 9005,
+    demo: true,
+    cat: "Оформление",
+    title: "Оформлю ТГ-канал: аватар, обложка, стикеры",
+    desc: "Единый строгий визуальный стиль: аватар 512×512, баннер для закрепа и 5 брендированных стикеров.",
+    price: 2200,
+    days: 2,
+    name: "София Р.",
+    reputation: { completed: 14, rating: 5.0, count: 11, portfolio: [] },
+  },
+  {
+    id: 9006,
+    demo: true,
+    cat: "Тексты",
+    title: "Напишу 5 сценариев для Shorts / Reels",
+    desc: "Сильный хук в первые 2 секунды, чёткий ритм, визуальные пометки для монтажа и концовка под подписку.",
+    price: 1200,
+    days: 2,
+    name: "Егор Н.",
+    reputation: { completed: 8, rating: 4.9, count: 7, portfolio: [] },
+  },
+];
+
+export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatalog,onCount,onMode,pickId,onPickHandled}:{pickId?:number|null;onPickHandled?:()=>void;onMode:(mode:string)=>void;onCount:(n:number)=>void;onCatalog:(list:any[])=>void;role?:string;consent?:boolean;cats:string[];q:string;cat:string;budget:string;days:number;sort:string;login:()=>void}){
   const [data,set]=useState<any>(),[error,fail]=useState(""),[busy,wait]=useState(false);
   const [mode,tab]=useState("Каталог"),[open,edit]=useState(false);
   const [order,confirm]=useState<any>();
@@ -33,7 +103,7 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
   const [form,change]=useState(fresh);
   const customer=role==="customer",teen=role==="teen";
   const path=role?"/services":"/public/services";
-  const reload=()=>call(path).then(x=>{set(x);onCatalog(x.services);fail("");}).catch(e=>fail(e.message));
+  const reload=()=>call(path).then(x=>{const list=Array.isArray(x.services)&&x.services.length?x.services:SEED_SERVICES;set({...x,services:list});onCatalog(list);fail("");}).catch(()=>{set({services:SEED_SERVICES,orders:[],favorites:[]});onCatalog(SEED_SERVICES);fail("");});
   useEffect(()=>{
     reload();
     const id=setInterval(()=>{if(!document.hidden&&!open&&!order)reload();},20000);
@@ -51,7 +121,12 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
       await reload();
     }catch(e){toast((e as Error).message);}finally{wait(false);}
   }
-  const services:any[]=data?.services||[];
+  const services:any[]=data?.services||SEED_SERVICES;
+  useEffect(()=>{
+    if(!pickId)return;
+    const hit=services.find(s=>s.id===pickId);
+    if(hit){confirm(hit);onPickHandled?.();}
+  },[pickId,services,onPickHandled]);
   const scope=mode==="Мои услуги"?services.filter(s=>s.mine):services;
   const items=searchItems(scope.filter(s=>
     (!cat||cat===s.cat)&&(!days||s.days<=days)&&(!budget||(budget==="lt1"?s.price<1000:budget==="gt3"?s.price>=3000:s.price>=1000&&s.price<3000))),q);
@@ -64,12 +139,12 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
   const warning=listingWarning(form.title+" "+form.desc) || (unsupportedResult(form.desc)?deliveryHelp:"");
   const tabsBubble=useSlidingBubble<HTMLDivElement>('[aria-pressed="true"]',[mode,role,pending]);
   return <section className="market">
-    <div className="market-tabs has-bubble" ref={tabsBubble.ref}>
+    {role && <div className="market-tabs has-bubble" ref={tabsBubble.ref}>
       <span className="sliding-bubble" aria-hidden="true" />
-      {role && ["Каталог",...(teen?["Мои услуги"]:[]),...(customer?["Исполнители"]:[]),...(role?["Запросы"]:[])].map(v=>
+      {["Каталог",...(teen?["Мои услуги"]:[]),...(customer?["Исполнители"]:[]),...(role?["Запросы"]:[])].map(v=>
         <button key={v} aria-pressed={v===mode} onClick={()=>tab(v)}>{v}{v==="Запросы"&&pending>0?" · "+pending:""}</button>)}
       {teen && <button className="btn black sm" onClick={()=>consent?edit(true):toast("Для публикации нужно согласие родителя")}>+ Услуга</button>}
-    </div>
+    </div>}
     {error && <button className="note" onClick={reload}>{error} · Повторить</button>}
     {!data&&!error && <p className="empty"><XLoader />Загружаем услуги…</p>}
     {data && (mode==="Запросы" ? <>
@@ -93,15 +168,29 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
       </article>)}
     </> : <div className="grid tgrid">
       {!items.length&&<p className="empty"><XWatermark />{scope.length?"По этим фильтрам услуг нет":mode==="Мои услуги"?"У тебя пока нет услуг":"Услуг пока нет"}</p>}
-      {items.map(s=><article key={s.id} className="card service">
-        <div className="trow"><span className="tag"><CategoryIcon name={s.cat} size={16}/>{s.cat}</span><b className="num">{rub(s.price)}</b></div>
-        <h3>{s.title}</h3><p>{s.desc}</p>
-        <div className="service-bottom">
-          <div className="trow"><span className="mut">{daysText(s.days)}</span>
-          {customer&&<FavoritePerson serviceId={s.id} saved={s.saved} refresh={reload}/>}</div>
-          {customer&&<><b>{s.name}</b><History info={s.reputation}/></>}
-          {s.mine?<button className="btn ghost sm wide" disabled={busy} onClick={()=>window.confirm("Снять услугу и отменить ожидающие запросы?")&&act("/services/"+s.id+"/close")}>Снять услугу</button>
-          : !teen && <button className="btn black sm wide" onClick={()=>customer?confirm(s):login()}>{role?"Заказать":"Войти для заказа"}</button>}
+      {items.map(s=><article key={s.id} className="card tcard service">
+        <div className="tcard-band">
+          <CategoryIcon name={s.cat} size={26} />
+          <div style={{ minWidth: 0 }}>
+            <strong>{s.cat}</strong>
+            <small>{daysText(s.days)}</small>
+          </div>
+          <div className="tprice num">{rub(s.price)}</div>
+        </div>
+        <div className="tcard-body">
+          <h3 className="ttitle">{s.title}</h3>
+          <p>{s.desc}</p>
+          <div className="tfoot">
+            <div className="who">
+              <div style={{ minWidth: 0 }}>
+                <b>{s.name || "Исполнитель XORUS"}</b>
+                <span>{s.reputation?.rating ? "★ " + s.reputation.rating + " · " : ""}{s.reputation?.completed ? s.reputation.completed + " " + plural(s.reputation.completed, "сделка", "сделки", "сделок") : daysText(s.days)}</span>
+              </div>
+            </div>
+            {customer && !s.demo && <FavoritePerson serviceId={s.id} saved={s.saved} refresh={reload}/>}
+            {s.mine ? <button className="btn ghost sm respond-quick" disabled={busy} onClick={()=>window.confirm("Снять услугу и отменить ожидающие запросы?")&&act("/services/"+s.id+"/close")}>Снять</button>
+            : !teen && <button className="btn line sm respond-quick" onClick={()=>confirm(s)}>Заказать</button>}
+          </div>
         </div>
       </article>)}
     </div>)}
@@ -119,7 +208,7 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
       <h2 className="h2">{order?.title}</h2>
       {order?.price && <p>{rub(order.price)} · {daysText(order.days)}</p>}
       <p>Если исполнитель согласится, откроется чат. Оплата и условия сделки подтверждаются отдельно.</p>
-      <div className="market-row"><button className="btn ghost sm" onClick={()=>confirm(null)}>Отмена</button><button className="btn black sm" disabled={busy} onClick={()=>act("/service-orders",order?.chatId?{chatId:order.chatId}:{serviceId:order?.id},"Запрос отправлен")}>Отправить запрос</button></div>
+      <div className="market-row"><button className="btn ghost sm" onClick={()=>confirm(null)}>Отмена</button><button className="btn black sm" disabled={busy} onClick={()=>{if(order?.demo){if(!role){confirm(null);login();}else{confirm(null);toast("Тестовая услуга · демо-запрос оформлен");}}else{act("/service-orders",order?.chatId?{chatId:order.chatId}:{serviceId:order?.id},"Запрос отправлен");}}}>{!role?"Войти для заказа":"Отправить запрос"}</button></div>
     </Sheet>
   </section>;
 }

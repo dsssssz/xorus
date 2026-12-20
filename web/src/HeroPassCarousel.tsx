@@ -15,6 +15,7 @@ type Props = {
   tasks: PassTask[];
   count: number;
   maxPrice: number;
+  services?: boolean;
   tone: (cat: string) => string;
   onOpenTask: (id: number) => void;
   onHoverTask: (task: PassTask | null) => void;
@@ -22,7 +23,7 @@ type Props = {
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-export function HeroPassCarousel({ tasks, count, maxPrice, tone, onOpenTask, onHoverTask }: Props) {
+export function HeroPassCarousel({ tasks, count, maxPrice, services, tone, onOpenTask, onHoverTask }: Props) {
   const [skinId] = useCardSkin();
   const skin = CARD_SKINS[skinId];
   const n = tasks.length;
