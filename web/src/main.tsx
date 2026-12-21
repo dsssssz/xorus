@@ -1,5 +1,5 @@
 import { cardProgress, type CardProgress, type CardSkinId } from "../../shared/card-tiers";
-import { useSilverBubble, SilverBubble, type SilverMemory } from "./SilverBubble";
+import { SilverBubble, type SilverMemory } from "./SilverBubble";
 import "./theme";
 import {LiveContractComposer} from "./LiveContractComposer";
 import { ChatDealBar, ChatDeliveryCard, ChatDeliverSheet } from "./ChatDealBar";
@@ -191,6 +191,7 @@ function MobileSectionBar({ route }: { route: string }) {
   return (
     <div className="xm-secbar-wrap">
       <nav className="xm-secbar" aria-label="Разделы">
+        <SilverBubble />
         <a className={onFeed ? "on" : ""} href="#/" aria-current={onFeed ? "page" : undefined}>Лента</a>
         <a className={seg === "radar" ? "on" : ""} href="#/radar" aria-current={seg === "radar" ? "page" : undefined}>Радар</a>
         <a className={seg === "sites" ? "on" : ""} href="#/sites" aria-current={seg === "sites" ? "page" : undefined}>Сайты</a>
@@ -226,7 +227,7 @@ function GuestTabBar(p: { route: string }) {
   const r = p.route;
   const B = (kind: Intent["kind"], ic: string, label: string, route: string) => <button className="tab" aria-label={label} onClick={() => askAuth({ kind, route })}><span className="ti"><Icon n={ic} s={21} /></span>{label}</button>;
   return (
-    <nav className="tabbar">
+    <nav className="tabbar"><SilverBubble />
       <a className={"tab" + (r === "/" || r === "/services" || r.startsWith("/task") ? " on" : "")} href="#/" aria-label="Лента"><span className="ti"><Icon n="grid" s={21} /></span>Лента</a>
       {B("deals", "bag", "Сделки", "/deals")}
       <button className="plus" aria-label="Создать задачу" onClick={() => askAuth({ kind: "post", route: "/new" })}><Icon n="plus" s={24} sw={2.4} /></button>
@@ -280,10 +281,10 @@ function MobileHead(p: { me: Me; onBell: () => void }) {
 function TabBar(p: { me: Me; route: string; chats: number }) {
   const r = p.route; const role = p.me.user.role;
   const T = (path: string, ic: string, label: string, on: boolean, count?: number) => <a className={"tab" + (on ? " on" : "")} href={"#" + path} aria-label={label}><span className="ti"><Icon n={ic} s={21} /></span>{label}{count ? <span className="badge">{count}</span> : null}</a>;
-  if (role === "parent") return <nav className="tabbar">{T("/", "people", "Ребёнок", r === "/")}{T("/profile", "user", "Профиль", r === "/profile")}</nav>;
-  if (role === "moderator") return <nav className="tabbar">{T("/mod", "case", "Дела", r === "/" || r.startsWith("/mod/case") || r === "/mod", p.me.openCases)}{T("/mod/appeals", "shield", "Апелляции", r.startsWith("/mod/appeals"))}{T("/mod/log", "log", "Журнал", r === "/mod/log")}{T("/mod/users", "people", "Аккаунты", r === "/mod/users")}{T("/profile", "user", "Профиль", r === "/profile")}</nav>;
+  if (role === "parent") return <nav className="tabbar"><SilverBubble />{T("/", "people", "Ребёнок", r === "/")}{T("/profile", "user", "Профиль", r === "/profile")}</nav>;
+  if (role === "moderator") return <nav className="tabbar"><SilverBubble />{T("/mod", "case", "Дела", r === "/" || r.startsWith("/mod/case") || r === "/mod", p.me.openCases)}{T("/mod/appeals", "shield", "Апелляции", r.startsWith("/mod/appeals"))}{T("/mod/log", "log", "Журнал", r === "/mod/log")}{T("/mod/users", "people", "Аккаунты", r === "/mod/users")}{T("/profile", "user", "Профиль", r === "/profile")}</nav>;
   return (
-    <nav className="tabbar">
+    <nav className="tabbar"><SilverBubble />
       {T("/", "grid", "Лента", r === "/" || r === "/services" || r.startsWith("/task"))}
       {T("/deals", "bag", "Сделки", r.startsWith("/deal"))}
       {role === "customer" && <a className="plus" href="#/new" aria-label="Создать задачу"><Icon n="plus" s={24} sw={2.4} /></a>}
@@ -502,25 +503,21 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
   const [serviceCount,setServiceCount]=useState(0);
   const total=services ? serviceCount : list.length;
   const beginnerCount = useMemo(() => all.filter(beginner).length, [all]);
-  const filterModeBubble = useSilverBubble<HTMLDivElement>(".on", [mode, services, options]);
-  const filterDaysBubble = useSilverBubble<HTMLDivElement>("label.on", [days, options]);
-  const filterBudgetBubble = useSilverBubble<HTMLDivElement>('button[aria-pressed="true"]', [budget, options]);
-  const filterSortBubble = useSilverBubble<HTMLDivElement>(".on", [sort, options]);
   const refinements = <dialog ref={panel} className="filter-panel" aria-label="Фильтры"
     onCancel={()=>showOptions(false)} onClick={e=>{if(e.target===panel.current)showOptions(false)}}>
     <div className="refine">
     <header>Фильтры<button aria-label="Закрыть" onClick={()=>showOptions(false)}><Icon n="x"/></button></header>
     {!services && <fieldset className="filter-modes">
       <legend>Подборка</legend>
-      <div className="seg has-bubble" ref={filterModeBubble.ref}>
-        <span className="sliding-bubble" aria-hidden="true" style={filterModeBubble.style} />
+      <div className="seg has-bubble">
+        <SilverBubble />
         {(["Все","Для тебя","Избранное"] as const).map(v => <button key={v} type="button" className={mode===v?"on":""} aria-pressed={mode===v} onClick={()=>change(v)}>{v}</button>)}
       </div>
     </fieldset>}
     <fieldset className="deadline">
       <legend>Срок <span>{deadlineName(days)}</span></legend>
-      <div className="has-bubble" ref={filterDaysBubble.ref}>
-        <span className="sliding-bubble" aria-hidden="true" style={filterDaysBubble.style} />
+      <div className="has-bubble">
+        <SilverBubble />
         {[0, 1, 3, 7, 14].map(n => <label key={n} className={days === n ? "on" : ""}>
           <input type="radio" name="deadline" aria-label={deadlineName(n)} checked={days === n} onChange={() => setDays(n)} />
           <span>{n || "Все"}</span>
@@ -529,8 +526,8 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
     </fieldset>
       <fieldset className="dock-budget">
         <legend>Бюджет</legend>
-        <div className="has-bubble" ref={filterBudgetBubble.ref}>
-          <span className="sliding-bubble" aria-hidden="true" style={filterBudgetBubble.style} />
+        <div className="has-bubble">
+          <SilverBubble />
           {BUDGETS.map((b) => <button key={b.k} type="button" title={b.l} aria-pressed={budget === b.k} onClick={() => setBudget(b.k)}>
             {b.compact ?? b.l}
           </button>)}
@@ -543,8 +540,8 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
         </label>
       </fieldset>}
       <fieldset className="dock-budget"><legend>Сортировка</legend>
-      <div className="seg has-bubble" ref={filterSortBubble.ref} role="group" aria-label="Сортировка">
-        <span className="sliding-bubble" aria-hidden="true" style={filterSortBubble.style} />
+      <div className="seg has-bubble" role="group" aria-label="Сортировка">
+        <SilverBubble />
         {(["new","price","cheap","fast"] as const).map(k => <button key={k} type="button" className={sort===k?"on":""} aria-pressed={sort===k} onClick={()=>setSort(k)}>{k==="new"?"Новые":k==="price"?"Дороже":k==="cheap"?"Дешевле":"Сначала короткие"}</button>)}
 
       </div>
@@ -573,9 +570,6 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
     </CardGrid>
   </>;
   const count=entries?.length ?? 0;
-  const catBubble = useSilverBubble<HTMLDivElement>(".chip.on", [cat, services, data?.cats?.length, count]);
-  const marketBubble = useSilverBubble<HTMLElement>('[aria-current="page"]', [services, market], p.marketMotion);
-  const modeBubble = useSilverBubble<HTMLDivElement>('[aria-pressed="true"]', [mode, services]);
   const [passHover, setPassHover] = useState<any>(null);
   const passAll = useMemo(() => [...(entries ?? [])].sort((a, b) => b.price - a.price), [entries]);
   const passMax = passAll.length ? passAll[0].price : 4200;
@@ -664,13 +658,13 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
     )}
     <div className="feed-controls">
       <div className="feed-modes">
-        {market && <nav className="market-switch has-bubble" ref={marketBubble.ref} aria-label="Раздел ленты">
-          <span className="sliding-bubble" aria-hidden="true" style={marketBubble.style} />
+        {market && <nav className="market-switch has-bubble" aria-label="Раздел ленты">
+          <SilverBubble memory={p.marketMotion} />
           <a href="#/" aria-current={!services ? "page" : undefined}><Icon n="case" s={16} />Задачи</a>
           <a href="#/services" aria-current={services ? "page" : undefined}><Icon n="grid" s={16} />Услуги</a>
         </nav>}
-        {!services && <div className="discovery-tabs has-bubble" ref={modeBubble.ref}>
-          <span className="sliding-bubble" aria-hidden="true" style={modeBubble.style} />
+        {!services && <div className="discovery-tabs has-bubble">
+          <SilverBubble />
           {["Все", "Для тебя", "Избранное"].map(v => <button key={v} type="button" aria-pressed={mode === v} onClick={() => change(v)}>{v}</button>)}
         </div>}
       </div>
@@ -685,8 +679,8 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
       </div>}
     </div>
     {browsing && (!services || !!count) && <div className="category-scroll">
-      <div className="category-track" ref={catBubble.ref}>
-        <span className="sliding-bubble" aria-hidden="true" style={catBubble.style} />
+      <div className="category-track">
+        <SilverBubble />
         {["", ...(data?.cats || data?.platform?.cats || CATS)].map(c =>
           <button key={c} data-cat={c || undefined} className={"chip" + (cat === c ? " on" : "")} aria-pressed={cat === c} onClick={() => setCat(cat === c ? "" : c)}>
             <CategoryIcon name={c || undefined} />{c || "Все"} <span>{c ? counts[c] || 0 : count}</span>

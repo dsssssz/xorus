@@ -1,13 +1,14 @@
-/* Mobile-only (< 768px) swipeable "Топ сейчас" studio card deck */
+/* Mobile-only (< 760px) swipeable "Топ сейчас" studio card deck */
 .mobile-top {
   display: none;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 759px) {
   .mobile-top {
     display: block;
     margin: 2px 0 12px;
     overflow: hidden;
+    overflow: clip;
     contain: layout style;
   }
 
@@ -42,8 +43,9 @@
     gap: 5px;
     min-width: 44px;
     min-height: 44px;
-    margin: -10px -6px -10px 0;
-    padding: 0 6px;
+    margin: -8px 0;
+    touch-action: manipulation;
+    padding: 0 1px;
     border: 0;
     background: transparent;
     cursor: pointer;
@@ -68,7 +70,8 @@
     position: relative;
     display: block;
     width: 100%;
-    height: 114px;
+    height: 130px;
+    isolation: isolate;
     padding: 0;
     border: 0;
     background: transparent;
@@ -76,14 +79,10 @@
     color: inherit;
     font: inherit;
     cursor: pointer;
-    touch-action: pan-y;
+    touch-action: pan-y pinch-zoom;
     user-select: none;
     -webkit-user-select: none;
     -webkit-tap-highlight-color: transparent;
-  }
-
-  .mobile-top-deck[data-stack="true"] {
-    height: 120px;
   }
 
   .mobile-top-card {
@@ -95,24 +94,32 @@
     padding: 13px 15px 12px;
     border-radius: 16px;
     box-sizing: border-box;
-    transform-origin: center bottom;
-    z-index: 2;
-    background: linear-gradient(155deg, #1b1c1f 0%, #101113 62%, #0a0a0c 100%);
+    backface-visibility: hidden;
+    pointer-events: none;
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse at 82% -30%, #42454d 0%, transparent 60%),
+      linear-gradient(132deg, #24262c, #0d0e11 68%);
     color: #f6f6f7;
     border: 1px solid rgba(255, 255, 255, 0.12);
     box-shadow:
-      0 10px 24px -12px rgba(10, 11, 14, 0.42),
-      0 2px 6px rgba(10, 11, 14, 0.14),
+      0 5px 10px -6px rgba(10, 11, 14, 0.36),
+      0 2px 4px rgba(10, 11, 14, 0.1),
       inset 0 1px 0 rgba(255, 255, 255, 0.14);
   }
 
-  /* Peeking card behind: crisp architectural stack */
-  .mobile-top-card:nth-child(2) {
-    z-index: 1;
-    opacity: .16;
-    transform: translate3d(0, 7px, 0) scale(.955);
-    pointer-events: none;
+  .mobile-top-card .silver-seal {
+    position:absolute;
+    width:93px;
+    height:93px;
+    top:7px;
+    right:0;
+    opacity:.52;
+    filter:none;
+    pointer-events:none;
   }
+  .mobile-top-card .silver-seal polygon {animation:none}
+  .mobile-top-meta,.mobile-top-price {position:relative}
 
   .mobile-top-meta {
     display: flex;
@@ -165,7 +172,9 @@
 
   .mobile-top-title {
     display: -webkit-box;
-    -webkit-line-clamp: 1;
+    max-width: calc(100% - 72px);
+    text-wrap: pretty;
+    -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
     font-size: 15px;
@@ -194,11 +203,11 @@
   .mobile-top-price span {
     font-size: 12px;
     font-weight: 500;
-    color: rgba(255, 255, 255, 0.62);
+    color: #ced1d6;
     white-space: nowrap;
   }
 
-  .mobile-top-deck:focus-visible .mobile-top-card:first-child,
+  .mobile-top-deck:focus-visible .mobile-top-card[aria-hidden=false],
   .mobile-top-head button:focus-visible {
     outline: 2px solid #111214;
     outline-offset: 2px;
