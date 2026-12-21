@@ -1,3 +1,4 @@
+import {checkRelease} from "./check-release";
 // Сборка и выкладка API на Cloudflare Workers через REST API (без wrangler).
 // Нужны переменные окружения CLOUDFLARE_API_TOKEN и CF_ACCOUNT_ID. Секреты кладутся отдельно (put-secrets).
 let acc = process.env.CF_ACCOUNT_ID?.trim();
@@ -18,7 +19,8 @@ if (!acc && updateOnly) {
 if (!acc || !/^[a-f0-9]{32}$/i.test(acc)) throw new Error("Проверь Cloudflare Account ID");
 const NAME = "xorus-api";
 const API = "https://api.cloudflare.com/client/v4/accounts/" + acc + "/workers/scripts/" + NAME;
-const out = await Bun.build({ entrypoints: [import.meta.dir + "/../worker/src/index.ts"], target: "browser", format: "esm", minify: false });
+const checks = await checkRelease();
+const out = await Bun.build({ entrypoints: [import.meta.dir + "/../worker/src/index.ts"], target: "browser", format: "esm", minify: {syntax:true}, define: {__XORUS_TEST_BUILD__: "false", __XORUS_PREFLIGHT__: JSON.stringify(checks)} });
 if (!out.success) { console.error(out.logs); process.exit(1); }
 const code = await out.outputs[0].text();
 const meta: any = {

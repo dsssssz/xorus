@@ -74,9 +74,9 @@ export class Live {
     pair[1].serializeAttachment(peer);
     return new Response(null,{status:101,webSocket:pair[0],headers:{"Sec-WebSocket-Protocol":"xorus"}} as ResponseInit);
   }
-  close(uid:number,session:string){
+  close(uid:number,session?:string){
     if(!this.supported())return;
-    for(const ws of this.state.getWebSockets("u"+uid))if(ws.deserializeAttachment().session===session){try{ws.send("logout");}catch{}try{ws.close(1000,"logout");}catch{}}
+    for(const ws of this.state.getWebSockets("u"+uid))if(!session||ws.deserializeAttachment().session===session){try{ws.send("logout");}catch{}try{ws.close(1000,"logout");}catch{}}
   }
   emit(uid:number,push=false){
     if(!this.supported()||!uid)return;

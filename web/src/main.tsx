@@ -22,7 +22,8 @@ import {listingWarning} from "../../shared/listing";
 import { ProfileAwardsCard, ProfileHeroMetrics, ProfilePortfolioCard } from "./ProfileOverview";
 import { XorusWalletCard } from "./XorusWalletCard";
 import { CardSelectionContext, useCardSkin } from "./cardSkins";
-import { Kupol, Warning, SafetyHelp, rememberReport, ScanStatus, DealSafety, browserKey } from "./Kupol";
+import {DealSignal} from "./SilverSeal";
+import { Kupol, KupolAlert, Warning, SafetyHelp, rememberReport, ScanStatus, DealSafety, browserKey } from "./Kupol";
 import { CardGrid, MagneticButton, rememberCard, useFeedReturn, useTaskOpening } from "./motion";
 import { Sculpture } from "./Sculpture";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -40,16 +41,18 @@ import "./audit.css";
 import "./feed-refine.css";
 import "./radar-sites.css";
 import "./silverBubble.css";
+import "./safety-pack.css";
+import { SecurityCenter } from "./SecurityCenter";
 import { RadarView } from "./RadarView";
 import { SitesView } from "./SitesView";
 import { deliveryHelp,unsupportedResult } from "../../shared/delivery";
 import { History, DealFeedback } from "./reputation";
 import type { Reputation } from "../../shared/reviews";
-import { FeedNumber, Bookmark, beginner, recommendations, useFavorites, useList, GuestBookmarks } from "./discovery";
+import { FeedNumber, Bookmark, beginner, recommendations, useSearchInterests, useFavorites, useList, GuestBookmarks } from "./discovery";
 import { NotFound, TermsCheck, LegalPage, HelpPage, ResetPassword, AccountBlock, ProfileEdit, GuardedImg, installErrorReporter, DocLinks } from "./account";
 
 declare const BUILD: string;
-type Me = { card?: CardProgress; live?:boolean;platform?:Platform;cover?:string;until?:number;limits?:{no_orders:number;no_photos:number}; market?:boolean; reputation?: Reputation; user: { id: number; login: string; name: string; role: "teen" | "customer" | "moderator" | "parent"; ageBand: string | null; consent: boolean; status: string; avatar?: number | null }; balance: number; unread: number; questions: number; openCases: number; testMoney: boolean; parent?: { linked: boolean; consent: boolean; blockedUntil: number | null } | null; mfa?: { required: boolean; tgLinked: boolean; canLink: boolean; bot: string | null } | null };
+type Me = { securityCenter?:boolean; card?: CardProgress; live?:boolean;platform?:Platform;cover?:string;until?:number;limits?:{no_orders:number;no_photos:number}; market?:boolean; reputation?: Reputation; user: { id: number; login: string; name: string; role: "teen" | "customer" | "moderator" | "parent"; ageBand: string | null; consent: boolean; status: string; avatar?: number | null }; balance: number; unread: number; questions: number; openCases: number; testMoney: boolean; parent?: { linked: boolean; consent: boolean; blockedUntil: number | null } | null; mfa?: { required: boolean; tgLinked: boolean; canLink: boolean; bot: string | null } | null };
 
 const go = (p: string) => { if (location.hash !== "#" + p) location.hash = p; };
 function useRoute() {
@@ -301,7 +304,7 @@ function CustomerPresence({ value }: { value?: Presence | null }) {
 }
 
 let quickReplyId=0;
-function TaskCard({ t, saved, toggle, skill, fresh, canReply }: {fresh:boolean;canReply:boolean; skill?: string; t: any; saved: boolean; toggle: () => void }) {
+function TaskCard({ t, saved, toggle, skill, fresh, canReply, reasons }: {reasons?:string[];fresh:boolean;canReply:boolean; skill?: string; t: any; saved: boolean; toggle: () => void }) {
 
   return <article className="card tcard" onClick={(e) => {
     if (e.defaultPrevented || (e.target as Element).closest("a,button,input,select,textarea,[role=button],[role=link]")) return;
@@ -328,6 +331,10 @@ function TaskCard({ t, saved, toggle, skill, fresh, canReply }: {fresh:boolean;c
       <div className="tcard-pills">
         {fresh && <span className="tcard-pill fresh"><i aria-hidden="true" />Новое</span>}
 
+        {reasons && <details className="match-why" onClick={e=>e.stopPropagation()}>
+          <summary>Почему эта задача?</summary>
+          <ul>{reasons.map(reason=><li key={reason}>{reason}</li>)}</ul>
+        </details>}
         {(skill || t.responded) && <span className="tcard-pill ok">{t.responded ? "Отклик отправлен" : skill}</span>}
       </div>
       <div className="tfoot">
@@ -430,7 +437,17 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
   const [skills,pick]=useList<string>("xorus-skills:"+uid,"string");
   const [interests, choose] = useList<string>("xorus-interests:" + uid, "string");
   const all: any[] = data?.tasks || [];
-  const matches = useMemo(() => recommendations(all, interests, saved, data?.experience ?? p.me?.reputation?.portfolio?.map(x=>({cat:x.cat,n:1})), p.me?.user.role==="teen" && !p.me.reputation?.completed,skills), [all, interests, saved,data,p.me,skills]);
+  const [searches,rememberSearch]=useSearchInterests(uid);
+  const searchTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+  useEffect(()=>()=>clearTimeout(searchTimer.current),[uid,services]);
+  function search(query:string){
+    setQ(query);
+    clearTimeout(searchTimer.current);
+    if(services || query.trim().length<3)return;
+    const hits=searchItems(all,query).slice(0,3);
+    if(hits.length)searchTimer.current=setTimeout(()=>rememberSearch([hits[0].cat]),650);
+  }
+  const matches = useMemo(() => recommendations(all, interests, saved, data?.experience ?? p.me?.reputation?.portfolio?.map(x=>({cat:x.cat,n:1})), p.me?.user.role==="teen" && !p.me.reputation?.completed,skills,searches), [all, interests, saved,data,p.me,skills,searches]);
   const reset = p.filters.reset;
   const [svcMode,setSvcMode]=useState("Каталог");
   const browsing=!services || svcMode==="Каталог" || svcMode==="Мои услуги";
@@ -447,7 +464,7 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
     if (mode === "Для тебя") {
       l=l.filter(t=>matches.has(t.id));
       if(!q.trim() && sort!=="price"){
-        const rank=new Map([...matches].map((id,i)=>[id,i]));
+        const rank=new Map([...matches.keys()].map((id,i)=>[id,i]));
         l.sort((a,b)=>rank.get(a.id)!-rank.get(b.id)!);
       }
     }
@@ -538,7 +555,8 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
   </dialog>;
   const grid = <>
     {data?.platform?.notice&&<p className="note ops-notice">{data.platform.notice}</p>}
-    {mode === "Для тебя" && <div className="match-box"><div className="mut">{interests.length ? "По выбранным интересам · без задач с твоим откликом" : "Учитываем избранное, отклики и опыт. Выбери интересы, чтобы уточнить подборку."}</div>
+    {mode === "Для тебя" && <div className="match-box"><div className="mut">{interests.length ? "По выбранным интересам · без задач с твоим откликом" : "Учитываем поиск, избранное, отклики и выполненные заказы."}</div>
+      {searches.length>0 && <button className="forget-search" onClick={()=>{clearTimeout(searchTimer.current);rememberSearch([]);}}>Сбросить влияние поиска</button>}
       <div className="chips">{(data?.platform?.cats||CATS).map((c:string) => <button key={c} aria-pressed={interests.includes(c)} className={"chip" + (interests.includes(c) ? " on" : "")} onClick={() => choose(c)}>{c}</button>)}</div>
       <p className="mut">Навыки · сначала покажем совпадения</p>
       <div className="chips">{Object.keys(skillPatterns).map(k=><button key={k} aria-pressed={skills.includes(k)} className={"chip"+(skills.includes(k)?" on":"")} onClick={()=>pick(k)}>{k}</button>)}</div></div>}
@@ -546,7 +564,7 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
     {retrying && !data && !down && <div role="status" className="note" style={{marginBottom:12}}>Лента загружается дольше обычного. Пробуем ещё раз…</div>}
     <CardGrid className="grid tgrid" desktopKey={[cat,sort,mode,q.trim()].join("|")}>
       {data === null ? (down ? <DownNote big message={down} onRetry={load} loading={loading} network={network} /> : <LoadingCards/>) : list.length ? list.map((t) =>
-        <TaskCard key={t.id} fresh={!!previous && t.createdAt>previous} canReply={(!u||u.role==="teen") && !unsupportedResult(t.desc)} skill={mode==="Для тебя"?skills.find(k=>skillPatterns[k]?.test(t.title+" "+t.desc+" "+t.cat)):undefined} t={down ? {...t, customerPresence:null} : t} saved={saved.includes(t.id)} toggle={() => toggle(t.id)} />
+        <TaskCard key={t.id} reasons={mode==="Для тебя"?matches.get(t.id):undefined} fresh={!!previous && t.createdAt>previous} canReply={(!u||u.role==="teen") && !unsupportedResult(t.desc)} skill={mode==="Для тебя"?skills.find(k=>skillPatterns[k]?.test(t.title+" "+t.desc+" "+t.cat)):undefined} t={down ? {...t, customerPresence:null} : t} saved={saved.includes(t.id)} toggle={() => toggle(t.id)} />
       ) : <div className="empty" style={{gridColumn:"1 / -1"}}>
         <XWatermark />
         {mode === "Избранное" && !saved.length ? "Нажми на закладку в карточке, чтобы сохранить задачу." : mode === "Для тебя" && !matches.size ? "Выбери другую категорию или добавь задачу в избранное." : "Подходящих задач пока нет."}
@@ -657,7 +675,9 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
         </div>}
       </div>
       {browsing && <div className="feed-tools">
-        <Finder query={q} change={setQ} uid={uid} route={services ? "/services" : "/"} mobile={!p.wide} hits={data ? list : undefined} onCommand={openPalette} />
+        <Finder query={q} change={search} onSearch={cat=>{
+          if(!services){clearTimeout(searchTimer.current);rememberSearch([cat]);}
+        }} uid={uid} route={services ? "/services" : "/"} mobile={!p.wide} hits={data ? list : undefined} onCommand={openPalette} />
         <button className="filters-button" aria-label="Фильтры" aria-expanded={options} onClick={() => showOptions(true)}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M2 7h5m5 0h10M2 17h11m5 0h4" /><circle cx="9.5" cy="7" r="2.5" /><circle cx="15.5" cy="17" r="2.5" /></svg>
           Фильтры{chips.length > 0 && " · " + chips.length}
@@ -950,11 +970,11 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
   const canOffer = !isTeen && c.view === "open" && !c.offers.some((o: Offer) => o.status === "sent") && !(c.deal && !["paid", "refunded", "split", "cancelled"].includes(c.deal.stage));
   const card = (o: Offer, perfBg?: string) => (
     <OfferCard key={"o" + o.id} offer={o} deal={c.deal && c.deal.offerId === o.id ? c.deal : null} role={c.role} title={c.task.title} customer={names.customer} teen={names.teen} frozen={c.frozen || c.view !== "open"} busy={busy} perfBg={perfBg}
-      onAccept={() => act("/offers/" + o.id + "/accept", {}, "Сделка заключена")} onDecline={() => act("/offers/" + o.id + "/decline", {}, "Предложение отклонено")}
+      onAccept={() => act("/offers/" + o.id + "/accept", {})} onDecline={() => act("/offers/" + o.id + "/decline", {}, "Предложение отклонено")}
       onDiscuss={() => { setText("По предложению: "); input.current?.focus(); }} onWithdraw={() => act("/offers/" + o.id + "/withdraw", {}, "Предложение отозвано")}
       onPay={async () => {
         const result = await act("/deals/" + o.dealId + "/pay");
-        if (result?.deal) setVault({ deal: result.deal, feePct: o.feePercent ?? 5 });
+        if (result?.deal?.stage==="held") setVault({ deal: result.deal, feePct: o.feePercent ?? 5 });
       }} onCancel={() => act("/deals/" + o.dealId + "/cancel", {}, "Сделка отменена")} onDeliver={(note,files) => act("/deals/" + o.dealId + "/deliver", { note,files }, "Работа сдана")}
       onAcceptWork={() => o.dealId && acceptWork(o.dealId)} onDispute={(reason) => act("/deals/" + o.dealId + "/dispute", { reason }, "Спор открыт")} onNoResponse={() => act("/deals/" + o.dealId + "/no-response", {}, "Передано модератору. Заказчик получил уведомление")} />
   );
@@ -967,6 +987,7 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
         {canOffer && <button className="btn black sm" onClick={() => setCompose(true)}>Оффер</button>}
         {c.view === "open" && <button className="iconbtn" aria-label="Пожаловаться" onClick={() => p.onReport({ chatId: c.id })}><Icon n="flag" s={19} /></button>}
       </div>
+      <DealSignal deal={deal}/>
       {deal && <ChatDealBar deal={deal} active={active} busy={busy} onDeliver={() => setDeliveryId(deal.id)} />}
       <div className="chat-safety">
         {c.view==="open" && <History info={c.other.reputation}/>}
@@ -992,6 +1013,7 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
         {c.view === "paused" && c.paused && <div className="paused"><Lock s={22} /><div style={{ fontWeight: 800, fontSize: 18, marginTop: 6 }}>{c.paused.title}</div><div className="mut" style={{ marginTop: 4 }}>{c.paused.text}</div></div>}
         {c.view === "review" && <div className="review"><Lock s={22} /><div style={{ fontWeight: 800, fontSize: 18, marginTop: 6 }}>Аккаунт на проверке</div><div className="mut" style={{ marginTop: 4 }}>Пока проверка идёт, писать в этом чате нельзя.</div></div>}
       </div>
+      <KupolAlert chat={c}/>
       {c.view==="open" && <Warning text={warning}/> }
       {c.view==="open" && quoted && <div className="quote-bar"><span>Ответ · {quoted.text}</span><button aria-label="Отменить ответ" onClick={()=>reply(undefined)}>✕</button></div>}
       {c.view === "open" ? (
@@ -1205,7 +1227,7 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
           <div className="note"><b style={{ color: "var(--text)" }}>Тестовые деньги.</b> Платёжный сервис (ЮKassa или Т-Банк «Безопасная сделка») подключим к пилоту. Сейчас удержание и выплата только записываются в журнал.</div>
         </div>
       </div>
-      <DealVaultLockOverlay open={vaultOpen} onClose={() => setVaultOpen(false)}
+      <DealVaultLockOverlay open={vaultOpen && d.stage==="held"} onClose={() => setVaultOpen(false)}
         lockedAmount={dealTotal} dealAmount={o.amount} feeAmount={dealFee} feePct={feePct}
         holderName={isTeen ? d.other : p.me.user.name} dealId={d.id} dealTitle={d.title} testMode={p.me.testMoney} />
       <DealPayoutOverlay
@@ -1257,8 +1279,19 @@ function TgBlock() {
   useEffect(load, []);
   usePoll(() => { if (url && st && !st.linked) load(); }, 3000, [url, st?.linked]);
   useEffect(() => { if (st?.linked && url) { setUrl(""); toast("Telegram подключён"); } }, [st?.linked]);
-  const link = async () => { setBusy(true); try { const r: any = await call("/tg/link", {}); setUrl(r.url); } catch (x) { toast(err(x)); } finally { setBusy(false); } };
-  const unlink = async () => { setBusy(true); try { await call("/tg/unlink", {}); setUrl(""); toast("Telegram отключён"); load(); } catch (x) { toast(err(x)); } finally { setBusy(false); } };
+  const [password,setPassword]=useState("");
+  const [action,choose]=useState<"link"|"unlink">();
+  const submit=async()=>{
+    setBusy(true);
+    try {
+      const result=await call("/tg/"+action,{password});
+      setUrl(result.url||"");
+      if(action==="unlink"){toast("Telegram отключён");load();}
+      choose(undefined);
+      setPassword("");
+    } catch(e){toast(err(e));}
+    finally{setBusy(false);}
+  };
   return (
     <>
       <div className="sect"><span className="h2">Уведомления в Telegram</span></div>
@@ -1266,15 +1299,25 @@ function TgBlock() {
         <p style={{ margin: 0 }}>Бот напишет о новых сообщениях, предложениях, оплате, выплате и проверках, чтобы ты не пропустил важное. Сами переписки в Telegram не отправляются.</p>
         {!st ? <div className="mut" style={{ marginTop: 8 }}>Проверяем…</div> : !st.enabled ? (
           <div className="tgrow"><button className="btn line" disabled>Скоро</button></div>
+        ) : action ? (
+          <form onSubmit={e=>{e.preventDefault();submit();}}>
+            <label className="field"><span>Текущий пароль XORUS</span>
+              <input autoComplete="current-password" type="password" required className="input" value={password} onChange={e=>setPassword(e.target.value)}/>
+            </label>
+            <div className="tgrow">
+              <button type="button" className="btn ghost" onClick={()=>{choose(undefined);setPassword("");}}>Отмена</button>
+              <button className="btn black" disabled={!password||busy}>{action==="link"?"Подключить":"Отключить"}</button>
+            </div>
+          </form>
         ) : st.linked ? (
-          <div className="tgrow"><span className="tag ink" style={{ alignSelf: "center" }}>Подключено</span><button className="btn line" disabled={busy} onClick={unlink}>Отключить Telegram</button></div>
+          <div className="tgrow"><span className="tag ink" style={{ alignSelf: "center" }}>Подключено</span><button className="btn line" disabled={busy} onClick={()=>choose("unlink")}>Отключить Telegram</button></div>
         ) : url ? (
           <div>
             <div className="tgrow"><a className="btn black" href={url} target="_blank" rel="noopener noreferrer">Открыть Telegram</a></div>
             <div className="mut" style={{ marginTop: 8 }}>В боте нажми «Запустить» (Start). Ссылка работает 15 минут и один раз. Эта страница сама увидит подключение.</div>
           </div>
         ) : (
-          <div className="tgrow"><button className="btn black" disabled={busy} onClick={link}>Подключить Telegram</button></div>
+          <div className="tgrow"><button className="btn black" disabled={busy} onClick={()=>choose("link")}>Подключить Telegram</button></div>
         )}
       </div>
     </>
@@ -1412,6 +1455,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
           </div>
           <section className="card bento-card profile-settings">
             <AccountBlock role={u.role} onLogout={p.onLogout} />
+            {p.me.securityCenter && <SecurityCenter onLogout={p.onLogout}/>}
             <TgBlock />
             <button className="profile-logout" onClick={p.onLogout}>Выйти</button>
           </section>
