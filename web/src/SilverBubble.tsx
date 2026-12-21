@@ -1,5 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useSyncExternalStore, type RefObject } from "react";
-import { useSlidingBubble } from "./discovery";
+import { useLayoutEffect, useRef, type RefObject } from "react";
 
 type Pose = { x: number; y: number; width: number; height: number; stretch: number; pinch: number };
 export type SilverMemory = { pose: Pose; target: Pose; time: number } | null;
@@ -66,8 +65,14 @@ function silverTrack(track: HTMLElement, memory?: RefObject<SilverMemory>) {
       return;
     }
     // Track-local coordinates stay valid as the outer category row scrolls.
-    const dest = { x: button.offsetLeft, y: button.offsetTop,
-      width: button.offsetWidth, height: button.offsetHeight, stretch: 0, pinch: 0 };
+    // Mobile navigation keeps its caption below the moving icon.
+    const icon = button.classList.contains("tab") ? button.querySelector<HTMLElement>(".ti") : null;
+    const dest = {
+      x: button.offsetLeft + (icon?.offsetLeft ?? 0),
+      y: button.offsetTop + (icon?.offsetTop ?? 0),
+      width: (icon ?? button).offsetWidth, height: (icon ?? button).offsetHeight,
+      stretch: 0, pinch: 0
+    };
     if (selected === button && target && dest.x === target.x && dest.y === target.y &&
         dest.width === target.width && dest.height === target.height && !reduced.matches) return;
     cancelAnimationFrame(frame);
@@ -123,39 +128,17 @@ function silverTrack(track: HTMLElement, memory?: RefObject<SilverMemory>) {
   };
 }
 
-// The app switches from the mobile header to the desktop nav at 760px.
-const desktopQuery = "(min-width: 760px)";
-function subscribe(update: () => void) {
-  const desktop = matchMedia(desktopQuery);
-  desktop.addEventListener("change", update);
-  return () => desktop.removeEventListener("change", update);
-}
-const isDesktop = () => matchMedia(desktopQuery).matches;
-
-function useTrack(memory?: RefObject<SilverMemory>) {
+// Every single-choice control uses the same indicator on touch and desktop.
+export function SilverBubble({memory}: {memory?: RefObject<SilverMemory>}) {
+  const node = useRef<HTMLSpanElement>(null);
   const controller = useRef<ReturnType<typeof silverTrack> | null>(null);
-  const bind = useCallback((track: HTMLElement | null) => {
+  useLayoutEffect(() => {
+    const track = node.current?.parentElement;
     if (!track) return;
     const current = silverTrack(track, memory);
     controller.current = current;
     return () => { current.dispose(); controller.current = null; };
   }, [memory]);
   useLayoutEffect(() => { controller.current?.measure(); });
-  return bind;
-}
-
-// Existing switches keep their original mobile indicator and gesture logic.
-export function useSilverBubble<T extends HTMLElement>(selector: string, deps: unknown[], memory?: RefObject<SilverMemory>) {
-  const wide = useSyncExternalStore(subscribe, isDesktop);
-  const original = useSlidingBubble<T>(selector, [wide, ...deps]);
-  const bind = useTrack(memory);
-  return wide ? { ref: bind, style: undefined } : original;
-}
-
-// For single-choice rows that previously had no sliding indicator.
-export function SilverBubble() {
-  const wide = useSyncExternalStore(subscribe, isDesktop);
-  const bind = useTrack();
-  const attach = useCallback((el: HTMLSpanElement | null) => bind(el?.parentElement ?? null), [bind]);
-  return wide ? <span ref={attach} className="sliding-bubble" aria-hidden="true" /> : null;
+  return <span ref={node} className="sliding-bubble" aria-hidden="true" />;
 }

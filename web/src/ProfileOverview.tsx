@@ -1,4 +1,4 @@
-import { useSilverBubble } from "./SilverBubble";
+import { SilverBubble } from "./SilverBubble";
 import { MedalVault, MedalTile } from "./MedalVault";
 import {badges} from "../../shared/reviews";
 import {call} from "./api";
@@ -110,7 +110,6 @@ export function ProfileHeroMetrics({ info }: { info: Reputation }) {
 
 export function ProfilePortfolioCard({ info, uid, market, refresh }: { info: Reputation; uid: number; market?: boolean; refresh: () => void }) {
   const { badge, layout, busy, save } = useProfileStyle(info, uid, market, refresh);
-  const layoutBubble = useSilverBubble<HTMLDivElement>('[aria-pressed="true"]', [layout]);
   const works = info.portfolio ?? [];
   const hasPortfolio = Array.isArray(info.portfolio);
   const recentReviews = info.recent ?? [];
@@ -120,8 +119,8 @@ export function ProfilePortfolioCard({ info, uid, market, refresh }: { info: Rep
       <div className="bento-head">
         <h2 className="h2">{hasPortfolio ? "Портфолио и отзывы" : "Отзывы"}</h2>
         {hasPortfolio && (
-          <div className="market-tabs has-bubble" ref={layoutBubble.ref}>
-            <span className="sliding-bubble" aria-hidden="true" />
+          <div className="market-tabs has-bubble">
+            <SilverBubble />
             <button disabled={busy} aria-pressed={layout !== "tiles"} onClick={() => save({ layout: "list" })}>Список</button>
             <button disabled={busy} aria-pressed={layout === "tiles"} onClick={() => save({ layout: "tiles" })}>Плитки</button>
           </div>

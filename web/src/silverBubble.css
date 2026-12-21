@@ -1,4 +1,4 @@
-/* Opt-in desktop rows only. Each indicator is positioned in its own scroll space. */
+/* Single-choice controls. Each indicator is positioned in its own scroll space. */
 [data-silver-track] {
   position:relative;
   isolation:isolate;
@@ -69,3 +69,21 @@
     linear-gradient(#9da5af 0%,#fdfefe 15%,#f1f3f6 37%,#c4cbd2 64%,#e0e5e9 83%,#a7afb8 94%,#6f7781);
 }
 .feed .category-track[data-silver-track] .chip.on span {color:#343b46;opacity:1}
+
+/* Keep the safe-area navigation fixed. Only the icon gets a silver backing. */
+.tabbar[data-silver-track] {position:fixed}
+.tabbar[data-silver-track] .tab.on .ti {background:transparent}
+.xm-secbar[data-silver-track] {border-radius:999px}
+.xm-secbar[data-silver-track] a {border-radius:999px;background:transparent}
+@media (max-width:759px) {
+  .feed .results-bar.xref-bar {flex-wrap:wrap !important;gap:4px 8px;margin-bottom:10px !important}
+  .feed .xref-count {white-space:normal;overflow-wrap:anywhere}
+  .feed .xref-sort[data-silver-track] {gap:0;overflow:visible;margin-left:auto}
+  .feed [data-silver-track] .xref-sort-btn {
+    margin:0;
+    min-height:36px !important;
+    padding-inline:9px !important;
+  }
+  .feed .discovery-tabs[data-silver-track] {gap:0;justify-content:space-between}
+  .feed .discovery-tabs[data-silver-track] button {padding-inline:clamp(8px,3vw,16px)}
+}

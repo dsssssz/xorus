@@ -1,4 +1,4 @@
-import { useSilverBubble } from "./SilverBubble";
+import { SilverBubble } from "./SilverBubble";
 import {FeedNumber} from "./discovery";
 import React,{useEffect,useState} from "react";
 import {rub} from "./ui";
@@ -26,7 +26,6 @@ function periods(range:number,today:number){
 
 export function Activity({items,data,market,deals}:{items:Item[];data?:Insights;market?:boolean;deals?:{at:number}[]}){
   const [range,choose]=useState(0),[selected,select]=useState<number>();
-  const rangeBubble=useSilverBubble<HTMLDivElement>('[aria-pressed="true"]',[range]);
   const [loaded,set]=useState<Insights>();
   useEffect(()=>{
     if(!market)return;
@@ -47,8 +46,8 @@ export function Activity({items,data,market,deals}:{items:Item[];data?:Insights;
   const amount=b?b.value:bars.reduce((sum,x)=>sum+x.value,0);
   const events=b?b.count:bars.reduce((sum,x)=>sum+x.count,0);
   return <section className="card activity-plot">
-    <div className="market-row"><b>Доход · тест</b><div className="market-tabs has-bubble" ref={rangeBubble.ref}>
-      <span className="sliding-bubble" aria-hidden="true" />
+    <div className="market-row"><b>Доход · тест</b><div className="market-tabs has-bubble">
+      <SilverBubble />
       {["Неделя","Месяц","Год"].map((x,i)=><button key={x} aria-pressed={i===range} onClick={()=>{choose(i);select(undefined);}}>{x}</button>)}
     </div></div>
     <div aria-live="polite">

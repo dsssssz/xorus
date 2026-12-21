@@ -1,4 +1,4 @@
-import { useSilverBubble, SilverBubble } from "./SilverBubble";
+import { SilverBubble } from "./SilverBubble";
 import { CardGrid } from "./motion";
 import {searchItems} from "./taskSearch";
 import React,{useEffect,useState} from "react";
@@ -138,10 +138,9 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
   useEffect(()=>onCount(items.length),[items.length,onCount]);
   const pending=data?.orders?.filter((o:any)=>o.state==="pending").length;
   const warning=listingWarning(form.title+" "+form.desc) || (unsupportedResult(form.desc)?deliveryHelp:"");
-  const tabsBubble=useSilverBubble<HTMLDivElement>('[aria-pressed="true"]',[mode,role,pending]);
   return <section className="market">
-    {role && <div className="market-tabs has-bubble" ref={tabsBubble.ref}>
-      <span className="sliding-bubble" aria-hidden="true" />
+    {role && <div className="market-tabs has-bubble">
+      <SilverBubble />
       {["Каталог",...(teen?["Мои услуги"]:[]),...(customer?["Исполнители"]:[]),...(role?["Запросы"]:[])].map(v=>
         <button key={v} aria-pressed={v===mode} onClick={()=>tab(v)}>{v}{v==="Запросы"&&pending>0?" · "+pending:""}</button>)}
       {teen && <button className="btn black sm" onClick={()=>consent?edit(true):toast("Для публикации нужно согласие родителя")}>+ Услуга</button>}
