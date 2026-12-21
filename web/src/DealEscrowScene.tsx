@@ -1,3 +1,4 @@
+import {SilverSeal} from "./SilverSeal";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { studioTilt, useStudioDialog } from "./studio";
 import { CARD_SKINS, useCardSkin } from "./cardSkins";
@@ -220,7 +221,7 @@ function VaultScene({ onClose, lockedAmount, dealAmount, feeAmount, feePct, hold
       onCancel={e => { e.preventDefault(); onClose(); }}
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="payout-scene">
-        <div className="lock-seal"><Lock s={18}/>ЗАБЛОКИРОВАНО В ЭСКРОУ · 72Ч</div>
+        <div className="vault-protected"><SilverSeal dome/><b>Деньги на удержании</b></div>
         <div className="payout-stage" {...studioTilt}>
           <div className="payout-card">
             <XorusCardVisual skin={CARD_SKINS[skinId]} variant="wallet" primaryValue={`− ${rub(lockedAmount)}`}

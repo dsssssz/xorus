@@ -76,26 +76,25 @@ export function Bookmark({active, toggle}: {active: boolean; toggle: () => void}
 
 
 // Explicit selection by the publisher. These pilot examples were manually curated.
-export const beginnerPrefix = "Без опыта. ";
-const beginnerPattern = /\bбез\s+опыта\b|для\s+новичк/i;
-export function beginner(t: { title: string; desc: string }) {
-  return t.desc.startsWith(beginnerPrefix) || beginnerPattern.test(`${t.title} ${t.desc}`);
-}
-type MatchTask = {id:number;cat:string;responded?:boolean;title?:string;desc?:string};
-export const skillPatterns:Record<string,RegExp>={
-  Figma:/figma|фигм/i,Canva:/canva|канв[аеу]/i,Photoshop:/photoshop|фотошоп/i,
-  Python:/python|питон|пайтон/i,JavaScript:/javascript|typescript|node\.js|\bjs\b/i,
-  "Монтаж видео":/монтаж|видеоролик|рилс|capcut|premiere/i,
-  "Английский":/английск|english/i,"Работа с текстом":/редактир|рерайт|копирайт|корректур|текст|субтитр/i,
-  "Таблицы":/excel|таблиц|sheets/i
-};
-export function recommendations(tasks: MatchTask[], interests: string[], saved: number[], experience:{cat:string;n:number}[]=[], novice=false,skills:string[]=[]) {
-  const score=new Map(experience.map(x=>[x.cat,Math.min(x.n,5)*3]));
-  for(const t of tasks) if(saved.includes(t.id)||t.responded) score.set(t.cat,(score.get(t.cat)||0)+(t.responded?2:1));
-  const hits=(t:MatchTask)=>skills.filter(k=>skillPatterns[k]?.test(t.title+" "+t.desc+" "+t.cat)).length;
-  const rank=(t:MatchTask)=>hits(t)*100+(score.get(t.cat)||0)+(novice&&beginner({title:t.title||"",desc:t.desc||""})?4:0);
-  const items=tasks.filter(t=>!t.responded && (interests.length ? interests.includes(t.cat)||hits(t)>0 : skills.length || !score.size || rank(t)>0));
-  return new Set(items.sort((a,b)=>rank(b)-rank(a)).map(t=>t.id));
+export {beginnerPrefix, beginner, skillPatterns, recommendations} from "./recommendations";
+
+// Keep only categories that a search matched in this tab, never the entered text.
+export function useSearchInterests(uid:number){
+  const key="xorus-search-cats:"+uid;
+  function read():string[]{
+    try{
+      const data=JSON.parse(sessionStorage.getItem(key)||"[]");
+      return Array.isArray(data)?data.filter(c=>typeof c==="string").slice(0,6):[];
+    }catch{return [];}
+  }
+  const [values,set]=useState(read);
+  useEffect(()=>set(read()),[key]);
+  function update(categories:string[]){
+    const next=categories.length?[...new Set([...categories,...values])].slice(0,6):[];
+    set(next);
+    try{sessionStorage.setItem(key,JSON.stringify(next));}catch{}
+  }
+  return [values,update] as const;
 }
 
 // Keep the final number in the layout and accessibility tree throughout the count.

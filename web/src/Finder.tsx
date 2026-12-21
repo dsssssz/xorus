@@ -15,7 +15,7 @@ export function recordView(uid:number,id:number){
   try{sessionStorage.setItem("xorus-recent:"+uid,JSON.stringify([id,...recent(uid).filter(x=>x!==id)].slice(0,5)));}catch{}
 }
 
-export function Finder({uid=0,route,mobile,hits,onCommand,query,change}:{query:string;change:(q:string)=>void;uid?:number;route:string;mobile?:boolean;hits?:TaskHit[];onCommand?:()=>void}){
+export function Finder({uid=0,route,mobile,hits,onCommand,query,change,onSearch}:{onSearch?:(category:string)=>void;query:string;change:(q:string)=>void;uid?:number;route:string;mobile?:boolean;hits?:TaskHit[];onCommand?:()=>void}){
 
   const [focus,setFocus]=useState(false),[selected,select]=useState(-1);
   const input=useRef<HTMLInputElement>(null);
@@ -31,10 +31,12 @@ export function Finder({uid=0,route,mobile,hits,onCommand,query,change}:{query:s
   function open(){setRecent(recent(uid));select(-1);setFocus(true);}
   function close(){select(-1);setFocus(false);}
   function choose(task:TaskHit){
+    if(typed)onSearch?.(task.cat);
     input.current?.blur();close();
     location.hash="#/task/"+task.id;
   }
   function submit(){
+    if(typed && results.length)onSearch?.(results[0].cat);
     input.current?.blur();close();
     if(route!=="/" && !services)location.hash="#/";
     else if(typed)document.querySelector(services?".market":".discovery-tabs")?.scrollIntoView({block:"start"});

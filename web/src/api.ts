@@ -4,11 +4,27 @@ const qsRaw = new URLSearchParams(location.search).get("api");
 const qsApi = qsRaw && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(qsRaw) && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? qsRaw : null;
 export const API = (qsApi || "https://xorus-api.pitlane-taksimaga.workers.dev") + "/api";
 const KEY = "xorus-token-v1";
+let sessionToken = "";
+try {
+  sessionToken = sessionStorage.getItem(KEY) ?? localStorage.getItem(KEY) ?? "";
+  if (sessionToken) sessionStorage.setItem(KEY, sessionToken);
+} catch { /* Storage might be unavailable. */ }
+try { localStorage.removeItem(KEY); } catch { /* No persistent storage to clear. */ }
+
 export const auth = {
-  get token() { try { return localStorage.getItem(KEY) || ""; } catch { return ""; } },
+  get token() { return sessionToken; },
   set(t: string) {
-    try{if(t!==auth.token)for(const k of Object.keys(sessionStorage))if(k.startsWith("xorus-draft:")||(!t && k.startsWith("xorus-filters:")))sessionStorage.removeItem(k);}catch{}
-    try { t ? localStorage.setItem(KEY, t) : localStorage.removeItem(KEY); syncFileCache(t); } catch {} },
+    const changed = t !== sessionToken;
+    sessionToken = t;
+    try {
+      if (changed) for (const k of Object.keys(sessionStorage)) {
+        if (k.startsWith("xorus-search-cats:") || k.startsWith("xorus-draft:") || (!t && k.startsWith("xorus-filters:"))) sessionStorage.removeItem(k);
+      }
+      if (t) sessionStorage.setItem(KEY, t);
+      else sessionStorage.removeItem(KEY);
+    } catch { /* This session still works in memory. */ }
+    syncFileCache(t);
+  },
 };
 export class ApiError extends Error { constructor(public status: number, msg: string) { super(msg); } }
 export async function call<T = any>(path: string, body?: unknown): Promise<T> {

@@ -1,0 +1,42 @@
+import {appendFile, mkdir} from "node:fs/promises";
+
+// Each suite starts its own disposable SQLite database, with synthetic rules and no deploy credentials.
+const groups = [
+  ["Регистрация и лента", "feed"],
+  ["От поиска до выплаты", "market"],
+  ["Купол и обращения", "kupol"],
+  ["Сеансы и восстановление копии", "safety-release"],
+  ["Финансы и настройки", "platform"],
+  ["Поиск", "search"],
+  ["Уровни карт", "card-tiers"],
+  ["Центр безопасности", "security-center"],
+];
+
+export async function checkRelease() {
+  const suites:string[] = [];
+  const failures:string[] = [];
+  for (const [label, name] of groups) {
+    const child = Bun.spawn([process.execPath, import.meta.dir + "/test-" + name + ".ts"], {
+      env:{PATH:process.env.PATH}, stdout:"inherit", stderr:"inherit"
+    });
+    if (await child.exited === 0) suites.push(label);
+    else failures.push(label);
+  }
+  const revision = process.env.GITHUB_SHA || Bun.spawnSync(["git","rev-parse","HEAD"]).stdout.toString().trim();
+  const report={at:Date.now(), suites, revision:revision.slice(0,8)};
+  const summary=[
+    "## XORUS · "+report.revision+" · "+suites.length+" из "+groups.length,
+    "Одноразовая тестовая база · "+new Date(report.at).toISOString(), "",
+    ...groups.map(([label])=>"- "+(suites.includes(label)?"Пройдено":"Ошибка")+" — "+label), ""
+  ].join("\n");
+  if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY,summary);
+  if (import.meta.main) {
+    await mkdir(".wbuild",{recursive:true});
+    await Bun.write(".wbuild/release.md",summary);
+    await Bun.write(".wbuild/release.json",JSON.stringify({...report,failures}));
+  }
+  if (failures.length) throw Error("Публикация остановлена. Ошибки в проверках — "+failures.join(", "));
+  return report;
+}
+
+if (import.meta.main) console.log(await checkRelease());

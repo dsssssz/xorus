@@ -1,4 +1,5 @@
-import {advice,contextRisk,type Concern} from "../../shared/safety";
+import {SilverSeal} from "./SilverSeal";
+import {advice,earlyWorkRequest,contextRisk,type Concern} from "../../shared/safety";
 import {contactWarning,riskWarning} from "../../shared/listing";
 import {call} from "./api";
 import React, { useEffect, useRef, useState } from "react";
@@ -179,18 +180,55 @@ export function browserKey(){
   }catch{return undefined;}
 }
 
-function concern(chat:any){
-  const messages=(chat?.messages||[]).filter((m:any)=>!m.mine && m.kind==="text" && !m.pending && Date.now()-m.at<15*60000).slice(-6);
-  let risk:Concern|null=null;
+function detectRisk(chat:any) {
+  const messages=(chat?.messages||[]).slice(-20).filter((m:any)=>!m.mine && m.kind==="text" && !m.pending && Date.now()-m.at<15*60000).slice(-6);
+  const beforePayment=chat?.role==="teen" && (!chat.deal || ["accepted","cancelled","refunded"].includes(chat.deal.stage));
+  let risk:{id:number;kind:Concern|"unpaid"}|undefined;
   for(let i=0;i<messages.length;i++){
     const m=messages[i], text=m.text||"";
     const match=contextRisk(messages.slice(0,i).map((x:any)=>x.text||""),text);
-    if(match==="threat")return match;
-    if(match)risk=match;
-    else if(!risk && (m.hint||contactWarning(text)))risk="contact";
-    else if(!risk && riskWarning(text))risk="request";
+    if(match==="threat")return {id:m.id,kind:match} as const;
+    if(match)risk={id:m.id,kind:match};
+    else if(risk?.kind!=="pressure"){
+      if(riskWarning(text))risk={id:m.id,kind:"request"};
+      else if(m.hint||contactWarning(text))risk={id:m.id,kind:"contact"};
+      else if(beforePayment && earlyWorkRequest(text) && (!risk||risk.kind==="unpaid"))risk={id:m.id,kind:"unpaid"};
+    }
   }
   return risk;
+}
+
+function guidance(kind:Concern|"unpaid") {
+  return kind==="unpaid" ? "Похоже, тебя просят начать до оплаты. Дождись статуса «На удержании» в сделке." : advice(kind);
+}
+
+export function KupolAlert({chat}:{chat:any}) {
+  const risk=detectRisk(chat);
+  const [closed,dismiss]=useState<number>();
+  const [receipt,received]=useState<{id:number;caseId:number}>();
+  const [busy,wait]=useState(false);
+  const [error,fail]=useState("");
+  if(!risk || closed===risk.id || chat.view!=="open" || chat.restricted || chat.kupolVersion<3)return null;
+  const sent=receipt && receipt.id===risk.id;
+  return <div className="kupol-alert" key={risk.id}>
+    <SilverSeal/>
+    <div><b>Купол · {sent?"Проверка запрошена":"Обрати внимание"}</b>
+      <div role="status">{sent?"Обращение № "+receipt.caseId+". Собеседнику уведомление не отправлено.":guidance(risk.kind)}</div>
+      {!sent && <>
+        <small>Модератор увидит до 20 последних сообщений. Чат останется открытым.</small>
+        <button className="btn black sm" disabled={busy} onClick={async()=>{
+          wait(true);fail("");
+          try {
+            const result=await call("/safety/quiet",{chatId:chat.id,note:guidance(risk.kind)});
+            received({id:risk.id,caseId:result.id});
+          } catch(e){fail((e as Error).message);}
+          finally{wait(false);}
+        }}>Попросить проверить</button>
+      </>}
+      {error && <div role="alert">{error}</div>}
+    </div>
+    <button className="iconbtn" aria-label="Скрыть подсказку" onClick={()=>dismiss(risk.id)}><Icon n="x" s={17}/></button>
+  </div>;
 }
 
 const stages:Record<string,[string,string]>={
@@ -205,8 +243,8 @@ const stages:Record<string,[string,string]>={
 };
 function status(chat:any):[string,string]{
   if(chat?.view!=="open")return ["Чат приостановлен","Писать сейчас нельзя. За помощью можно обратиться в поддержку."];
-  const risk=concern(chat);
-  if(risk)return ["Обрати внимание",advice(risk)];
+  const risk=detectRisk(chat);
+  if(risk)return ["Обрати внимание",guidance(risk.kind)];
   return stages[chat?.deal?.stage]||["Без сделки","Согласуй условия в оффере. Дождись удержания денег и не переводи их напрямую."];
 }
 
@@ -254,7 +292,7 @@ function Protect({chat,done}:{chat:any;done:(id:number,emergency:boolean)=>void}
 }
 
 export function Kupol({market,uid,compact,chat,onReport,onPause,onChange}:{onChange?:()=>void;market?:boolean;uid:number;compact?:boolean;chat?:any;onReport?:()=>void;onPause?:()=>void}){
-  const risk=chat && concern(chat);
+  const risk=chat && detectRisk(chat);
   const [receipt,received]=useState("");
   const done=(id:number,emergency:boolean)=>{
     if(!market)rememberReport(uid,id,!emergency);
