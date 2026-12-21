@@ -115,7 +115,8 @@ export function RadarView() {
     (!city || c.city === locations[city]) && (!selected.length || selected.includes(c.niche)) &&
     (!sort || c.site === sort - 1) && ((c.name + " " + c.address).toLowerCase().includes(q) ||
     (/^[+()\d\s-]+$/.test(q) && digits(q) && digits(c.phone).includes(digits(q)))))
-  return <section className="xr-root">
+  return <section className="xr-root" aria-label="Радар">
+    <div className="pilot-demo-label"><b>Радар · демо</b><span>Примеры компаний. Моя база хранится в этом браузере.</span></div>
     <div className="xr-segment"><SilverBubble />
       <button aria-pressed={!mine} onClick={() => setMine(false)}>Все компании ({companies.length})</button>
       <button aria-pressed={mine} onClick={() => { setMine(true); if (!mine) setStageFilter("all") }}>Моя база ({saved.length})</button>

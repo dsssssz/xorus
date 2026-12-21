@@ -24,7 +24,7 @@ export function Finder({uid=0,route,mobile,hits,onCommand,query,change,onSearch}
   const typed=!!query.trim();
   const results=typed ? (hits?.slice(0,5)||[]) :
     recentIds.map(n=>hits?.find(t=>t.id===n)).filter((t):t is TaskHit=>!!t);
-  const show=!!(focus && route==="/" && hits && (results.length || typed));
+  const show=!!(focus && route==="/" && hits && results.length);
   const active=show?results[selected]:undefined;
   const services=route==="/services";
   const label=services?"Поиск услуг":"Поиск задач";
@@ -72,15 +72,15 @@ export function Finder({uid=0,route,mobile,hits,onCommand,query,change,onSearch}
           <strong className="num">{rub(t.price)}</strong>
         </div>)}
       </div>
-      {!results.length && <p className="mut">Нет совпадений. Попробуй другое слово или сними фильтры.</p>}
       {typed && results.length>0 && <button className="all-hits" onClick={submit}>К результатам <Icon n="chev" s={15}/></button>}
     </div>}
   </div>;
 }
 
-export function ShareTask({task}:{task:TaskHit}){
+export function ShareTask({task}:{task:TaskHit & {shareUrl?:string}}){
   const [manual,setManual]=useState(false);
-  const url=location.origin+location.pathname+"#/task/"+task.id;
+  const ownShare = task.shareUrl === "https://xorus-api.pitlane-taksimaga.workers.dev/task/"+task.id;
+  const url=ownShare && location.hostname==="dsssssz.github.io" ? task.shareUrl! : location.origin+location.pathname+"#/task/"+task.id;
   async function share(){
     if(navigator.share){
       try{await navigator.share({title:"XORUS · "+task.title,url});return;}

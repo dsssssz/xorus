@@ -1,3 +1,5 @@
+import {PilotReadiness,type Eligibility} from "./PilotReadiness";
+import {productEvent} from "./productMetrics";
 import { cardProgress, type CardProgress, type CardSkinId } from "../../shared/card-tiers";
 import { SilverBubble, type SilverMemory } from "./SilverBubble";
 import "./theme";
@@ -17,7 +19,7 @@ import {Finder,recordView,ShareTask,LoadingCards} from "./Finder";
 import {searchItems} from "./taskSearch";
 import {Activity} from "./Activity";
 import { IncomeChart } from "./IncomeChart";
-import {Services, SEED_SERVICES, Candidates, Terms, ChatTools, Bubble, PaidMark} from "./Market";
+import {Services, Candidates, Terms, ChatTools, Bubble, PaidMark} from "./Market";
 import {listingWarning} from "../../shared/listing";
 import { ProfileAwardsCard, ProfileHeroMetrics, ProfilePortfolioCard } from "./ProfileOverview";
 import { XorusWalletCard } from "./XorusWalletCard";
@@ -42,17 +44,19 @@ import "./feed-refine.css";
 import "./radar-sites.css";
 import "./silverBubble.css";
 import "./safety-pack.css";
+import "./product-pilot.css";
+import {useTaskPage} from "./useTaskPage";
 import { SecurityCenter } from "./SecurityCenter";
 import { RadarView } from "./RadarView";
 import { SitesView } from "./SitesView";
 import { deliveryHelp,unsupportedResult } from "../../shared/delivery";
 import { History, DealFeedback } from "./reputation";
 import type { Reputation } from "../../shared/reviews";
-import { FeedNumber, Bookmark, beginner, recommendations, useSearchInterests, useFavorites, useList, GuestBookmarks } from "./discovery";
+import { Bookmark, beginner, recommendations, useSearchInterests, useFavorites, useList, GuestBookmarks } from "./discovery";
 import { NotFound, TermsCheck, LegalPage, HelpPage, ResetPassword, AccountBlock, ProfileEdit, GuardedImg, installErrorReporter, DocLinks } from "./account";
 
 declare const BUILD: string;
-type Me = { securityCenter?:boolean; card?: CardProgress; live?:boolean;platform?:Platform;cover?:string;until?:number;limits?:{no_orders:number;no_photos:number}; market?:boolean; reputation?: Reputation; user: { id: number; login: string; name: string; role: "teen" | "customer" | "moderator" | "parent"; ageBand: string | null; consent: boolean; status: string; avatar?: number | null }; balance: number; unread: number; questions: number; openCases: number; testMoney: boolean; parent?: { linked: boolean; consent: boolean; blockedUntil: number | null } | null; mfa?: { required: boolean; tgLinked: boolean; canLink: boolean; bot: string | null } | null };
+type Me = { eligibility?:Eligibility; securityCenter?:boolean; card?: CardProgress; live?:boolean;platform?:Platform;cover?:string;until?:number;limits?:{no_orders:number;no_photos:number}; market?:boolean; reputation?: Reputation; user: { id: number; login: string; name: string; role: "teen" | "customer" | "moderator" | "parent"; ageBand: string | null; consent: boolean; status: string; avatar?: number | null }; balance: number; unread: number; questions: number; openCases: number; testMoney: boolean; parent?: { linked: boolean; consent: boolean; blockedUntil: number | null } | null; mfa?: { required: boolean; tgLinked: boolean; canLink: boolean; bot: string | null } | null };
 
 const go = (p: string) => { if (location.hash !== "#" + p) location.hash = p; };
 function useRoute() {
@@ -70,9 +74,12 @@ const REPORT_REASONS = ["Просят фото или встречу", "Прос
 /* ---------------- гость: смотрит без входа, окно входа — только после нажатия ---------------- */
 type Intent = { kind: "respond" | "write" | "chats" | "deals" | "profile" | "post" | "report" | "generic"; signup?: boolean; route?: string; taskId?: number; text?: string };
 let pendingIntent: Intent | null = null; // что человек хотел сделать до входа (в памяти: страница при входе не перезагружается)
-const askAuth = (i: Intent) => window.dispatchEvent(new CustomEvent("xorus-auth", { detail: i }));
+const askAuth = (i: Intent) => {
+  productEvent("auth_started",i.kind);
+  window.dispatchEvent(new CustomEvent("xorus-auth", { detail: i }));
+};
 const INTENT_TEXT: Record<Intent["kind"], [string, string]> = {
-  respond: ["Войди, чтобы откликнуться", "Отклик уйдёт заказчику в чат XORUS. То, что ты написал, сохранится."],
+  respond: ["Продолжить отклик", "После входа вернёшься к задаче и сможешь проверить отклик перед отправкой."],
   write: ["Войди, чтобы написать", "Переписка идёт только внутри XORUS: так тебя защищает безопасная сделка."],
   chats: ["Войди, чтобы открыть чаты", "Здесь будут твои переписки с заказчиками."],
   deals: ["Войди, чтобы открыть сделки", "Здесь будут твои сделки и оплата."],
@@ -83,7 +90,7 @@ const INTENT_TEXT: Record<Intent["kind"], [string, string]> = {
 };
 function AuthForm(p: { signup?: boolean; customer?: boolean; onIn: (role?: string) => void; title?: string; lead?: string }) {
   const [mode, setMode] = useState<"in" | "up">(p.signup ? "up" : "in");
-  const [f, setF] = useState<any>({ login: "", password: "", name: "", role: p.customer ? "customer" : "teen", ageBand: "18+", terms: false });
+  const [f, setF] = useState<any>({ login: "", password: "", name: "", role: p.customer ? "customer" : "teen", ageBand: "", terms: false });
   const [e, setE] = useState(""); const [busy, setBusy] = useState(false); const [resetMode, setResetMode] = useState(false);
   const [demo, setDemo] = useState(false);
   const [legacy, setLegacy] = useState(false);
@@ -99,7 +106,7 @@ function AuthForm(p: { signup?: boolean; customer?: boolean; onIn: (role?: strin
   };
   const set = (k: string, v: any) => setF((x: any) => ({ ...x, [k]: v }));
   const submit = async () => {
-    if (busy || (mode === "up" && (!f.terms || legacy))) return;
+    if (busy || (mode === "up" && (!f.terms || !f.ageBand || legacy))) return;
     setBusy(true); setE("");
     try {
       const credentials = {login: f.login, password: f.password,browserKey:browserCheck?browserKey():undefined};
@@ -118,8 +125,8 @@ function AuthForm(p: { signup?: boolean; customer?: boolean; onIn: (role?: strin
         <h1 className="h1" style={{ marginTop: 6, fontSize: 26, paddingRight: 52 }}>{mode === "in" ? p.title || "Вход" : "Регистрация"}</h1>
         <div className="sub" style={{ marginBottom: 16 }}>{mode === "in" ? p.lead : "Используй вымышленные данные и отдельный пароль."} Деньги в XORUS тестовые.</div>
         <div className="seg"><SilverBubble />
-          <button disabled={busy} className={mode === "in" ? "on" : ""} onClick={() => switchMode("in")}>Вход</button>
-          <button disabled={busy} className={mode === "up" ? "on" : ""} onClick={() => switchMode("up")}>Регистрация</button>
+          <button disabled={busy} className={mode === "in" ? "on" : ""} onClick={() => switchMode("in")}>Уже есть аккаунт</button>
+          <button disabled={busy} className={mode === "up" ? "on" : ""} onClick={() => switchMode("up")}>Создать аккаунт</button>
         </div>
         {mode === "up" && (<>
           {legacy && <p className="note" role="status">Регистрация станет доступна после обновления сервера. Если аккаунт уже есть, выбери «Вход».</p>}
@@ -137,7 +144,7 @@ function AuthForm(p: { signup?: boolean; customer?: boolean; onIn: (role?: strin
         <label className="field"><span>Пароль</span><input className="input" type="password" autoComplete={mode === "up" ? "new-password" : "current-password"} placeholder={mode === "up" ? "Минимум 8 символов" : ""} value={f.password} onChange={(x) => set("password", x.target.value)} onKeyDown={(x) => { if (x.key === "Enter") submit(); }} /></label>
         {mode === "up" && <TermsCheck checked={f.terms} onChange={(v) => set("terms", v)} />}
         {e && <div className="err">{e}</div>}
-        <button className="btn black wide" style={{ marginTop: 8 }} disabled={busy || (mode === "up" && (!f.terms || legacy))} onClick={submit}>{mode === "in" ? "Войти" : "Создать аккаунт"}</button>
+        <button className="btn black wide" style={{ marginTop: 8 }} disabled={busy || (mode === "up" && (!f.terms || !f.ageBand || legacy))} onClick={submit}>{mode === "in" ? "Войти" : "Создать аккаунт"}</button>
         {mode === "in" && <button type="button" className="btn text wide" style={{ marginTop: 6 }} onClick={() => setResetMode(true)}>Забыли пароль?</button>}
         {mode === "up" && <div className="note" style={{ marginTop: 12 }}>Не указывай настоящие фамилию, телефон, школу и адрес. Это тест: настоящих личных данных здесь быть не должно.</div>}
         {mode === "in" && demo && (
@@ -160,11 +167,13 @@ function AuthForm(p: { signup?: boolean; customer?: boolean; onIn: (role?: strin
 function AuthSheet(p: { intent: Intent | null; onClose: () => void; onIn: (role?: string) => void }) {
   const [last, setLast] = useState<Intent | null>(null);
   useEffect(() => { if (p.intent) setLast(p.intent); }, [p.intent]);
-  const i = p.intent || last; const [title, lead] = INTENT_TEXT[i?.kind || "generic"];
+  const i = p.intent || last;
+  const startSignup = i?.signup || i?.kind === "respond" || i?.kind === "write" || i?.kind === "post";
+  const [title, lead] = INTENT_TEXT[i?.kind || "generic"];
   return (
     <Sheet open={!!p.intent} onClose={p.onClose} label="Вход или регистрация">
       <button className="iconbtn" aria-label="Закрыть" onClick={p.onClose} style={{ position: "absolute", top: 12, right: 14 }}><Icon n="x" /></button>
-      <AuthForm key={i?.signup ? "signup" : i?.kind} signup={i?.signup} customer={i?.kind === "post"} onIn={p.onIn} title={title} lead={lead} />
+      <AuthForm key={i?.signup ? "signup" : i?.kind} signup={startSignup} customer={i?.kind === "post"} onIn={p.onIn} title={title} lead={lead} />
     </Sheet>
   );
 }
@@ -357,6 +366,7 @@ const BUDGETS = [{ k: "", l: "Любой бюджет", compact: "Любой" },
 const initialFilters = { q:"",cat:"",budget:"",sort:"new" as SortKey,mode:"Все",days:0,easy:false };
 type Filters = typeof initialFilters;
 function readFilters(key:string):Filters {
+
   try {
     const f = JSON.parse(sessionStorage.getItem(key) || "null");
     if (f && typeof f.q==="string" && typeof f.cat==="string" && BUDGETS.some(b=>b.k===f.budget)
@@ -367,7 +377,10 @@ function readFilters(key:string):Filters {
 }
 function useFeedFilters(uid:number,services:boolean) {
   const key="xorus-filters:"+uid+(services?":services":":tasks");
-  const [last,set]=useState(()=>({key,value:readFilters(key)}));
+  const [last,set]=useState(()=>{
+    const category=new URLSearchParams(location.search).get("category");
+    return {key,value:!services && category && CATS.includes(category) ? {...initialFilters,cat:category} : readFilters(key)};
+  });
   const value=last.key===key ? last.value : readFilters(key);
   function patch(changes:Partial<Filters>, target=key) {
     const next={...value,...changes};
@@ -388,8 +401,9 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
   const [options, showOptions] = useState(false);
   const [down, setDown] = useState("");
   const guest = !p.me;
+  useEffect(()=>{productEvent("feed_opened");},[]);
   const market=!!(p.me?.market || data?.market);
-  const [catalog,setCatalog]=useState<any[]>(SEED_SERVICES);
+  const [catalog,setCatalog]=useState<any[]>([]);
   const [pickServiceId,setPickServiceId]=useState<number|null>(null);
   const services=useRoute()==="/services" && market;
   useFeedReturn(!!data);
@@ -459,7 +473,7 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
     if(services||!all.length)return;
     try{localStorage.setItem(seenKey,String(Math.max(previous,...all.map(t=>t.createdAt))))}catch{}
   },[services,data,seenKey,previous]);
-  const list = useMemo(() => {
+  const localList = useMemo(() => {
     let l = searchItems(cat ? all.filter(t=>t.cat===cat) : all,q);
     if (mode === "Избранное") l = l.filter(t => saved.includes(t.id));
     if (mode === "Для тебя") {
@@ -477,9 +491,12 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
     if (sort === "fast") l = [...l].sort((a, b) => a.days - b.days);
     return l;
   }, [all, cat, q, budget, sort, days, easy, mode, saved, matches]);
+  const taskPage=useTaskPage(uid,!services && mode==="Все",{q,cat,budget,sort,days,easy});
+  const list=taskPage.data?.tasks ?? (taskPage.loading || taskPage.error ? [] : localList);
+  const pageInfo=taskPage.data;
   const entries=services ? catalog:all;
   const counts = useMemo(() => { const c: Record<string, number> = {}; for (const t of entries||[]) c[t.cat] = (c[t.cat] || 0) + 1; return c; }, [entries]);
-  const u = p.me?.user; const first = u ? u.name.split(" ")[0] : "";
+  const u = p.me?.user;
   const banner = (<>
     {down && data && <DownNote message={down} onRetry={load} loading={loading} network={network} />}
     {p.me && p.me.questions > 0 && <button className="qbanner" onClick={p.onQuestions}><Icon n="shield" s={22} /><span style={{ flex: 1 }}><b>Есть вопросы по проверке</b><br /><span style={{ fontSize: 13, opacity: .8 }}>Ответь, когда будет удобно. Можно отказаться.</span></span><Icon n="chev" s={18} /></button>}
@@ -501,7 +518,7 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
     return () => dialog.close();
   }, [options]);
   const [serviceCount,setServiceCount]=useState(0);
-  const total=services ? serviceCount : list.length;
+  const total=services ? serviceCount : pageInfo?.total ?? list.length;
   const beginnerCount = useMemo(() => all.filter(beginner).length, [all]);
   const refinements = <dialog ref={panel} className="filter-panel" aria-label="Фильтры"
     onCancel={()=>showOptions(false)} onClick={e=>{if(e.target===panel.current)showOptions(false)}}>
@@ -559,20 +576,34 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
       <div className="chips">{Object.keys(skillPatterns).map(k=><button key={k} aria-pressed={skills.includes(k)} className={"chip"+(skills.includes(k)?" on":"")} onClick={()=>pick(k)}>{k}</button>)}</div></div>}
     {mode === "Избранное" && <p className="mut">Здесь открытые задачи, сохранённые в этом браузере{!uid && " без входа"}.</p>}
     {retrying && !data && !down && <div role="status" className="note" style={{marginBottom:12}}>Лента загружается дольше обычного. Пробуем ещё раз…</div>}
+    {taskPage.error && <div className="note" role="status">{taskPage.error} <button type="button" className="btn line sm" onClick={taskPage.retry}>Повторить</button></div>}
     <CardGrid className="grid tgrid" desktopKey={[cat,sort,mode,q.trim()].join("|")}>
-      {data === null ? (down ? <DownNote big message={down} onRetry={load} loading={loading} network={network} /> : <LoadingCards/>) : list.length ? list.map((t) =>
+      {taskPage.error ? null : taskPage.loading && data ? <LoadingCards/> : data === null ? (down ? <DownNote big message={down} onRetry={load} loading={loading} network={network} /> : <LoadingCards/>) : list.length ? list.map((t) =>
         <TaskCard key={t.id} reasons={mode==="Для тебя"?matches.get(t.id):undefined} fresh={!!previous && t.createdAt>previous} canReply={(!u||u.role==="teen") && !unsupportedResult(t.desc)} skill={mode==="Для тебя"?skills.find(k=>skillPatterns[k]?.test(t.title+" "+t.desc+" "+t.cat)):undefined} t={down ? {...t, customerPresence:null} : t} saved={saved.includes(t.id)} toggle={() => toggle(t.id)} />
       ) : <div className="empty" style={{gridColumn:"1 / -1"}}>
         <XWatermark />
-        {mode === "Избранное" && !saved.length ? "Нажми на закладку в карточке, чтобы сохранить задачу." : mode === "Для тебя" && !matches.size ? "Выбери другую категорию или добавь задачу в избранное." : "Подходящих задач пока нет."}
-        <div><button className="btn line sm" style={{marginTop:12}} onClick={() => {reset();}}>Все задачи</button></div>
+        <p>{mode === "Избранное" && !saved.length ? "Нажми на закладку в карточке, чтобы сохранить задачу." : mode === "Для тебя" && !matches.size ? "Выбери другую категорию или добавь задачу в избранное." : q.trim() ? "По этому запросу задач нет." : chips.length ? "По этим фильтрам задач нет." : "Открытых задач пока нет."}</p>
+        <div className="feed-empty-actions">
+          {q.trim() && <button className="btn line sm" onClick={() => setQ("")}>Очистить запрос</button>}
+          {(cat || days || budget || easy) &&
+            <button className="btn line sm" onClick={() => { setCat(""); setDays(0); setBudget(""); setEasy(false); }}>Снять фильтры</button>}
+          {mode !== "Все" && <button className="btn line sm" onClick={() => change("Все")}>Все задачи</button>}
+        </div>
       </div>}
     </CardGrid>
+    {pageInfo && pageInfo.total > pageInfo.size && <nav className="task-pagination" aria-label="Страницы задач">
+      <button className="btn line sm" disabled={pageInfo.page<=1} onClick={()=>{taskPage.go(pageInfo.page-1);document.querySelector(".results-bar")?.scrollIntoView({block:"start"});}}>Назад</button>
+      <span>{pageInfo.page} из {Math.ceil(pageInfo.total/pageInfo.size)}</span>
+      <button className="btn line sm" disabled={pageInfo.page*pageInfo.size>=pageInfo.total} onClick={()=>{
+        taskPage.go(pageInfo.page+1);
+        document.querySelector(".results-bar")?.scrollIntoView({block:"start"});
+      }}>Далее</button>
+    </nav>}
   </>;
-  const count=entries?.length ?? 0;
+  const count=!services && !cat && !q.trim() && !days && !budget && !easy ? pageInfo?.total ?? entries?.length ?? 0 : entries?.length ?? 0;
   const [passHover, setPassHover] = useState<any>(null);
-  const passAll = useMemo(() => [...(entries ?? [])].sort((a, b) => b.price - a.price), [entries]);
-  const passMax = passAll.length ? passAll[0].price : 4200;
+  const passAll = useMemo(() => [...(entries ?? [])].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0)), [entries]);
+  const passMax = passAll.reduce((max, task) => Math.max(max, task.price), 0);
   const passTickerTasks = useMemo(() => passAll.slice(0, 8), [passAll]);
   const vx5Tone = (c: string) => ({
     "ТГ-боты": "#2563EB",
@@ -601,61 +632,16 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
   return <main className="page feed">
     {banner}
     {!!uid && !services && <GuestBookmarks key={uid} uid={uid}/>}
-    <section className="feed-hero feed-hero--vx5" onPointerMove={onVx5Move} onPointerLeave={onVx5Leave} style={passHover ? ({ "--sync-tone": vx5Tone(passHover.cat) } as React.CSSProperties) : undefined}>
-      <div className="vx5-watermark" aria-hidden="true">XORUS</div>
-      <div className="vx5-stage">
-        <div className="feed-hero-copy">
-          <h1>{services ? "Услуги" : "Лента задач"}</h1>
-          <p className="test-status">Тестовый режим · реальных выплат нет</p>
-          {browsing && (!services || svcMode==="Каталог") && <div className="feed-stats num">
-            <span><FeedNumber value={data ? entries?.length : undefined} /> {services ? plural(count, "услуга", "услуги", "услуг") : plural(count, "задача", "задачи", "задач")}</span>
-            {!services && data?.stats.paid>0 && <span>Выплачено в тесте <FeedNumber money value={data.stats.paid} /></span>}
-            {!!count && entries && <span>{services ? "Средняя цена" : "Средний бюджет"} <FeedNumber money value={Math.round(entries.reduce((sum,t)=>sum+t.price,0)/count)} /></span>}
-          </div>}
-        </div>
-        {p.wide && browsing && (!services || svcMode === "Каталог") && !!passAll.length && (
-          <HeroPassCarousel
-            key={services ? "svc" : "tasks"}
-            services={services}
-            tasks={passAll}
-            count={count}
-            maxPrice={passMax}
-            tone={vx5Tone}
-            onOpenTask={(id) => (services ? setPickServiceId(id) : go("/task/" + id))}
-            onHoverTask={setPassHover}
-          />
-        )}
-        {p.wide && <div className={"vx5-sculp" + (passHover ? " glowing" : "")}><Sculpture /></div>}
+    <header className="feed-entry">
+      <div>
+        <h1>{services ? "Услуги" : "Лента задач"}</h1>
+        <p>Тестовый режим · реальных выплат нет</p>
       </div>
-      {p.wide && browsing && (!services || svcMode === "Каталог") && !!passTickerTasks.length && <div className="vx5-hairline" aria-label="Живая лента предложений и условий">
-        <div className="vx5-hairline-track">
-          {[0, 1].map(copy => <React.Fragment key={copy}>
-            {passTickerTasks.map((t, i) => <React.Fragment key={copy + "-" + t.id}>
-              <button type="button" className="vx5-hl-task" onClick={() => (services ? setPickServiceId(t.id) : go("/task/" + t.id))}>
-                <i className="vx5-hl-dot" style={{ background: vx5Tone(t.cat) }} aria-hidden="true" />
-                <span className="vx5-hl-title">{t.title}</span>
-                <span className="vx5-hl-dash">—</span>
-                <strong className="num">{t.price.toLocaleString("ru-RU")} ₽</strong>
-              </button>
-              <span className="vx5-hl-sep" aria-hidden="true">·</span>
-              {i === 0 && <><span className="vx5-hl-fact">СБП от 500 ₽</span><span className="vx5-hl-sep" aria-hidden="true">·</span></>}
-              {i === 2 && <><span className="vx5-hl-fact">Эскроу 72ч</span><span className="vx5-hl-sep" aria-hidden="true">·</span></>}
-              {i === 4 && <><span className="vx5-hl-fact">0 ₽ комиссия исполнителя</span><span className="vx5-hl-sep" aria-hidden="true">·</span></>}
-            </React.Fragment>)}
-          </React.Fragment>)}
-        </div>
-      </div>}
-    </section>
-    {!p.wide && browsing && (!services || svcMode === "Каталог") && !!passAll.length && (
-      <MobileTopShowcase
-        items={passAll}
-        services={services}
-        onOpen={(id) => {
-          if (!services) go("/task/" + id);
-          else setPickServiceId(id);
-        }}
-      />
-    )}
+      {(!u || u.role === "customer") && <button className="btn line sm" type="button"
+        onClick={() => u ? go("/new") : askAuth({kind:"post", route:"/new"})}>
+        <Icon n="plus" s={16}/> <span>{p.wide ? "Разместить задачу" : "Создать задачу"}</span>
+      </button>}
+    </header>
     <div className="feed-controls">
       <div className="feed-modes">
         {market && <nav className="market-switch has-bubble" aria-label="Раздел ленты">
@@ -683,7 +669,7 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
         <SilverBubble />
         {["", ...(data?.cats || data?.platform?.cats || CATS)].map(c =>
           <button key={c} data-cat={c || undefined} className={"chip" + (cat === c ? " on" : "")} aria-pressed={cat === c} onClick={() => setCat(cat === c ? "" : c)}>
-            <CategoryIcon name={c || undefined} />{c || "Все"} <span>{c ? counts[c] || 0 : count}</span>
+            <CategoryIcon name={c || undefined} />{c || "Все"} {(!q.trim() && !days && !budget && !easy) && <span>{c ? counts[c] || 0 : count}</span>}
           </button>)}
       </div>
     </div>}
@@ -710,13 +696,70 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
     </div>}
     </>}
     {services ?
-      <div className="feed-swap" key={"svc|"+uid}><Services pickId={pickServiceId} onPickHandled={() => setPickServiceId(null)} onMode={setSvcMode} onCount={setServiceCount} onCatalog={setCatalog} role={u?.role} consent={u?.consent} cats={data?.platform?.cats || CATS} {...{ q, cat, budget, days, sort }} login={() => askAuth({ kind: "post", route: "/services" })} /></div>
+      <div className="feed-swap" key={"svc|"+uid}><Services pickId={pickServiceId} onPickHandled={() => setPickServiceId(null)} onMode={setSvcMode} onCount={setServiceCount} onCatalog={setCatalog} role={u?.role} consent={u?.consent && (p.me?.eligibility?.orderAllowed ?? true)} cats={data?.platform?.cats || CATS} {...{ q, cat, budget, days, sort }} login={() => askAuth({ kind: "post", route: "/services" })} /></div>
       : grid}
+    {browsing && (!services || svcMode === "Каталог") && !!passAll.length && <div className="feed-featured">
+    <section className="feed-hero feed-hero--vx5" onPointerMove={onVx5Move} onPointerLeave={onVx5Leave} style={passHover ? ({ "--sync-tone": vx5Tone(passHover.cat) } as React.CSSProperties) : undefined}>
+      <div className="vx5-watermark" aria-hidden="true">XORUS</div>
+      <div className="vx5-stage">
+        <div className="feed-hero-copy"><h2>{services ? "Подборка услуг" : "Подборка задач"}</h2></div>
+        {p.wide && browsing && (!services || svcMode === "Каталог") && !!passAll.length && (
+          <HeroPassCarousel
+            key={services ? "svc" : "tasks"}
+            services={services}
+            tasks={passAll}
+            count={count}
+            maxPrice={passMax}
+            tone={vx5Tone}
+            onOpenTask={(id) => (services ? setPickServiceId(id) : go("/task/" + id))}
+            onHoverTask={setPassHover}
+          />
+        )}
+        {p.wide && <div className={"vx5-sculp" + (passHover ? " glowing" : "")}><Sculpture /></div>}
+      </div>
+      {p.wide && browsing && (!services || svcMode === "Каталог") && !!passTickerTasks.length && <div className="vx5-hairline" aria-label="Живая лента предложений и условий">
+        <div className="vx5-hairline-track">
+          {[0, 1].map(copy => <React.Fragment key={copy}>
+            {passTickerTasks.map(t => <React.Fragment key={copy + "-" + t.id}>
+              <button type="button" className="vx5-hl-task" onClick={() => (services ? setPickServiceId(t.id) : go("/task/" + t.id))}>
+                <i className="vx5-hl-dot" style={{ background: vx5Tone(t.cat) }} aria-hidden="true" />
+                <span className="vx5-hl-title">{t.title}</span>
+                <span className="vx5-hl-dash">—</span>
+                <strong className="num">{t.price.toLocaleString("ru-RU")} ₽</strong>
+              </button>
+              <span className="vx5-hl-sep" aria-hidden="true">·</span>
+
+
+
+            </React.Fragment>)}
+          </React.Fragment>)}
+        </div>
+      </div>}
+    </section>
+    {!p.wide && browsing && (!services || svcMode === "Каталог") && !!passAll.length && (
+      <MobileTopShowcase
+        items={passAll}
+        services={services}
+        onOpen={(id) => {
+          if (!services) go("/task/" + id);
+          else setPickServiceId(id);
+        }}
+      />
+    )}
+    </div>}
     <footer className="feed-footer">Тестовый режим · автоприёмка через 72 ч после сдачи без спора</footer>
   </main>;
 }
 
 const defaultReply = "";
+const replyDraftKey=(uid:number,taskId:number)=>"xorus-draft:"+uid+":reply:"+taskId;
+function readReplyDraft(uid:number,taskId:number) {
+  try {
+    const value=JSON.parse(sessionStorage.getItem(replyDraftKey(uid,taskId))||"null");
+    if (value && typeof value.reply==="string" && typeof value.inquiry==="string")return value as {reply:string;inquiry:string};
+  }catch{}
+  return {reply:"",inquiry:""};
+}
 function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: number }) => void; asDrawer: boolean }) {
   useTaskOpening(p.id,p.asDrawer);
   useEffect(() => {
@@ -728,14 +771,23 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
   const [d, setD] = useState<any>(null); const [reply, setReply] = useState(defaultReply); const [busy, setBusy] = useState(false); const [e, setE] = useState("");
   const uid = p.me?.user.id ?? 0; const isTeen = p.me?.user.role === "teen";
   const [question, setQuestion] = useState(false);
+  const [replyStarted,beginReply]=useState(false);
+  const restoreReply=useRef(false);
   const [bid,setBid]=useState<{amount:string;days:string}|null>(null);
   const [inquiryText, setInquiryText] = useState("");
   const text = question ? inquiryText : reply;
-  const setText = question ? setInquiryText : setReply;
+  const setText = (value:string) => {
+    (question ? setInquiryText : setReply)(value);
+    try {
+      sessionStorage.setItem(replyDraftKey(uid,p.id),JSON.stringify({reply:question?reply:value,inquiry:question?value:inquiryText}));
+    } catch {}
+  };
   const [saved, toggle] = useFavorites(uid);
   useEffect(() => {
     let current = true;
-    setBid(null); setD(null); setE(""); setReply(defaultReply); setInquiryText(""); setQuestion(false);
+    setBid(null); setD(null); setE(""); beginReply(false);
+    const draft=readReplyDraft(uid,p.id);
+    setReply(draft.reply); setInquiryText(draft.inquiry); setQuestion(false);
     call((uid ? "/tasks/" : "/public/tasks/") + p.id)
       .then(result => { if (current) setD(result); }).catch(x => { if (current) setE(err(x)); });
     return () => { current = false; };
@@ -762,7 +814,9 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
     const i = pendingIntent;
     if (isTeen && i && (i.kind === "respond" || i.kind === "write") && i.taskId === p.id) { if (i.kind === "write") setInquiryText(i.text ?? "");
       else setReply(i.text ?? defaultReply);
-      setQuestion(i.kind === "write"); pendingIntent = null; toast("Проверь сообщение перед отправкой"); }
+      setQuestion(i.kind === "write"); beginReply(true); restoreReply.current=true;
+      try {sessionStorage.setItem(replyDraftKey(uid,p.id),JSON.stringify({reply:i.kind==="respond"?i.text??"":"",inquiry:i.kind==="write"?i.text??"":""}));} catch {}
+      pendingIntent = null; toast("Проверь сообщение перед отправкой"); }
   }, [uid, p.id]);
   const warning=listingWarning(text);
   const [help,showHelp]=useState<any>();
@@ -777,12 +831,13 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
     return ()=>clearTimeout(timer);
   },[submitted,p.id,uid]);
   const respond = async () => {
-    if(warning || busy || submitted)return false;
+    if(warning || busy || submitted || p.me?.eligibility?.orderAllowed===false)return false;
     setBusy(true); setE("");
     try {
       const message=text.trim() || (question ? "" : "Готов выполнить задачу в срок. Давайте обсудим детали в чате.");
       const r:any=await call("/tasks/"+p.id+"/respond",{text:message,question,...(!question && bid ? bid : {})});
       if(r.kupol==="help"){showHelp(r);setText("");return false;}
+      try {sessionStorage.removeItem(replyDraftKey(uid,p.id));} catch {}
       if(question)go("/chats/"+r.chatId);
       else setSubmitted({id:p.id,uid,chatId:r.chatId});
       return true;
@@ -792,6 +847,10 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
   const t = d?.task;
   const field=useRef<HTMLTextAreaElement>(null);
   useEffect(()=>{
+    if (t?.id===p.id && restoreReply.current) {
+      restoreReply.current=false;
+      field.current?.scrollIntoView({block:"center"});
+    }
     if(t?.id===p.id && quickReplyId===p.id){
       quickReplyId=0;
       field.current?.focus();
@@ -799,8 +858,14 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
     }
   },[t?.id,p.id]);
   const shareable=!!t && t.id===p.id && !t.privateOrder && (!p.me||t.status==="open");
-  useEffect(()=>{if(shareable)recordView(uid,p.id);},[shareable,uid,p.id]);
-  const body = !t ? <div className="empty">{e || <><XLoader />Загружаем…</>}</div> : (
+  useEffect(()=>{if(shareable){recordView(uid,p.id);productEvent("task_opened",String(p.id));}},[shareable,uid,p.id]);
+  function startReply() {
+    setQuestion(false); beginReply(true);
+    field.current?.focus({preventScroll:true});
+    field.current?.scrollIntoView({block:"center"});
+  }
+  const eligible = !!t && (!p.me || isTeen) && !d.chatId && (!t.status || t.status === "open");
+  const body = !t ? <div className="empty">{e ? <><p role="status">{e}</p><a className="btn line sm" href="#/">К ленте задач</a></> : <><XLoader />Загружаем…</>}</div> : (
     <div className="view brief-contract">
       <div className="task-tools">
         <button className="iconbtn" aria-label="Назад" onClick={() => history.length > 1 ? history.back() : go("/")}><Icon n={p.asDrawer ? "x" : "back"} /></button>
@@ -810,24 +875,26 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
       </div>
       <TaskContract t={t} rates={d.rates} beginner={beginner(t)}/>
       <div className="card fill" style={{ display: "flex", alignItems: "center", gap: 12, margin: "16px 0" }}><Avatar name={t.customer} size={44} img={t.customerAvatar}/><div><b>{t.customer}{t.verified ? " ✓" : ""}</b><CustomerPresence value={t.customerPresence}/><History info={t.reputation}/><div className="mut">Заказчик · {t.responses} {plural(t.responses, "отклик", "отклика", "откликов")}{t.customerDeals > 0 ? " · " + t.customerDeals + " " + plural(t.customerDeals, "завершённая сделка", "завершённые сделки", "завершённых сделок") : ""}</div></div></div>
-      <div className="note"><Icon n="shield" s={15} style={{ verticalAlign: -3 }} /> Оплата — через безопасную сделку: деньги ждут на удержании, пока работа не принята. Общайся только в чате XORUS.</div>
+
       {p.me?.market && p.me.user.role==="customer" && t.customerId===uid && !t.privateOrder && <Candidates id={p.id}/>}
-      {(!p.me || isTeen) && <>
-        {d.chatId && !d.inquiry && <div className="brief-confirmed">✓ Вы откликнулись на контракт</div>}
+      {(!p.me || isTeen) && (!t.status || t.status === "open" || d.chatId) && <>
+        {d.chatId && !d.inquiry && <div className="brief-confirmed">Отклик отправлен · ждём ответа заказчика</div>}
         {d.chatId && <button className="btn line wide" style={{marginTop:16}} onClick={() => go("/chats/" + d.chatId)}>Открыть чат</button>}
         {unsupportedResult(t.desc) && <p className="note">Уточни формат у заказчика. {deliveryHelp}</p>}
         {(!d.chatId || d.inquiry) && <>
           <label className="field" style={{ marginTop: 16 }}>
             <span>{question ? "Вопрос заказчику" : "Сообщение заказчику"}</span>
-            <textarea ref={field} className="input" rows={3} value={text} maxLength={500}
+            <textarea ref={field} onFocus={()=>beginReply(true)} className="input" rows={3} value={text} maxLength={500}
               placeholder={question ? "Что нужно уточнить по задаче?" : "Расскажи, как выполнишь задачу и когда сдашь результат"}
               onChange={x => setText(x.target.value)}/>
           </label>
           <Warning text={warning}/>
           <SafetyHelp result={help} close={()=>showHelp(undefined)}/>
           {e && <div className="err">{e}</div>}
-          {!p.me ? <>
-            <button className="btn black wide" disabled={unsupportedResult(t.desc)} onClick={() => askAuth({ kind: "respond", route: "/task/" + p.id, taskId: p.id, text })}>Войти и откликнуться</button>
+          {p.me?.eligibility?.orderAllowed===false ? <p className="note">
+            Для новых сделок завершите проверки в <a href="#/profile">профиле</a>.
+          </p> : !p.me ? <>
+            <button className="btn black wide" disabled={unsupportedResult(t.desc)} onClick={() => askAuth({ kind: "respond", route: "/task/" + p.id, taskId: p.id, text })}>Продолжить отклик</button>
             <button className="btn ghost wide" style={{ marginTop: 8 }} onClick={() => askAuth({ kind: "write", route: "/task/" + p.id, taskId: p.id, text: text === defaultReply ? "" : text })}>Задать вопрос</button>
             <p className="mut">Войди, чтобы отправить сообщение. Текст сохранится.</p>
           </> : <>
@@ -845,6 +912,9 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
           </>}
         </>}
       </>}
+      {eligible && !question && !replyStarted && <div className="task-sticky-action">
+        <button className="btn black wide" type="button" disabled={unsupportedResult(t.desc)} onClick={startReply}>Откликнуться</button>
+      </div>}
     </div>
   );
   return body;
@@ -1449,6 +1519,8 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
           </div>
           <section className="card bento-card profile-settings">
             <AccountBlock role={u.role} onLogout={p.onLogout} />
+            {p.me.eligibility && (p.me.eligibility.pilot || p.me.eligibility.mailEnabled) &&
+              <PilotReadiness status={p.me.eligibility} refresh={p.refreshMe}/>}
             {p.me.securityCenter && <SecurityCenter onLogout={p.onLogout}/>}
             <TgBlock />
             <button className="profile-logout" onClick={p.onLogout}>Выйти</button>
@@ -1932,6 +2004,17 @@ function ModUsers() {
               try { await call("/mod/users/" + u.id + "/verify", {verified: !u.verified}); load(); }
               catch (x) { toast(err(x)); }
             }}>{u.verified ? "Снять отметку" : "Подтвердить профиль"}</button>}
+          {u.identityReviewer && !u.demo && ["teen","customer","parent"].includes(u.role) && u.status==="active" &&
+            <div className="pilot-review">
+              <button className="btn line sm" onClick={async()=>{
+                if(!confirm(u.ageVerified?"Снять подтверждение возраста?":"Возраст проверен по доверенному источнику?"))return;
+                try{await call("/mod/users/"+u.id+"/review-age",{approved:!u.ageVerified});load();}catch(e){toast(err(e));}
+              }}>{u.ageVerified?"Снять проверку возраста":"Подтвердить возраст"}</button>
+              {u.ageVerified && u.ageBand && u.ageBand!=="18+" && <button className="btn line sm" onClick={async()=>{
+                if(!confirm(u.guardianVerified?"Снять подтверждение родителя?":"Подтверждены личность и полномочия родителя?"))return;
+                try{await call("/mod/users/"+u.id+"/review-guardian",{approved:!u.guardianVerified});load();}catch(e){toast(err(e));}
+              }}>{u.guardianVerified?"Снять проверку родителя":"Подтвердить родителя"}</button>}
+            </div>}
           {u.role === "teen" && !u.consent && <button className="btn sm black" onClick={async () => { try { await call("/mod/users/" + u.id + "/consent", {}); toast("Согласие отмечено (тест)"); load(); } catch (x) { toast(err(x)); } }}>Отметить согласие</button>}
           {(u.role === "teen" || u.role === "customer") && <button className="btn sm line" onClick={async () => { const reason = window.prompt("Что насторожило? Это попадёт в журнал дела"); if (!reason) return; try { const r: any = await call("/mod/users/" + u.id + "/case", { reason }); go("/mod/case/" + r.id); } catch (x) { toast(err(x)); } }}>Открыть дело</button>}
         </div>
@@ -1983,7 +2066,9 @@ function App() {
   // после входа: довести начатое до конца или спокойно объяснить, почему так нельзя
   useEffect(() => {
     if (!me || !pendingIntent) return;
-    const i = pendingIntent; const role = me.user.role; pendingIntent = null;
+    const i = pendingIntent; const role = me.user.role;
+    if (role === "teen" && (i.kind === "respond" || i.kind === "write")) return;
+    pendingIntent = null;
     if ((i.kind === "respond" || i.kind === "write") && role === "customer") toast("Откликаются исполнители. Ты вошёл как заказчик: свои задачи создаются через «+».");
     else if (i.kind === "post" && role === "teen") { toast("Задачи публикуют заказчики. Выбирай задачу в ленте."); go("/"); }
     else if (i.kind === "report") toast("Ты вошёл. Нажми «Пожаловаться» ещё раз.");
@@ -2082,7 +2167,7 @@ function App() {
       {me.user.status === "review" && <div className="statusbar">Аккаунт на проверке</div>}
       {palette}
       {wide ? <TopNav me={me} route={route} chats={0} onBell={() => setBell(true)} /> : chrome && <><MobileHead me={me} onBell={() => setBell(true)} />{role !== "parent" && role !== "moderator" && <MobileSectionBar route={route} />}</>}
-      {role === "teen" && me.parent && !me.parent.consent && (seg.length === 0 || seg[0] === "profile") && <ConsentBar linked={me.parent.linked} />}
+      {me.parent && (!me.parent.consent || (me.eligibility?.pilot && me.eligibility.underage && !me.eligibility.guardianVerified)) && (seg.length === 0 || seg[0] === "profile") && <ConsentBar linked={me.parent.linked} />}
       {!!me.until&&me.until>Date.now()&&<div className="note ops-hold">Проверка до {dateTime(me.until)} · общение и новые заказы временно ограничены. <a className="btn line sm" href="#/help">Поддержка</a></div>}
       <div className="route-view" key={tid ? "feed" : route.split("/").slice(1,3).join("/") || "feed"}>{screen}</div>
       {role !== "moderator" && (wide ? (<>

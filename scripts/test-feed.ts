@@ -50,17 +50,17 @@ if (import.meta.main) {
   const api=await fixture();
   // Simulate an existing v1 database with users and tasks.
   for (const stmt of [
-    "ALTER TABLE schema_v10 RENAME TO schema_v1", "DROP INDEX session_activity", "ALTER TABLE sessions DROP COLUMN active_at",
+    "ALTER TABLE schema_v11 RENAME TO schema_v1", "DROP INDEX session_activity", "ALTER TABLE sessions DROP COLUMN active_at",
     "ALTER TABLE users DROP COLUMN last_logout", "DROP TABLE reviews", "DROP TABLE showcase",
     "ALTER TABLE users DROP COLUMN verified_by", "ALTER TABLE users DROP COLUMN card_skin", "DROP INDEX real_release_by_user", "ALTER TABLE chats DROP COLUMN inquiry",
     "DROP TABLE services","DROP TABLE profile_style","DROP TABLE favorite_people","DROP TABLE service_orders",
-    "DROP TABLE reactions","DROP TABLE my_reports","ALTER TABLE tasks DROP COLUMN private_teen",
+    "DROP TABLE reactions","DROP TABLE my_reports","DROP INDEX task_open_catalog","ALTER TABLE tasks DROP COLUMN private_teen",
     "ALTER TABLE chats DROP COLUMN bid_price","ALTER TABLE chats DROP COLUMN bid_days","ALTER TABLE messages DROP COLUMN reply_id",
   ]) api.sql.exec(stmt);
   api.initSchema();
   api.initSchema();
   assert(api.one("SELECT 1 FROM sqlite_master WHERE name='recipient_reviews'"));
-  assert(api.one("SELECT 1 FROM sqlite_master WHERE name='schema_v10'"));
+  assert(api.one("SELECT 1 FROM sqlite_master WHERE name='schema_v11'"));
   const route=async (path:string, token="", body?:unknown, expected=200) => {
     const res=await api.fetch(new Request("http://localhost/api"+path, {
       method: body ? "POST":"GET",headers:{Authorization:"Bearer "+token},

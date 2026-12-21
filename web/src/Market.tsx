@@ -100,11 +100,17 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
   const [data,set]=useState<any>(),[error,fail]=useState(""),[busy,wait]=useState(false);
   const [mode,tab]=useState("Каталог"),[open,edit]=useState(false);
   const [order,confirm]=useState<any>();
+  const [examples,showExamples]=useState(false);
   const fresh={title:"",desc:"",cat:cat||cats[0],price:"1500",days:"3"};
   const [form,change]=useState(fresh);
   const customer=role==="customer",teen=role==="teen";
   const path=role?"/services":"/public/services";
-  const reload=()=>call(path).then(x=>{const list=Array.isArray(x.services)&&x.services.length?x.services:SEED_SERVICES;set({...x,services:list});onCatalog(list);fail("");}).catch(()=>{set({services:SEED_SERVICES,orders:[],favorites:[]});onCatalog(SEED_SERVICES);fail("");});
+  const reload=()=>call(path).then(x=>{
+    if (!Array.isArray(x.services)) throw new Error("Список услуг недоступен");
+    set(x);
+    onCatalog(x.services);
+    fail("");
+  }).catch(()=>fail("Не удалось загрузить услуги"));
   useEffect(()=>{
     reload();
     const id=setInterval(()=>{if(!document.hidden&&!open&&!order)reload();},20000);
@@ -122,7 +128,7 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
       await reload();
     }catch(e){toast((e as Error).message);}finally{wait(false);}
   }
-  const services:any[]=data?.services||SEED_SERVICES;
+  const services:any[]=examples ? SEED_SERVICES : (data?.services ?? []);
   useEffect(()=>{
     if(!pickId)return;
     const hit=services.find(s=>s.id===pickId);
@@ -139,6 +145,14 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
   const pending=data?.orders?.filter((o:any)=>o.state==="pending").length;
   const warning=listingWarning(form.title+" "+form.desc) || (unsupportedResult(form.desc)?deliveryHelp:"");
   return <section className="market">
+    {!role && <div className="market-row market-demo">
+      {examples && <span>Примеры услуг · тестовые профили и цены</span>}
+      <button className="btn line sm" aria-pressed={examples} onClick={()=>showExamples(!examples)}>
+        {examples ? "К каталогу" : "Посмотреть демо"}
+      </button>
+    </div>}
+    {error && !examples && <div className="note" role="status">{error}. <button className="btn line sm" onClick={reload}>Повторить</button></div>}
+
     {role && <div className="market-tabs has-bubble">
       <SilverBubble />
       {["Каталог",...(teen?["Мои услуги"]:[]),...(customer?["Исполнители"]:[]),...(role?["Запросы"]:[])].map(v=>
@@ -167,7 +181,7 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
         <FavoritePerson favoriteId={f.favoriteId} saved refresh={reload}/></div>
       </article>)}
     </> : <CardGrid className="grid tgrid">
-      {!items.length&&<p className="empty"><XWatermark />{scope.length?"По этим фильтрам услуг нет":mode==="Мои услуги"?"У тебя пока нет услуг":"Услуг пока нет"}</p>}
+      {!items.length && !error && <p className="empty"><XWatermark />{!data && !examples ? "Загружаем услуги…" : scope.length?"По этим фильтрам услуг нет":mode==="Мои услуги"?"У тебя пока нет услуг":"Услуг пока нет"}</p>}
       {items.map(s=><article key={s.id} className="card tcard service">
         <div className="tcard-band">
           <CategoryIcon name={s.cat} size={26} />
@@ -183,13 +197,13 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
           <div className="tfoot">
             <div className="who">
               <div style={{ minWidth: 0 }}>
-                <b>{s.name || "Исполнитель XORUS"}</b>
-                <span>{s.reputation?.rating ? "★ " + s.reputation.rating + " · " : ""}{s.reputation?.completed ? s.reputation.completed + " " + plural(s.reputation.completed, "сделка", "сделки", "сделок") : daysText(s.days)}</span>
+                <b>{s.demo ? "Пример профиля" : s.name || "Исполнитель XORUS"}</b>
+                <span>{!s.demo && s.reputation?.rating ? "★ " + s.reputation.rating + " · " : ""}{!s.demo && s.reputation?.completed ? s.reputation.completed + " " + plural(s.reputation.completed, "сделка", "сделки", "сделок") : daysText(s.days)}</span>
               </div>
             </div>
             {customer && !s.demo && <FavoritePerson serviceId={s.id} saved={s.saved} refresh={reload}/>}
             {s.mine ? <button className="btn ghost sm respond-quick" disabled={busy} onClick={()=>window.confirm("Снять услугу и отменить ожидающие запросы?")&&act("/services/"+s.id+"/close")}>Снять</button>
-            : !teen && <button className="btn line sm respond-quick" onClick={()=>confirm(s)}>Заказать</button>}
+            : !teen && <button className="btn line sm respond-quick" onClick={()=>confirm(s)}>{s.demo ? "Посмотреть пример" : "Заказать"}</button>}
           </div>
         </div>
       </article>)}
@@ -207,8 +221,8 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
     <Sheet open={!!order} onClose={()=>confirm(null)} label="Запрос на услугу">
       <h2 className="h2">{order?.title}</h2>
       {order?.price && <p>{rub(order.price)} · {daysText(order.days)}</p>}
-      <p>Если исполнитель согласится, откроется чат. Оплата и условия сделки подтверждаются отдельно.</p>
-      <div className="market-row"><button className="btn ghost sm" onClick={()=>confirm(null)}>Отмена</button><button className="btn black sm" disabled={busy} onClick={()=>{if(order?.demo){if(!role){confirm(null);login();}else{confirm(null);toast("Тестовая услуга · демо-запрос оформлен");}}else{act("/service-orders",order?.chatId?{chatId:order.chatId}:{serviceId:order?.id},"Запрос отправлен");}}}>{!role?"Войти для заказа":"Отправить запрос"}</button></div>
+      {order?.demo ? <p>Так выглядит запрос на услугу. В демонстрации заказ и чат не создаются.</p> : <p>Если исполнитель согласится, откроется чат. Оплата и условия сделки подтверждаются отдельно.</p>}
+      <div className="market-row"><button className="btn ghost sm" onClick={()=>confirm(null)}>Отмена</button><button className="btn black sm" disabled={busy} onClick={()=>{if(order?.demo){confirm(null);}else if(!role){confirm(null);login();}else{act("/service-orders",order?.chatId?{chatId:order.chatId}:{serviceId:order?.id},"Запрос отправлен");}}}>{order?.demo ? "Понятно" : !role?"Войти для заказа":"Отправить запрос"}</button></div>
     </Sheet>
   </section>;
 }

@@ -1,0 +1,114 @@
+.email-card {
+  --mail-ink:#111316;
+  --mail-sub:#555b66;
+  --mail-line:#dce0e6;
+  width:min(100%, 464px);
+  padding:clamp(22px,6vw,36px);
+  text-align:left;
+  color:var(--mail-ink);
+  background:#fff;
+  border:1px solid var(--mail-line);
+  border-radius:27px;
+  box-shadow:0 24px 60px -34px #232b4059,0 1px 3px #151b2510;
+}
+.email-card h1 {
+  margin:0;
+  font-size:clamp(25px,6.2vw,33px);
+  line-height:1.13;
+  letter-spacing:-.043em;
+  text-wrap:balance;
+}
+.email-copy p,.email-edit p {color:var(--mail-sub);margin:12px 0 2px;line-height:1.55}
+.email-copy b {color:#21242a;overflow-wrap:anywhere}
+.email-link {
+  min-height:44px;
+  border:0;
+  background:none;
+  padding:4px 0;
+  font:inherit;
+  color:var(--mail-ink);
+  text-decoration:underline;
+  text-underline-offset:4px;
+  cursor:pointer;
+}
+.email-digits {
+  --gap:clamp(5px,1.8vw,10px);
+  --cell:calc((100% - var(--gap) * 5) / 6);
+  position:relative;
+  margin-top:17px;
+  border-radius:12px;
+}
+.email-cells {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:var(--gap);position:relative}
+.email-cells span {
+  display:grid;
+  place-items:center;
+  height:clamp(45px,11vw,61px);
+  border:1px solid #cfd4dc;
+  border-radius:13px;
+  background:linear-gradient(#fff,#f8f9fa);
+  font-size:clamp(20px,5vw,29px);
+  font-weight:650;
+  font-variant-numeric:tabular-nums;
+}
+.email-cells span[data-current=true] {border-color:#181b22;box-shadow:0 0 0 1px #181b22}
+.email-cells span[data-selected=true] {background:#d9e3f0}
+.email-card[data-email-state=incorrect] .email-cells span,
+.email-card[data-email-state=expired] .email-cells span {border-color:#b42328}
+.email-digits input {
+  position:absolute;inset:0;width:100%;height:100%;
+  margin:0;padding:0;border:0;border-radius:12px;
+  background:none;color:transparent;caret-color:transparent;
+  font:inherit;font-size:16px;cursor:text;
+}
+.email-digits input::selection {background:transparent;color:transparent}
+.email-digits input:focus {outline:none}
+.email-message {margin:9px 0 10px;min-height:20px;color:#a21c24;font-size:14px}
+.email-action {
+  width:100%;min-height:48px;
+  padding:10px 15px;border:1px solid #181a20;border-radius:13px;
+  background:linear-gradient(#26292f,#101216);color:#fff;
+  font:inherit;font-weight:600;cursor:pointer;
+}
+.email-card button:disabled {opacity:.55;cursor:default}
+.email-card :is(button,input):focus-visible:not(.email-digits input) {outline:2px solid #181b22;outline-offset:3px}
+.email-resend {display:block;margin:7px auto 0}
+.email-sr {
+  position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;
+  clip-path:inset(50%);white-space:nowrap;border:0;
+}
+.email-card[data-email-state=verified] .email-copy {min-height:112px}
+.email-card[data-email-state=verified] .email-cells {visibility:hidden}
+.email-medal {
+  position:absolute;top:50%;left:50%;translate:-50% -50%;
+  display:grid;place-items:center;width:78px;height:62px;border-radius:40px;
+  background:linear-gradient(154deg,#7f8793,#fff 23%,#929aa6 51%,#e8ebee 73%,#67707b);
+  box-shadow:0 7px 18px -8px #1115225e;
+}
+.email-medal::before {
+  content:"";position:absolute;inset:1.5px;border-radius:inherit;
+  background:radial-gradient(ellipse at 42% 0%,white,transparent 58%),linear-gradient(#e1e4e9,#fff 35%,#b5bdc8 67%,#edf0f3 89%,#a1a9b5);
+}
+.email-medal i {
+  z-index:1;width:32px;height:25px;
+  background:linear-gradient(#363e49,#626c7a 36%,#2c333d 74%,#0f1218);
+  clip-path:polygon(0 53%,13% 38%,38% 66%,86% 9%,100% 24%,38% 95%);
+}
+@media (prefers-reduced-motion:no-preference) {
+  .email-card[data-email-state=verified] .email-cells span {
+    animation:email-collect .4s cubic-bezier(.49,.04,.32,1) both;
+  }
+  .email-card[data-email-state=verified] .email-cells {visibility:visible}
+  .email-medal {animation:email-confirm .33s .31s cubic-bezier(.18,.75,.32,1) both}
+}
+@keyframes email-collect {
+  0% {transform:none;opacity:1}
+  72% {opacity:.85}
+  100% {transform:translateX(calc((2.5 - var(--i)) * (100% + var(--gap)))) scale(.24);opacity:0}
+}
+@keyframes email-confirm {
+  from {scale:.57;opacity:0}
+  to {scale:1;opacity:1}
+}
+.email-copy h1:focus {outline:none}
+.email-card[data-email-state=incorrect] .email-cells span[data-current=true],
+.email-card[data-email-state=expired] .email-cells span[data-current=true] {box-shadow:0 0 0 1px #b42328}

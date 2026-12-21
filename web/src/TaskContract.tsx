@@ -1,34 +1,39 @@
 import React, {useRef,useState} from "react";
 import {ago,CategoryIcon,Icon,plural,rub} from "./ui";
 import "./task-contract.css";
+import {isTaskDeliveryFormat,taskDeliveryLabel} from "../../shared/delivery";
 
-type Brief={id:number;status:string;cat:string;title:string;desc:string;days:number;price:number;createdAt:number};
+type Brief={id:number;status:string;cat:string;title:string;desc:string;days:number;price:number;createdAt:number;deliveryFormat?:string};
 const statuses:Record<string,string>={hidden:"Скрыт",open:"Открыт",assigned:"В работе",active:"В работе",in_progress:"В работе",work:"В работе",done:"Завершён",completed:"Завершён",closed:"Закрыт",cancelled:"Отменён",dispute:"Спор",review:"На проверке"};
 export function TaskContract({t,rates,beginner}:{t:Brief;rates?:{withdraw:number;fee:number};beginner:boolean}){
   const age=ago(t.createdAt);
   return <>
     <header className="brief-head">
-      <div><code>КОНТРАКТ № {String(t.id).padStart(4,"0")}</code><b>{statuses[t.status]??t.status}</b></div>
-      <div><span><Icon n="shield" s={15}/>Сейф-сделка · 72ч</span>
+      <div>
         <span><CategoryIcon name={t.cat} size={16}/>{t.cat}</span>
+        {t.status && t.status !== "open" && <b>{statuses[t.status] ?? t.status}</b>}
         {beginner && <span>Без опыта</span>}
         {age}{age!=="только что" && " назад"}</div>
       <h1>{t.title}</h1>
     </header>
-    <section className="brief-spec"><h2>Техническое задание</h2><p>{t.desc}</p></section>
-    <section className="brief-cost num">
-      <div><div>Бюджет<b>{rub(t.price)}</b></div><div>Срок<b>{t.days} {plural(t.days,"день","дня","дней")}</b></div></div>
+    <div className="task-summary">
+      <div><small>Бюджет</small><strong>{rub(t.price)}</strong></div>
+      <div><small>Срок после удержания</small><strong>{t.days} {plural(t.days,"день","дня","дней")}</strong></div>
+    </div>
+    <section className="brief-spec"><h2>Что нужно сделать</h2><p>{t.desc}</p>{isTaskDeliveryFormat(t.deliveryFormat) && <p><b>Формат результата</b> · {taskDeliveryLabel(t.deliveryFormat)}</p>}</section>
+    <details className="brief-cost num">
+      <summary>Условия тестовой сделки</summary>
       <dl>
         <dt>Чистыми на баланс исполнителя <small>0% при получении</small></dt><dd>{rub(t.price)}</dd>
         {rates && <>
           <dt>Вывод на СБП (−{rates.withdraw}%)</dt><dd>{rub(t.price-Math.round(t.price*rates.withdraw/100))}</dd>
           <dt>К оплате заказчику (+{rates.fee}%)</dt><dd>{rub(t.price+Math.round(t.price*rates.fee/100))}</dd>
         </>}
-        <dt>Автоприёмка</dt><dd>72 часа без спора</dd>
+        <dt>Автоприёмка</dt><dd>Через 72 часа после сдачи без спора</dd>
         <dt>Защита</dt><dd>Эскроу-сейф XORUS</dd>
       </dl>
       <small>Тестовый режим · реальных выплат нет</small>
-    </section>
+    </details>
   </>;
 }
 

@@ -1,3 +1,4 @@
+import {publicCategories} from "../shared/task-categories";
 // Сборка сайта в docs/ (GitHub Pages). Версия ставится в имя файлов, <meta> и version.json.
 import { rmSync, mkdirSync, writeFileSync, readdirSync, copyFileSync } from "node:fs";
 const root = import.meta.dir + "/..";
@@ -31,7 +32,7 @@ const html = `<!doctype html>
 <meta name="robots" content="index, follow">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://xorus-api.pitlane-taksimaga.workers.dev; font-src 'self'; connect-src 'self' https://xorus-api.pitlane-taksimaga.workers.dev wss://xorus-api.pitlane-taksimaga.workers.dev${process.env.DEV_CSP === "1" ? " http://127.0.0.1:3497 ws://127.0.0.1:3497" : ""}; worker-src 'self' blob:; base-uri 'self'; form-action 'self'">
-<meta name="description" content="Бери оплачиваемые онлайн-задачи или размещай заказы на XORUS: ТГ-боты, превью и дизайн, монтаж, игры и Discord, оформление, тексты. Безопасная сделка, понятный бюджет и быстрый старт.">
+<meta name="description" content="Найди онлайн-задачу или размести заказ в тестовом XORUS. Монтаж, дизайн, ТГ-боты и тексты. Реальных выплат пока нет.">
 <link rel="canonical" href="https://dsssssz.github.io/xorus/">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -43,7 +44,7 @@ const html = `<!doctype html>
 <meta property="og:site_name" content="XORUS">
 <meta property="og:url" content="https://dsssssz.github.io/xorus/">
 <meta property="og:title" content="XORUS — онлайн-задачи и безопасные сделки">
-<meta property="og:description" content="Выбирай онлайн-задачи по дизайну, монтажу, ботам и текстам или размещай заказ. Безопасная сделка и понятный бюджет.">
+<meta property="og:description" content="Задачи по дизайну, монтажу, ботам и текстам. Тестовый режим, реальных выплат пока нет.">
 <meta property="og:image" content="https://dsssssz.github.io/xorus/icons/icon-512.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="XORUS — онлайн-задачи и безопасные сделки">
@@ -60,7 +61,7 @@ const html = `<!doctype html>
 </head>
 <body>
 <div id="root"></div>
-<noscript>Для XORUS нужен JavaScript.</noscript>
+<noscript><p>Категории задач XORUS</p><ul>${publicCategories.map(([slug,label])=>`<li><a href="categories/${slug}/">${label}</a></li>`).join("")}</ul></noscript>
 <script type="module" src="assets/${js}"></script>
 </body>
 </html>
@@ -73,7 +74,26 @@ writeFileSync(root + "/docs/index.html", html);
 writeFileSync(root + "/docs/version.json", JSON.stringify({ build: BUILD }));
 writeFileSync(root + "/docs/.nojekyll", "");
 writeFileSync(root + "/docs/robots.txt", "User-agent: *\nAllow: /\nSitemap: https://dsssssz.github.io/xorus/sitemap.xml\n");
-writeFileSync(root + "/docs/sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>https://dsssssz.github.io/xorus/</loc><lastmod>2026-12-19</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>\n</urlset>\n');
+const origin="https://dsssssz.github.io/xorus/";
+for (const [slug,label,description] of publicCategories) {
+  const folder=root+"/docs/categories/"+slug;
+  const url=origin+"categories/"+slug+"/";
+  mkdirSync(folder,{recursive:true});
+  writeFileSync(folder+"/index.html",`<!doctype html><html lang="ru"><head><meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1"><title>${label} · XORUS</title>
+  <meta name="description" content="${description} Тестовый режим · реальных выплат нет.">
+  <meta property="og:title" content="${label} · XORUS"><meta property="og:description" content="${description}">
+  <meta property="og:image" content="${origin}icons/icon-512.png"><link rel="canonical" href="${url}">
+  <style>body{font:16px/1.5 system-ui;max-width:36rem;margin:10vh auto;padding:0 20px;color:#15161a}a{color:inherit}</style></head>
+  <body><main><p><a href="../../">XORUS</a></p><h1>${label}</h1><p>${description}</p>
+  <p>Тестовый режим · реальных выплат нет</p><a href="../../?category=${encodeURIComponent(label)}#/">Открыть ленту этой категории</a></main></body></html>`);
+}
+const pages=[origin,...publicCategories.map(([slug])=>origin+"categories/"+slug+"/")];
+writeFileSync(root+"/docs/sitemap.xml",`<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${pages.map(url=>`<url><loc>${url}</loc></url>`).join("\n")}
+</urlset>
+`);
 mkdirSync(root + "/docs/icons", { recursive: true });
 for (const f of readdirSync(root + "/web/icons")) copyFileSync(root + "/web/icons/" + f, root + "/docs/icons/" + f);
 mkdirSync(root + "/docs/img", { recursive: true });

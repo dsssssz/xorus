@@ -3,7 +3,7 @@ import { rub, num, dateShort, dateTime, plural } from "./ui";
 
 import { fileUrl } from "./api";
 import { toast } from "./ui";
-import { resultLimit, resultTypes, TASK_MIN, deliveryHelp, unsupportedResult } from "../../shared/delivery";
+import { resultLimit, resultTypes, TASK_MIN, isTaskDeliveryFormat, taskDeliveryLabel, deliveryHelp, unsupportedResult } from "../../shared/delivery";
 type Settlement = {paid:number; refunded:number; fee:number};
 export function closed(stage:string|null) { return !!stage && ["cancelled","paid","split","refunded"].includes(stage); }
 export function dealCaption(d:Deal) {
@@ -14,7 +14,7 @@ export function dealCaption(d:Deal) {
 }
 export type Offer = { settlement?:Settlement|null; feePercent?:number; id: number; amount: number; fee: number; total: number; payout: number; days: number; doneText: string; status: string; createdAt: number; decidedAt: number | null; dealId: number | null; dealStage: string | null; dueAt: number | null; deliveryNote: string | null };
 export type DeliveryFile = {ext:string; text:string};
-export type Deal = { results?:{id:number;ext:string;size:number}[]; settlement?:Settlement|null; autoAcceptAt?:number|null; review?: { score: number; note: string } | null; featured?: boolean; id: number; title: string; amount: number; fee: number; total: number; payout: number; days: number; doneText: string; stage: string; chatId: number; offerId: number; role: "teen" | "customer"; other: string; dueAt: number; deliveryNote: string | null; events: { type: string; note: string; at: number }[]; frozen: boolean; createdAt: number; overdue?: boolean; otherRole?: string; hold?: { caseId: number; type: string; status: string; banned: boolean; canAdd: boolean; decisionLabel: string | null; evidence: { id: number; text: string; fileId: number | null; at: number }[] } | null; photos?: { id: number; at: number }[]; deliveredAt?: number | null; noResponseAt?: number | null; noResponse?: boolean };
+export type Deal = { deliveryFormat?:string|null; results?:{id:number;ext:string;size:number}[]; settlement?:Settlement|null; autoAcceptAt?:number|null; review?: { score: number; note: string } | null; featured?: boolean; id: number; title: string; amount: number; fee: number; total: number; payout: number; days: number; doneText: string; stage: string; chatId: number; offerId: number; role: "teen" | "customer"; other: string; dueAt: number; deliveryNote: string | null; events: { type: string; note: string; at: number }[]; frozen: boolean; createdAt: number; overdue?: boolean; otherRole?: string; hold?: { caseId: number; type: string; status: string; banned: boolean; canAdd: boolean; decisionLabel: string | null; evidence: { id: number; text: string; fileId: number | null; at: number }[] } | null; photos?: { id: number; at: number }[]; deliveredAt?: number | null; noResponseAt?: number | null; noResponse?: boolean };
 
 const STEPS = ["Принят", "На удержании", "Сдано", "Принято", "Выплачено"];
 function stepOf(stage: string | null) {
@@ -111,8 +111,10 @@ export function OfferCard(p: { offer: Offer; deal?: Deal | null; role: "teen" | 
   const final = p.deal?.settlement ?? o.settlement;
   const deadline = p.deal?.autoAcceptAt;
   const live = !p.frozen && !p.busy;
+  const format=p.deal?.deliveryFormat;
   return (
     <article className={"offer" + (dead ? " dead" : "") + (signed ? " signed" : "") + (p.role === "customer" ? " mine" : "")} style={{ ["--perf-bg" as any]: p.perfBg ?? "#fff" }} aria-label={"Предложение на " + rub(o.amount)}>
+      {isTaskDeliveryFormat(format) && <p className="mut">Формат результата · {taskDeliveryLabel(format)}</p>}
 
 
       {o.status === "declined" && <div className="stamp">ОТКЛОНЁН</div>}
