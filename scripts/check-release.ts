@@ -10,6 +10,7 @@ const groups = [
   ["Поиск", "search"],
   ["Уровни карт", "card-tiers"],
   ["Центр безопасности", "security-center"],
+  ["Каталог, почта и предзапуск", "product-pilot"],
 ];
 
 export async function checkRelease() {

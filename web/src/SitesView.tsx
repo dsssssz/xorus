@@ -275,6 +275,7 @@ export function SitesView() {
       <span className="sh-demo">Демо</span>
       <span className="sh-safe"><Icon n="shield" s={17}/>Эскроу 72 ч</span>
     </div>
+    <p className="pilot-demo-copy">Примеры сайтов и заказов. Цены, выручка и заявки приведены для демонстрации.</p>
     <div className="sh-modes" role="group" aria-label="Витрина">
       <button aria-pressed={ready} onClick={() => setReady(true)}>Готовые сайты <span>{assets.length}</span></button>
       <button aria-pressed={!ready} data-orders="" onClick={() => setReady(false)}>Заказы<span className="sh-extra"> на разработку</span> <span>{orders.length}</span></button>

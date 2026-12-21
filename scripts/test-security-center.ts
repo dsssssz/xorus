@@ -94,7 +94,7 @@ console.log("OK — sessions, alerts, emergency lock, owner controls, demo isola
 // A v8 upgrade keeps existing demo sessions and consent intact.
 const before=demo.q("SELECT id,consent FROM users ORDER BY id");
 for(const stmt of [
-  "ALTER TABLE schema_v10 RENAME TO schema_v8",
+  "ALTER TABLE schema_v11 RENAME TO schema_v8",
   "DROP TABLE security_events","DROP INDEX session_revoke",
   "ALTER TABLE sessions DROP COLUMN revoke_id","ALTER TABLE sessions DROP COLUMN device",
   "ALTER TABLE users DROP COLUMN locked_until"

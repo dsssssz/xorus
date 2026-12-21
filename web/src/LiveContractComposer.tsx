@@ -5,11 +5,11 @@ import {useDraft, type Platform} from "./Platform";
 import {beginnerPrefix} from "./discovery";
 import {CategoryIcon, Icon, plural, rub, toast} from "./ui";
 import {ContractSwipeAction} from "./TaskContract";
-import {TASK_MIN, deliveryHelp, unsupportedResult} from "../../shared/delivery";
+import {TASK_MIN, deliveryHelp, unsupportedResult, isTaskDeliveryFormat, taskDeliveryFormats, taskDeliveryLabel} from "../../shared/delivery";
 import {listingWarning} from "../../shared/listing";
 import "./live-contract.css";
 
-type Draft = {title:string; desc:string; beginner:boolean; cat:string; price:string; days:string};
+type Draft = {title:string; desc:string; beginner:boolean; cat:string; price:string; days:string; deliveryFormat?:string};
 type Props = {rates?:Platform; market?:boolean; uid:number; cats:string[]; onPublished:(id:number)=>void};
 
 function Preview({f,rates}:{f:Draft;rates?:Platform}) {
@@ -45,6 +45,17 @@ export function LiveContractComposer({market,uid,cats,rates,onPublished}:Props) 
   const [checked,verify]=useState<Draft>();
   const [invalid,mark]=useState("");
   const action=useRef<HTMLDivElement>(null);
+  const requestKey="xorus-draft:"+uid+":publish-request";
+  function forgetRequest() {try {sessionStorage.removeItem(requestKey);}catch{}}
+  function publishRequest() {
+    try {
+      const current=sessionStorage.getItem(requestKey);
+      if(current)return current;
+      const next=crypto.randomUUID();
+      sessionStorage.setItem(requestKey,next);
+      return next;
+    } catch {return crypto.randomUUID();}
+  }
   const checkFirst=market && checked!==f;
   React.useLayoutEffect(()=>{
     if(e || checked===f) action.current?.scrollIntoView({block:"nearest"});
@@ -52,7 +63,7 @@ export function LiveContractComposer({market,uid,cats,rates,onPublished}:Props) 
   const limit=1200-(f.beginner ? beginnerPrefix.length : 0);
   const warning=listingWarning(f.title+" "+f.desc) || (unsupportedResult(f.desc) ? "Укажи поддерживаемый формат результата" : "");
   function set<K extends keyof Draft>(k:K,v:Draft[K]) {
-    setE(""); mark(""); setF(x=>({...x,[k]:v}));
+    forgetRequest(); setE(""); mark(""); setF(x=>({...x,[k]:v}));
   }
   function reject(message:string,field="") {
     mark(field); setE(message);
@@ -67,14 +78,17 @@ export function LiveContractComposer({market,uid,cats,rates,onPublished}:Props) 
     if(!(Number(f.price)>=TASK_MIN))return reject("Минимальный бюджет — "+rub(TASK_MIN),"price");
     if(!(Number(f.days)>=1))return reject("Укажи срок от 1 дня","days");
     if(warning)return reject(warning);
+    if(!isTaskDeliveryFormat(f.deliveryFormat))return reject("Выбери формат результата","deliveryFormat");
+    const requestId=checkFirst ? undefined : publishRequest();
     setBusy(true); setE("");
     try {
       const r=await call(checkFirst?"/tasks/check":"/tasks",{
-        ...f,desc:(f.beginner ? beginnerPrefix : "")+f.desc,price:+f.price,days:+f.days,online:true
+        ...f,requestId,desc:(f.beginner ? beginnerPrefix : "")+f.desc,price:+f.price,days:+f.days,online:true
       });
       if(r.blocked)return reject("Автопроверка: "+r.reason);
       if(checkFirst) { verify(f); return false; }
       setPublished(f);
+      forgetRequest();
       clear();
       toast("Задача опубликована");
       setTimeout(()=>{if(action.current)onPublished(r.id);},400);
@@ -86,7 +100,7 @@ export function LiveContractComposer({market,uid,cats,rates,onPublished}:Props) 
   return <main className="page view live-composer">
     <fieldset disabled={busy || !!published}>
       <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "14px 0" }}><button className="iconbtn" aria-label="Назад" onClick={() => history.back()}><Icon n="back" /></button><h1 className="h2">Разместить задачу</h1></div>
-      {(f.title||f.desc)&&<div className="sect"><small className="mut">Черновик в этой вкладке</small><button className="btn ghost sm" onClick={()=>{if(confirm("Удалить черновик?")){clear();mark("");setE("");verify(undefined);}}}>Очистить</button></div>}
+      {(f.title||f.desc)&&<div className="sect"><small className="mut">Черновик в этой вкладке</small><button className="btn ghost sm" onClick={()=>{if(confirm("Удалить черновик?")){forgetRequest();clear();mark("");setE("");verify(undefined);}}}>Очистить</button></div>}
       <label className="field"><span>Что нужно сделать</span><input className="input" aria-invalid={invalid==="title"} value={f.title} maxLength={90} onChange={(x) => set("title", x.target.value)} placeholder="Например: обложка для подкаста" /></label>
       <div className="field"><span>Категория</span><div className="live-chips"><SilverBubble />{cats.map((c) => <button aria-pressed={f.cat===c} key={c} className={"chip" + (f.cat === c ? " on" : "")} onClick={() => set("cat", c)}>{c}</button>)}</div></div>
       <label className="simple-check"><input type="checkbox" checked={f.beginner} onChange={e => set("beginner",e.target.checked)}/>Можно без опыта</label>
@@ -95,6 +109,14 @@ export function LiveContractComposer({market,uid,cats,rates,onPublished}:Props) 
         <label className="field"><span>Бюджет, ₽ (от {TASK_MIN})</span><input className="input num" inputMode="numeric" placeholder="1500" aria-invalid={invalid==="price"} value={f.price} onChange={(x) => set("price", x.target.value.replace(/\D/g, "").slice(0, 5))} /></label>
         <label className="field"><span>Срок, дней</span><input className="input num" inputMode="numeric" placeholder="2" aria-invalid={invalid==="days"} value={f.days} onChange={(x) => set("days", x.target.value.replace(/\D/g, "").slice(0, 2))} /></label>
       </div>
+      <label className="field">
+        <span>В каком формате сдать результат</span>
+        <select className="input" value={f.deliveryFormat ?? ""} aria-invalid={invalid==="deliveryFormat"}
+          onChange={event=>set("deliveryFormat",event.target.value)}>
+          <option value="">Выбери формат</option>
+          {taskDeliveryFormats.map(format=><option key={format} value={format}>{taskDeliveryLabel(format)}</option>)}
+        </select>
+      </label>
       <small>{deliveryHelp}</small>
       <p>Только онлайн. Автопроверка отсеивает опасные, ночные и офлайн-задачи, а также задания 18+. Не добавляй контакты и ссылки.</p>
     </fieldset>
