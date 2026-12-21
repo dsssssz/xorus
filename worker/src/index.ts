@@ -38,6 +38,12 @@ const VERSION = "1.3.0";
 
 const DAY = 86400000;
 const SESSION_TTL=7*DAY;
+const snapshotSchema=11;
+const addedSnapshotColumns:Record<string,readonly string[]>={
+  users:["verified_email","age_verified_at"],
+  parent_links:["guardian_verified_at"],
+  tasks:["delivery_format","request_id"]
+};
 const MINUTE = 60000;
 // Join only the active customer's session signals. Never expose an account ID or timestamp.
 const TASK_SELECT = `SELECT t.*, u.name AS cust_name,
@@ -530,7 +536,7 @@ export class XorusDB {
       chunks.push({table:part.table,key:partKey,hash:await sha256hex(part.body)});
     }
     // A failed copy leaves the previous manifest usable.
-    await this.env.PRIV.put(key,JSON.stringify({v:2,at:now,withFiles:true,chunks}),{
+    await this.env.PRIV.put(key,JSON.stringify({v:2,schema:snapshotSchema,at:now,withFiles:true,chunks}),{
       expirationTtl:ttl, metadata:{at:now,bytes,withFiles:true}
     });
     return {key,bytes,withFiles:true};
@@ -544,6 +550,8 @@ export class XorusDB {
     const manifest = JSON.parse(raw);
     if (manifest.v !== 2 || manifest.withFiles !== true || !Array.isArray(manifest.chunks)
       || manifest.chunks.length > 200) throw bad("Нужен полный снимок актуального формата");
+    const legacy = manifest.schema === undefined || manifest.schema === 10;
+    if (!legacy && manifest.schema !== snapshotSchema) throw bad("Неподдерживаемая версия схемы снимка");
     const tables = new Set(this.backupTables());
     const parts: {table:string; rows:Record<string,unknown>[]}[] = [];
     const seen = new Set<string>();
@@ -576,7 +584,11 @@ export class XorusDB {
         const allowed = new Set(this.q("PRAGMA table_info(" + part.table + ")").map(c=>c.name));
         for (const saved of part.rows) {
           const cols = Object.keys(saved);
-          if (cols.length !== allowed.size || cols.some(key=>!allowed.has(key) || !/^[a-z_0-9]+$/.test(key))) throw bad("Колонки снимка не совпадают со схемой");
+          const missing = [...allowed].filter(column=>!Object.hasOwn(saved,column));
+          const legacyColumns=Object.hasOwn(addedSnapshotColumns,part.table) ? addedSnapshotColumns[part.table] : [];
+          const optional=legacy ? legacyColumns : [];
+          if (missing.some(column=>!optional.includes(column)) || cols.some(key=>!allowed.has(key) || !/^[a-z_0-9]+$/.test(key)))
+            throw bad("Колонки снимка не совпадают со схемой");
           const values = cols.map(key => {
             const value = saved[key];
             if (part.table === "file_chunks" && key === "data") {

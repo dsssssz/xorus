@@ -88,4 +88,24 @@ assert.deepEqual(Array.from(new Uint8Array(db.one("SELECT data FROM file_chunks 
 kv.set(key,JSON.stringify({...JSON.parse(manifest),chunks:JSON.parse(manifest).chunks.filter((p:any)=>p.table !== "users")}));
 await assert.rejects(() => db.restore(key), /не хватает таблиц/);
 
-console.log("OK — guest access, session revocation and backup integrity");
+// A backup from v10 has neither the version stamp nor the new optional columns.
+const legacyManifest=JSON.parse(manifest);
+delete legacyManifest.schema;
+const optional:Record<string,string[]>={users:["verified_email","age_verified_at"],parent_links:["guardian_verified_at"],tasks:["delivery_format","request_id"]};
+for(const part of legacyManifest.chunks){
+  if(!optional[part.table])continue;
+  const rows=JSON.parse(kv.get(part.key)!);
+  for(const row of rows)for(const column of optional[part.table])delete row[column];
+  const body=JSON.stringify(rows);
+  kv.set(part.key,body);
+  part.hash=new Bun.CryptoHasher("sha256").update(body).digest("hex");
+}
+kv.set(key,JSON.stringify(legacyManifest));
+await db.restore(key);
+assert.equal(db.one("SELECT delivery_format FROM tasks WHERE id=?",task.id).delivery_format,null);
+assert.deepEqual(Array.from(new Uint8Array(db.one("SELECT data FROM file_chunks WHERE file_id=?",file).data)),storedBytes);
+kv.set(key,JSON.stringify({...legacyManifest,schema:11}));
+await assert.rejects(() => db.restore(key),/Колонки снимка не совпадают/);
+assert.equal(db.one("SELECT id FROM tasks WHERE id=?",task.id).id,task.id);
+
+console.log("OK — guest access, session revocation, snapshot integrity and v10 recovery");
