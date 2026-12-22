@@ -11,6 +11,7 @@
 .feed-entry button {display:inline-flex;align-items:center;gap:6px;min-height:44px}
 .feed-featured {margin-block:24px}
 @media(min-width:760px) {
+  .feed-featured--top {margin-block:0}
   .feed-entry + .feed-controls {margin-top:0}
 }
 @media(max-width:759px) {

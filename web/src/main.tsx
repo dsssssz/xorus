@@ -52,7 +52,7 @@ import { SitesView } from "./SitesView";
 import { deliveryHelp,unsupportedResult } from "../../shared/delivery";
 import { History, DealFeedback } from "./reputation";
 import type { Reputation } from "../../shared/reviews";
-import { Bookmark, beginner, recommendations, useSearchInterests, useFavorites, useList, GuestBookmarks } from "./discovery";
+import { FeedNumber, Bookmark, beginner, recommendations, useSearchInterests, useFavorites, useList, GuestBookmarks } from "./discovery";
 import { NotFound, TermsCheck, LegalPage, HelpPage, ResetPassword, AccountBlock, ProfileEdit, GuardedImg, installErrorReporter, DocLinks } from "./account";
 
 declare const BUILD: string;
@@ -630,12 +630,24 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
     setPassHover(null);
   };
   const featuredAboveFilters = p.wide && !services;
-  const featured = (browsing && (!services || svcMode === "Каталог") && !!passAll.length && <div className="feed-featured">
+  const showFeaturedTasks = browsing && (!services || svcMode === "Каталог") && passAll.length > 0;
+  const feedStats = data?.stats;
+  const featured = ((featuredAboveFilters || showFeaturedTasks) && <div className={featuredAboveFilters ? "feed-featured feed-featured--top" : "feed-featured"}>
     <section className="feed-hero feed-hero--vx5" onPointerMove={onVx5Move} onPointerLeave={onVx5Leave} style={passHover ? ({ "--sync-tone": vx5Tone(passHover.cat) } as React.CSSProperties) : undefined}>
       <div className="vx5-watermark" aria-hidden="true">XORUS</div>
       <div className="vx5-stage">
-        <div className="feed-hero-copy"><h2>{services ? "Подборка услуг" : "Подборка задач"}</h2></div>
-        {p.wide && browsing && (!services || svcMode === "Каталог") && !!passAll.length && (
+        <div className="feed-hero-copy">
+          {featuredAboveFilters ? <>
+            <h1>Лента задач</h1>
+            <p className="test-status">Тестовый режим · реальных выплат нет</p>
+            {feedStats && <div className="feed-stats num">
+              <span><FeedNumber value={feedStats.open} /> {plural(feedStats.open, "задача", "задачи", "задач")}</span>
+              {feedStats.paid > 0 && <span>Выплачено в тесте <FeedNumber money value={feedStats.paid} /></span>}
+              {feedStats.open > 0 && <span>Средний бюджет <FeedNumber money value={feedStats.avg} /></span>}
+            </div>}
+          </> : <h2>{services ? "Подборка услуг" : "Подборка задач"}</h2>}
+        </div>
+        {p.wide && showFeaturedTasks && (
           <HeroPassCarousel
             key={services ? "svc" : "tasks"}
             services={services}
@@ -649,7 +661,7 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
         )}
         {p.wide && <div className={"vx5-sculp" + (passHover ? " glowing" : "")}><Sculpture /></div>}
       </div>
-      {p.wide && browsing && (!services || svcMode === "Каталог") && !!passTickerTasks.length && <div className="vx5-hairline" aria-label="Живая лента предложений и условий">
+      {p.wide && showFeaturedTasks && !!passTickerTasks.length && <div className="vx5-hairline" aria-label="Живая лента предложений и условий">
         <div className="vx5-hairline-track">
           {[0, 1].map(copy => <React.Fragment key={copy}>
             {passTickerTasks.map(t => <React.Fragment key={copy + "-" + t.id}>
@@ -665,7 +677,7 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
         </div>
       </div>}
     </section>
-    {!p.wide && browsing && (!services || svcMode === "Каталог") && !!passAll.length && (
+    {!p.wide && showFeaturedTasks && (
       <MobileTopShowcase
         items={passAll}
         services={services}
@@ -679,7 +691,7 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
   return <main className="page feed">
     {banner}
     {!!uid && !services && <GuestBookmarks key={uid} uid={uid}/>}
-    <header className="feed-entry">
+    {!featuredAboveFilters && <header className="feed-entry">
       <div>
         <h1>{services ? "Услуги" : "Лента задач"}</h1>
         <p>Тестовый режим · реальных выплат нет</p>
@@ -688,7 +700,7 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
         onClick={() => u ? go("/new") : askAuth({kind:"post", route:"/new"})}>
         <Icon n="plus" s={16}/> <span>{p.wide ? "Разместить задачу" : "Создать задачу"}</span>
       </button>}
-    </header>
+    </header>}
     {featuredAboveFilters && featured}
     <div className="feed-controls">
       <div className="feed-modes">
