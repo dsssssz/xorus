@@ -97,7 +97,7 @@ export function DealEscrowTracker(props: {
       </div>
       {stage === "delivered" && deadline != null && <ReviewClock deadline={deadline} nowMs={nowMs} />}
       {stage === "held" && props.onReplayVault && (
-        <div className="vault-receipt">
+        <div className="vault-receipt vault-receipt--held">
           <button type="button" className="btn" onClick={props.onReplayVault}><Lock s={16}/>Показать сейф</button>
         </div>
       )}
@@ -198,7 +198,6 @@ type VaultProps = {
   dealAmount?: number;
   feeAmount: number;
   feePct: number;
-  holderName: string;
   dealId: number;
   dealTitle: string;
   testMode?: boolean;
@@ -208,38 +207,33 @@ export function DealVaultLockOverlay(props: VaultProps) {
   return props.open ? <VaultScene key={props.dealId} {...props} /> : null;
 }
 
-function FrozenAmount({ total }: { total: number }) {
-  return <strong className="num">{rub(useAmount(0, total, 950))}</strong>;
-}
-
-function VaultScene({ onClose, lockedAmount, dealAmount, feeAmount, feePct, holderName, dealId, dealTitle, testMode }: VaultProps) {
+function VaultScene({ onClose, lockedAmount, dealAmount, feeAmount, feePct, dealId, dealTitle, testMode }: VaultProps) {
   const dialog = useStudioDialog();
-  const [skinId] = useCardSkin();
-  const serial = String(dealId).padStart(4, "0");
   return (
-    <dialog ref={dialog} className="deal-vault-lock" aria-label={`В сейфе ${rub(lockedAmount)}`}
+    <dialog ref={dialog} className="deal-vault-lock" aria-labelledby="locked-vault-title"
       onCancel={e => { e.preventDefault(); onClose(); }}
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="payout-scene">
-        <div className="vault-protected"><SilverSeal dome/><b>Деньги на удержании</b></div>
-        <div className="payout-stage" {...studioTilt}>
-          <div className="payout-card">
-            <XorusCardVisual skin={CARD_SKINS[skinId]} variant="wallet" primaryValue={`− ${rub(lockedAmount)}`}
-              isLongValue={lockedAmount >= 100000} secondaryLine={holderName}
-              ribbonTop="ESCROW" ribbonBottom="72H" serial={serial} backStats={[{ strong: rub(lockedAmount), label: "в сейфе" }, { strong: rub(feeAmount), label: "комиссия" }, { strong: serial, label: "сделка" }]} />
+      <div className="lock-scene">
+        <header className="lock-heading">
+          <h2 id="locked-vault-title">Сейф XORUS</h2>
+          <p>Сделка №{String(dealId).padStart(4, "0")} · {dealTitle}</p>
+        </header>
+        <div className="lock-orb" aria-hidden="true">
+          <div className="lock-orb-grid">
+            {[0, 30, 60, 90, 120, 150].map(angle => <i key={angle} style={{transform: `rotateY(${angle}deg)`}} />)}
+            <i className="lock-orb-equator" />
           </div>
+          <SilverSeal />
         </div>
-        <svg className="lock-transfer" width="12" height="44" viewBox="0 0 12 44" fill="none"
-          stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path opacity=".2" d="M6 1v42"/><path d="M6 1v42"/>
-        </svg>
-        <div className="lock-safe">
-          <div><Lock s={26}/>Сейф XORUS</div>
-          <FrozenAmount total={lockedAmount}/>
-          <span>Сумма сделки · {rub(dealAmount ?? lockedAmount-feeAmount)} + комиссия {feePct}% · {rub(feeAmount)}</span>
-          {testMode && <small>Тестовый режим</small>}
+        <div className="lock-funds">
+          <div><Lock s={16}/> Средства на удержании</div>
+          <strong className="num">{rub(lockedAmount)}</strong>
+          {testMode && <small>Тестовые деньги</small>}
         </div>
-        <div className="payout-reference"><div className="eyebrow">Сделка №{serial}</div>{dealTitle}</div>
+        <dl className="lock-breakdown">
+          <div><dt>Сумма сделки</dt><dd>{rub(dealAmount ?? lockedAmount - feeAmount)}</dd></div>
+          <div><dt>Комиссия заказчика · {feePct}%</dt><dd>{rub(feeAmount)}</dd></div>
+        </dl>
         <button type="button" className="btn" onClick={onClose}>Готово</button>
       </div>
     </dialog>
