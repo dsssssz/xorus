@@ -1110,7 +1110,7 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
       }} />}
     {vault && <DealVaultLockOverlay open onClose={() => setVault(undefined)}
       lockedAmount={vault.deal.total} dealAmount={vault.deal.amount} feeAmount={vault.deal.fee}
-      feePct={vault.feePct} holderName={names.customer} dealId={vault.deal.id}
+      feePct={vault.feePct} dealId={vault.deal.id}
       dealTitle={vault.deal.title} testMode={p.me.testMoney} />}
     {payout && <DealPayoutOverlay open onClose={() => setPayout(undefined)}
       payoutAmount={payout.settlement?.paid ?? payout.payout}
@@ -1259,7 +1259,7 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
       />
 
       <DealSafety chat={chat}/>
-      {chat.blocked&&["held","delivered","accepted"].includes(d.stage)&&<div className="card ops-hold">Общение ограничено. {d.stage==="accepted"?<button className="btn line" disabled={busy} onClick={()=>act("/deals/"+d.id+"/cancel",{},"Сделка отменена")}>Отменить сделку</button>:<button className="btn line" disabled={busy} onClick={()=>{if(confirm("Передать сделку модератору? Деньги останутся на удержании."))act("/deals/"+d.id+"/dispute",{reason:"Общение между участниками сделки ограничено"},"Спор открыт");}}>Открыть спор</button>}</div>}
+      {chat.blocked&&["held","delivered","accepted"].includes(d.stage)&&<div className="card ops-hold">Общение ограничено. {d.stage==="accepted"?<button className="btn line deal-negative" disabled={busy} onClick={()=>act("/deals/"+d.id+"/cancel",{},"Сделка отменена")}>Отменить сделку</button>:<button className="btn line" disabled={busy} onClick={()=>{if(confirm("Передать сделку модератору? Деньги останутся на удержании."))act("/deals/"+d.id+"/dispute",{reason:"Общение между участниками сделки ограничено"},"Спор открыт");}}>Открыть спор</button>}</div>}
       {d.stage==="paid" && <PaidMark/>}
       <DealFeedback key={d.id} deal={d} reload={async () => { await load(); p.refreshMe(); }}/>
       {d.hold && d.hold.status === "open" && <HoldPanel d={d} onChanged={load} />}
@@ -1305,7 +1305,7 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
       </div>
       <DealVaultLockOverlay open={vaultOpen && d.stage==="held"} onClose={() => setVaultOpen(false)}
         lockedAmount={dealTotal} dealAmount={o.amount} feeAmount={dealFee} feePct={feePct}
-        holderName={isTeen ? d.other : p.me.user.name} dealId={d.id} dealTitle={d.title} testMode={p.me.testMoney} />
+        dealId={d.id} dealTitle={d.title} testMode={p.me.testMoney} />
       <DealPayoutOverlay
         open={payoutOpen}
         onClose={() => setPayoutOpen(false)}

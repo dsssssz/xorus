@@ -59,7 +59,7 @@ export function ChatDealBar({ deal: d, active, busy, onDeliver }: Controls & { o
     <div className="cd-actions">
       <span className="cd-pill"><Glyph name={icon} />{label}</span>
       {active && d.role === "teen" && d.stage === "held" &&
-        <button className="cd-primary" disabled={busy} onClick={onDeliver}>Сдать работу</button>}
+        <button className="cd-primary deal-positive" disabled={busy} onClick={onDeliver}>Сдать работу</button>}
       <DealLink id={d.id} short />
     </div>
     <div className="cd-track" role="progressbar" aria-label="Этап сделки" aria-valuenow={step} aria-valuemax={4} aria-valuetext={label}>
@@ -99,10 +99,10 @@ export function ChatDeliveryCard({ deal: d, active, busy, at, onAccept, onDisput
           onChange={e => setReason(e.target.value)} placeholder="Что не совпало с условиями сделки?" />
         <div className="cd-row">
           <button className="cd-primary" disabled={busy || reason.trim().length < 3} onClick={() => onDispute(reason.trim())}>Открыть спор</button>
-          <button disabled={busy} onClick={() => setDisputing(false)}>Отмена</button>
+          <button className="deal-negative" disabled={busy} onClick={() => setDisputing(false)}>Отмена</button>
         </div>
       </> : <div className="cd-row">
-        <button className="cd-primary" disabled={busy} onClick={onAccept}>Принять и выплатить</button>
+        <button className="cd-primary deal-positive" disabled={busy} onClick={onAccept}>Принять и выплатить</button>
         <button disabled={busy} onClick={() => setDisputing(true)}>Спор</button>
       </div>
       : <div className="cd-row">
@@ -129,9 +129,9 @@ export function ChatDeliverSheet({ busy, close, submit }: {
       </label>
       {files.map((file, i) => <button key={i} disabled={busy || reading} onClick={() => attach(files.filter((_, n) => n !== i))}>
         Файл {i + 1} · {file.ext.toUpperCase()} · Убрать</button>)}
-      <button className="cd-primary" disabled={busy || reading || note.trim().length < 3}
+      <button className="cd-primary deal-positive" disabled={busy || reading || note.trim().length < 3}
         onClick={() => submit(note.trim(), files)}>Сдать работу</button>
-      <button disabled={busy} onClick={close}>Отмена</button>
+      <button className="deal-negative" disabled={busy} onClick={close}>Отмена</button>
     </div>
   </Sheet>;
 }
