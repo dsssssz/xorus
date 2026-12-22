@@ -629,6 +629,53 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
     e.currentTarget.style.setProperty("--gy", "20%");
     setPassHover(null);
   };
+  const featuredAboveFilters = p.wide && !services;
+  const featured = (browsing && (!services || svcMode === "Каталог") && !!passAll.length && <div className="feed-featured">
+    <section className="feed-hero feed-hero--vx5" onPointerMove={onVx5Move} onPointerLeave={onVx5Leave} style={passHover ? ({ "--sync-tone": vx5Tone(passHover.cat) } as React.CSSProperties) : undefined}>
+      <div className="vx5-watermark" aria-hidden="true">XORUS</div>
+      <div className="vx5-stage">
+        <div className="feed-hero-copy"><h2>{services ? "Подборка услуг" : "Подборка задач"}</h2></div>
+        {p.wide && browsing && (!services || svcMode === "Каталог") && !!passAll.length && (
+          <HeroPassCarousel
+            key={services ? "svc" : "tasks"}
+            services={services}
+            tasks={passAll}
+            count={count}
+            maxPrice={passMax}
+            tone={vx5Tone}
+            onOpenTask={(id) => (services ? setPickServiceId(id) : go("/task/" + id))}
+            onHoverTask={setPassHover}
+          />
+        )}
+        {p.wide && <div className={"vx5-sculp" + (passHover ? " glowing" : "")}><Sculpture /></div>}
+      </div>
+      {p.wide && browsing && (!services || svcMode === "Каталог") && !!passTickerTasks.length && <div className="vx5-hairline" aria-label="Живая лента предложений и условий">
+        <div className="vx5-hairline-track">
+          {[0, 1].map(copy => <React.Fragment key={copy}>
+            {passTickerTasks.map(t => <React.Fragment key={copy + "-" + t.id}>
+              <button type="button" className="vx5-hl-task" onClick={() => (services ? setPickServiceId(t.id) : go("/task/" + t.id))}>
+                <i className="vx5-hl-dot" style={{ background: vx5Tone(t.cat) }} aria-hidden="true" />
+                <span className="vx5-hl-title">{t.title}</span>
+                <span className="vx5-hl-dash">—</span>
+                <strong className="num">{t.price.toLocaleString("ru-RU")} ₽</strong>
+              </button>
+              <span className="vx5-hl-sep" aria-hidden="true">·</span>
+            </React.Fragment>)}
+          </React.Fragment>)}
+        </div>
+      </div>}
+    </section>
+    {!p.wide && browsing && (!services || svcMode === "Каталог") && !!passAll.length && (
+      <MobileTopShowcase
+        items={passAll}
+        services={services}
+        onOpen={(id) => {
+          if (!services) go("/task/" + id);
+          else setPickServiceId(id);
+        }}
+      />
+    )}
+  </div>);
   return <main className="page feed">
     {banner}
     {!!uid && !services && <GuestBookmarks key={uid} uid={uid}/>}
@@ -642,6 +689,7 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
         <Icon n="plus" s={16}/> <span>{p.wide ? "Разместить задачу" : "Создать задачу"}</span>
       </button>}
     </header>
+    {featuredAboveFilters && featured}
     <div className="feed-controls">
       <div className="feed-modes">
         {market && <nav className="market-switch has-bubble" aria-label="Раздел ленты">
@@ -698,55 +746,7 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
     {services ?
       <div className="feed-swap" key={"svc|"+uid}><Services pickId={pickServiceId} onPickHandled={() => setPickServiceId(null)} onMode={setSvcMode} onCount={setServiceCount} onCatalog={setCatalog} role={u?.role} consent={u?.consent && (p.me?.eligibility?.orderAllowed ?? true)} cats={data?.platform?.cats || CATS} {...{ q, cat, budget, days, sort }} login={() => askAuth({ kind: "post", route: "/services" })} /></div>
       : grid}
-    {browsing && (!services || svcMode === "Каталог") && !!passAll.length && <div className="feed-featured">
-    <section className="feed-hero feed-hero--vx5" onPointerMove={onVx5Move} onPointerLeave={onVx5Leave} style={passHover ? ({ "--sync-tone": vx5Tone(passHover.cat) } as React.CSSProperties) : undefined}>
-      <div className="vx5-watermark" aria-hidden="true">XORUS</div>
-      <div className="vx5-stage">
-        <div className="feed-hero-copy"><h2>{services ? "Подборка услуг" : "Подборка задач"}</h2></div>
-        {p.wide && browsing && (!services || svcMode === "Каталог") && !!passAll.length && (
-          <HeroPassCarousel
-            key={services ? "svc" : "tasks"}
-            services={services}
-            tasks={passAll}
-            count={count}
-            maxPrice={passMax}
-            tone={vx5Tone}
-            onOpenTask={(id) => (services ? setPickServiceId(id) : go("/task/" + id))}
-            onHoverTask={setPassHover}
-          />
-        )}
-        {p.wide && <div className={"vx5-sculp" + (passHover ? " glowing" : "")}><Sculpture /></div>}
-      </div>
-      {p.wide && browsing && (!services || svcMode === "Каталог") && !!passTickerTasks.length && <div className="vx5-hairline" aria-label="Живая лента предложений и условий">
-        <div className="vx5-hairline-track">
-          {[0, 1].map(copy => <React.Fragment key={copy}>
-            {passTickerTasks.map(t => <React.Fragment key={copy + "-" + t.id}>
-              <button type="button" className="vx5-hl-task" onClick={() => (services ? setPickServiceId(t.id) : go("/task/" + t.id))}>
-                <i className="vx5-hl-dot" style={{ background: vx5Tone(t.cat) }} aria-hidden="true" />
-                <span className="vx5-hl-title">{t.title}</span>
-                <span className="vx5-hl-dash">—</span>
-                <strong className="num">{t.price.toLocaleString("ru-RU")} ₽</strong>
-              </button>
-              <span className="vx5-hl-sep" aria-hidden="true">·</span>
-
-
-
-            </React.Fragment>)}
-          </React.Fragment>)}
-        </div>
-      </div>}
-    </section>
-    {!p.wide && browsing && (!services || svcMode === "Каталог") && !!passAll.length && (
-      <MobileTopShowcase
-        items={passAll}
-        services={services}
-        onOpen={(id) => {
-          if (!services) go("/task/" + id);
-          else setPickServiceId(id);
-        }}
-      />
-    )}
-    </div>}
+    {!featuredAboveFilters && featured}
     <footer className="feed-footer">Тестовый режим · автоприёмка через 72 ч после сдачи без спора</footer>
   </main>;
 }
