@@ -265,10 +265,10 @@ dialog.deal-payout, dialog.deal-vault-lock {
 
 /* Action color belongs to the deal action, not the surrounding card. */
 .btn.deal-positive, .cd button.cd-primary.deal-positive {
-  color: #15563a;
-  border-color: #9dc9ae;
-  background: #e8f4eb;
+  color: #ffffff;
+  border-color: #0c0d10;
+  background: linear-gradient(180deg, #1f2229 0%, #101216 100%);
 }
-.btn.deal-positive:hover:not(:disabled), .cd button.cd-primary.deal-positive:hover:not(:disabled) { background: #d3ebda; }
+.btn.deal-positive:hover:not(:disabled), .cd button.cd-primary.deal-positive:hover:not(:disabled) { background: linear-gradient(180deg, #282c35 0%, #16181d 100%); }
 .btn.deal-negative, .o-act .btn.deal-negative, .cd button.deal-negative { color: #a32735; }
 .btn.deal-negative:hover:not(:disabled), .o-act .btn.deal-negative:hover:not(:disabled), .cd button.deal-negative:hover:not(:disabled) { background: #faeded; }

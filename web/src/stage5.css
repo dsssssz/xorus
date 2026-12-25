@@ -28,16 +28,17 @@
   min-height: 44px;
   padding: 0 18px;
   border-radius: 12px;
-  border: 1px solid #15803d;
-  background: #16a34a;
+  border: 1px solid #0c0d10;
+  background: linear-gradient(180deg, #1f2229 0%, #101216 100%);
   color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 6px 16px -8px rgba(15, 23, 42, 0.55);
   font-weight: 700;
   font-size: 14px;
   cursor: pointer;
   text-decoration: none;
   transition: background 140ms ease, transform 120ms ease;
 }
-.s5-btn-pos:hover:not(:disabled) { background: #15803d; }
+.s5-btn-pos:hover:not(:disabled) { background: linear-gradient(180deg, #282c35 0%, #16181d 100%); }
 .s5-btn-pos:active:not(:disabled) { transform: scale(0.985); }
 .s5-btn-pos:disabled { opacity: 0.55; cursor: not-allowed; }
 
@@ -68,9 +69,10 @@
   min-height: 44px;
   padding: 0 16px;
   border-radius: 12px;
-  border: 1px solid #d4d4d8;
-  background: linear-gradient(180deg, #ffffff 0%, #f4f4f5 100%);
-  color: #0a0a0c;
+  border: 1px solid #d3d7dd;
+  background: linear-gradient(180deg, #f9fafb 0%, #e9ecef 100%);
+  color: #111317;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 6px -3px rgba(15, 23, 42, 0.18);
   font-weight: 600;
   font-size: 14px;
   cursor: pointer;
@@ -285,14 +287,14 @@
 .xr-sheet .s5-btn-pos,
 .sh-popup .s5-btn-pos,
 .site-hub .s5-btn-pos {
-  border: 1px solid #15803d !important;
-  background: #16a34a !important;
+  border: 1px solid #0c0d10 !important;
+  background: linear-gradient(180deg, #1f2229 0%, #101216 100%) !important;
   color: #ffffff !important;
 }
 .xr-sheet .s5-btn-pos:hover:not(:disabled),
 .sh-popup .s5-btn-pos:hover:not(:disabled),
 .site-hub .s5-btn-pos:hover:not(:disabled) {
-  background: #15803d !important;
+  background: linear-gradient(180deg, #282c35 0%, #16181d 100%) !important;
 }
 .xr-sheet .s5-btn-neg,
 .sh-popup .s5-btn-neg,
@@ -457,4 +459,24 @@
 @media (max-width: 520px) {
   .s5-sites-grid { grid-template-columns: 1fr; }
   .s5-sites-tools { grid-template-columns: 1fr; }
+}
+
+/* Mobile 390px: all three Sites tabs fit without clipping */
+.s5-tab-short { display: none; }
+@media (max-width: 520px) {
+  .s5-sites-tabs {
+    display: flex;
+    width: 100%;
+    gap: 2px;
+    padding: 3px;
+    overflow-x: visible;
+  }
+  .s5-sites-tabs button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0 8px;
+    font-size: 13px;
+  }
+  .s5-tab-full { display: none; }
+  .s5-tab-short { display: inline; }
 }
