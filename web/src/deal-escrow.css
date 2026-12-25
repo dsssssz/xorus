@@ -102,7 +102,7 @@
   height: 100%;
   background: #171717;
   transform-origin: left;
-  transition: transform .6s var(--ease);
+  transition: transform 240ms var(--ease-out);
 }
 
 .vault-clock, .vault-receipt {
@@ -114,7 +114,7 @@
 
 .vault-clock strong { font-size: 20px; }
 .vault-clock .vault-track { margin-top: 10px; height: 3px; }
-.vault-clock .vault-track span { transition: transform 1s linear; }
+.vault-clock .vault-track span { transition: transform 220ms var(--ease-out); }
 .vault-receipt .btn {
   min-height: 44px;
   height: auto;
@@ -202,12 +202,12 @@ dialog.deal-payout, dialog.deal-vault-lock {
 @media (prefers-reduced-motion: no-preference) {
   .payout-card {
     transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-    transition: transform .42s cubic-bezier(.18,.88,.28,1.12);
+    transition: transform 220ms var(--ease-out);
   }
-  .payout-stage:active .payout-card { transition-duration: .12s; }
-  .payout-stage { animation: payout-arrive .8s var(--ease); }
-  .payout-credit { animation: payout-arrive .48s .12s var(--ease) backwards; }
-  .payout-card .xcard-sweep { animation: xcardMetallicSweep .85s .28s var(--ease) forwards; }
+  .payout-stage:active .payout-card { transition-duration: 160ms; }
+  .payout-stage { animation: payout-arrive .8s var(--ease-out); }
+  .payout-credit { animation: payout-arrive .48s .12s var(--ease-out) backwards; }
+  .payout-card .xcard-sweep { animation: xcardMetallicSweep .85s .28s var(--ease-out) forwards; }
 }
 
 @keyframes payout-arrive {
@@ -219,7 +219,7 @@ dialog.deal-payout, dialog.deal-vault-lock {
   .payout-stage { cursor: default; touch-action: auto; }
 }
 
-.vault-receipt--held { background: #faeded; }
+.vault-receipt--held { background: #eeeef0; }
 .vault-receipt--held .btn { width: 100%; }
 
 .lock-scene {
@@ -255,14 +255,6 @@ dialog.deal-payout, dialog.deal-vault-lock {
 .lock-breakdown div { display: flex; justify-content: space-between; gap: 12px; padding-block: 4px; }
 .lock-breakdown dt { color: #c7c8cb; text-align: left; }
 .lock-breakdown dd { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
-@media (prefers-reduced-motion: no-preference) {
-  .lock-orb-grid { animation: lock-orbit 22s linear infinite; }
-}
-@keyframes lock-orbit {
-  from { transform: rotateX(-18deg) rotateY(25deg); }
-  to { transform: rotateX(-18deg) rotateY(385deg); }
-}
-
 /* Action color belongs to the deal action, not the surrounding card. */
 .btn.deal-positive, .cd button.cd-primary.deal-positive {
   color: #ffffff;
@@ -271,4 +263,61 @@ dialog.deal-payout, dialog.deal-vault-lock {
 }
 .btn.deal-positive:hover:not(:disabled), .cd button.cd-primary.deal-positive:hover:not(:disabled) { background: linear-gradient(180deg, #282c35 0%, #16181d 100%); }
 .btn.deal-negative, .o-act .btn.deal-negative, .cd button.deal-negative { color: #a32735; }
-.btn.deal-negative:hover:not(:disabled), .o-act .btn.deal-negative:hover:not(:disabled), .cd button.deal-negative:hover:not(:disabled) { background: #faeded; }
+.btn.deal-negative:hover:not(:disabled), .o-act .btn.deal-negative:hover:not(:disabled), .cd button.deal-negative:hover:not(:disabled) { background: #eeeef0; }
+
+@media (prefers-reduced-motion:no-preference) {
+  /* Closing impulse, then the calm ambient orbit resumes (additive, no jump). */
+  .lock-orb-grid {
+    animation: vault-stop 1050ms var(--ease-out) both, lock-orbit-after 24s linear 1100ms infinite;
+    animation-composition: replace, add;
+  }
+  .lock-orb-gyro {
+    animation: vault-ring 1100ms var(--ease-out) both, lock-gyro-after 16s linear 1100ms infinite;
+    animation-composition: replace, add;
+  }
+  [data-transition="held"] .vault-badge .shackle, .lock-state-pill .shackle {transform-origin:8px 11px;animation:vault-click 230ms 360ms var(--ease-out) both}
+  [data-transition="held"] .vault-badge {position:relative;overflow:hidden}
+  [data-transition="held"] .vault-badge::after, .lock-orb::before,.vault-receipt--paid::after {
+    content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+    background:linear-gradient(115deg,transparent 30%,#cad0d633 45%,#ffffffad 52%,transparent 68%);
+    animation:vault-glint 850ms 180ms var(--ease-out) both;
+  }
+  .lock-orb::before {clip-path:circle(50%);z-index:3}
+  .vault-receipt--paid {position:relative;overflow:hidden;animation:vault-confirm 240ms var(--ease-out) both}
+  .payout-reference {animation:vault-confirm 240ms 350ms var(--ease-out) both}
+}
+@keyframes vault-stop {
+  0% {transform:rotateX(-18deg) rotateY(-155deg);animation-timing-function:linear}
+  12% {transform:rotateX(-18deg) rotateY(-141deg)}
+  100% {transform:rotateX(-18deg) rotateY(25deg)}
+}
+@keyframes vault-ring {
+  from {transform:rotateX(68deg) rotateY(14deg) rotateZ(-210deg)}
+  to {transform:rotateX(68deg) rotateY(14deg) rotateZ(0deg)}
+}
+@keyframes vault-click {
+  from {transform:translateY(-3px) rotate(-12deg)}
+  75% {transform:scaleY(.9)}
+  to {transform:none}
+}
+@keyframes vault-glint {
+  from {transform:translateX(-22%);opacity:0}
+  32% {opacity:.72}
+  to {transform:translateX(26%);opacity:0}
+}
+@keyframes vault-confirm {from {opacity:0;transform:translateY(4px)}}
+
+@keyframes lock-orbit-after {
+  from { transform: rotateY(0deg); }
+  to { transform: rotateY(360deg); }
+}
+@keyframes lock-gyro-after {
+  from { transform: rotateZ(0deg); }
+  to { transform: rotateZ(-360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lock-orb-grid,
+  .lock-orb-gyro {
+    animation: none !important;
+  }
+}

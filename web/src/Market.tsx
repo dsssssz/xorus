@@ -1,3 +1,4 @@
+import {useReconnect} from "./useReconnect";
 import { SilverBubble } from "./SilverBubble";
 import { CardGrid } from "./motion";
 import {searchItems} from "./taskSearch";
@@ -108,12 +109,21 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
   const [form,change]=useState(fresh);
   const customer=role==="customer",teen=role==="teen";
   const path=role?"/services":"/public/services";
-  const reload=()=>call(path).then(x=>{
-    if (!Array.isArray(x.services)) throw new Error("Список услуг недоступен");
-    set(x);
-    onCatalog(x.services);
-    fail("");
-  }).catch(()=>fail("Не удалось загрузить услуги"));
+  const revision=React.useRef(0);
+  const reload=async()=>{
+    const request=++revision.current;
+    try {
+      const x=await call(path);
+      if(request!==revision.current)return;
+      if (!Array.isArray(x.services)) throw new Error("Список услуг недоступен");
+      set(x);
+      onCatalog(x.services);
+      fail("");
+    } catch {
+      if(request===revision.current)fail("Не удалось загрузить услуги");
+    }
+  };
+  useReconnect(reload,!!error);
   useEffect(()=>{
     reload();
     const id=setInterval(()=>{if(!document.hidden&&!open&&!order)reload();},20000);

@@ -1,3 +1,4 @@
+import {useReconnect, NetworkStatus} from "./useReconnect";
 import {PilotReadiness,type Eligibility} from "./PilotReadiness";
 import {EmailCode,type CodeResult,type EmailChallenge} from "./EmailCode";
 import {productEvent} from "./productMetrics";
@@ -51,6 +52,7 @@ import "./radar-sites.css";
 import "./silverBubble.css";
 import "./safety-pack.css";
 import "./product-pilot.css";
+import "./native.css";
 import {useTaskPage} from "./useTaskPage";
 import { SecurityCenter } from "./SecurityCenter";
 import { RadarView } from "./RadarView";
@@ -493,24 +495,16 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
       current.current=null; setLoading(false); setRetrying(false);
     });
   }, [guest]);
-  usePoll(load, 30000, [guest]);
-  useEffect(() => {
-    const reconnect = () => {
-      current.current?.abort(); current.current=null; setRetrying(false);
-      load();
-    };
-    window.addEventListener("online", reconnect);
-    return () => {
-      window.removeEventListener("online", reconnect);
-      current.current?.abort(); current.current=null;
-    };
-  }, [load]);
-  useEffect(() => {
-    if (!down) return;
-    const resume = () => { if (!document.hidden) load(); };
-    document.addEventListener("visibilitychange",resume);
-    return () => document.removeEventListener("visibilitychange",resume);
-  },[down,load]);
+  const cancelFeed=useCallback(()=>{
+    current.current?.abort();
+    current.current=null;
+  },[]);
+  useEffect(()=>cancelFeed,[load,cancelFeed]);
+  usePoll(load, 30000, [guest],false,()=>{
+    cancelFeed();
+    setRetrying(false);
+    load();
+  });
   const uid = p.me?.user.id || 0;
   const [saved, toggle] = useFavorites(uid);
   const [skills,pick]=useList<string>("xorus-skills:"+uid,"string");
@@ -865,14 +859,21 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
   };
   const [saved, toggle] = useFavorites(uid);
   useEffect(() => {
-    let current = true;
     setBid(null); setD(null); setE(""); beginReply(false);
     const draft=readReplyDraft(uid,p.id);
     setReply(draft.reply); setInquiryText(draft.inquiry); setQuestion(false);
-    call((uid ? "/tasks/" : "/public/tasks/") + p.id)
-      .then(result => { if (current) setD(result); }).catch(x => { if (current) setE(err(x)); });
-    return () => { current = false; };
   }, [p.id, uid]);
+  const [detailError,setDetailError]=useState("");
+  const [attempt,retryDetail]=useState(0);
+  useReconnect(()=>retryDetail(n=>n+1),!!detailError);
+  useEffect(()=>{
+    let current=true;
+    setDetailError("");
+    call((uid ? "/tasks/" : "/public/tasks/") + p.id)
+      .then(result=>{if(current)setD(result);})
+      .catch(x=>{if(current)setDetailError(err(x));});
+    return ()=>{current=false;};
+  },[p.id,uid,attempt]);
   // Keep the draft and the rest of the form intact when presence refreshes.
   const canRefresh = !!d?.task && "customerPresence" in d.task;
   useEffect(() => {
@@ -946,7 +947,7 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
     field.current?.scrollIntoView({block:"center"});
   }
   const eligible = !!t && (!p.me || isTeen) && !d.chatId && (!t.status || t.status === "open");
-  const body = !t ? <div className="empty">{e ? <><p role="status">{e}</p><a className="btn line sm" href="#/">К ленте задач</a></> : <><XLoader />Загружаем…</>}</div> : (
+  const body = !t ? <div className="empty">{detailError ? <><p role="status">{detailError}</p><a className="btn line sm" href="#/">К ленте задач</a></> : <><XLoader />Загружаем…</>}</div> : (
     <div className="view brief-contract">
       <div className="task-tools">
         <button className="iconbtn" aria-label="Назад" onClick={() => history.length > 1 ? history.back() : go("/")}><Icon n={p.asDrawer ? "x" : "back"} /></button>
@@ -1391,7 +1392,19 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
   const [vaultOpen, setVaultOpen] = useState(false);
   const [repeatOpen, setRepeatOpen] = useState(false);
   const [payoutOpen, setPayoutOpen] = useState(false);
-  const load = useCallback(async () => { try { const r: any = await call("/deals/" + p.id); setD(r.deal); setChat(await call("/chats/" + r.deal.chatId)); } catch (x) { toast(err(x)); } }, [p.id]);
+  const revision=useRef(0);
+  const load = useCallback(async () => {
+    const request=++revision.current;
+    try {
+      const {deal}=await call("/deals/"+p.id);
+      if(request!==revision.current)return;
+      setD(deal);
+      const chat=await call("/chats/"+deal.chatId);
+      if(request===revision.current)setChat(chat);
+    } catch (x) {
+      if(request===revision.current && navigator.onLine)toast(err(x));
+    }
+  }, [p.id]);
   usePoll(load, 5000, [p.id],true);
   useEffect(() => {
     const t = setInterval(() => setNowMs(Date.now()), 60000);
@@ -1586,7 +1599,7 @@ function TgBlock() {
   const [st, setSt] = useState<any>(null); const [url, setUrl] = useState(""); const [busy, setBusy] = useState(false);
   const load = useCallback(() => { call("/tg/status").then(setSt).catch(() => setSt({ enabled: false, linked: false })); }, []);
   useEffect(load, []);
-  usePoll(() => { if (url && st && !st.linked) load(); }, 3000, [url, st?.linked]);
+  usePoll(() => { if (url && st && !st.linked) load(); }, 3000, [url, st?.linked],false,load);
   useEffect(() => { if (st?.linked && url) { setUrl(""); toast("Telegram подключён"); } }, [st?.linked]);
   const [password,setPassword]=useState("");
   const [action,choose]=useState<"link"|"unlink">();
@@ -1640,13 +1653,22 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
   const u = p.me.user;
   const [skinId] = useCardSkin();
 
+  const [mineError,setMineError]=useState(false);
+  const profileRequest=useRef(0);
   const [walletError, setWalletError] = useState(false);
   const [expanded, expand] = useState(false);
   const load = useCallback(() => {
-    if (u.role !== "moderator") call("/wallet").then(data => { setW(data); setWalletError(false); }).catch(() => { setW(null); setWalletError(true); });
-    if (u.role === "customer") call("/my/tasks").then(r => setMine(r.tasks)).catch(() => {});
+    const request=++profileRequest.current;
+    const current=()=>request===profileRequest.current;
+    if (u.role !== "moderator") call("/wallet").then(data => {
+      if(current()){setW(data);setWalletError(false);}
+    }).catch(()=>{if(current())setWalletError(true);});
+    if (u.role === "customer") call("/my/tasks").then(r=>{
+      if(current()){setMine(r.tasks);setMineError(false);}
+    }).catch(()=>{if(current())setMineError(true);});
   }, [u.id, u.role]);
   useEffect(load, [load]);
+  useReconnect(load,walletError || mineError);
   const earned = w?.items.reduce((sum:number,entry:{type:string;amount:number}) => entry.type==="release" ? sum+entry.amount : sum,0);
   const topup = async () => { try { await call("/wallet/topup", { amount: 5000 }); toast("+5 000 тестовых ₽"); load(); p.refreshMe(); } catch (x) { toast(err(x)); } };
   const [wOpen, setWOpen] = useState(false); const [wAmt, setWAmt] = useState("");
@@ -2353,10 +2375,6 @@ function App() {
     navigator.serviceWorker?.addEventListener("message",open);
     return ()=>navigator.serviceWorker?.removeEventListener("message",open);
   },[me?.user.id]);
-  useEffect(() => {
-    window.addEventListener("online", refreshMe);
-    return () => window.removeEventListener("online", refreshMe);
-  }, [refreshMe]);
   useEffect(() => { const f = () => setMe(null); window.addEventListener("xorus-logout", f); const g = () => setQOpen(true); window.addEventListener("xorus-questions", g); return () => { window.removeEventListener("xorus-logout", f); window.removeEventListener("xorus-questions", g); }; }, []);
   const scrollSection = wide && route.startsWith("/task/") ? "" : route.split("/")[1];
   useEffect(() => { window.scrollTo({ top: 0 }); }, [scrollSection]);
@@ -2508,7 +2526,7 @@ function App() {
   } catch {}
 })();
 installErrorReporter();
-createRoot(document.getElementById("root")!).render(<><App /><ScanStatus/></>);
+createRoot(document.getElementById("root")!).render(<><App /><ScanStatus/><NetworkStatus/></>);
 
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   navigator.serviceWorker.register("sw.js").catch(() => {});

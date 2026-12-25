@@ -1,3 +1,4 @@
+import {useReconnect} from "./useReconnect";
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { fileUrl } from "./api";
@@ -153,7 +154,8 @@ export function useWide() {
   useEffect(() => { const f = () => setW(get()); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
   return { w, wide: w >= 760, desk: w >= 1100 };
 }
-export function usePoll(fn: () => void, ms: number, deps: unknown[],live=false) {
+export function usePoll(fn: () => void, ms: number, deps: unknown[],live=false, reconnect=fn) {
+  useReconnect(reconnect);
   useEffect(() => {
     let last=0;
     const sync=()=>{if(!document.hidden){last=Date.now();fn();}};

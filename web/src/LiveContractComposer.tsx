@@ -1,3 +1,4 @@
+import {taskTemplates} from "./taskTemplates";
 import { SilverBubble } from "./SilverBubble";
 import React, {useRef, useState} from "react";
 import {ApiError, call} from "./api";
@@ -66,6 +67,18 @@ export function LiveContractComposer({market,uid,cats,rates,onPublished}:Props) 
   function set<K extends keyof Draft>(k:K,v:Draft[K]) {
     forgetRequest(); setE(""); mark(""); setF(x=>({...x,[k]:v}));
   }
+  const [selected,select]=useState<{label:string;original:Draft}>();
+  const form=useRef<HTMLFieldSetElement>(null);
+  function applyTemplate(item?:typeof taskTemplates[number]){
+    const original=selected?.original ?? draft;
+    select(item ? {label:item.label,original} : undefined);
+    forgetRequest(); verify(undefined); mark(""); setE("");
+    setF(item ? {...draft,...item.fields} : original);
+    const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+    form.current?.querySelectorAll(".field").forEach(field=>field.animate(
+      reduced ? [{opacity:.65},{opacity:1}] : [{opacity:.6,transform:"translateY(4px)"},{opacity:1,transform:"none"}],
+      {duration:200,easing:"cubic-bezier(.23,1,.32,1)"}));
+  }
   function reject(message:string,field="") {
     mark(field); setE(message);
     if(!matchMedia("(prefers-reduced-motion: reduce)").matches)
@@ -99,10 +112,17 @@ export function LiveContractComposer({market,uid,cats,rates,onPublished}:Props) 
     } finally { setBusy(false); }
   }
   return <main className="page view live-composer">
-    <fieldset disabled={busy || !!published}>
+    <fieldset ref={form} disabled={busy || !!published}>
       <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "14px 0" }}><button className="iconbtn" aria-label="Назад" onClick={() => history.back()}><Icon n="back" /></button><h1 className="h2">Разместить задачу</h1></div>
-      <AiTaskDraftHelper onApplyDraft={(d) => { setF({ ...f, title: d.title, cat: cats.includes(d.cat) ? d.cat : f.cat, desc: d.desc, price: d.price, days: d.days, deliveryFormat: d.deliveryFormat }); verify(undefined); setE(""); }} />
-      {(f.title||f.desc)&&<div className="sect"><small className="mut">Черновик в этой вкладке</small><button className="btn ghost sm" onClick={()=>{if(confirm("Удалить черновик?")){forgetRequest();clear();mark("");setE("");verify(undefined);}}}>Очистить</button></div>}
+      <AiTaskDraftHelper onApplyDraft={(d) => { select(undefined); forgetRequest(); mark(""); setF({ ...f, title: d.title, cat: cats.includes(d.cat) ? d.cat : f.cat, desc: d.desc, price: d.price, days: d.days, deliveryFormat: d.deliveryFormat }); verify(undefined); setE(""); }} />
+      <section className="task-templates" aria-label="Быстрый старт · шаблон ТЗ">
+        <header>Быстрый старт · шаблон ТЗ
+          {selected && <button type="button" onClick={()=>applyTemplate()}>Сбросить шаблон</button>}
+        </header>
+        <div>{taskTemplates.map(item=><button type="button" key={item.label}
+          aria-pressed={selected?.label===item.label} onClick={()=>applyTemplate(item)}>{item.label}</button>)}</div>
+      </section>
+      {(f.title||f.desc)&&<div className="sect"><small className="mut">Черновик в этой вкладке</small><button className="btn ghost sm" onClick={()=>{if(confirm("Удалить черновик?")){select(undefined);forgetRequest();clear();mark("");setE("");verify(undefined);}}}>Очистить</button></div>}
       <label className="field"><span>Что нужно сделать</span><input className="input" aria-invalid={invalid==="title"} value={f.title} maxLength={90} onChange={(x) => set("title", x.target.value)} placeholder="Например: обложка для подкаста" /></label>
       <div className="field"><span>Категория</span><div className="live-chips"><SilverBubble />{cats.map((c) => <button aria-pressed={f.cat===c} key={c} className={"chip" + (f.cat === c ? " on" : "")} onClick={() => set("cat", c)}>{c}</button>)}</div></div>
       <label className="simple-check"><input type="checkbox" checked={f.beginner} onChange={e => set("beginner",e.target.checked)}/>Можно без опыта</label>
