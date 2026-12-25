@@ -4,6 +4,8 @@ import {productEvent} from "./productMetrics";
 import { cardProgress, type CardProgress, type CardSkinId } from "../../shared/card-tiers";
 import { SilverBubble, type SilverMemory } from "./SilverBubble";
 import "./theme";
+import "./stage3.css";
+import { TaskManagePanel, MyTasksSection, PortfolioShowcase3D, RepeatOrderSheet } from "./Stage3";
 import {LiveContractComposer} from "./LiveContractComposer";
 import { ChatDealBar, ChatDeliveryCard, ChatDeliverSheet } from "./ChatDealBar";
 import {TaskContract, ContractSwipeAction} from "./TaskContract";
@@ -58,7 +60,7 @@ import { FeedNumber, Bookmark, beginner, recommendations, useSearchInterests, us
 import { NotFound, TermsCheck, LegalPage, HelpPage, ResetPassword, AccountBlock, ProfileEdit, GuardedImg, installErrorReporter, DocLinks } from "./account";
 
 declare const BUILD: string;
-type Me = { eligibility?:Eligibility; canSwitchMode?: boolean; dualReputation?: { teen?: Reputation; customer?: Reputation }; securityCenter?:boolean; card?: CardProgress; live?:boolean;platform?:Platform;cover?:string;until?:number;limits?:{no_orders:number;no_photos:number}; market?:boolean; reputation?: Reputation; user: { id: number; login: string; name: string; role: "teen" | "customer" | "moderator" | "parent"; ageBand: string | null; consent: boolean; status: string; avatar?: number | null }; balance: number; unread: number; questions: number; openCases: number; testMoney: boolean; parent?: { linked: boolean; consent: boolean; blockedUntil: number | null } | null; mfa?: { required: boolean; tgLinked: boolean; canLink: boolean; bot: string | null } | null };
+type Me = { eligibility?:Eligibility; canSwitchMode?: boolean; dualReputation?: { teen?: Reputation; customer?: Reputation }; securityCenter?:boolean; card?: CardProgress; live?:boolean;platform?:Platform;cover?:string;until?:number;limits?:{no_orders:number;no_photos:number}; market?:boolean; reputation?: Reputation; user: { id: number; login: string; name: string; role: "teen" | "customer" | "moderator" | "parent"; ageBand: string | null; consent: boolean; status: string; avatar?: number | null }; balance: number; unread: number; unreadChats?: number; unreadMessages?: number; questions: number; openCases: number; testMoney: boolean; parent?: { linked: boolean; consent: boolean; blockedUntil: number | null } | null; mfa?: { required: boolean; tgLinked: boolean; canLink: boolean; bot: string | null } | null };
 
 const go = (p: string) => { if (location.hash !== "#" + p) location.hash = p; };
 function useRoute() {
@@ -948,6 +950,15 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
       <TaskContract t={t} rates={d.rates} beginner={beginner(t)}/>
       <div className="card fill" style={{ display: "flex", alignItems: "center", gap: 12, margin: "16px 0" }}><Avatar name={t.customer} size={44} img={t.customerAvatar}/><div><b>{t.customer}{t.verified ? " ✓" : ""}</b><CustomerPresence value={t.customerPresence}/><History info={t.reputation}/><div className="mut">Заказчик · {t.responses} {plural(t.responses, "отклик", "отклика", "откликов")}{t.customerDeals > 0 ? " · " + t.customerDeals + " " + plural(t.customerDeals, "завершённая сделка", "завершённые сделки", "завершённых сделок") : ""}</div></div></div>
 
+      {p.me && t.customerId === uid && !t.privateOrder && (
+        <TaskManagePanel
+          task={t}
+          revisions={d.revisions || []}
+          onUpdated={() => {
+            call("/tasks/" + p.id).then(res => setD(res)).catch(() => {});
+          }}
+        />
+      )}
       {p.me?.market && p.me.user.role==="customer" && t.customerId===uid && !t.privateOrder && <Candidates id={p.id}/>}
       {(!p.me || isTeen) && (!t.status || t.status === "open" || d.chatId) && <>
         {d.chatId && !d.inquiry && <div className="brief-confirmed">Отклик отправлен · ждём ответа заказчика</div>}
@@ -1013,7 +1024,7 @@ function ChatList(p: { chats: any[]; active?: number }) {
         <a key={c.id} className={"ci" + (p.active === c.id ? " on" : "")} href={"#/chats/" + c.id}>
           <Avatar name={c.other} size={46} img={c.otherAvatar} />
           <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><span className="t"><Nick name={c.other} role={c.otherRole} /></span><span className="mut" style={{ fontSize: 12 }}>{ago(c.lastAt)}</span></div>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}><span className="t"><Nick name={c.other} role={c.otherRole} /></span><span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>{c.unreadCount > 0 && <span className="xunread-badge" aria-label={"Непрочитанных: " + c.unreadCount}>{c.unreadCount}</span>}<span className="mut" style={{ fontSize: 12 }}>{ago(c.lastAt)}</span></span></div>
             <div className="l" style={{ fontWeight: 600, color: "var(--text)", fontSize: 12.5 }}>{c.title}</div>
             <div className="l">{c.blocked ? "Общение ограничено" : c.frozen ? <><Lock s={12} /> На проверке</> : c.last}</div>
           </div>
@@ -1038,6 +1049,24 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
     }
   }
   const box = useRef<HTMLDivElement>(null); const input = useRef<HTMLInputElement>(null); const lastN = useRef(0);
+  const atBottomRef = useRef(true);
+  const [newCount, setNewCount] = useState(0);
+  const pendingClientId = useRef<string>("");
+  const [sendErr, setSendErr] = useState("");
+  const lastReadSent = useRef(0);
+  const markRead = useCallback((lastId?: number) => {
+    if (!lastId || lastId <= lastReadSent.current) return;
+    lastReadSent.current = lastId;
+    call("/chats/" + p.id + "/read", { lastMessageId: lastId }).then(() => p.refreshMe()).catch(() => {});
+  }, [p.id, p.refreshMe]);
+  const scrollToBottom = useCallback(() => {
+    if (!box.current) return;
+    box.current.scrollTop = box.current.scrollHeight;
+    atBottomRef.current = true;
+    setNewCount(0);
+    const msgs = c?.messages;
+    if (msgs?.length) markRead(msgs[msgs.length - 1].id);
+  }, [c, markRead]);
   const [help,showHelp]=useState<any>();
   const previous=c?.messages.filter((m:any)=>m.mine&&m.kind==="text"&&Date.now()-m.at<900000).slice(-5).map((m:any)=>m.text)||[];
   const warning=listingWarning(text) || (c?.role==="customer" && !(c.kupolVersion>=3) && contextRisk(previous,text) ?
@@ -1066,7 +1095,33 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
     const timer=setTimeout(()=>setC((prev:any)=>prev===c?{...prev,typing:false}:prev),5500);
     return ()=>clearTimeout(timer);
   },[c]);
-  useEffect(() => { const n = c?.messages?.length || 0; if (n !== lastN.current) { lastN.current = n; requestAnimationFrame(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight; }); } }, [c]);
+  useEffect(() => {
+    const msgs = c?.messages || [];
+    const n = msgs.length;
+    if (!n) return;
+    const prev = lastN.current;
+    if (prev === 0) {
+      lastN.current = n;
+      atBottomRef.current = true;
+      setNewCount(0);
+      requestAnimationFrame(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight; });
+      markRead(msgs[n - 1].id);
+      return;
+    }
+    if (n > prev) {
+      const added = msgs.slice(prev);
+      lastN.current = n;
+      const lastMine = added[added.length - 1]?.mine;
+      if (atBottomRef.current || lastMine) {
+        setNewCount(0);
+        requestAnimationFrame(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight; });
+        markRead(msgs[n - 1].id);
+      } else {
+        const incoming = added.filter((m: any) => !m.mine && m.kind !== "system").length;
+        if (incoming > 0) setNewCount((x) => x + incoming);
+      }
+    }
+  }, [c, markRead]);
   const act = async (path: string, body: any = {}, ok?: string) => { setBusy(true); try {
     const result = await call(path, body);
     if (result.deal) setC((old: any) => old?.deal?.id === result.deal.id ? { ...old, deal: result.deal } : old);
@@ -1077,12 +1132,26 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
   } catch (x) { toast(err(x)); load(); } finally { setBusy(false); } };
   const send = async () => {
     const t = text.trim(); if (!t || busy || warning || c.view!=="open") return; setBusy(true);
-    try { const r: any = await call("/chats/" + p.id + "/messages", { text: t,replyId:quoted?.id });
+    if (!pendingClientId.current) {
+      pendingClientId.current = "m_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 10);
+    }
+    setSendErr("");
+    try {
+      const r: any = await call("/chats/" + p.id + "/messages", { text: t, replyId: quoted?.id, clientMsgId: pendingClientId.current });
       ++revision.current;
+      pendingClientId.current = "";
       setC((old:any)=>old?.frozen?old:r.chat);
-      setText(""); reply(undefined);ping.current=0; if (r.kupol === "masked") toast("Контакты и ссылки скрыты: общайтесь в XORUS"); if (r.kupol === "help") showHelp(r);
-      if(r.kupol==="held")toast("Купол остановил сообщение. Собеседник его не видит."); }
-    catch (x) { toast(err(x)); load(); } finally { setBusy(false); }
+      setText(""); reply(undefined); ping.current=0;
+      if (r.kupol === "masked") toast("Контакты и ссылки скрыты: общайтесь в XORUS");
+      if (r.kupol === "help") showHelp(r);
+      if (r.kupol === "held") toast("Купол остановил сообщение. Собеседник его не видит.");
+      const latestId = r.chat?.messages?.[r.chat.messages.length - 1]?.id;
+      if (latestId) markRead(latestId);
+    } catch (x) {
+      const msg = err(x);
+      setSendErr(msg);
+      toast(msg);
+    } finally { setBusy(false); }
   };
   const sendPhoto = async (f: File) => { setBusy(true); try { await uploadPhoto(f, "chat", p.id); load(); } catch (x) { toast(err(x)); } finally { setBusy(false); } };
   if (!c) return <div className="empty">{e || <><XLoader />Загружаем чат…</>}</div>;
@@ -1133,7 +1202,16 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
       <SafetyHelp result={help} close={()=>showHelp(undefined)}/>
       {!c.blocked&&<ChatTools c={c} refresh={load}/>}
       {c.blocked&&c.deal&&<a className="btn line wide" href={"#/deal/"+c.deal.id}>Открыть сделку</a>}
-      <div className="msgs" ref={box} style={p.wide ? undefined : { padding: "14px 14px" }}>
+      <div className="msgs" ref={box} style={p.wide ? undefined : { padding: "14px 14px" }} onScroll={(ev) => {
+        const el = ev.currentTarget;
+        const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 90;
+        atBottomRef.current = nearBottom;
+        if (nearBottom && newCount > 0) {
+          setNewCount(0);
+          const msgs = c?.messages;
+          if (msgs?.length) markRead(msgs[msgs.length - 1].id);
+        }
+      }}>
         {c.messages.map((m: any) => m === lastDelivery ? deliveryCard : m.kind === "system" ? <div key={m.id} className="sysmsg">{m.text}</div>
           : m.kind === "offer" ? (offersById[m.offerId] ? card(offersById[m.offerId], "#fff") : null)
           : (<React.Fragment key={m.id}>
@@ -1150,6 +1228,17 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
         {c.view === "paused" && c.paused && <div className="paused"><Lock s={22} /><div style={{ fontWeight: 800, fontSize: 18, marginTop: 6 }}>{c.paused.title}</div><div className="mut" style={{ marginTop: 4 }}>{c.paused.text}</div></div>}
         {c.view === "review" && <div className="review"><Lock s={22} /><div style={{ fontWeight: 800, fontSize: 18, marginTop: 6 }}>Аккаунт на проверке</div><div className="mut" style={{ marginTop: 4 }}>Пока проверка идёт, писать в этом чате нельзя.</div></div>}
       </div>
+      {newCount > 0 && (
+        <button type="button" className="xchat-new-pill" onClick={scrollToBottom}>
+          Новые сообщения ({newCount}) ↓
+        </button>
+      )}
+      {sendErr && text.trim() && (
+        <div className="xchat-retry-bar" role="alert">
+          <span>Не отправилось: {sendErr}. Текст сохранён.</span>
+          <button type="button" className="xbtn xbtn-silver sm" disabled={busy} onClick={send}>Повторить</button>
+        </div>
+      )}
       <KupolAlert chat={c}/>
       {c.view==="open" && <Warning text={warning}/> }
       {c.view==="open" && quoted && <div className="quote-bar"><span>Ответ · {quoted.text}</span><button aria-label="Отменить ответ" onClick={()=>reply(undefined)}>✕</button></div>}
@@ -1189,14 +1278,32 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
 }
 function Chats(p: { id?: number; me: Me; wide: boolean; desk: boolean; onReport: (x: any) => void; onQuestions: () => void; refreshMe: () => void; setChatBadge: (n: number) => void }) {
   const [list, setList] = useState<any[] | null>(null);
-  usePoll(() => { call("/chats").then((r: any) => { setList(r.chats); }).catch(() => {}); }, 10000, [p.id],true);
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [totalUnread, setTotalUnread] = useState(0);
+  usePoll(() => {
+    call(unreadOnly ? "/chats?unread=1" : "/chats").then((r: any) => {
+      setList(r.chats);
+      setTotalUnread(r.totalUnread || 0);
+      p.setChatBadge(r.totalUnread || 0);
+    }).catch(() => {});
+  }, 10000, [p.id, unreadOnly], true);
+  const filterBar = (
+    <div style={{ margin: "0 12px 12px" }}>
+      <div className="xsilver-seg" role="tablist" aria-label="Фильтр чатов">
+        <button type="button" role="tab" aria-selected={!unreadOnly} className={!unreadOnly ? "on" : ""} onClick={() => setUnreadOnly(false)}>Все</button>
+        <button type="button" role="tab" aria-selected={unreadOnly} className={unreadOnly ? "on" : ""} onClick={() => setUnreadOnly(true)}>
+          Непрочитанные {totalUnread > 0 && <span className="xunread-badge">{totalUnread}</span>}
+        </button>
+      </div>
+    </div>
+  );
   if (!p.wide) {
     if (p.id) return <ChatView key={p.id} id={p.id} me={p.me} wide={false} desk={false} onReport={p.onReport} onQuestions={p.onQuestions} refreshMe={p.refreshMe} />;
-    return <div className="page view"><h1 className="h1" style={{ margin: "6px 0 14px" }}>Чаты</h1>{p.me.questions > 0 && <button className="qbanner" onClick={p.onQuestions}><Icon n="shield" s={22} /><span style={{ flex: 1 }}><b>Есть вопросы по проверке</b></span><Icon n="chev" s={18} /></button>}{list ? <ChatList chats={list} /> : <div className="empty"><XLoader />Загружаем…</div>}</div>;
+    return <div className="page view"><h1 className="h1" style={{ margin: "6px 0 10px" }}>Чаты</h1>{filterBar}{p.me.questions > 0 && <button className="qbanner" onClick={p.onQuestions}><Icon n="shield" s={22} /><span style={{ flex: 1 }}><b>Есть вопросы по проверке</b></span><Icon n="chev" s={18} /></button>}{list ? <ChatList chats={list} /> : <div className="empty"><XLoader />Загружаем…</div>}</div>;
   }
   return (
     <div className="chatpane view">
-      <div className="chatlist"><h2 className="h2" style={{ margin: "8px 12px 12px" }}>Чаты</h2>{list ? <ChatList chats={list} active={p.id} /> : null}</div>
+      <div className="chatlist"><h2 className="h2" style={{ margin: "8px 12px 10px" }}>Чаты</h2>{filterBar}{list ? <ChatList chats={list} active={p.id} /> : null}</div>
       {p.id ? <ChatView key={p.id} id={p.id} me={p.me} wide desk={p.desk} onReport={p.onReport} onQuestions={p.onQuestions} refreshMe={p.refreshMe} /> : <div className="empty" style={{ alignSelf: "center" }}><XWatermark />Выбери чат слева</div>}
       {!p.id && p.desk && <aside className="dealside" />}
     </div>
@@ -1275,6 +1382,7 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
   const [d, setD] = useState<Deal | null>(null); const [chat, setChat] = useState<any>(null); const [busy, setBusy] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [vaultOpen, setVaultOpen] = useState(false);
+  const [repeatOpen, setRepeatOpen] = useState(false);
   const [payoutOpen, setPayoutOpen] = useState(false);
   const load = useCallback(async () => { try { const r: any = await call("/deals/" + p.id); setD(r.deal); setChat(await call("/chats/" + r.deal.chatId)); } catch (x) { toast(err(x)); } }, [p.id]);
   usePoll(load, 5000, [p.id],true);
@@ -1376,9 +1484,32 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
             </ol> : <div className="mut" style={{ fontSize: 13.5 }}>События по сделке появятся здесь по мере выполнения этапов.</div>}
           </section>
 
-          <div className="deal-actions">
-            <a className="btn line wide" style={{ textDecoration: "none" }} href={"#/chats/" + d.chatId}><Icon n="chat" s={18} /> Открыть чат сделки</a>
+          <div className="deal-actions" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <a className="xbtn xbtn-silver wide" href={"#/chats/" + d.chatId}><Icon n="chat" s={18} /> Открыть чат сделки</a>
+            <a className="xbtn xbtn-silver wide" href={d.supportTicketId ? "#/support/" + d.supportTicketId : "#/help?deal=" + d.id}>
+              <Icon n="shield" s={18} /> {d.supportTicketId ? "Открыть обращение в поддержку №" + d.supportTicketId : "Поддержка по сделке"}
+            </a>
+            {!isTeen && ["paid", "split"].includes(d.stage) && (
+              <>
+                <button type="button" className="xbtn xbtn-ok wide" onClick={() => setRepeatOpen(true)}>
+                  Повторить заказ с новым ТЗ
+                </button>
+                <button
+                  type="button"
+                  className={"xbtn wide " + (d.portfolioConsent ? "xbtn-danger" : "xbtn-silver")}
+                  disabled={busy}
+                  onClick={() => act("/deals/" + d.id + "/portfolio-consent", { consent: !d.portfolioConsent }, d.portfolioConsent ? "Разрешение на публикацию отозвано" : "Исполнитель может добавить работу в портфолио")}
+                >
+                  {d.portfolioConsent ? "Отозвать разрешение на портфолио" : "Разрешить публикацию в портфолио исполнителя"}
+                </button>
+              </>
+            )}
           </div>
+          <RepeatOrderSheet
+            open={repeatOpen}
+            onClose={() => setRepeatOpen(false)}
+            initial={{ dealId: d.id, chatId: d.chatId, title: d.title, desc: d.doneText, price: d.amount, days: d.days }}
+          />
           <div className="note"><b style={{ color: "var(--text)" }}>Тестовые деньги.</b> Платёжный сервис (ЮKassa или Т-Банк «Безопасная сделка») подключим к пилоту. Сейчас удержание и выплата только записываются в журнал.</div>
         </div>
       </div>
@@ -1582,12 +1713,6 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
               <IncomeChart items={w.items} held={w.heldIn} />
             </div>
           )}
-          {u.role === "customer" && (
-            <section className="card bento-card bento-tasks">
-              <div className="bento-head"><h2 className="h2">Мои задачи</h2><a className="btn text sm" href="#/new">+ Новая</a></div>
-              <div className="grid my-tasks">{mine.length ? mine.map((t) => <a key={t.id} className="card tcard" href={"#/task/" + t.id} style={{ textDecoration: "none" }}><div className="trow"><div className="ttitle">{t.title}</div><div className="tprice num">{rub(t.price)}</div></div><div className="mut" style={{ marginTop: 6 }}>{t.privateOrder?"Заказ услуги":t.status === "open" ? "Открыта" : t.status === "closed" ? "Закрыта" : "Скрыта"} · {t.responses} {plural(t.responses, "отклик", "отклика", "откликов")}</div></a>) : <div className="note">Задач пока нет.</div>}</div>
-            </section>
-          )}
           {p.me.reputation && (
             <div className="bento-slot bento-portfolio">
               <ProfilePortfolioCard info={p.me.reputation} uid={u.id} market={p.me.market} refresh={p.refreshMe} />
@@ -1612,6 +1737,16 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
                       setWAmt(String(w.balance)); setWOpen(true);
                     }}>Вывести (тест)</button>}
               </XorusWalletCard>
+            </div>
+          )}
+          {u.role === "teen" && (
+            <div className="bento-slot" style={{ gridColumn: "1 / -1" }}>
+              <PortfolioShowcase3D userId={u.id} editable />
+            </div>
+          )}
+          {u.role === "customer" && (
+            <div className="bento-slot" style={{ gridColumn: "1 / -1" }}>
+              <MyTasksSection />
             </div>
           )}
           {p.me.reputation && (
@@ -1657,11 +1792,22 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
 function Notifications(p: { open: boolean; onClose: () => void; onRead: () => void }) {
   const [items, setItems] = useState<any[]>([]);
   useEffect(() => { if (p.open) call("/notifications", {}).then((r: any) => { setItems(r.items); p.onRead(); }).catch(() => {}); }, [p.open]);
-  const goLink = (l: string) => { p.onClose(); if (/^chat:\d+$/.test(l)) go("/chats/" + l.slice(5)); else if (/^deal:\d+$/.test(l)) go("/deal/" + l.slice(5)); else if(l==="services") go("/services"); else if (l === "questions") window.dispatchEvent(new Event("xorus-questions")); };
+  const goLink = (l: string, id?: number) => {
+    if (id) call("/notifications/" + id + "/read", {}).catch(() => {});
+    p.onClose();
+    if (/^chat:\d+$/.test(l)) go("/chats/" + l.slice(5));
+    else if (/^deal:\d+$/.test(l)) go("/deal/" + l.slice(5));
+    else if (/^task:\d+$/.test(l)) go("/task/" + l.slice(5));
+    else if (/^support:\d+$/.test(l)) go("/support/" + l.slice(8));
+    else if (/^mod:\d+$/.test(l)) go("/mod/" + l.slice(4));
+    else if (/^appeal:\d+$/.test(l)) go("/mod/appeals/" + l.slice(7));
+    else if (l === "services") go("/services");
+    else if (l === "questions") window.dispatchEvent(new Event("xorus-questions"));
+  };
   return (
     <Sheet open={p.open} onClose={p.onClose} label="Уведомления">
       <h2 className="h2" style={{ marginBottom: 10 }}>Уведомления</h2>
-      {items.length ? items.map((n) => <button key={n.id} className="logi" style={{ display: "block", width: "100%", textAlign: "left", fontWeight: n.read ? 400 : 700 }} onClick={() => goLink(n.link)}>{n.text}<br /><span className="mut" style={{ fontWeight: 400 }}>{ago(n.at)} назад</span></button>) : <div className="empty">Пока пусто</div>}
+      {items.length ? items.map((n) => <button key={n.id} className="logi" style={{ display: "block", width: "100%", textAlign: "left", fontWeight: n.read ? 400 : 700 }} onClick={() => goLink(n.link, n.id)}>{n.text}<br /><span className="mut" style={{ fontWeight: 400 }}>{ago(n.at)} назад</span></button>) : <div className="empty">Пока пусто</div>}
     </Sheet>
   );
 }
@@ -2221,10 +2367,15 @@ function App() {
     login={() => askAuth({kind:"generic"})}
     post={() => me ? go("/new") : askAuth({kind:"post", route:"/new"})}
     selectCategory={cat => { filters.selectTaskCategory(cat); go("/"); }} />;
-  const legalSeg = route.split("/").filter(Boolean)[0] || "";
+  const routePath = route.split("?")[0];
+  const routeQuery = new URLSearchParams(route.includes("?") ? route.slice(route.indexOf("?") + 1) : "");
+  const legalParts = routePath.split("/").filter(Boolean);
+  const legalSeg = legalParts[0] || "";
+  const helpDealId = routeQuery.get("deal") ? Number(routeQuery.get("deal")) : null;
+  const supportTicketId = legalSeg === "support" && legalParts[1] ? Number(legalParts[1]) : null;
   const standalone = ["terms", "privacy", "rules"].includes(legalSeg)
     ? <LegalPage kind={legalSeg} standalone={!me} />
-    : legalSeg === "help" ? <HelpPage loggedIn={!!me} standalone />
+    : (legalSeg === "help" || legalSeg === "support") ? <HelpPage loggedIn={!!me} standalone initialDealId={helpDealId} initialTicketId={supportTicketId} />
     : !me && route.startsWith("/parent/") ? <ParentJoin token={route.slice(8)} me={null} onIn={refreshMe} /> : null;
   if (standalone) return <>{palette}{standalone}
     {!me && <AuthSheet intent={authIntent} onClose={closeSheet} onIn={onGuestIn} />}
@@ -2299,7 +2450,7 @@ function App() {
     <div className="app">
       {me.user.status === "review" && <div className="statusbar">Аккаунт на проверке</div>}
       {palette}
-      {wide ? <TopNav me={me} route={route} chats={0} onBell={() => setBell(true)} /> : chrome && <><MobileHead me={me} onBell={() => setBell(true)} />{role !== "parent" && role !== "moderator" && <MobileSectionBar route={route} />}</>}
+      {wide ? <TopNav me={me} route={route} chats={me.unreadMessages || me.unreadChats || 0} onBell={() => setBell(true)} /> : chrome && <><MobileHead me={me} onBell={() => setBell(true)} />{role !== "parent" && role !== "moderator" && <MobileSectionBar route={route} />}</>}
       {me.parent && (!me.parent.consent || (me.eligibility?.pilot && me.eligibility.underage && !me.eligibility.guardianVerified)) && (seg.length === 0 || seg[0] === "profile") && <ConsentBar linked={me.parent.linked} />}
       {!!me.until&&me.until>Date.now()&&<div className="note ops-hold">Проверка до {dateTime(me.until)} · общение и новые заказы временно ограничены. <a className="btn line sm" href="#/help">Поддержка</a></div>}
       <div className="route-view" key={tid ? "feed" : route.split("/").slice(1,3).join("/") || "feed"}>{screen}</div>
@@ -2313,7 +2464,7 @@ function App() {
           {tid ? <TaskDetail id={tid} me={me} onReport={setReport} asDrawer /> : null}
         </div>
       </>))}
-      {!wide && chrome && <TabBar me={me} route={route} chats={0} />}
+      {!wide && chrome && <TabBar me={me} route={route} chats={me.unreadMessages || me.unreadChats || 0} />}
       <Notifications open={bell} onClose={() => setBell(false)} onRead={refreshMe} />
       <Questions open={qOpen} onClose={() => setQOpen(false)} onDone={refreshMe} />
       <Report target={report} onClose={() => setReport(null)} onDone={onReportDone} />

@@ -21,10 +21,10 @@ function matchWord(word: string) {
 
 export function taskFeedQuery(params: URLSearchParams, account?: {id:number;role:string}) {
   const conditions = [
-    "t.private_teen IS NULL", "t.status='open'",
+    "t.private_teen IS NULL", "t.status='open'", "(t.expires_at IS NULL OR t.expires_at>?)",
     account ? "u.status IN ('active','review')" : "u.status='active' AND u.role='customer'",
   ];
-  const args: (string|number)[] = [];
+  const args: (string|number)[] = [Date.now()];
   if (account?.role === "teen") {
     conditions.push(`NOT EXISTS(SELECT 1 FROM blocks b
       WHERE (b.owner=? AND b.peer=t.customer_id) OR (b.peer=? AND b.owner=t.customer_id))`);
