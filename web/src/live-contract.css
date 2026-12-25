@@ -52,3 +52,13 @@
  .live-composer textarea.input{min-height:92px;height:96px}
  .live-action{margin-top:8px}
 }
+
+.task-templates{margin:14px 0 20px;min-width:0}
+.task-templates header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;min-height:44px;font-size:14px;font-weight:650}
+.task-templates button{min-height:44px;font-size:14px;color:#171717;background:transparent;border:none}
+.task-templates header button{padding:0;text-decoration:underline;text-underline-offset:3px;font-weight:500}
+.task-templates>div{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;padding:3px;overscroll-behavior-x:contain}
+.task-templates>div::-webkit-scrollbar{display:none}
+.task-templates [aria-pressed]{flex:none;border-radius:24px;padding:0 15px;background:#eeeef0}
+.task-templates [aria-pressed=true]{color:white;background:#141414}
+@media(min-width:760px){.task-templates>div{flex-wrap:wrap}}

@@ -1,5 +1,5 @@
 import {SilverSeal} from "./SilverSeal";
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { studioTilt, useStudioDialog } from "./studio";
 import { CARD_SKINS, useCardSkin } from "./cardSkins";
 import { Lock, type Deal } from "./offer";
@@ -60,6 +60,12 @@ export function DealEscrowTracker(props: {
   const { deal, total, payout, fee, feePct, deliveredAt, nowMs, onReplayPayout } = props;
   const [skinId] = useCardSkin();
   const { stage } = deal;
+  const previous=useRef(stage);
+  const [transition,setTransition]=useState("");
+  useEffect(()=>{
+    if(previous.current!==stage)setTransition(stage);
+    previous.current=stage;
+  },[stage]);
   const [done, status] = stages[stage] ?? [0, "Ожидание"];
   const paid = done === 4;
   const active = stage === "cancelled" || stage === "refunded" ? -1 : done;
@@ -68,7 +74,7 @@ export function DealEscrowTracker(props: {
   const settlement = paid || stage === "refunded" ? deal.settlement : null;
 
   return (
-    <section className="card deal-vault" aria-label="Сейф сделки">
+    <section data-transition={transition} className="card deal-vault" aria-label="Сейф сделки">
       <div className="vault-head">
         <span className="vault-badge" role="status">
           <Lock open={done === 0 || done >= 3} s={16} />{status}
@@ -102,7 +108,7 @@ export function DealEscrowTracker(props: {
         </div>
       )}
       {paid && (
-        <div className="vault-receipt">
+        <div className="vault-receipt vault-receipt--paid">
           <span>Зачислено на карту XORUS · {CARD_SKINS[skinId].name}</span>
           {onReplayPayout && <button type="button" className="btn" onClick={onReplayPayout}>Показать на карте</button>}
         </div>
@@ -229,7 +235,7 @@ function VaultScene({ onClose, lockedAmount, dealAmount, feeAmount, feePct, deal
           <SilverSeal />
         </div>
         <div className="lock-funds">
-          <div className="lock-state-pill"><Lock s={15}/> Средства на удержании</div>
+          <div className="lock-state-pill"><Lock s={15}/> Сейф закрыт</div>
           <strong className="num">{rub(lockedAmount)}</strong>
           {testMode && <small>Тестовые деньги</small>}
         </div>

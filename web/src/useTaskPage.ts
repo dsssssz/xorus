@@ -1,3 +1,4 @@
+import {useReconnect} from "./useReconnect";
 import {useEffect,useState} from "react";
 import {ApiError,call} from "./api";
 import type {TaskHit} from "./taskSearch";
@@ -32,10 +33,16 @@ export function useTaskPage(uid:number,enabled:boolean, filters:{q:string;cat:st
     return ()=>{active=false;clearTimeout(t);};
   },[requestKey,enabled,retry]);
   const current=enabled && record?.key===requestKey ? record : undefined;
+  function retryPage() {
+    if(!enabled)return;
+    if(current?.error)set(undefined);
+    refresh(n=>n+1);
+  }
+  useReconnect(retryPage,!!current?.error);
   function go(next:number) {
     const value={key,page:next};
     setPosition(value);
     try {sessionStorage.setItem(cacheKey,JSON.stringify(value));}catch{}
   }
-  return {data:current?.data,error:current?.error,loading:enabled && !current,go,retry:()=>{set(undefined);refresh(n=>n+1);}};
+  return {data:current?.data,error:current?.error,loading:enabled && !current,go,retry:retryPage};
 }

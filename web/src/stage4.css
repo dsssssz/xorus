@@ -158,29 +158,6 @@
   font-weight: 600;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .lock-orb-grid {
-    animation: lock-orbit-3d 20s linear infinite;
-  }
-  .lock-orb-gyro {
-    animation: lock-gyro-spin 14s linear infinite reverse;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .lock-orb-grid,
-  .lock-orb-gyro {
-    animation: none !important;
-  }
-}
-@keyframes lock-orbit-3d {
-  from { transform: rotateX(-20deg) rotateY(0deg); }
-  to { transform: rotateX(-20deg) rotateY(360deg); }
-}
-@keyframes lock-gyro-spin {
-  from { transform: rotateX(68deg) rotateY(14deg) rotateZ(0deg); }
-  to { transform: rotateX(68deg) rotateY(14deg) rotateZ(360deg); }
-}
-
 /* 4. Fix "+ Услуга" contrast inside .market-tabs.has-bubble */
 .market-tabs.has-bubble button.btn.black {
   background: linear-gradient(180deg, #22262e 0%, #121418 100%) !important;
