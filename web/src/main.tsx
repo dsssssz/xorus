@@ -5,6 +5,8 @@ import { cardProgress, type CardProgress, type CardSkinId } from "../../shared/c
 import { SilverBubble, type SilverMemory } from "./SilverBubble";
 import "./theme";
 import "./stage3.css";
+import "./stage4.css";
+import { AiSmartSearchBar, AiArbitrationPanel } from "./Stage4AI";
 import { TaskManagePanel, MyTasksSection, PortfolioShowcase3D, RepeatOrderSheet } from "./Stage3";
 import {LiveContractComposer} from "./LiveContractComposer";
 import { ChatDealBar, ChatDeliveryCard, ChatDeliverSheet } from "./ChatDealBar";
@@ -817,6 +819,11 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
       </button>)}
     </div>}
     </>}
+    {!services && <AiSmartSearchBar onApplyFilters={(f) => {
+      if (f.category) p.filters.setCat(f.category);
+      if (f.query) search(f.query);
+      toast("Фильтры ИИ-поиска применены");
+    }} />}
     {services ?
       <div className="feed-swap" key={"svc|"+uid}><Services pickId={pickServiceId} onPickHandled={() => setPickServiceId(null)} onMode={setSvcMode} onCount={setServiceCount} onCatalog={setCatalog} role={u?.role} consent={u?.consent && (p.me?.eligibility?.orderAllowed ?? true)} cats={data?.platform?.cats || CATS} {...{ q, cat, budget, days, sort }} login={() => askAuth({ kind: "post", route: "/services" })} /></div>
       : grid}
@@ -1438,7 +1445,7 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
       />
 
       <DealSafety chat={chat}/>
-      {chat.blocked&&["held","delivered","accepted"].includes(d.stage)&&<div className="card ops-hold">Общение ограничено. {d.stage==="accepted"?<button className="btn line deal-negative" disabled={busy} onClick={()=>act("/deals/"+d.id+"/cancel",{},"Сделка отменена")}>Отменить сделку</button>:<button className="btn line" disabled={busy} onClick={()=>{if(confirm("Передать сделку модератору? Деньги останутся на удержании."))act("/deals/"+d.id+"/dispute",{reason:"Общение между участниками сделки ограничено"},"Спор открыт");}}>Открыть спор</button>}</div>}
+      {chat.blocked&&["held","delivered","accepted"].includes(d.stage)&&<div className="card ops-hold">Общение ограничено. {d.stage==="accepted"?<button className="btn line deal-negative" disabled={busy} onClick={()=>act("/deals/"+d.id+"/cancel",{},"Сделка отменена")}>Отменить сделку</button>:<button className="btn line deal-negative" disabled={busy} onClick={()=>{if(confirm("Передать сделку модератору? Деньги останутся на удержании."))act("/deals/"+d.id+"/dispute",{reason:"Общение между участниками сделки ограничено"},"Спор открыт");}}>Открыть спор</button>}</div>}
       {d.stage==="paid" && <PaidMark/>}
       <DealFeedback key={d.id} deal={d} reload={async () => { await load(); p.refreshMe(); }}/>
       {d.hold && d.hold.status === "open" && <HoldPanel d={d} onChanged={load} />}
@@ -1924,6 +1931,25 @@ function CaseCard(p: { id: number; onChanged: () => void; wide: boolean }) {
         <div className="mut" style={{ marginTop: 10 }}>Прошлые дела: подросток — {c.pastTeen.length || "нет"}{c.pastTeen.length ? " (" + c.pastTeen.map((x: any) => x.decision).join(", ") + ")" : ""}; заказчик — {c.pastAdult.length || "нет"}{c.pastAdult.length ? " (" + c.pastAdult.map((x: any) => x.decision).join(", ") + ")" : ""}</div>
       </div>
       </>}
+      {open && c.deal && (
+        <AiArbitrationPanel
+          dealId={c.deal.id}
+          onPrefillDecision={(rec) => {
+            setMode("change");
+            if (rec.action === "pay_teen" || rec.action === "refund" || rec.action === "split_custom") {
+              setDec(rec.action);
+              if (rec.action === "split_custom" && rec.teenPercent != null) setTeenPercent(rec.teenPercent);
+            }
+            setReason(rec.rationale);
+            toast("Рекомендация подставлена в форму — проверь и подтверди решение вручную");
+          }}
+          onRequestEvidence={(note) => {
+            setMode("more");
+            setReason(note);
+            toast("Форма запроса доказательств открыта");
+          }}
+        />
+      )}
       {(c.type === "hold_ban" || c.type === "dispute" || c.type === "no_response") && <><div className="eyebrow" style={{ margin: "16px 0 8px" }}>Доказательства исполнителя · нельзя править</div><div className="card">{c.evidenceFiles.length ? c.evidenceFiles.map((e: any, i: number) => <div key={e.id} className="evi"><small>№ {i + 1} · {dateTime(e.at)}</small>{e.fileId ? <AuthImg id={e.fileId} alt="Фото-доказательство" className="pimg" zoom /> : null}{e.text.split(/(https?:\/\/[^\s]+)/g).map((part: string, j: number) => /^https?:\/\//.test(part) ? <a key={j} href={part} target="_blank" rel="noopener noreferrer nofollow">{part}</a> : part)}</div>) : <div className="mut">Исполнитель пока ничего не добавил. Можно спросить кнопкой «Нужен ещё ответ».</div>}</div></>}
       {c.type==="selfharm" && !c.chatId && <div className="card">
         <b>Только для модератора</b>

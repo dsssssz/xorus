@@ -174,15 +174,15 @@ export function OfferCard(p: { offer: Offer; deal?: Deal | null; role: "teen" | 
             <button className="btn text decline deal-negative" onClick={p.onCancel}>Отменить сделку</button>
           </div>
         )}
-        {signed && live && stage === "held" && p.role === "customer" && p.deal?.overdue && mode === "" && <div className="o-act" style={{ gridTemplateColumns: "1fr" }}><div className="mut">Срок сдачи прошёл, работы нет.</div><button className="btn line" onClick={() => setMode("dispute")}>Открыть спор</button></div>}
-        {signed && live && stage === "held" && p.role === "teen" && mode === "" && <div className="o-act"><button className="btn deal-positive" onClick={() => setMode("deliver")}>Сдать работу</button><button className="btn line" onClick={() => setMode("dispute")}>Спор</button></div>}
-        {signed && live && stage === "delivered" && p.role === "customer" && mode === "" && <div className="o-act" style={{ gridTemplateColumns: "1fr" }}><button className="btn deal-positive" onClick={p.onAcceptWork}>Принять работу</button><button className="btn line" onClick={()=>setMode("dispute")}>Открыть спор</button></div>}
+        {signed && live && stage === "held" && p.role === "customer" && p.deal?.overdue && mode === "" && <div className="o-act" style={{ gridTemplateColumns: "1fr" }}><div className="mut">Срок сдачи прошёл, работы нет.</div><button className="btn line deal-negative" onClick={() => setMode("dispute")}>Открыть спор</button></div>}
+        {signed && live && stage === "held" && p.role === "teen" && mode === "" && <div className="o-act"><button className="btn deal-positive" onClick={() => setMode("deliver")}>Сдать работу</button><button className="btn line deal-negative" onClick={() => setMode("dispute")}>Спор</button></div>}
+        {signed && live && stage === "delivered" && p.role === "customer" && mode === "" && <div className="o-act" style={{ gridTemplateColumns: "1fr" }}><button className="btn deal-positive" onClick={p.onAcceptWork}>Принять работу</button><button className="btn line deal-negative" onClick={()=>setMode("dispute")}>Открыть спор</button></div>}
         {signed && live && stage === "delivered" && p.role === "teen" && mode === "" && (
           nrReady
             ? <div className="o-act" style={{ gridTemplateColumns: "1fr" }}><button className="btn line" onClick={() => p.onNoResponse?.()}>Заказчик не отвечает</button><div className="mut" style={{ fontSize: 13 }}>Прошло 48 часов после сдачи, а работа не принята. Модератор посмотрит сделку и переписку и решит, что с деньгами.</div></div>
             : p.deal?.noResponseAt ? <div className="mut" style={{ marginTop: 10, fontSize: 13 }}>Если заказчик не примет работу и не ответит, через {nrLeft} ч можно будет нажать «Заказчик не отвечает».</div> : null
         )}
-        {signed && live && noResp && p.role === "customer" && mode === "" && <div className="o-act"><button className="btn deal-positive" onClick={p.onAcceptWork}>Принять работу</button><button className="btn line" onClick={() => setMode("dispute")}>Открыть спор</button></div>}
+        {signed && live && noResp && p.role === "customer" && mode === "" && <div className="o-act"><button className="btn deal-positive" onClick={p.onAcceptWork}>Принять работу</button><button className="btn line deal-negative" onClick={() => setMode("dispute")}>Открыть спор</button></div>}
         {mode && live && (
           <div style={{ marginTop: 12 }}>
             {mode==="deliver" && <>
@@ -192,7 +192,7 @@ export function OfferCard(p: { offer: Offer; deal?: Deal | null; role: "teen" | 
             </>}
             <textarea className="input" rows={3} maxLength={mode === "deliver" ? 600 : 300} value={txt} onChange={(e) => setTxt(e.target.value)} placeholder={mode === "deliver" ? "Опиши результат работы и что приложено" : "Что не так? Деньги останутся на удержании, модератор спросит обе стороны"} />
             <div className="o-act">
-              <button className={"btn " + (mode === "deliver" ? "deal-positive" : "black")} disabled={reading || txt.trim().length < 3} onClick={() => { mode === "deliver" ? p.onDeliver?.(txt.trim(),files) : p.onDispute?.(txt.trim()); }}>{mode === "deliver" ? "Сдать" : "Открыть спор"}</button>
+              <button className={"btn " + (mode === "deliver" ? "deal-positive" : "deal-negative-solid")} disabled={reading || txt.trim().length < 3} onClick={() => { mode === "deliver" ? p.onDeliver?.(txt.trim(),files) : p.onDispute?.(txt.trim()); }}>{mode === "deliver" ? "Сдать" : "Открыть спор"}</button>
               <button className="btn ghost deal-negative" disabled={reading} onClick={() => { setMode(""); setTxt(""); attach([]); }}>Отмена</button>
             </div>
           </div>

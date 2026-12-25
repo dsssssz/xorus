@@ -219,14 +219,17 @@ function VaultScene({ onClose, lockedAmount, dealAmount, feeAmount, feePct, deal
           <p>Сделка №{String(dealId).padStart(4, "0")} · {dealTitle}</p>
         </header>
         <div className="lock-orb" aria-hidden="true">
+          <div className="lock-orb-gyro" />
           <div className="lock-orb-grid">
             {[0, 30, 60, 90, 120, 150].map(angle => <i key={angle} style={{transform: `rotateY(${angle}deg)`}} />)}
             <i className="lock-orb-equator" />
+            <i className="lock-orb-lat-n" />
+            <i className="lock-orb-lat-s" />
           </div>
           <SilverSeal />
         </div>
         <div className="lock-funds">
-          <div><Lock s={16}/> Средства на удержании</div>
+          <div className="lock-state-pill"><Lock s={15}/> Средства на удержании</div>
           <strong className="num">{rub(lockedAmount)}</strong>
           {testMode && <small>Тестовые деньги</small>}
         </div>

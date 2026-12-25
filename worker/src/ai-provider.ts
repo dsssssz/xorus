@@ -1,0 +1,197 @@
+// Modular, replaceable AI provider for XORUS (default: NVIDIA NIM / Nemotron)
+// Secrets stay strictly server-side in Env and are never logged or sent to clients.
+
+export interface AiEnv {
+  AI_ENABLED?: string;
+  AI_PROVIDER?: string;
+  AI_MODEL?: string;
+  AI_BASE_URL?: string;
+  NVIDIA_API_KEY?: string;
+  AI_API_KEY?: string;
+  AI_TIMEOUT_MS?: string;
+}
+
+export interface AiConfig {
+  enabled: boolean;
+  provider: string;
+  model: string;
+  baseUrl: string;
+  apiKey: string;
+  timeoutMs: number;
+}
+
+export interface AiCallResult<T> {
+  ok: boolean;
+  data?: T;
+  fallback: boolean;
+  reason?: "disabled" | "unconfigured" | "timeout" | "http_error" | "network_error" | "parse_error";
+  status?: number;
+  latencyMs: number;
+  provider: string;
+  model: string;
+}
+
+export const DEFAULT_AI_PROVIDER = "nvidia";
+export const DEFAULT_AI_MODEL = "nvidia/nemotron-3.5-lightning";
+export const DEFAULT_AI_BASE_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
+export const DEFAULT_AI_TIMEOUT_MS = 13000;
+
+export const XORUS_APPROVED_RULES = {
+  platform: "XORUS — онлайн-площадка безопасных сделок для подростков 14–17 лет и заказчиков.",
+  ageAndConsent: "Исполнителю должно быть от 14 до 17 лет. Для публикации услуг, откликов и сделок обязательно подтверждённое согласие родителя или законного представителя.",
+  format: "В первой версии доступны только онлайн-задачи с цифровым результатом. Офлайн-встречи и переводы вне площадки запрещены.",
+  budgetAndDays: "Бюджет задачи от 500 до 50 000 ₽, срок выполнения от 1 до 30 дней.",
+  escrowAndPayment: "Оплата проходит через Сейф (эскроу) XORUS: заказчик вносит сумму на удержание в течение 24 часов после принятия оффера. Комиссия заказчика по умолчанию 5% сверху, комиссия исполнителя на площадке 0% (вывод через СБП 3%).",
+  autoAccept: "После сдачи работы у заказчика есть 72 часа на проверку. Если заказчик не открыл спор и не запросил доработку, срабатывает автоприёмка и средства перечисляются исполнителю.",
+  revisions: "По сделке предусмотрено до 2 бесплатных доработок по 48 часов каждая в рамках согласованного оффера.",
+  receipts: "По каждой операции в кошельке доступна квитанция с номером, датой, суммой, комиссией и статусом (с возможностью скачать или распечатать).",
+  disputesAndArbitration: "При разногласиях любая сторона может открыть спор. Деньги остаются замороженными в Сейфе до решения модератора. Модератор может выплатить исполнителю, вернуть заказчику или разделить сумму пропорционально. Решение можно обжаловать через апелляцию.",
+  kupol: "Система безопасности «Купол» защищает от передачи контактов, обхода сделки, мошенничества и небезопасного контента. ИИ никогда не банит аккаунты автоматически — подозрительные случаи передаются модератору.",
+  contacts: "Вся переписка, передача файлов и оплата ведутся только внутри XORUS. Обмен внешними контактами и ссылками до сделки запрещён.",
+} as const;
+
+export const XORUS_RULES_PROMPT = Object.values(XORUS_APPROVED_RULES).join("\n");
+
+export function getAiConfig(env: AiEnv): AiConfig {
+  const enabled = env.AI_ENABLED === "1" || env.AI_ENABLED === "true";
+  const provider = (env.AI_PROVIDER || DEFAULT_AI_PROVIDER).trim() || DEFAULT_AI_PROVIDER;
+  const model = (env.AI_MODEL || DEFAULT_AI_MODEL).trim() || DEFAULT_AI_MODEL;
+  const baseUrl = (env.AI_BASE_URL || DEFAULT_AI_BASE_URL).trim() || DEFAULT_AI_BASE_URL;
+  const apiKey = (env.NVIDIA_API_KEY || env.AI_API_KEY || "").trim();
+  const rawTimeout = Number(env.AI_TIMEOUT_MS);
+  const timeoutMs = Number.isFinite(rawTimeout) && rawTimeout >= 100
+    ? Math.min(30000, Math.max(100, Math.floor(rawTimeout)))
+    : DEFAULT_AI_TIMEOUT_MS;
+  return { enabled, provider, model, baseUrl, apiKey, timeoutMs };
+}
+
+export function getPublicAiStatus(env: AiEnv) {
+  const cfg = getAiConfig(env);
+  return {
+    enabled: cfg.enabled,
+    configured: cfg.apiKey.length > 0,
+    active: cfg.enabled && cfg.apiKey.length > 0,
+    provider: cfg.provider,
+    model: cfg.model,
+    scenarios: ["search", "task-draft", "support", "kupol-check", "arbitration"] as const,
+  };
+}
+
+function extractJsonObject(raw: string): unknown {
+  const trimmed = raw.trim();
+  if (!trimmed) throw new Error("empty");
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    if (fenced?.[1]) return JSON.parse(fenced[1].trim());
+    const start = trimmed.indexOf("{");
+    const end = trimmed.lastIndexOf("}");
+    if (start >= 0 && end > start) return JSON.parse(trimmed.slice(start, end + 1));
+    throw new Error("no_json");
+  }
+}
+
+export async function callAiJson<T>(
+  env: AiEnv,
+  opts: {
+    system: string;
+    user: string;
+    maxTokens?: number;
+    temperature?: number;
+  },
+): Promise<AiCallResult<T>> {
+  const cfg = getAiConfig(env);
+  const started = Date.now();
+
+  if (!cfg.enabled) {
+    return { ok: false, fallback: true, reason: "disabled", latencyMs: 0, provider: cfg.provider, model: cfg.model };
+  }
+  if (!cfg.apiKey) {
+    return { ok: false, fallback: true, reason: "unconfigured", latencyMs: 0, provider: cfg.provider, model: cfg.model };
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), cfg.timeoutMs);
+
+  try {
+    const response = await fetch(cfg.baseUrl, {
+      method: "POST",
+      signal: controller.signal,
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + cfg.apiKey,
+      },
+      body: JSON.stringify({
+        model: cfg.model,
+        temperature: opts.temperature ?? 0.2,
+        max_tokens: opts.maxTokens ?? 700,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: opts.system },
+          { role: "user", content: opts.user },
+        ],
+      }),
+    });
+
+    const latencyMs = Date.now() - started;
+    if (!response.ok) {
+      return {
+        ok: false,
+        fallback: true,
+        reason: "http_error",
+        status: response.status,
+        latencyMs,
+        provider: cfg.provider,
+        model: cfg.model,
+      };
+    }
+
+    const payload: any = await response.json();
+    const content = payload?.choices?.[0]?.message?.content;
+    if (typeof content !== "string" || !content.trim()) {
+      return {
+        ok: false,
+        fallback: true,
+        reason: "parse_error",
+        latencyMs,
+        provider: cfg.provider,
+        model: cfg.model,
+      };
+    }
+
+    const parsed = extractJsonObject(content) as T;
+    if (!parsed || typeof parsed !== "object") {
+      return {
+        ok: false,
+        fallback: true,
+        reason: "parse_error",
+        latencyMs,
+        provider: cfg.provider,
+        model: cfg.model,
+      };
+    }
+
+    return {
+      ok: true,
+      data: parsed,
+      fallback: false,
+      latencyMs,
+      provider: cfg.provider,
+      model: cfg.model,
+    };
+  } catch (err: any) {
+    const latencyMs = Date.now() - started;
+    const isAbort = err?.name === "AbortError" || String(err?.message || "").toLowerCase().includes("abort");
+    return {
+      ok: false,
+      fallback: true,
+      reason: isAbort ? "timeout" : "network_error",
+      latencyMs,
+      provider: cfg.provider,
+      model: cfg.model,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
