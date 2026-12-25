@@ -10,13 +10,35 @@ type Props = {
   challenge: EmailChallenge;
   initialResult?: CodeResult;
   initialCode?: string;
+  titleText?: string;
+  leadPrefix?: string;
+  actionText?: string;
+  verifiedTitle?: string;
+  verifiedLead?: string;
+  doneText?: string;
+  changeLabel?: string;
   verify: (id: string, code: string) => Promise<CodeResult>;
   resend: () => Promise<void>;
   changeEmail: () => void;
   complete: () => void;
 };
 
-export function EmailCode({ challenge, verify, resend, changeEmail, complete, initialResult, initialCode = "" }: Props) {
+export function EmailCode({
+  challenge,
+  verify,
+  resend,
+  changeEmail,
+  complete,
+  initialResult,
+  initialCode = "",
+  titleText = "Введи код из письма",
+  leadPrefix = "Отправили шестизначный код на",
+  actionText = "Подтвердить почту",
+  verifiedTitle = "Почта подтверждена",
+  verifiedLead,
+  doneText = "Готово",
+  changeLabel = "Изменить адрес",
+}: Props) {
   const title = useId();
   const field = useId();
   const message = useId();
@@ -75,12 +97,12 @@ export function EmailCode({ challenge, verify, resend, changeEmail, complete, in
     <form onSubmit={submit}>
       <div className="email-copy" aria-live="polite">
         {isVerified ? <>
-          <h1 id={title} ref={success} tabIndex={-1}>Почта подтверждена</h1>
-          <p>Адрес <b>{challenge.email}</b> подтверждён.</p>
+          <h1 id={title} ref={success} tabIndex={-1}>{verifiedTitle}</h1>
+          <p>{verifiedLead ?? <>Адрес <b>{challenge.email}</b> подтверждён.</>}</p>
         </> : <>
-          <h1 id={title}>Введите код из письма</h1>
-          <p>Отправили шестизначный код на <b>{challenge.email}</b>.</p>
-          <button type="button" className="email-link" disabled={busy} onClick={changeEmail}>Изменить адрес</button>
+          <h1 id={title}>{titleText}</h1>
+          <p>{leadPrefix} <b>{challenge.email}</b>.</p>
+          <button type="button" className="email-link" disabled={busy} onClick={changeEmail}>{changeLabel}</button>
         </>}
       </div>
       <label id={field} className="email-sr" htmlFor={field + "-input"}>Код из письма</label>
@@ -114,9 +136,9 @@ export function EmailCode({ challenge, verify, resend, changeEmail, complete, in
       <p className="email-message" id={message} role={invalid || note ? "alert" : undefined}>
         {note || (result === "incorrect" ? "Неверный код" : result === "expired" ? "Срок кода истёк" : "")}
       </p>
-      {isVerified ? <button className="email-action" type="button" onClick={complete}>Готово</button> : <>
+      {isVerified ? <button className="email-action" type="button" onClick={complete}>{doneText}</button> : <>
         <button className="email-action" type="submit" disabled={busy || code.length !== size || result === "expired"}>
-          {busy ? "Подождите…" : "Подтвердить почту"}
+          {busy ? "Подожди…" : actionText}
         </button>
         <button className="email-link email-resend" type="button" disabled={busy} onClick={sendAgain}>Отправить новый код</button>
       </>}

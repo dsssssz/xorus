@@ -1,3 +1,4 @@
+import { EmailCode, type CodeResult } from "./EmailCode";
 import { Cover, profileCovers } from "./Platform";
 import { SilverBubble } from "./SilverBubble";
 import React, { useEffect, useState } from "react";
@@ -140,24 +141,70 @@ export function TermsCheck(p: { checked: boolean; onChange: (v: boolean) => void
 
 /* ---------------- восстановление пароля ---------------- */
 export function ResetPassword(p: { onBack: () => void; initialLogin?: string }) {
-  const [step, setStep] = useState<1 | 2>(1); const [login, setLogin] = useState(p.initialLogin || ""); const [code, setCode] = useState(""); const [pw, setPw] = useState("");
-  const [msg, setMsg] = useState(""); const [e, setE] = useState(""); const [busy, setBusy] = useState(false);
-  const start = async () => { setBusy(true); setE(""); try { const r: any = await call("/auth/reset/start", { login }); setMsg(r.text); setStep(2); } catch (x) { setE(errText(x)); } finally { setBusy(false); } };
-  const finish = async () => { setBusy(true); setE(""); try { await call("/auth/reset/finish", { login, code, password: pw }); toast("Пароль изменён. Войди с новым паролем"); p.onBack(); } catch (x) { setE(errText(x)); } finally { setBusy(false); } };
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [login, setLogin] = useState(p.initialLogin || "");
+  const [verifiedCode, setVerifiedCode] = useState("");
+  const [pw, setPw] = useState("");
+  const [msg, setMsg] = useState("");
+  const [e, setE] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [round, setRound] = useState(1);
+
+  const start = async () => {
+    setBusy(true); setE("");
+    try {
+      const r: any = await call("/auth/reset/start", { login: login.trim() });
+      setMsg(r.text || "Код отправлен на подтверждённую почту или в Telegram.");
+      setRound(x => x + 1);
+      setStep(2);
+    } catch (x) { setE(errText(x)); } finally { setBusy(false); }
+  };
+
+  const finish = async () => {
+    setBusy(true); setE("");
+    try {
+      await call("/auth/reset/finish", { login: login.trim(), code: verifiedCode, password: pw });
+      toast("Пароль изменён. Войди с новым паролем");
+      p.onBack();
+    } catch (x) { setE(errText(x)); } finally { setBusy(false); }
+  };
+
   return (
     <div>
-      <h1 className="h1" style={{ marginTop: 22 }}>Новый пароль</h1>
-      {step === 1 ? (<>
-        <div className="sub" style={{ marginBottom: 12 }}>Пришлём код в Telegram, если он подключён к аккаунту.</div>
-        <label className="field"><span>Логин</span><input className="input" value={login} autoCapitalize="none" autoCorrect="off" onChange={(x) => setLogin(x.target.value)} /></label>
+      <h1 className="h1" style={{ marginTop: 22 }}>Восстановление доступа</h1>
+      {step === 1 && (<>
+        <div className="sub" style={{ marginBottom: 12 }}>Пришлём шестизначный код на подтверждённую почту или в Telegram.</div>
+        <label className="field"><span>Логин или подтверждённая почта</span><input className="input" value={login} autoCapitalize="none" autoCorrect="off" onChange={(x) => setLogin(x.target.value)} /></label>
         {e && <div className="err">{e}</div>}
         <button className="btn black wide" disabled={busy || login.trim().length < 3} onClick={start}>Получить код</button>
-      </>) : (<>
-        <div className="note" style={{ margin: "8px 0 12px" }}>{msg}</div>
-        <label className="field"><span>Код из Telegram</span><input className="input num" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(x) => setCode(x.target.value.replace(/\D/g, ""))} /></label>
+      </>)}
+      {step === 2 && (<>
+        {msg && <div className="note" style={{ margin: "8px 0 12px" }}>{msg}</div>}
+        <EmailCode
+          key={round}
+          challenge={{ id: "reset-" + round, email: login.trim() }}
+          titleText="Код восстановления"
+          leadPrefix="Если аккаунт найден, код отправлен для"
+          actionText="Проверить код"
+          verifiedTitle="Код подтверждён"
+          verifiedLead="Сервер подтвердил код. Теперь задай новый пароль."
+          doneText="Задать новый пароль"
+          changeLabel="Изменить логин или почту"
+          changeEmail={() => setStep(1)}
+          resend={async () => { await start(); }}
+          verify={async (_id, code) => {
+            const { result } = await call<{ result: CodeResult }>("/auth/reset/verify", { login: login.trim(), code });
+            if (result === "verified") setVerifiedCode(code);
+            return result;
+          }}
+          complete={() => setStep(3)}
+        />
+      </>)}
+      {step === 3 && (<>
+        <div className="sub" style={{ marginBottom: 12 }}>Придумай новый пароль минимум из 8 символов.</div>
         <label className="field"><span>Новый пароль (от 8 символов)</span><input className="input" type="password" autoComplete="new-password" value={pw} onChange={(x) => setPw(x.target.value)} /></label>
         {e && <div className="err">{e}</div>}
-        <button className="btn black wide" disabled={busy || code.length !== 6 || pw.length < 8} onClick={finish}>Сохранить пароль</button>
+        <button className="btn black wide" disabled={busy || pw.length < 8} onClick={finish}>Сохранить пароль</button>
       </>)}
       <button className="btn ghost wide" style={{ marginTop: 10 }} onClick={p.onBack}>Назад ко входу</button>
     </div>

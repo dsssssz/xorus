@@ -97,7 +97,7 @@ if (import.meta.main) {
   const performer = await signup(junior);
   assert.equal(performer.user.role,"teen");
   assert.equal(performer.user.ageBand,"under18");
-  assert.equal(api.one("SELECT consent FROM users WHERE id=?",performer.user.id).consent,1);
+  assert.equal(api.one("SELECT consent FROM users WHERE id=?",performer.user.id).consent,0);
   const adultExec = await signup({role:"teen",login:"adultexec",ageBand:"18+"});
   assert.equal(adultExec.user.role,"teen");
   assert.equal(adultExec.user.ageBand,"18+");
