@@ -6,6 +6,7 @@ import {call} from "./api";
 import {XWatermark,XLoader,CategoryIcon,Icon,Sheet,toast,rub,plural} from "./ui";
 import {History} from "./reputation";
 import {listingWarning} from "../../shared/listing";
+import { RepeatOrderSheet } from "./Stage3";
 
 export const daysText=(d:number)=>d+" "+plural(d,"день","дня","дней");
 export function Terms({price,days,change}:{price:string;days:string;change:(p:string,d:string)=>void}){
@@ -101,6 +102,8 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
   const [mode,tab]=useState("Каталог"),[open,edit]=useState(false);
   const [order,confirm]=useState<any>();
   const [examples,showExamples]=useState(false);
+  const [editingService,setEditingService]=useState<any>(null);
+  const [repeatOrder,setRepeatOrder]=useState<any>(null);
   const fresh={title:"",desc:"",cat:cat||cats[0],price:"1500",days:"3"};
   const [form,change]=useState(fresh);
   const customer=role==="customer",teen=role==="teen";
@@ -123,7 +126,7 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
       const res=await call(url,body);
       if(res.chatId){location.hash="#/chats/"+res.chatId;return;}
       if(ok)toast(ok);
-      if(url==="/services"){change(fresh);edit(false);tab("Мои услуги");}
+      if(url==="/services"||/^\/services\/\d+\/edit$/.test(url)){change(fresh);edit(false);tab("Мои услуги");}
       if(url==="/service-orders"){confirm(null);tab("Запросы");}
       await reload();
     }catch(e){toast((e as Error).message);}finally{wait(false);}
@@ -175,7 +178,7 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
       {!data.favorites.length && <p className="empty"><XWatermark />Нажми ☆ в чате или рядом с услугой, чтобы сохранить исполнителя.</p>}
       {data.favorites.map((f:any,i:number)=><article className="card market-row" key={i}>
         <div><b>{f.name}</b><History info={f.reputation}/></div>
-        <div>{f.repeat&&<button className="btn black sm" onClick={()=>confirm({title:f.repeat.title,price:f.repeat.amount,days:f.repeat.days,chatId:f.chatId})}>Заказать снова</button>}
+        <div>{f.repeat&&<button className="xbtn xbtn-ok sm" onClick={()=>setRepeatOrder({dealId:f.repeat.dealId,chatId:f.chatId,title:f.repeat.title,desc:f.repeat.descr,price:f.repeat.amount,days:f.repeat.days})}>Повторить заказ</button>}
         {f.chatId && <a className="btn ghost sm" href={"#/chats/"+f.chatId}>Чат</a>}
         {f.services.map((id:number)=>{const s=services.find(x=>x.id===id);return s&&<button key={id} className="service-link" onClick={()=>confirm(s)}>{s.title} · {rub(s.price)}</button>;})}
         <FavoritePerson favoriteId={f.favoriteId} saved refresh={reload}/></div>
@@ -202,21 +205,29 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
               </div>
             </div>
             {customer && !s.demo && <FavoritePerson serviceId={s.id} saved={s.saved} refresh={reload}/>}
-            {s.mine ? <button className="btn ghost sm respond-quick" disabled={busy} onClick={()=>window.confirm("Снять услугу и отменить ожидающие запросы?")&&act("/services/"+s.id+"/close")}>Снять</button>
-            : !teen && <button className="btn line sm respond-quick" onClick={()=>confirm(s)}>{s.demo ? "Посмотреть пример" : "Заказать"}</button>}
+            {s.mine ? (
+              <div className="service-owner-actions">
+                {s.paused && <span className="xchip warn">На паузе</span>}
+                <button className="xbtn xbtn-silver sm" disabled={busy} onClick={()=>{ setEditingService(s); change({title:s.title,desc:s.desc,cat:s.cat,price:s.price,days:s.days}); edit(true); }}>Править</button>
+                {s.paused
+                  ? <button className="xbtn xbtn-ok sm" disabled={busy} onClick={()=>act("/services/"+s.id+"/resume", {}, "Услуга возобновлена")}>Возобновить</button>
+                  : <button className="xbtn xbtn-silver sm" disabled={busy} onClick={()=>act("/services/"+s.id+"/pause", {}, "Услуга поставлена на паузу")}>Пауза</button>}
+                <button className="xbtn xbtn-danger sm" disabled={busy} onClick={()=>window.confirm("Снять услугу и отменить ожидающие запросы?")&&act("/services/"+s.id+"/close", {}, "Услуга снята")}>Снять</button>
+              </div>
+            ) : !teen && <button className="xbtn xbtn-silver sm respond-quick" onClick={()=>confirm(s)}>{s.demo ? "Посмотреть пример" : "Заказать"}</button>}
           </div>
         </div>
       </article>)}
     </CardGrid>)}
-    <Sheet open={open} onClose={()=>edit(false)} label="Новая услуга">
-      <h2 className="h2">Новая услуга</h2>
+    <Sheet open={open} onClose={()=>{edit(false);setEditingService(null);}} label={editingService?"Редактировать услугу":"Новая услуга"}>
+      <h2 className="h2">{editingService?"Редактировать услугу":"Новая услуга"}</h2>
       <label className="field"><span>Название</span><input className="input" placeholder="Сверстаю афишу" value={form.title} maxLength={90} onChange={e=>change({...form,title:e.target.value})}/></label>
       <label className="field"><span>Категория</span><select className="input" value={form.cat} onChange={e=>change({...form,cat:e.target.value})}>{cats.map(c=><option key={c}>{c}</option>)}</select></label>
       <label className="field"><span>Что получит заказчик</span><textarea rows={3} className="input" maxLength={1200} value={form.desc} onChange={e=>change({...form,desc:e.target.value})}/></label>
       <Terms price={form.price} days={form.days} change={(price,days)=>change({...form,price,days})}/>
       {!warning && <p className="mut">{deliveryHelp}</p>}
       <p className={warning?"err":"mut"}>{warning||"Только удалённая работа. Не указывай контакты и личные данные."}</p>
-      <div className="market-row"><button className="btn ghost sm" onClick={()=>edit(false)}>Отмена</button><button className="btn black sm" disabled={!!warning||busy} onClick={()=>act("/services",form,"Услуга опубликована")}>Опубликовать</button></div>
+      <div className="market-row"><button className="xbtn xbtn-silver sm" onClick={()=>{edit(false);setEditingService(null);}}>Отмена</button><button className="xbtn xbtn-ok sm" disabled={!!warning||busy} onClick={()=>{ const target = editingService ? "/services/"+editingService.id+"/edit" : "/services"; const msg = editingService ? "Услуга обновлена" : "Услуга опубликована"; setEditingService(null); act(target, form, msg); }}>{editingService?"Сохранить":"Опубликовать"}</button></div>
     </Sheet>
     <Sheet open={!!order} onClose={()=>confirm(null)} label="Запрос на услугу">
       <h2 className="h2">{order?.title}</h2>
@@ -224,6 +235,7 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
       {order?.demo ? <p>Так выглядит запрос на услугу. В демонстрации заказ и чат не создаются.</p> : <p>Если исполнитель согласится, откроется чат. Оплата и условия сделки подтверждаются отдельно.</p>}
       <div className="market-row"><button className="btn ghost sm" onClick={()=>confirm(null)}>Отмена</button><button className="btn black sm" disabled={busy} onClick={()=>{if(order?.demo){confirm(null);}else if(!role){confirm(null);login();}else{act("/service-orders",order?.chatId?{chatId:order.chatId}:{serviceId:order?.id},"Запрос отправлен");}}}>{order?.demo ? "Понятно" : !role?"Войти для заказа":"Отправить запрос"}</button></div>
     </Sheet>
+    <RepeatOrderSheet open={!!repeatOrder} initial={repeatOrder} onClose={()=>setRepeatOrder(null)} onSent={reload} />
   </section>;
 }
 
@@ -239,9 +251,10 @@ export function Candidates({id}:{id:number}){
       {sorted.map(x=><div className="candidate" key={x.chatId}>
         <div className="trow"><b>{x.name} · ★ {x.reputation?.rating??"—"}</b><FavoritePerson chatId={x.chatId} saved={x.saved} refresh={load}/></div>
         <div>{rub(x.price)} · {daysText(x.days)} · {x.bid?"Цена исполнителя":"По задаче"}</div>
-        <p className="mut">Завершено сделок — {x.reputation?.completed||0}</p>
-        {x.reputation?.portfolio?.length>0&&<div>{x.reputation.portfolio.slice(0,3).map((w:any)=>w.title).join(" · ")}</div>}
-        <a className="btn black sm" href={"#/chats/"+x.chatId}>В чат</a>
+        <p className="mut">Завершено сделок: {x.completedDeals ?? x.reputation?.completed ?? 0} · Отзывов: {x.reviewCount ?? x.reputation?.count ?? 0} · Работ в портфолио: {x.portfolioCount ?? 0}</p>
+        {x.portfolioItems?.length>0&&<div style={{display:"flex",flexWrap:"wrap",gap:6,marginBottom:8}}>{x.portfolioItems.slice(0,3).map((w:any)=><span key={w.id} className={"xchip"+(w.verifiedDeal?" ok":"")}>{w.title}</span>)}</div>}
+        {!x.portfolioItems?.length && x.reputation?.portfolio?.length>0&&<div style={{marginBottom:8}}>{x.reputation.portfolio.slice(0,3).map((w:any)=>w.title).join(" · ")}</div>}
+        <a className="xbtn xbtn-silver sm" href={"#/chats/"+x.chatId}>Перейти в чат</a>
       </div>)}
     </Sheet></>;
 }

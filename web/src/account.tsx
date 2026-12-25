@@ -1,4 +1,5 @@
 import { EmailCode, type CodeResult } from "./EmailCode";
+import { SupportCenter } from "./Stage3";
 import { Cover, profileCovers } from "./Platform";
 import { SilverBubble } from "./SilverBubble";
 import React, { useEffect, useState } from "react";
@@ -98,33 +99,21 @@ const FAQ: [string, string][] = [
   ["Не помню пароль", "На экране входа нажми «Забыли пароль?». Код придёт в Telegram, если он подключён в профиле."],
   ["Как удалить аккаунт?", "Профиль → «Удалить аккаунт». Перед этим заверши сделки и выведи деньги."],
 ];
-export function HelpPage(p: { loggedIn: boolean; standalone?: boolean }) {
-  const [supportEmail,setSupportEmail]=useState("");
-  useEffect(()=>{call("/health").then(h=>setSupportEmail(h.supportEmail||"")).catch(()=>{});},[]);
-  const [topic, setTopic] = useState("Аккаунт"); const [text, setText] = useState(""); const [busy, setBusy] = useState(false); const [sent, setSent] = useState(0);
-  const send = async () => { setBusy(true); try { const r: any = await call("/support", { topic, text }); setSent(r.id); setText(""); } catch (x) { toast(errText(x)); } finally { setBusy(false); } };
+export function HelpPage(p: { loggedIn: boolean; standalone?: boolean; initialDealId?: number | null; initialTicketId?: number | null }) {
   return (
-    <div className="page view" style={{ maxWidth: 720, padding: p.standalone ? "calc(16px + var(--safe-t)) 18px 40px" : undefined }}>
+    <div className="page view" style={{ maxWidth: 740, padding: p.standalone ? "calc(16px + var(--safe-t)) 18px 40px" : undefined }}>
       <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "14px 0" }}>
         <button className="iconbtn" aria-label="Назад" onClick={() => (history.length > 1 ? history.back() : go("/"))}><Icon n="back" /></button>
-        <h1 className="h2" style={{ margin: 0 }}>Помощь</h1>
+        <h1 className="h2" style={{ margin: 0 }}>Помощь и поддержка</h1>
       </div>
       <div className="card" style={{ marginBottom: 12 }}>
         <b>Если тебе угрожают или страшно</b>
         <p style={{ margin: "6px 0 10px" }}>Если есть опасность, сразу звони 112. Чтобы остановить переписку, нажми флажок в чате, выбери причину и отправь жалобу.</p>
         <div className="phones"><a className="phone" href="tel:112"><b className="num">112</b><span>Экстренные службы</span></a><a className="phone" href="tel:124"><b className="num">124</b><span>Детский телефон доверия</span></a><a className="phone" href="tel:88002000122"><b className="num">8-800-2000-122</b><span>Бесплатно и анонимно</span></a></div>
       </div>
-      <div className="sect"><span className="h2">Частые вопросы</span></div>
+      <SupportCenter loggedIn={p.loggedIn} initialDealId={p.initialDealId} initialTicketId={p.initialTicketId} />
+      <div className="sect" style={{ marginTop: 18 }}><span className="h2">Частые вопросы</span></div>
       <div className="card">{FAQ.map(([q, a]) => <details key={q} className="faq"><summary>{q}</summary><p>{a}</p></details>)}</div>
-      <div className="sect"><span className="h2">Написать в поддержку</span></div>
-      {p.loggedIn ? (sent ? <div className="card"><b>Обращение № {sent} отправлено</b><p className="mut" style={{ margin: "6px 0 0" }}>Ответ придёт в уведомления{" "}(и в Telegram, если он подключён). Обычно отвечаем в течение дня.</p><button className="btn line sm" style={{ marginTop: 10 }} onClick={() => setSent(0)}>Написать ещё</button></div> : (
-        <div className="card">
-          <div className="chips" role="radiogroup" aria-label="Тема"><SilverBubble />{["Аккаунт", "Деньги", "Сделка", "Безопасность", "Другое"].map((t) => <button key={t} type="button" role="radio" aria-checked={topic === t} className={"chip" + (topic === t ? " on" : "")} onClick={() => setTopic(t)}>{t}</button>)}</div>
-          <label className="field" style={{ marginTop: 10 }}><span>Что случилось</span><textarea className="input" rows={4} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} placeholder="Опиши вопрос. Не пиши пароли и коды." /></label>
-          <button className="btn black wide" disabled={busy || text.trim().length < 10} onClick={send}>Отправить</button>
-        </div>
-      )) : <div className="card"><p style={{ margin: 0 }}>{supportEmail ? <>Напиши в поддержку XORUS без входа. Для проверки возраста и согласия сначала запроси защищённый способ проверки. <a href={"mailto:"+supportEmail}>{supportEmail}</a></> : "Контакт для обращений без входа появится после настройки поддержки. Если к аккаунту привязан способ восстановления, используй «Забыли пароль?»."}</p></div>}
-      <DocLinks />
     </div>
   );
 }

@@ -4,6 +4,7 @@ import React,{useEffect,useRef,useState} from "react";
 import {API,auth,call} from "./api";
 import {Icon,Sheet,toast,usePoll,dateTime} from "./ui";
 import "./platform.css";
+import { pushUserSync, pullUserSync } from "./Stage3";
 
 export type Platform={cats:string[];fee:number;withdraw:number;notice:string;revision:number};
 export function useLive(uid?:number){
@@ -46,11 +47,30 @@ export function useDraft<T>(uid:number,name:string,initial:T){
   });
   const first=useRef(true);
   useEffect(()=>{
+    if(!uid) return;
+    let alive = true;
+    pullUserSync(uid).then((s)=>{
+      if(!alive || !s?.drafts || !(name in s.drafts)) return;
+      const local = sessionStorage.getItem(key);
+      if(!local && s.drafts[name] !== undefined && s.drafts[name] !== null){
+        set(s.drafts[name] as T);
+        try{ sessionStorage.setItem(key, JSON.stringify(s.drafts[name])); }catch{}
+      }
+    });
+    return ()=>{ alive = false; };
+  },[uid,name,key]);
+  useEffect(()=>{
     if(first.current){first.current=false;return;}
-    try{if(!value||JSON.stringify(initial)===JSON.stringify(value))sessionStorage.removeItem(key);
+    const isEmpty = !value || JSON.stringify(initial)===JSON.stringify(value);
+    try{if(isEmpty)sessionStorage.removeItem(key);
       else sessionStorage.setItem(key,JSON.stringify(value));}catch{}
-  },[value,key]);
-  const clear=()=>{try{sessionStorage.removeItem(key);}catch{}set(initial);};
+    if(uid) pushUserSync(uid, { drafts: { [name]: isEmpty ? null : value } });
+  },[value,key,uid,name]);
+  const clear=()=>{
+    try{sessionStorage.removeItem(key);}catch{}
+    set(initial);
+    if(uid) pushUserSync(uid, { drafts: { [name]: null } });
+  };
   return [value,set,clear] as const;
 }
 

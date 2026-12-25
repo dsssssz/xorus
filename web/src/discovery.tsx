@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast, num, rub } from "./ui";
+import { pushUserSync, pullUserSync } from "./Stage3";
 
 function readList<T extends number | string>(key: string, type: "number" | "string"): T[] {
   try {
@@ -31,7 +32,27 @@ export function useList<T extends number | string>(key: string, type: "number" |
   return [values, toggle] as const;
 }
 export function useFavorites(uid: number) {
-  return useList<number>("xorus-saved:" + uid, "number");
+  const key = "xorus-saved:" + uid;
+  const [values, baseToggle] = useList<number>(key, "number");
+  useEffect(() => {
+    if (!uid) return;
+    let alive = true;
+    pullUserSync(uid).then((s) => {
+      if (!alive || !s || !Array.isArray(s.favorites)) return;
+      const local = readList<number>(key, "number");
+      const merged = [...new Set([...s.favorites, ...local])];
+      if (merged.length !== local.length) {
+        try { localStorage.setItem(key, JSON.stringify(merged)); window.dispatchEvent(new Event("xorus-list")); } catch {}
+      }
+      if (merged.length !== s.favorites.length) pushUserSync(uid, { favorites: merged });
+    });
+    return () => { alive = false; };
+  }, [uid, key]);
+  const toggle = (value: number) => {
+    baseToggle(value);
+    if (uid) pushUserSync(uid, { favorites: readList<number>(key, "number") });
+  };
+  return [values, toggle] as const;
 }
 export function GuestBookmarks({uid}:{uid:number}) {
   const [guest]=useFavorites(0);
