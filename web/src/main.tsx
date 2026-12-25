@@ -9,6 +9,7 @@ import { ChatDealBar, ChatDeliveryCard, ChatDeliverSheet } from "./ChatDealBar";
 import {TaskContract, ContractSwipeAction} from "./TaskContract";
 import { HeroPassCarousel } from "./HeroPassCarousel";
 import { DealEscrowTracker, DealPayoutOverlay, DealVaultLockOverlay } from "./DealEscrowScene";
+import { DealStatusStrip, DealFilesVault, DealRevisionPanel, DealMutualCancelPanel, WalletHistorySection, ModSplitControl } from "./DealStage2";
 import { MobileTopShowcase } from "./MobileTopShowcase";
 import { CommandPalette, SearchButton, openPalette, type SortKey } from "./CommandPalette";
 import {useLive,useDraft,PushControl,BlockList,FamilySafety,Cover,Quarantine,Dashboard,type Platform} from "./Platform";
@@ -1120,6 +1121,7 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
         <Avatar name={c.other.name} size={42} img={c.other.avatar} />
         <div style={{ flex: 1, minWidth: 0 }}><b style={{ display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}><Nick name={c.other.name} role={c.other.role} /></b><a className="mut" href={"#/task/" + c.task.id} style={{ textDecoration: "none" }}>{c.typing?"Печатает…":c.task.title+" · "+rub(c.task.price)}</a></div>
         {canOffer && <button className="btn black sm" onClick={() => setCompose(true)}>Оффер</button>}
+        {isTeen && c.view === "open" && !c.deal && !c.offers.some((o: Offer) => o.dealId) && <button className="btn line sm" disabled={busy} onClick={() => { if (confirm("Отозвать отклик на эту задачу?")) act("/tasks/" + c.task.id + "/respond/withdraw", {}, "Отклик отозван"); }}>Отозвать отклик</button>}
         {c.view === "open" && <button className="iconbtn" aria-label="Пожаловаться" onClick={() => p.onReport({ chatId: c.id })}><Icon n="flag" s={19} /></button>}
       </div>
       <DealSignal deal={deal}/>
@@ -1252,7 +1254,7 @@ function dealStageBadge(stage: string): { label: string; tone: "neutral" | "warn
     case "dispute": return { label: "Спор на проверке", tone: "warn" };
     case "cancelled": return { label: "Сделка отменена", tone: "warn" };
     case "refunded": return { label: "Возврат средств", tone: "warn" };
-    case "split": return { label: "Разделено 50/50", tone: "neutral" };
+    case "split": return { label: "Разделено", tone: "neutral" };
     default: return { label: stage, tone: "neutral" };
   }
 }
@@ -1305,6 +1307,16 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
         <span className={"deal-status-pill " + badge.tone}>{badge.label}</span>
       </div>
 
+      <DealStatusStrip
+        deal={d}
+        nowMs={nowMs}
+        busy={busy}
+        onPrimary={async (actId) => {
+          if (actId === "pay") { if (await act("/deals/" + d.id + "/pay", {})) setVaultOpen(true); }
+          else if (actId === "accept") { if (await act("/deals/" + d.id + "/accept", {}, "Работа принята")) setPayoutOpen(true); }
+        }}
+      />
+
       <DealEscrowTracker
         deal={d}
         total={dealTotal}
@@ -1327,6 +1339,14 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
           <OfferCard compact key={d.id} offer={o} deal={d} role={d.role} title={d.title} customer={isTeen ? d.other : p.me.user.name} teen={isTeen ? p.me.user.name : d.other} frozen={d.frozen||chat.blocked} busy={busy}
             onPay={async () => { if (await act("/deals/" + d.id + "/pay", {})) setVaultOpen(true); }} onCancel={() => act("/deals/" + d.id + "/cancel", {}, "Сделка отменена")} onDeliver={(note,files) => act("/deals/" + d.id + "/deliver", { note,files }, "Работа сдана")}
             onAcceptWork={async () => { if (await act("/deals/" + d.id + "/accept", {}, "Работа принята")) setPayoutOpen(true); }} onDispute={(reason) => act("/deals/" + d.id + "/dispute", { reason }, "Спор открыт")} onNoResponse={() => act("/deals/" + d.id + "/no-response", {}, "Передано модератору. Заказчик получил уведомление")} />
+          <DealFilesVault deal={d} isTeen={isTeen} onReload={load} />
+          <DealRevisionPanel deal={d} isTeen={isTeen} busy={busy} onRevision={(note) => act("/deals/" + d.id + "/revision", { note }, "Работа отправлена на доработку")} />
+          <DealMutualCancelPanel
+            deal={d}
+            busy={busy}
+            onAction={(body, okMsg) => act("/deals/" + d.id + "/mutual-cancel", body, okMsg)}
+            onEarlyDispute={(reason) => act("/deals/" + d.id + "/dispute", { reason, urgent: true }, "Досрочное обращение в арбитраж открыто")}
+          />
         </div>
         <div className="deal-col-side">
           {d.hold && d.hold.status !== "open" && <HoldPanel d={d} onChanged={load} />}
@@ -1393,15 +1413,31 @@ function HoldPanel(p: { d: Deal; onChanged: () => void }) {
     <div className="holdbox" role="region" aria-label="Проверка сделки">
       <div style={{ display: "flex", gap: 10, alignItems: "center" }}><span className="iconbtn" style={{ background: "#111", color: "#fff" }}><Lock s={18} /></span><div><div className="eyebrow">Дело № {h.caseId} · {h.status === "open" ? "открыто" : "закрыто"}</div><b style={{ fontSize: 17 }}>{title}</b></div></div>
       <p style={{ margin: "10px 0 0", fontSize: 14.5, lineHeight: 1.5 }}>{text}</p>
-      {isTeen && h.evidence.map((e, i) => <div key={e.id} className="evi"><small>Доказательство {i + 1} · {dateTime(e.at)}</small>{e.fileId ? <AuthImg id={e.fileId} alt="Фото-доказательство" className="pimg" zoom /> : null}{e.text && e.text !== "Фото" ? <div>{e.text}</div> : null}</div>)}
-      {isTeen && h.canAdd && (
+      {h.evidence.map((e: any, i: number) => <div key={e.id} className="evi"><small>Доказательство {i + 1} · {e.side === "teen" ? "Исполнитель" : "Заказчик"} ({e.author || "сторона"}) · {dateTime(e.at)}</small>{e.fileId ? <AuthImg id={e.fileId} alt="Фото-доказательство" className="pimg" zoom /> : null}{e.text && e.text !== "Фото" ? <div>{e.text}</div> : null}</div>)}
+      {h.canAdd && (
         <div style={{ marginTop: 12 }}>
-          <textarea className="input" rows={3} maxLength={1000} value={txt} onChange={(x) => setTxt(x.target.value)} placeholder="Что сделано, или ссылка на файл в облаке" />
+          <textarea className="input" rows={3} maxLength={1000} value={txt} onChange={(x) => setTxt(x.target.value)} placeholder={isTeen ? "Опиши выполненную работу и приложи доказательства" : "Опиши замечания по ТЗ и приложи доказательства"} />
           <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-            <button className="btn black" style={{ flex: 1 }} disabled={txt.trim().length < 3 || busy} onClick={add}>Добавить текст</button>
+            <button className="btn black" style={{ flex: 1, minHeight: 44 }} disabled={txt.trim().length < 3 || busy} onClick={add}>Добавить доказательство</button>
             <PhotoButton className="btn line" label="Добавить фото-доказательство" disabled={busy} onPick={addPhoto}><Icon n="camera" s={18} /> Фото</PhotoButton>
           </div>
-          <div className="mut" style={{ marginTop: 6, fontSize: 12.5 }}>Увидит только модератор. Добавленное нельзя изменить или удалить. К фото можно приложить подпись: напиши её в поле выше.</div>
+          <div className="mut" style={{ marginTop: 6, fontSize: 12.5 }}>Обе стороны имеют равные права на доказательства. Добавленное фиксируется в деле и не удаляется.</div>
+        </div>
+      )}
+      {(h as any).canAppeal && (
+        <div style={{ marginTop: 12, paddingTop: 10, borderTop: "1px solid var(--line)" }}>
+          <div className="eyebrow" style={{ marginBottom: 6 }}>Пересмотр финансового решения</div>
+          <textarea className="input" rows={2} maxLength={2000} value={txt} onChange={(x) => setTxt(x.target.value)} placeholder="Обоснуй апелляцию (минимум 20 символов). Её рассмотрит другой модератор без авто-списаний…" />
+          <button className="btn line wide" style={{ marginTop: 8, minHeight: 44 }} disabled={txt.trim().length < 20 || busy} onClick={async () => {
+            setBusy(true);
+            try { await call("/appeals", { caseId: h.caseId, text: txt.trim() }); setTxt(""); toast("Апелляция отправлена другому модератору"); p.onChanged(); }
+            catch (x) { toast(err(x)); } finally { setBusy(false); }
+          }}>Подать апелляцию другому модератору</button>
+        </div>
+      )}
+      {(h as any).appeal && (
+        <div className="note" style={{ marginTop: 10 }}>
+          <b>Апелляция №{(h as any).appeal.id}:</b> {(h as any).appeal.status === "open" ? "ожидает пересмотра другим модератором (средства не меняются автоматически)" : ((h as any).appeal.outcomeLabel + " — " + (h as any).appeal.reason)}
         </div>
       )}
     </div>
@@ -1518,7 +1554,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
                   </button>
                 )}
                 {u.ageBand && u.ageBand !== "18+" && <span className="tag">{AGE[u.ageBand]}</span>}
-                {u.role === "teen" && <span className="tag out">{u.consent ? "Согласие родителя есть" : "Нет согласия родителя"}</span>}
+                {u.role === "teen" && (p.me.eligibility?.underage ?? (!!u.ageBand && u.ageBand !== "18+")) && <span className="tag out">{u.consent ? "Согласие родителя есть" : "Нет согласия родителя"}</span>}
                 {p.me.reputation?.verified && <span className="tag"><Icon n="shield" s={13} /> Проверен</span>}
                 {u.status !== "active" && <span className="tag ink">На проверке</span>}
                 {(p.me as any).avatarPending && <span className="tag out">Фото на проверке</span>}
@@ -1557,23 +1593,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
               <ProfilePortfolioCard info={p.me.reputation} uid={u.id} market={p.me.market} refresh={p.refreshMe} />
             </div>
           )}
-          {w && (
-            <section className="card bento-card profile-ledger">
-              <div className="bento-head">
-                <h2 className="h2">Движение денег</h2>
-                {u.role === "teen" && w.items.length > 0 && <span className="ledger-total-pill num">{rub(earned)}</span>}
-              </div>
-              {u.role === "teen" && w.items.length > 0 && (
-                <div className="profile-earned"><span>Выплаты за сделки<small>По последним операциям · {w.items.length}</small></span><b className="num">{rub(earned)}</b></div>
-              )}
-              {w.items.length ? (
-                <>
-                  <div className="ledger-list">{w.items.slice(0, expanded ? w.items.length : 4).map((l: any) => <div key={l.id} className="logi" style={{ display: "flex", justifyContent: "space-between", gap: 10 }}><span><b>{LEDGER_LABEL[l.type] || l.type}</b>{l.title ? " · " + l.title : ""}<br /><span className="mut">{dateTime(l.at)}{l.test && " · тест"}</span></span><b className="num" style={{ whiteSpace: "nowrap" }}>{l.amount > 0 ? "+" : "−"}{rub(Math.abs(l.amount))}</b></div>)}</div>
-                  {w.items.length > 4 && <button className="btn ghost sm wide" aria-expanded={expanded} onClick={() => expand(!expanded)}>{expanded ? "Свернуть" : "Показать ещё " + (w.items.length - 4)}</button>}
-                </>
-              ) : <div className="note">Здесь появятся пополнения, удержания и выплаты.</div>}
-            </section>
-          )}
+          {hasWallet && <WalletHistorySection role={u.role} refreshKey={w?.balance} />}
         </div>
 
         <div className="profile-col-side">
@@ -1606,7 +1626,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
             <div className="profile-phones">Помощь <a href="tel:112">112</a> · <a href="tel:124">124</a> · <a href="tel:88002000122">8 800 2000 122</a></div>
           </div>
           <section className="card bento-card profile-settings">
-            <AccountBlock role={u.role} onLogout={p.onLogout} />
+            <AccountBlock role={u.role} balance={w?.balance} minWithdraw={wMin} onLogout={p.onLogout} />
             {p.me.eligibility && (p.me.eligibility.pilot || p.me.eligibility.mailEnabled) &&
               <PilotReadiness status={p.me.eligibility} refresh={p.refreshMe}/>}
             {p.me.securityCenter && <SecurityCenter onLogout={p.onLogout}/>}
@@ -1694,22 +1714,23 @@ function CaseItem(p: { c: any; on: boolean }) {
       <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}><span className={"lvl " + c.level}>{LVL[c.level]}</span>{c.night && c.status === "open" && <span className="tag out">{c.nightHours ? <><Icon n="moon" s={12} /> ночное</> : <><Icon n="clock" s={12} /> вне смены</>}</span>}{c.frozen && <span className="tag out"><Lock s={11} /> заморожен</span>}<span className="mut" style={{ marginLeft: "auto" }}>№ {c.id} · {ago(c.createdAt)}</span></div>
       <div style={{ fontWeight: 700, marginTop: 8 }}>{TYPE[c.type] || c.type}</div>
       <div className="mut" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{c.reason}</div>
-      <div className="mut" style={{ marginTop: 4 }}>{c.status === "open" ? "Предложено: " + c.suggestionLabel + " · ответов " + c.answers + "/" + c.asked : "Решено: " + c.decisionLabel}</div>
+      <div className="mut" style={{ marginTop: 4 }}>{c.status === "open" ? (c.suggestionLabel ? "Предложено: " + c.suggestionLabel + " · " : "") + "ответов " + c.answers + "/" + c.asked : "Решено: " + (c.decisionLabel || "закрыто")}</div>
     </a>
   );
 }
 function CaseCard(p: { id: number; onChanged: () => void; wide: boolean }) {
   const [d, setD] = useState<any>(null); const [mode, setMode] = useState<"" | "approve" | "change" | "more" | "escalate">(""); const [reason, setReason] = useState(""); const [dec, setDec] = useState(""); const [side, setSide] = useState<"teen" | "adult">("teen"); const [target, setTarget] = useState<"adult" | "teen">("adult"); const [busy, setBusy] = useState(false);
   const [money, setMoney] = useState("");
+  const [teenPercent, setTeenPercent] = useState(50);
   const selected = mode === "approve" ? d?.case.suggestion : dec;
-  const needsMoney = (mode === "approve" || mode === "change") && d?.case.deal?.moneyHeld && !["pay_teen", "split", "refund"].includes(selected);
+  const needsMoney = (mode === "approve" || mode === "change") && d?.case.deal?.moneyHeld && !["pay_teen", "split", "split_custom", "refund"].includes(selected);
   useEffect(() => { setMoney(""); }, [mode, selected, p.id]);
   const load = useCallback(() => { call("/mod/cases/" + p.id).then(setD).catch((x) => toast(err(x))); }, [p.id]);
   useEffect(() => { setD(null); load(); }, [p.id]);
   const submit = async () => {
     if(busy)return;
     setBusy(true);
-    try { const r: any = await call("/mod/cases/" + p.id + "/decide", { action: mode, reason, decision: dec, money: needsMoney ? money : undefined, side, target: mode === "change" && ["warn", "hide_profile", "ban"].includes(dec) && target === "teen" ? "teen" : undefined }); toast(mode === "more" ? "Вопрос отправлен" : "Решение записано в журнал"); setMode(""); setReason(""); setD({ ...d, case: r.case }); p.onChanged(); }
+    try { const r: any = await call("/mod/cases/" + p.id + "/decide", { action: mode, reason, decision: dec, money: needsMoney ? money : undefined, teenPercent: (dec === "split_custom" || money === "split_custom") ? teenPercent : undefined, side, target: mode === "change" && ["warn", "hide_profile", "ban"].includes(dec) && target === "teen" ? "teen" : undefined }); toast(mode === "more" ? "Вопрос отправлен" : "Решение записано в журнал"); setMode(""); setReason(""); setD({ ...d, case: r.case }); p.onChanged(); }
     catch (x) { toast(err(x)); } finally { setBusy(false); }
   };
   if (!d) return <div className="empty"><XLoader />Загружаем дело…</div>;
@@ -1763,6 +1784,18 @@ function CaseCard(p: { id: number; onChanged: () => void; wide: boolean }) {
         {c.evidenceFiles.map((e:any)=><div className="evi" key={e.id}><small>{dateTime(e.at)}</small>{e.text}</div>)}
       </div>}
       {c.teenHasParent && c.chatId && c.type!=="selfharm" && (open||c.parentShared) && <ShareParent c={c} onDone={load} />}
+      {c.partyEvidence?.length > 0 && (
+        <div className="card" style={{ marginTop: 12 }}>
+          <div className="eyebrow" style={{ marginBottom: 8 }}>Доказательства сторон ({c.partyEvidence.length})</div>
+          {c.partyEvidence.map((ev: any) => (
+            <div key={ev.id} className="evi">
+              <small>{ev.side === "teen" ? "Исполнитель" : "Заказчик"} · {ev.author} · {dateTime(ev.at)}</small>
+              {ev.fileId ? <AuthImg id={ev.fileId} alt="Доказательство" className="pimg" zoom /> : null}
+              <div>{ev.text}</div>
+            </div>
+          ))}
+        </div>
+      )}
       <ResultDownloads files={c.dealResults}/>
       {c.dealPhotos?.length > 0 && <><div className="eyebrow" style={{ margin: "16px 0 8px" }}>Фото результата в сделке</div><div className="card"><div className="pgrid">{c.dealPhotos.map((id: number) => <AuthImg key={id} id={id} alt="Фото результата" className="pimg" zoom />)}</div></div></>}
       <div className="sugg" style={{ marginTop: 16 }}>
@@ -1783,15 +1816,17 @@ function CaseCard(p: { id: number; onChanged: () => void; wide: boolean }) {
       <div className="card">{c.log.map((l: any, i: number) => <div key={i} className="logi"><b>{dateTime(l.at)}</b> · <Nick name={l.actor} role={l.actorRole} /> · {l.detail}</div>)}</div>
       <Sheet open={!!mode} onClose={() => setMode("")} label="Решение">
         <h2 className="h2">{c.type==="quiet"?(mode==="escalate"?"Остановить чат и открыть дело":"Ответить и закрыть"):mode === "approve" ? "Утвердить: " + c.suggestionLabel : mode === "change" ? "Изменить решение" : "Нужен ещё ответ"}</h2>
-        {mode === "change" && <div className="chips" style={{ flexWrap: "wrap", margin: "12px 0" }}><SilverBubble />{Object.entries(d.decisions).filter(([k]) => c.type==="repeat"?["close","warn","ban","hide_profile"].includes(k):c.type === "avatar" ? k.startsWith("avatar_") : k.startsWith("avatar_") ? false : (c.type === "hold_ban" || c.type === "hold_ban_teen" || c.type === "no_response") ? ["pay_teen", "split", "refund"].includes(k) : (c.deal?.moneyHeld || !["pay_teen", "refund", "split"].includes(k))).map(([k, v]: any) => <button key={k} className={"chip" + (dec === k ? " on" : "")} onClick={() => setDec(k)}>{v}</button>)}</div>}
+        {mode === "change" && <div className="chips" style={{ flexWrap: "wrap", margin: "12px 0" }}><SilverBubble />{Object.entries(d.decisions).filter(([k]) => c.type==="repeat"?["close","warn","ban","hide_profile"].includes(k):c.type === "avatar" ? k.startsWith("avatar_") : k.startsWith("avatar_") ? false : (c.type === "hold_ban" || c.type === "hold_ban_teen" || c.type === "no_response") ? ["pay_teen", "split", "split_custom", "refund"].includes(k) : (c.deal?.moneyHeld || !["pay_teen", "refund", "split", "split_custom"].includes(k))).map(([k, v]: any) => <button key={k} className={"chip" + (dec === k ? " on" : "")} onClick={() => setDec(k)}>{v}</button>)}</div>}
+        {mode === "change" && dec === "split_custom" && c.deal && <ModSplitControl caseId={c.id} dealAmount={c.deal.amount} teenPercent={teenPercent} onChangePercent={setTeenPercent} />}
         {mode === "change" && c.teenInfo && c.adultInfo && ["warn", "hide_profile", "ban"].includes(dec) && <div style={{ margin: "0 0 12px" }}><div className="mut" style={{ marginBottom: 6 }}>К кому применить меру</div><div className="seg"><SilverBubble /><button className={target === "adult" ? "on" : ""} onClick={() => setTarget("adult")}>Заказчик</button><button className={target === "teen" ? "on" : ""} onClick={() => setTarget("teen")}>Подросток</button></div>{target === "teen" && <div className="note" style={{ marginTop: 8 }}>Подросток сможет обжаловать решение. Другие сделки с деньгами на удержании проверит модератор.</div>}</div>}
         {needsMoney && <div style={{ marginBottom: 12 }}>
           <div className="mut">Куда пойдут деньги</div>
           <div className="chips" style={{ flexWrap: "wrap", marginTop: 6 }}>
             <SilverBubble />
-            {[["teen", "Исполнителю"], ["split", "Пополам"], ["customer", "Вернуть заказчику"]].map(([key, label]) =>
+            {[["teen", "Исполнителю"], ["split", "Пополам"], ["split_custom", "По пропорции"], ["customer", "Вернуть заказчику"]].map(([key, label]) =>
               <button key={key} style={{ minHeight: 44 }} aria-pressed={money === key} className={"chip" + (money === key ? " on" : "")} onClick={() => setMoney(key)}>{label}</button>)}
           </div>
+          {money === "split_custom" && c.deal && <ModSplitControl caseId={c.id} dealAmount={c.deal.amount} teenPercent={teenPercent} onChangePercent={setTeenPercent} />}
         </div>}
         {mode === "more" && <div className="seg" style={{ margin: "12px 0" }}><SilverBubble /><button className={side === "teen" ? "on" : ""} onClick={() => setSide("teen")}>Подросток</button><button className={side === "adult" ? "on" : ""} onClick={() => setSide("adult")} disabled={c.level === "critical" || c.type === "hold_ban"}>Заказчик</button></div>}
         <label className="field"><span>{c.type==="quiet"?"Ответ автору обращения (будет отправлен)":c.type==="repeat"&&mode==="change"?"Подтверждения нарушения, помимо совпадения браузера":"Причина (обязательно, попадёт в журнал)"}</span><textarea className="input" rows={3} maxLength={400} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
@@ -2018,13 +2053,14 @@ function Appeals(p: { onChanged: () => void }) {
   ))}</>);
 }
 function AppealCard(p: { id: number; onChanged: () => void; wide: boolean }) {
-  const [a, setA] = useState<any>(null); const [out, setOut] = useState(""); const [to, setTo] = useState(""); const [reason, setReason] = useState(""); const [busy, setBusy] = useState(false);
+  const [a, setA] = useState<any>(null); const [out, setOut] = useState(""); const [to, setTo] = useState(""); const [pct, setPct] = useState(50); const [reason, setReason] = useState(""); const [busy, setBusy] = useState(false);
   const load = useCallback(() => { call("/mod/appeals/" + p.id).then((r: any) => setA(r.appeal)).catch((x) => toast(err(x))); }, [p.id]);
-  useEffect(() => { setA(null); setOut(""); setTo(""); setReason(""); load(); }, [p.id]);
+  useEffect(() => { setA(null); setOut(""); setTo(""); setPct(50); setReason(""); load(); }, [p.id]);
   if (!a) return <div className="empty"><XLoader />Загружаем…</div>;
+  const isFin = a.kind === "financial" || ["pay_teen", "refund", "split", "split_custom"].includes(a.decision);
   const SEV: Record<string, number> = { ban: 3, police: 3, hide_profile: 2, warn: 1 };
   const softer = [["hide_profile", "Скрыть профиль"], ["warn", "Предупреждение"]].filter(([k]) => SEV[k] < (SEV[a.decision] || 0));
-  const decide = async () => { setBusy(true); try { await call("/mod/appeals/" + a.id + "/decide", { outcome: out, reduceTo: out === "reduce" ? to : undefined, reason: reason.trim() }); toast("Апелляция рассмотрена"); load(); p.onChanged(); } catch (x) { toast(err(x)); } finally { setBusy(false); } };
+  const decide = async () => { setBusy(true); try { await call("/mod/appeals/" + a.id + "/decide", { outcome: out, reduceTo: out === "reduce" ? to : undefined, decision: isFin && out === "adjust" ? "split_custom" : undefined, teenPercent: isFin && out === "adjust" ? pct : undefined, reason: reason.trim() }); toast("Апелляция рассмотрена"); load(); p.onChanged(); } catch (x) { toast(err(x)); } finally { setBusy(false); } };
   return (
     <div className="card" style={{ padding: 18 }}>
       {!p.wide && <button className="iconbtn" aria-label="Назад" onClick={() => go("/mod/appeals")} style={{ marginBottom: 8 }}><Icon n="back" /></button>}
@@ -2041,8 +2077,17 @@ function AppealCard(p: { id: number; onChanged: () => void; wide: boolean }) {
       ) : (
         <div style={{ marginTop: 14 }}>
           <div className="eyebrow" style={{ marginBottom: 6 }}>Итог апелляции</div>
-          <div className="seg"><SilverBubble /><button className={out === "uphold" ? "on" : ""} onClick={() => setOut("uphold")}>Оставить</button><button className={out === "lift" ? "on" : ""} onClick={() => setOut("lift")}>Снять</button><button className={out === "reduce" ? "on" : ""} disabled={!softer.length} onClick={() => { setOut("reduce"); setTo(softer[0]?.[0] || ""); }}>Смягчить</button></div>
-          {out === "reduce" && <div className="seg" style={{ marginTop: 8 }}><SilverBubble />{softer.map(([k, l]) => <button key={k} className={to === k ? "on" : ""} onClick={() => setTo(k)}>{l}</button>)}</div>}
+          {isFin ? (
+            <>
+              <div className="seg"><SilverBubble /><button className={out === "uphold" ? "on" : ""} onClick={() => setOut("uphold")}>Оставить в силе</button><button className={out === "adjust" ? "on" : ""} onClick={() => setOut("adjust")}>Изменить пропорцию</button></div>
+              {out === "adjust" && a.case?.deal && <ModSplitControl caseId={a.caseId} dealAmount={a.case.deal.amount} teenPercent={pct} onChangePercent={setPct} />}
+            </>
+          ) : (
+            <>
+              <div className="seg"><SilverBubble /><button className={out === "uphold" ? "on" : ""} onClick={() => setOut("uphold")}>Оставить</button><button className={out === "lift" ? "on" : ""} onClick={() => setOut("lift")}>Снять</button><button className={out === "reduce" ? "on" : ""} disabled={!softer.length} onClick={() => { setOut("reduce"); setTo(softer[0]?.[0] || ""); }}>Смягчить</button></div>
+              {out === "reduce" && <div className="seg" style={{ marginTop: 8 }}><SilverBubble />{softer.map(([k, l]) => <button key={k} className={to === k ? "on" : ""} onClick={() => setTo(k)}>{l}</button>)}</div>}
+            </>
+          )}
           <textarea className="input" rows={3} style={{ marginTop: 10 }} maxLength={1000} value={reason} onChange={(x) => setReason(x.target.value)} placeholder="Причина — её увидит автор апелляции" />
           <button className="btn black wide" style={{ marginTop: 10 }} disabled={busy || !out || reason.trim().length < 5 || (out === "reduce" && !to)} onClick={decide}>Принять решение</button>
         </div>

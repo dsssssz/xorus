@@ -108,6 +108,14 @@ await account("/support", { topic: "Деньги", text: "Как посмотр�
 await account("/favorites", { chatId: c, save: true }, customer);
 for (const token of [teen, other, customer]) await account("/auth/logout", {}, token);
 
+// Второй тестовый арбитр для проверки пересмотра финансовых апелляций другим модератором
+{
+  const h2 = makeHash("Arbiter2Pass!");
+  api.run(
+    "INSERT OR IGNORE INTO users(login,name,role,age_band,pw_hash,pw_salt,consent,status,demo,created_at,terms_at) VALUES('arbiter2','Арбитр 2','moderator','18+',?,?,1,'active',0,?,?)",
+    h2.hash, h2.salt, now, now
+  );
+}
 console.log("Isolated test stand ready · Demo task:", task.id, "· Synthetic dispute case:", dCase, "· Owner admin id:", ownerId);
 const root = join(import.meta.dir, "../docs");
 const allowedAuth = [

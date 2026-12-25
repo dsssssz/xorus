@@ -1,10 +1,10 @@
 export const TASK_MIN = 500;
 export const resultTypes = ["txt", "srt", "vtt", "md", "json"];
 export const resultLimit = 64 * 1024;
-export const deliveryHelp = "Сдача внутри сделки — текст, фото JPG или до 5 файлов TXT, SRT, VTT, MD, JSON по 64 КБ. Видео, архивы и программы пока передать нельзя.";
+export const deliveryHelp = "Файлы сделки передаются внутри XORUS: текст, изображения JPG, PNG, WEBP, видео MP4, MOV, WEBM, документы PDF, DOCX, XLSX, PPTX, TXT, SRT, VTT, MD, JSON и безопасные ZIP-архивы. Программы и исполняемые файлы передать нельзя.";
 // Only explicit file requirements, never infer a delivery format from a category.
 export function unsupportedResult(text: string) {
-  return /(?:^|[\s.(,«])(schem(?:atic)?|mp4|mov|avi|mkv|webm|mp3|wav|psd|zip|rar|7z|exe|apk|pdf|docx?|pptx?|xlsx?|png|svg)(?=$|[\s.,;:!?)»])/i.test(text);
+  return /(?:^|[\s.(,«])(schem(?:atic)?|avi|mkv|mp3|wav|psd|rar|7z|exe|apk|svg|docx?(?![x])|pptx?(?![x])|xlsx?(?![x]))(?=$|[\s.,;:!?)»])/i.test(text);
 }
 
 export const taskDeliveryFormats = ["text", "jpg", ...resultTypes] as const;
