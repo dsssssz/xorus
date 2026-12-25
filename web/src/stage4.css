@@ -1,22 +1,22 @@
 /* XORUS Stage 4 — Visual Polish, Unified Action Colors, 3D Vault Sphere, Accessibility & Clean AI UI */
 
-/* 1. Unified positive (green) & negative (red) action buttons across all deal states */
+/* 1. Unified positive (graphite-black) & negative (red) action buttons across all deal states */
 .btn.deal-positive,
 .o-act .btn.deal-positive,
 .cd button.cd-primary.deal-positive,
 .s2-price-box .btn.deal-positive,
 .s2-action-positive {
-  background: linear-gradient(180deg, #1b8a4b 0%, #146c3a 100%) !important;
+  background: linear-gradient(180deg, #1f2229 0%, #101216 100%) !important;
   color: #ffffff !important;
-  border: 1px solid #126134 !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 6px 16px -8px rgba(20, 108, 58, 0.55) !important;
+  border: 1px solid #0c0d10 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 6px 16px -8px rgba(15, 23, 42, 0.55) !important;
 }
 .btn.deal-positive:hover:not(:disabled),
 .o-act .btn.deal-positive:hover:not(:disabled),
 .cd button.cd-primary.deal-positive:hover:not(:disabled),
 .s2-price-box .btn.deal-positive:hover:not(:disabled),
 .s2-action-positive:hover:not(:disabled) {
-  background: linear-gradient(180deg, #1f9b55 0%, #167a42 100%) !important;
+  background: linear-gradient(180deg, #282c35 0%, #16181d 100%) !important;
   color: #ffffff !important;
 }
 

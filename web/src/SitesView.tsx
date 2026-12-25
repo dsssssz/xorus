@@ -273,7 +273,7 @@ export function SitesView({ me }: { me?: any }) {
           </button>
           {me && (
             <button type="button" aria-pressed={mine} onClick={() => setMine((m) => !m)}>
-              Мои лоты и заявки
+              <span className="s5-tab-full">Мои лоты и заявки</span><span className="s5-tab-short">Мои лоты</span>
             </button>
           )}
         </div>
