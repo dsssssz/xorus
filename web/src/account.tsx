@@ -294,13 +294,16 @@ function ProfileFields({ user, cover, photosAllowed, refresh, close }: ProfileEd
   </form>;
 }
 
-export function AccountBlock(p: { role: string; demo?: boolean; onLogout: () => void }) {
+export function AccountBlock(p: { role: string; demo?: boolean; balance?: number; minWithdraw?: number; onLogout: () => void }) {
   const [sheet, setSheet] = useState<"" | "password" | "delete">("");
-  const [pw, setPw] = useState({ old: "", password: "" }); const [delPw, setDelPw] = useState(""); const [busy, setBusy] = useState(false); const [e, setE] = useState("");
-  const open = (next: typeof sheet) => { setE(""); setSheet(next); };
+  const [pw, setPw] = useState({ old: "", password: "" }); const [delPw, setDelPw] = useState(""); const [forfeitOk, setForfeitOk] = useState(false); const [busy, setBusy] = useState(false); const [e, setE] = useState("");
+  const minW = p.minWithdraw ?? 500;
+  const bal = p.balance ?? 0;
+  const isSmallBal = bal > 0 && bal < minW;
+  const open = (next: typeof sheet) => { setE(""); setForfeitOk(false); setSheet(next); };
   const run = async (fn: () => Promise<void>) => { setBusy(true); setE(""); try { await fn(); } catch (x) { setE(errText(x)); } finally { setBusy(false); } };
   const savePw = () => run(async () => { await call("/me/password", pw); toast("Пароль изменён. Другие входы завершены"); setPw({ old: "", password: "" }); setSheet(""); });
-  const del = () => run(async () => { await call("/me/delete", { password: delPw }); toast("Аккаунт удалён"); p.onLogout(); });
+  const del = () => run(async () => { await call("/me/delete", { password: delPw, forfeitSmallBalance: isSmallBal ? forfeitOk : undefined }); toast("Аккаунт удалён"); p.onLogout(); });
   const Row = (q: { label: string; onClick: () => void; ic: string }) => <button type="button" className="setrow" onClick={q.onClick}><Icon n={q.ic} s={18} /><span>{q.label}</span><Icon n="chev" s={16} /></button>;
   return (<>
     <div className="sect"><span className="h2">Аккаунт</span></div>
@@ -322,9 +325,19 @@ export function AccountBlock(p: { role: string; demo?: boolean; onLogout: () => 
       <p style={{ margin: "0 0 10px", lineHeight: 1.5 }}>Имя, фото и «о себе» сотрутся, войти будет нельзя. Записи о сделках и платежах останутся обезличенными — так требует закон.</p>
       <div className="note" style={{ marginBottom: 10 }}>Сначала заверши сделки и выведи деньги с баланса.</div>
       {p.demo ? <div className="mut">Тестовый аккаунт удалить нельзя.</div> : (<>
+        {isSmallBal && (
+          <div className="note" style={{ margin: "10px 0" }}>
+            <b>Остаток ниже минимального вывода ({bal} ₽ из {minW} ₽)</b>
+            <p style={{ margin: "6px 0 8px", fontSize: 13.5 }}>Эту сумму нельзя вывести через СБП, но ты можешь удалить аккаунт, подтвердив аннулирование остатка. Операция фиксируется в финансовом журнале.</p>
+            <label style={{ display: "flex", alignItems: "flex-start", gap: 8, cursor: "pointer", fontSize: 13.5 }}>
+              <input type="checkbox" checked={forfeitOk} onChange={(x) => setForfeitOk(x.target.checked)} style={{ width: 20, height: 20, marginTop: 1 }} />
+              <span>Я понимаю, что остаток {bal} ₽ ниже порога вывода {minW} ₽ и будет аннулирован при удалении аккаунта</span>
+            </label>
+          </div>
+        )}
         <label className="field"><span>Пароль для подтверждения</span><input className="input" type="password" autoComplete="current-password" value={delPw} onChange={(x) => setDelPw(x.target.value)} /></label>
         {e && <div className="err">{e}</div>}
-        <button className="btn black wide" disabled={busy || !delPw} onClick={del}>Удалить навсегда</button>
+        <button className="btn black wide" disabled={busy || !delPw || (isSmallBal && !forfeitOk)} onClick={del}>Удалить навсегда</button>
       </>)}
       <button className="btn ghost wide" style={{ marginTop: 8 }} onClick={() => setSheet("")}>Отмена</button>
     </Sheet>
