@@ -27,15 +27,21 @@ export const auth = {
   },
 };
 export class ApiError extends Error { constructor(public status: number, msg: string) { super(msg); } }
-export async function call<T = any>(path: string, body?: unknown): Promise<T> {
+export function previewUrl(token: string) {
+  const base = API.replace(/\/api$/, "");
+  return (base || location.origin) + "/preview/" + encodeURIComponent(token);
+}
+
+export async function call<T = any>(path: string, body?: unknown, method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE"): Promise<T> {
   const controller = new AbortController();
-  const timeout = body === undefined ? setTimeout(() => controller.abort(), 15000) : undefined;
-  try { return await requestJSON<T>(path, body, controller.signal); }
+  const timeout = (method ?? (body === undefined ? "GET" : "POST")) === "GET" ? setTimeout(() => controller.abort(), 15000) : undefined;
+  try { return await requestJSON<T>(path, body, controller.signal, method); }
   finally { clearTimeout(timeout); }
 }
 
-async function requestJSON<T>(path: string, body: unknown, signal: AbortSignal): Promise<T> {
-  const reading = body === undefined;
+async function requestJSON<T>(path: string, body: unknown, signal: AbortSignal, explicitMethod?: string): Promise<T> {
+  const method = explicitMethod || (body === undefined ? "GET" : "POST");
+  const reading = method === "GET" || (method === "DELETE" && body === undefined);
   const isPublic = reading && (path === "/health" || path.startsWith("/public/"));
   // Avoid a CORS preflight on anonymous reads. Never send a session to public routes.
   const headers: Record<string,string> = {};
@@ -43,7 +49,7 @@ async function requestJSON<T>(path: string, body: unknown, signal: AbortSignal):
   if (!isPublic && auth.token) headers.Authorization = "Bearer " + auth.token;
   let r: Response, raw: string;
   try {
-    r = await fetch(API + path, { signal, method: reading ? "GET" : "POST", headers, body: reading ? undefined : JSON.stringify(body) });
+    r = await fetch(API + path, { signal, method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
     raw = await r.text();
   } catch {
     throw new ApiError(0, navigator.onLine === false ? "Нет подключения к интернету." :

@@ -16,6 +16,7 @@ import { feedback, type Reputation } from "../../shared/reviews";
 import { SEED_TASKS } from "./seed-tasks";
 import { getPublicAiStatus, type AiEnv } from "./ai-provider";
 import { handleAiSmartSearch, handleAiTaskDraft, handleAiSupport, handleAiKupolCheck, handleAiArbitration, type ArbitrationContext } from "./ai-routes";
+import { RADAR_STAGES, RADAR_SITE_STATUSES, RADAR_THEMES, RADAR_ACCENTS, RADAR_FORMATS, SITE_NICHES, SITE_COVERS, PREVIEW_SEC_HEADERS, randomPreviewToken, cleanText, parseIssues, parseServices, safeJsonArray, renderRadarPreviewPage, renderInvalidPreviewPage } from "./radar-sites";
 
 export interface Env extends MailSettings, AiEnv {
   XORUS_PILOT?: string;
@@ -107,7 +108,7 @@ export default {
     try {
       if (req.method === "OPTIONS") return new Response(null, { headers: sec });
       const url = new URL(req.url);
-      if (!url.pathname.startsWith("/api/") && !(req.method==="GET" && /^\/task\/\d+$/.test(url.pathname))) return new Response("XORUS API", { status: 404, headers: sec });
+      if (!url.pathname.startsWith("/api/") && !(req.method==="GET" && (/^\/task\/\d+$/.test(url.pathname) || /^\/preview\/[a-zA-Z0-9_-]{4,128}$/.test(url.pathname)))) return new Response("XORUS API", { status: 404, headers: sec });
       if(req.headers.get("Upgrade")?.toLowerCase()==="websocket" &&
          (url.pathname!=="/api/live" || !cors["Access-Control-Allow-Origin"]))return new Response(null,{status:403,headers:sec});
       const stub = env.DB.get(env.DB.idFromName("main"));
@@ -257,6 +258,14 @@ const SCHEMA = [
   "CREATE TRIGGER IF NOT EXISTS evidence_no_update BEFORE UPDATE ON case_evidence BEGIN SELECT RAISE(ABORT, 'case_evidence is append-only'); END",
   "CREATE TRIGGER IF NOT EXISTS evidence_no_delete BEFORE DELETE ON case_evidence BEGIN SELECT RAISE(ABORT, 'case_evidence is append-only'); END",
   "CREATE TRIGGER IF NOT EXISTS ledger_no_update BEFORE UPDATE ON ledger BEGIN SELECT RAISE(ABORT, 'ledger is append-only'); END",
+  "CREATE TABLE IF NOT EXISTS radar_companies(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, name TEXT NOT NULL, city TEXT NOT NULL, address TEXT NOT NULL DEFAULT '', niche TEXT NOT NULL, site_status TEXT NOT NULL DEFAULT 'Нет сайта', website_url TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', contact_name TEXT NOT NULL DEFAULT '', stage TEXT NOT NULL DEFAULT 'saved', issues TEXT NOT NULL DEFAULT '[]', notes TEXT NOT NULL DEFAULT '', hours TEXT NOT NULL DEFAULT '', services_json TEXT NOT NULL DEFAULT '[]', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)",
+  "CREATE INDEX IF NOT EXISTS idx_radar_companies_user ON radar_companies(user_id, updated_at DESC)",
+  "CREATE TABLE IF NOT EXISTS radar_previews(id INTEGER PRIMARY KEY, token TEXT UNIQUE NOT NULL, company_id INTEGER NOT NULL, user_id INTEGER NOT NULL, theme TEXT NOT NULL DEFAULT 'white', accent TEXT NOT NULL DEFAULT 'monochrome', format TEXT NOT NULL DEFAULT 'demo', headline TEXT NOT NULL DEFAULT '', expires_at INTEGER NOT NULL, revoked_at INTEGER, views INTEGER NOT NULL DEFAULT 0, last_viewed_at INTEGER, created_at INTEGER NOT NULL)",
+  "CREATE INDEX IF NOT EXISTS idx_radar_previews_company ON radar_previews(company_id, created_at DESC)",
+  "CREATE TABLE IF NOT EXISTS site_listings(id INTEGER PRIMARY KEY, owner_id INTEGER NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, niche TEXT NOT NULL, city TEXT NOT NULL, price INTEGER NOT NULL, days INTEGER NOT NULL DEFAULT 7, revenue INTEGER NOT NULL DEFAULT 0, leads TEXT NOT NULL DEFAULT '', base_info TEXT NOT NULL DEFAULT '', bundle TEXT NOT NULL DEFAULT '', stack TEXT NOT NULL DEFAULT '', sources TEXT NOT NULL DEFAULT '', description TEXT NOT NULL, cover TEXT NOT NULL DEFAULT 'detailing', status TEXT NOT NULL DEFAULT 'open', booked_deal_id INTEGER, booked_by INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)",
+  "CREATE INDEX IF NOT EXISTS idx_site_listings_status ON site_listings(status, kind, created_at DESC)",
+  "CREATE TABLE IF NOT EXISTS site_bookings(id INTEGER PRIMARY KEY, listing_id INTEGER NOT NULL, applicant_id INTEGER NOT NULL, price INTEGER NOT NULL, days INTEGER NOT NULL, message TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', deal_id INTEGER, chat_id INTEGER, created_at INTEGER NOT NULL, decided_at INTEGER)",
+  "CREATE INDEX IF NOT EXISTS idx_site_bookings_listing ON site_bookings(listing_id, status)",
   "CREATE TRIGGER IF NOT EXISTS ledger_no_delete BEFORE DELETE ON ledger BEGIN SELECT RAISE(ABORT, 'ledger is append-only'); END",
 ];
 
@@ -1119,6 +1128,214 @@ export class XorusDB {
       const task=this.one(`SELECT t.id,t.title,t.descr AS desc,t.cat,t.price,t.days FROM tasks t JOIN users u ON u.id=t.customer_id
         WHERE t.id=? AND t.private_teen IS NULL AND t.status='open' AND u.status='active' AND u.role='customer'`,+r[1]);
       return publicTaskPage(task ?? undefined);
+    }
+    // ---------- Stage 5: Public Radar client demo previews (HTML + JSON) ----------
+    if (M === "GET" && (r = p.match(/^\/preview\/([a-zA-Z0-9_-]{4,128})$/))) {
+      this.guestLimit(req, "radar-preview", 120);
+      const token = r[1];
+      const pv = this.one("SELECT p.*, c.name AS c_name, c.city AS c_city, c.address AS c_address, c.niche AS c_niche, c.site_status AS c_site_status, c.hours AS c_hours, c.issues AS c_issues, c.services_json AS c_services FROM radar_previews p LEFT JOIN radar_companies c ON c.id=p.company_id WHERE p.token=?", token);
+      if (!pv || !pv.c_name) return renderInvalidPreviewPage(404, "Ссылка не найдена или содержит ошибку.");
+      if (pv.revoked_at) return renderInvalidPreviewPage(410, "Автор отозвал доступ к этому демо-превью.");
+      const nowPv = Date.now();
+      if (pv.expires_at <= nowPv) return renderInvalidPreviewPage(410, "Срок действия ссылки на превью истёк.");
+      this.run("UPDATE radar_previews SET views=views+1, last_viewed_at=? WHERE id=?", nowPv, pv.id);
+      return renderRadarPreviewPage({
+        companyName: pv.c_name,
+        city: pv.c_city,
+        address: pv.c_address || "",
+        niche: pv.c_niche,
+        siteStatus: pv.c_site_status,
+        hours: pv.c_hours || "",
+        issues: safeJsonArray<string>(pv.c_issues),
+        services: safeJsonArray<{ service: string; price: number }>(pv.c_services),
+        theme: pv.theme,
+        accent: pv.accent,
+        format: pv.format,
+        headline: pv.headline || "",
+        expiresAt: pv.expires_at,
+      });
+    }
+    if (M === "GET" && (r = p.match(/^\/radar\/preview\/([a-zA-Z0-9_-]{4,128})$/))) {
+      this.guestLimit(req, "radar-preview-json", 120);
+      const token = r[1];
+      const pv = this.one("SELECT p.*, c.name AS c_name, c.city AS c_city, c.address AS c_address, c.niche AS c_niche, c.site_status AS c_site_status, c.hours AS c_hours, c.issues AS c_issues, c.services_json AS c_services FROM radar_previews p LEFT JOIN radar_companies c ON c.id=p.company_id WHERE p.token=?", token);
+      if (!pv || !pv.c_name) {
+        return Response.json({ error: "Ссылка недействительна", reason: "not_found" }, { status: 404, headers: PREVIEW_SEC_HEADERS });
+      }
+      if (pv.revoked_at) {
+        return Response.json({ error: "Ссылка недействительна", reason: "revoked" }, { status: 410, headers: PREVIEW_SEC_HEADERS });
+      }
+      const nowPv = Date.now();
+      if (pv.expires_at <= nowPv) {
+        return Response.json({ error: "Ссылка недействительна", reason: "expired" }, { status: 410, headers: PREVIEW_SEC_HEADERS });
+      }
+      this.run("UPDATE radar_previews SET views=views+1, last_viewed_at=? WHERE id=?", nowPv, pv.id);
+      return Response.json({
+        preview: {
+          companyName: pv.c_name,
+          city: pv.c_city,
+          address: pv.c_address || "",
+          niche: pv.c_niche,
+          siteStatus: pv.c_site_status,
+          hours: pv.c_hours || "",
+          issues: safeJsonArray<string>(pv.c_issues),
+          services: safeJsonArray<{ service: string; price: number }>(pv.c_services),
+          theme: pv.theme,
+          accent: pv.accent,
+          format: pv.format,
+          headline: pv.headline || "",
+          expiresAt: pv.expires_at,
+          safeView: true,
+        },
+      }, { status: 200, headers: PREVIEW_SEC_HEADERS });
+    }
+
+    // ---------- Stage 5: Sites catalog read (public + optional auth for owner/applicant context) ----------
+    if (p === "/sites" && M === "GET") {
+      this.guestLimit(req, "sites-list", 120);
+      const viewer = this.auth(req, false);
+      const kind = url.searchParams.get("kind") || "";
+      const niche = url.searchParams.get("niche") || "";
+      const city = (url.searchParams.get("city") || "").trim().toLowerCase();
+      const qStr = (url.searchParams.get("q") || "").trim().toLowerCase().slice(0, 80);
+      const budget = url.searchParams.get("budget") || "";
+      const sort = url.searchParams.get("sort") || "new";
+      const mine = url.searchParams.get("mine") === "1";
+
+      let rows = this.q(
+        `SELECT s.*, u.name AS owner_name,
+          (SELECT COUNT(*) FROM site_bookings b WHERE b.listing_id=s.id AND b.status='pending') AS pending_count
+         FROM site_listings s JOIN users u ON u.id=s.owner_id
+         WHERE u.status='active' AND (s.status IN ('open','booked') OR (s.owner_id=?))
+         ORDER BY s.created_at DESC LIMIT 200`,
+        viewer?.id ?? -1
+      );
+      if (mine && viewer) {
+        const myBookingIds = new Set(this.q("SELECT listing_id FROM site_bookings WHERE applicant_id=?", viewer.id).map((x: any) => x.listing_id));
+        rows = rows.filter((x: any) => x.owner_id === viewer.id || myBookingIds.has(x.id));
+      }
+      if (kind === "asset" || kind === "order") rows = rows.filter((x: any) => x.kind === kind);
+      if (niche && niche !== "Все ниши") rows = rows.filter((x: any) => x.niche === niche);
+      if (city) rows = rows.filter((x: any) => String(x.city || "").toLowerCase().includes(city));
+      if (budget === "low") rows = rows.filter((x: any) => x.price <= 50000);
+      else if (budget === "mid") rows = rows.filter((x: any) => x.price >= 50000 && x.price <= 120000);
+      else if (budget === "high") rows = rows.filter((x: any) => x.price >= 120000);
+      if (qStr) {
+        rows = rows.filter((x: any) =>
+          [x.title, x.city, x.niche, x.stack, x.description].join(" ").toLowerCase().includes(qStr)
+        );
+      }
+      if (sort === "revenue") rows.sort((a: any, b: any) => (b.revenue || 0) - (a.revenue || 0));
+      else if (sort === "cheap") rows.sort((a: any, b: any) => a.price - b.price);
+      else if (sort === "expensive") rows.sort((a: any, b: any) => b.price - a.price);
+
+      const myBookingsByListing = new Map<number, any>();
+      if (viewer) {
+        for (const bk of this.q("SELECT * FROM site_bookings WHERE applicant_id=? ORDER BY id DESC", viewer.id)) {
+          if (!myBookingsByListing.has(bk.listing_id)) myBookingsByListing.set(bk.listing_id, bk);
+        }
+      }
+      const listings = rows.map((s: any) => {
+        const myBk = myBookingsByListing.get(s.id) || null;
+        const isOwner = !!viewer && s.owner_id === viewer.id;
+        const isBuyer = !!viewer && s.booked_by === viewer.id;
+        return {
+          id: s.id,
+          kind: s.kind,
+          title: s.title,
+          niche: s.niche,
+          city: s.city,
+          price: s.price,
+          days: s.days,
+          revenue: s.revenue,
+          leads: s.leads,
+          base: s.base_info,
+          bundle: s.bundle,
+          stack: s.stack,
+          sources: s.sources,
+          description: s.description,
+          cover: s.cover,
+          status: s.status,
+          ownerId: s.owner_id,
+          ownerName: s.owner_name,
+          isOwner,
+          pendingCount: s.pending_count || 0,
+          bookedDealId: (isOwner || isBuyer) ? (s.booked_deal_id || null) : null,
+          myBooking: myBk ? { id: myBk.id, status: myBk.status, price: myBk.price, days: myBk.days, message: myBk.message, dealId: myBk.deal_id || null, createdAt: myBk.created_at } : null,
+          createdAt: s.created_at,
+        };
+      });
+      return { listings, niches: SITE_NICHES };
+    }
+    if (M === "GET" && (r = p.match(/^\/sites\/(\d+)$/))) {
+      this.guestLimit(req, "sites-one", 120);
+      const viewer = this.auth(req, false);
+      const s = this.one("SELECT s.*, u.name AS owner_name FROM site_listings s JOIN users u ON u.id=s.owner_id WHERE s.id=?", +r[1]);
+      if (!s) throw new HttpError(404, "Лот не найден");
+      const isOwner = !!viewer && s.owner_id === viewer.id;
+      const isBuyer = !!viewer && s.booked_by === viewer.id;
+      let bookings: any[] = [];
+      if (isOwner) {
+        bookings = this.q(
+          "SELECT b.*, u.name AS applicant_name FROM site_bookings b JOIN users u ON u.id=b.applicant_id WHERE b.listing_id=? ORDER BY b.created_at DESC",
+          s.id
+        ).map((bk: any) => ({
+          id: bk.id,
+          listingId: bk.listing_id,
+          applicantId: bk.applicant_id,
+          applicantName: bk.applicant_name,
+          price: bk.price,
+          days: bk.days,
+          message: bk.message,
+          status: bk.status,
+          dealId: bk.deal_id || null,
+          chatId: bk.chat_id || null,
+          createdAt: bk.created_at,
+        }));
+      } else if (viewer) {
+        bookings = this.q(
+          "SELECT b.*, u.name AS applicant_name FROM site_bookings b JOIN users u ON u.id=b.applicant_id WHERE b.listing_id=? AND b.applicant_id=? ORDER BY b.created_at DESC",
+          s.id, viewer.id
+        ).map((bk: any) => ({
+          id: bk.id,
+          listingId: bk.listing_id,
+          applicantId: bk.applicant_id,
+          applicantName: bk.applicant_name,
+          price: bk.price,
+          days: bk.days,
+          message: bk.message,
+          status: bk.status,
+          dealId: bk.deal_id || null,
+          chatId: bk.chat_id || null,
+          createdAt: bk.created_at,
+        }));
+      }
+      return {
+        listing: {
+          id: s.id,
+          kind: s.kind,
+          title: s.title,
+          niche: s.niche,
+          city: s.city,
+          price: s.price,
+          days: s.days,
+          revenue: s.revenue,
+          leads: s.leads,
+          base: s.base_info,
+          bundle: s.bundle,
+          stack: s.stack,
+          sources: s.sources,
+          description: s.description,
+          cover: s.cover,
+          status: s.status,
+          ownerId: s.owner_id,
+          ownerName: s.owner_name,
+          isOwner,
+          bookedDealId: (isOwner || isBuyer) ? (s.booked_deal_id || null) : null,
+          createdAt: s.created_at,
+        },
+        bookings,
+      };
     }
     if (p === "/public/config" && M === "GET") return { economy: this.economy(), version: VERSION, payments: this.pay.mode };
     if (p === "/public/services" && M === "GET"){
@@ -2485,6 +2702,7 @@ export class XorusDB {
             this.run("UPDATE tasks SET status='open' WHERE id=? AND status='closed'", d.task_id);
           }
           ev("cancelled", (me.id === d.teen_id ? "Исполнитель" : "Заказчик") + " отменил сделку до оплаты");
+          this.run("UPDATE site_listings SET status='open', booked_deal_id=NULL, booked_by=NULL, updated_at=? WHERE booked_deal_id=?", now, d.id);
           this.sys(d.chat_id, "Сделка отменена до оплаты. Деньги не списывались.");
           return true;
         });
@@ -2970,6 +3188,358 @@ export class XorusDB {
         caseReason: cs?.reason || undefined,
       };
       return await handleAiArbitration(this.env, ctx);
+    }
+
+    // ---------- Stage 5: Radar CRM (per-user isolated DB, no auto-mailing) ----------
+    if (p === "/radar/companies" && M === "GET") {
+      if (me.role === "parent") throw new HttpError(403, "Радар недоступен в режиме родителя");
+      const city = (url.searchParams.get("city") || "").trim().toLowerCase();
+      const niche = (url.searchParams.get("niche") || "").trim();
+      const stage = (url.searchParams.get("stage") || "").trim();
+      const siteStatus = (url.searchParams.get("siteStatus") || "").trim();
+      const qStr = (url.searchParams.get("q") || "").trim().toLowerCase().slice(0, 80);
+      const nowR = Date.now();
+      let rows = this.q("SELECT * FROM radar_companies WHERE user_id=? ORDER BY updated_at DESC LIMIT 300", me.id);
+      if (city) rows = rows.filter((c: any) => String(c.city || "").toLowerCase() === city);
+      if (niche) rows = rows.filter((c: any) => c.niche === niche);
+      if (stage && (RADAR_STAGES as readonly string[]).includes(stage)) rows = rows.filter((c: any) => c.stage === stage);
+      if (siteStatus) rows = rows.filter((c: any) => c.site_status === siteStatus);
+      if (qStr) {
+        const qDigits = qStr.replace(/\D/g, "");
+        rows = rows.filter((c: any) => {
+          const hay = [c.name, c.city, c.address, c.niche, c.contact_name, c.notes].join(" ").toLowerCase();
+          if (hay.includes(qStr)) return true;
+          if (qDigits && String(c.phone || "").replace(/\D/g, "").includes(qDigits)) return true;
+          return false;
+        });
+      }
+      const previewsByCompany = new Map<number, any[]>();
+      for (const pv of this.q("SELECT * FROM radar_previews WHERE user_id=? ORDER BY created_at DESC", me.id)) {
+        const list = previewsByCompany.get(pv.company_id) || [];
+        list.push({
+          id: pv.id,
+          token: pv.token,
+          theme: pv.theme,
+          accent: pv.accent,
+          format: pv.format,
+          headline: pv.headline,
+          expiresAt: pv.expires_at,
+          revokedAt: pv.revoked_at || null,
+          active: !pv.revoked_at && pv.expires_at > nowR,
+          views: pv.views || 0,
+          lastViewedAt: pv.last_viewed_at || null,
+          createdAt: pv.created_at,
+        });
+        previewsByCompany.set(pv.company_id, list);
+      }
+      const companies = rows.map((c: any) => ({
+        id: c.id,
+        name: c.name,
+        city: c.city,
+        address: c.address,
+        niche: c.niche,
+        siteStatus: c.site_status,
+        websiteUrl: c.website_url,
+        phone: c.phone,
+        contactName: c.contact_name,
+        stage: c.stage,
+        issues: safeJsonArray<string>(c.issues),
+        notes: c.notes,
+        hours: c.hours,
+        services: safeJsonArray<{ service: string; price: number }>(c.services_json),
+        previews: previewsByCompany.get(c.id) || [],
+        createdAt: c.created_at,
+        updatedAt: c.updated_at,
+      }));
+      return { companies };
+    }
+    if (p === "/radar/companies" && M === "POST") {
+      if (me.role === "parent") throw new HttpError(403, "Радар недоступен в режиме родителя");
+      this.limit("radar-add:" + me.id, 60, DAY);
+      const name = cleanText(b.name, 120);
+      const city = cleanText(b.city, 60);
+      const niche = cleanText(b.niche, 60);
+      if (name.length < 2) throw bad("Укажи название компании (от 2 символов)");
+      if (city.length < 2) throw bad("Укажи город");
+      if (niche.length < 2) throw bad("Укажи нишу компании");
+      const address = cleanText(b.address, 160);
+      const siteStatus = (RADAR_SITE_STATUSES as readonly string[]).includes(String(b.siteStatus || ""))
+        ? String(b.siteStatus)
+        : "Нет сайта";
+      const websiteUrl = cleanText(b.websiteUrl, 200);
+      const phone = cleanText(b.phone, 40);
+      const contactName = cleanText(b.contactName, 80);
+      const stage = (RADAR_STAGES as readonly string[]).includes(String(b.stage || "")) ? String(b.stage) : "saved";
+      const issues = parseIssues(b.issues);
+      const notes = cleanText(b.notes, 1000);
+      const hours = cleanText(b.hours, 60);
+      const services = parseServices(b.services);
+      const nowR = Date.now();
+      const id = this.run(
+        `INSERT INTO radar_companies(user_id,name,city,address,niche,site_status,website_url,phone,contact_name,stage,issues,notes,hours,services_json,created_at,updated_at)
+         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        me.id, name, city, address, niche, siteStatus, websiteUrl, phone, contactName, stage,
+        JSON.stringify(issues), notes, hours, JSON.stringify(services), nowR, nowR
+      );
+      return {
+        ok: true,
+        id,
+        company: {
+          id, name, city, address, niche, siteStatus, websiteUrl, phone, contactName,
+          stage, issues, notes, hours, services, previews: [], createdAt: nowR, updatedAt: nowR,
+        },
+      };
+    }
+    if ((r = m(/^\/radar\/companies\/(\d+)$/)) && (M === "PATCH" || M === "PUT")) {
+      const id = +r[1];
+      const existing = this.one("SELECT * FROM radar_companies WHERE id=? AND user_id=?", id, me.id);
+      if (!existing) throw new HttpError(404, "Компания не найдена");
+      const name = b.name !== undefined ? cleanText(b.name, 120) : existing.name;
+      const city = b.city !== undefined ? cleanText(b.city, 60) : existing.city;
+      const niche = b.niche !== undefined ? cleanText(b.niche, 60) : existing.niche;
+      if (name.length < 2 || city.length < 2 || niche.length < 2) throw bad("Название, город и ниша обязательны");
+      const address = b.address !== undefined ? cleanText(b.address, 160) : existing.address;
+      const siteStatus = b.siteStatus !== undefined
+        ? ((RADAR_SITE_STATUSES as readonly string[]).includes(String(b.siteStatus)) ? String(b.siteStatus) : existing.site_status)
+        : existing.site_status;
+      const websiteUrl = b.websiteUrl !== undefined ? cleanText(b.websiteUrl, 200) : existing.website_url;
+      const phone = b.phone !== undefined ? cleanText(b.phone, 40) : existing.phone;
+      const contactName = b.contactName !== undefined ? cleanText(b.contactName, 80) : existing.contact_name;
+      const stage = b.stage !== undefined
+        ? ((RADAR_STAGES as readonly string[]).includes(String(b.stage)) ? String(b.stage) : (() => { throw bad("Неверный статус"); })())
+        : existing.stage;
+      const issues = b.issues !== undefined ? parseIssues(b.issues) : safeJsonArray<string>(existing.issues);
+      const notes = b.notes !== undefined ? cleanText(b.notes, 1000) : existing.notes;
+      const hours = b.hours !== undefined ? cleanText(b.hours, 60) : existing.hours;
+      const services = b.services !== undefined ? parseServices(b.services) : safeJsonArray<{ service: string; price: number }>(existing.services_json);
+      const nowR = Date.now();
+      this.run(
+        `UPDATE radar_companies SET name=?,city=?,address=?,niche=?,site_status=?,website_url=?,phone=?,contact_name=?,stage=?,issues=?,notes=?,hours=?,services_json=?,updated_at=?
+         WHERE id=? AND user_id=?`,
+        name, city, address, niche, siteStatus, websiteUrl, phone, contactName, stage,
+        JSON.stringify(issues), notes, hours, JSON.stringify(services), nowR, id, me.id
+      );
+      return {
+        ok: true,
+        company: {
+          id, name, city, address, niche, siteStatus, websiteUrl, phone, contactName,
+          stage, issues, notes, hours, services, createdAt: existing.created_at, updatedAt: nowR,
+        },
+      };
+    }
+    if ((r = m(/^\/radar\/companies\/(\d+)$/)) && M === "DELETE") {
+      const id = +r[1];
+      const existing = this.one("SELECT id FROM radar_companies WHERE id=? AND user_id=?", id, me.id);
+      if (!existing) throw new HttpError(404, "Компания не найдена");
+      this.tx(() => {
+        this.run("DELETE FROM radar_previews WHERE company_id=? AND user_id=?", id, me.id);
+        this.run("DELETE FROM radar_companies WHERE id=? AND user_id=?", id, me.id);
+      });
+      return { ok: true };
+    }
+    if ((r = m(/^\/radar\/companies\/(\d+)\/previews$/)) && M === "POST") {
+      const companyId = +r[1];
+      const company = this.one("SELECT * FROM radar_companies WHERE id=? AND user_id=?", companyId, me.id);
+      if (!company) throw new HttpError(404, "Компания не найдена");
+      this.limit("radar-pv:" + me.id, 60, DAY);
+      const theme = Object.hasOwn(RADAR_THEMES, String(b.theme || "")) ? String(b.theme) : "white";
+      const accent = Object.hasOwn(RADAR_ACCENTS, String(b.accent || "")) ? String(b.accent) : "monochrome";
+      const format = Object.hasOwn(RADAR_FORMATS, String(b.format || "")) ? String(b.format) : "demo";
+      const headline = cleanText(b.headline, 140);
+      const rawTtlHours = Number(b.ttlHours ?? 72);
+      const ttlHours = Number.isFinite(rawTtlHours) ? Math.min(24 * 30, Math.max(1, Math.round(rawTtlHours))) : 72;
+      const nowR = Date.now();
+      const expiresAt = nowR + ttlHours * 3600 * 1000;
+      const token = randomPreviewToken();
+      const revokePrevious = b.revokePrevious !== false;
+      const id = this.tx(() => {
+        if (revokePrevious) {
+          this.run("UPDATE radar_previews SET revoked_at=? WHERE company_id=? AND user_id=? AND revoked_at IS NULL", nowR, companyId, me.id);
+        }
+        return this.run(
+          "INSERT INTO radar_previews(token,company_id,user_id,theme,accent,format,headline,expires_at,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
+          token, companyId, me.id, theme, accent, format, headline, expiresAt, nowR
+        );
+      });
+      return {
+        ok: true,
+        preview: {
+          id, token, companyId, theme, accent, format, headline,
+          expiresAt, revokedAt: null, active: true, views: 0, createdAt: nowR,
+          path: "/preview/" + token,
+        },
+      };
+    }
+    if ((r = m(/^\/radar\/previews\/(\d+)\/revoke$/)) && M === "POST") {
+      const pvId = +r[1];
+      const pv = this.one("SELECT * FROM radar_previews WHERE id=? AND user_id=?", pvId, me.id);
+      if (!pv) throw new HttpError(404, "Ссылка не найдена");
+      const nowR = Date.now();
+      if (!pv.revoked_at) this.run("UPDATE radar_previews SET revoked_at=? WHERE id=? AND user_id=?", nowR, pvId, me.id);
+      return { ok: true, revokedAt: pv.revoked_at || nowR };
+    }
+
+    // ---------- Stage 5: Sites catalog write & bookings -> unified XORUS deals ----------
+    if (p === "/sites" && M === "POST") {
+      if (me.role === "parent") throw new HttpError(403, "Раздел «Сайты» недоступен в режиме родителя");
+      if (me.status !== "active") throw new HttpError(423, "Аккаунт на проверке");
+      this.limit("sites-add:" + me.id, 30, DAY);
+      const kind = b.kind === "order" ? "order" : b.kind === "asset" ? "asset" : "";
+      if (!kind) throw bad("Укажи тип лота: готовый сайт или заказ");
+      const title = cleanText(b.title, 120);
+      const description = cleanText(b.description, 1500);
+      const city = cleanText(b.city, 60);
+      const niche = (SITE_NICHES as readonly string[]).includes(String(b.niche || "")) ? String(b.niche) : "Другое";
+      const price = integer(b.price);
+      const days = b.days !== undefined ? integer(b.days) : (kind === "asset" ? 3 : 7);
+      if (title.length < 5) throw bad("Заголовок слишком короткий (от 5 символов)");
+      if (description.length < 15) throw bad("Добавь описание лота (от 15 символов)");
+      if (city.length < 2) throw bad("Укажи город");
+      if (!Number.isSafeInteger(price) || price < TASK_MIN || price > 50_000_000) throw bad("Укажи корректную цену (от " + TASK_MIN + " ₽)");
+      if (!Number.isSafeInteger(days) || days < 1 || days > 180) throw bad("Укажи срок от 1 до 180 дней");
+      const revenue = kind === "asset" ? Math.max(0, Math.min(50_000_000, Math.round(Number(b.revenue) || 0))) : 0;
+      const leads = cleanText(b.leads, 60);
+      const baseInfo = cleanText(b.base, 60);
+      const bundle = cleanText(b.bundle, 160);
+      const stack = cleanText(b.stack, 80);
+      const sources = cleanText(b.sources, 200);
+      const cover = (SITE_COVERS as readonly string[]).includes(String(b.cover || "")) ? String(b.cover) : "detailing";
+      const nowS = Date.now();
+      const id = this.run(
+        `INSERT INTO site_listings(owner_id,kind,title,niche,city,price,days,revenue,leads,base_info,bundle,stack,sources,description,cover,status,created_at,updated_at)
+         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'open',?,?)`,
+        me.id, kind, title, niche, city, price, days, revenue, leads, baseInfo, bundle, stack, sources, description, cover, nowS, nowS
+      );
+      return { ok: true, id };
+    }
+    if ((r = m(/^\/sites\/(\d+)$/)) && (M === "PATCH" || M === "PUT")) {
+      const id = +r[1];
+      const s = this.one("SELECT * FROM site_listings WHERE id=?", id);
+      if (!s) throw new HttpError(404, "Лот не найден");
+      if (s.owner_id !== me.id) throw new HttpError(403, "Редактировать лот может только его автор");
+      if (s.status === "booked") throw new HttpError(409, "Лот уже забронирован в сделке и не может быть изменён");
+      const status = b.status === "closed" ? "closed" : b.status === "open" ? "open" : s.status;
+      const title = b.title !== undefined ? cleanText(b.title, 120) : s.title;
+      const description = b.description !== undefined ? cleanText(b.description, 1500) : s.description;
+      const price = b.price !== undefined ? integer(b.price) : s.price;
+      const days = b.days !== undefined ? integer(b.days) : s.days;
+      if (title.length < 5 || description.length < 15) throw bad("Заголовок и описание слишком короткие");
+      if (!Number.isSafeInteger(price) || price < TASK_MIN || price > 50_000_000) throw bad("Некорректная цена");
+      if (!Number.isSafeInteger(days) || days < 1 || days > 180) throw bad("Некорректный срок");
+      this.run("UPDATE site_listings SET title=?,description=?,price=?,days=?,status=?,updated_at=? WHERE id=?", title, description, price, days, status, Date.now(), id);
+      return { ok: true, status };
+    }
+    if ((r = m(/^\/sites\/(\d+)\/book$/)) && M === "POST") {
+      if (me.role === "parent") throw new HttpError(403, "Бронирование недоступно в режиме родителя");
+      if (me.status !== "active") throw new HttpError(423, "Аккаунт на проверке");
+      this.limit("sites-book:" + me.id, 30, DAY);
+      const listingId = +r[1];
+      const s = this.one("SELECT * FROM site_listings WHERE id=?", listingId);
+      if (!s) throw new HttpError(404, "Лот не найден");
+      if (s.owner_id === me.id) throw new HttpError(403, "Нельзя бронировать собственный лот");
+      if (s.status !== "open") throw new HttpError(409, "Этот лот уже забронирован или закрыт");
+      if (this.blockedPair(me.id, s.owner_id)) throw new HttpError(403, "Общение между аккаунтами ограничено");
+      const price = b.price !== undefined ? integer(b.price) : s.price;
+      const days = b.days !== undefined ? integer(b.days) : s.days;
+      const message = cleanText(b.message, 700);
+      if (!Number.isSafeInteger(price) || price < TASK_MIN || price > 50_000_000) throw bad("Укажи корректную сумму");
+      if (!Number.isSafeInteger(days) || days < 1 || days > 180) throw bad("Укажи срок от 1 до 180 дней");
+      if (message.length < 5) throw bad("Напиши короткий комментарий (от 5 символов)");
+      const nowS = Date.now();
+      const bookingId = this.tx(() => {
+        const cur = this.one("SELECT status FROM site_listings WHERE id=?", listingId);
+        if (!cur || cur.status !== "open") throw new HttpError(409, "Этот лот уже забронирован или закрыт");
+        const dup = this.one("SELECT id FROM site_bookings WHERE listing_id=? AND applicant_id=? AND status='pending'", listingId, me.id);
+        if (dup) throw new HttpError(409, "Ты уже отправил заявку на этот лот");
+        return this.run(
+          "INSERT INTO site_bookings(listing_id,applicant_id,price,days,message,status,created_at) VALUES(?,?,?,?,?,'pending',?)",
+          listingId, me.id, price, days, message, nowS
+        );
+      });
+      this.notify(s.owner_id, "Новая заявка по лоту «" + s.title + "» (" + price + " ₽)", "sites:" + s.id);
+      return { ok: true, bookingId, listingId };
+    }
+    if ((r = m(/^\/sites\/bookings\/(\d+)\/confirm$/)) && M === "POST") {
+      if (me.status !== "active") throw new HttpError(423, "Аккаунт на проверке");
+      const bookingId = +r[1];
+      const bk = this.one("SELECT * FROM site_bookings WHERE id=?", bookingId);
+      if (!bk) throw new HttpError(404, "Заявка не найдена");
+      const s = this.one("SELECT * FROM site_listings WHERE id=?", bk.listing_id);
+      if (!s) throw new HttpError(404, "Лот не найден");
+      if (s.owner_id !== me.id) throw new HttpError(403, "Подтвердить бронирование может только владелец лота");
+      if (bk.applicant_id === me.id) throw new HttpError(403, "Нельзя создать сделку с самим собой");
+      const applicant = this.one("SELECT * FROM users WHERE id=?", bk.applicant_id);
+      if (!applicant || applicant.status !== "active") throw new HttpError(403, "Аккаунт участника сейчас недоступен");
+
+      const nowS = Date.now();
+      // For 'asset' (ready website): applicant buys -> customer_id = applicant, teen_id = owner (seller).
+      // For 'order' (custom website order): owner orders -> customer_id = owner, teen_id = applicant (developer).
+      const customerId = s.kind === "asset" ? bk.applicant_id : s.owner_id;
+      const teenId = s.kind === "asset" ? s.owner_id : bk.applicant_id;
+      const doneText = s.kind === "asset"
+        ? ("Передача сайта «" + s.title + "»" + (s.bundle ? " (" + s.bundle + ")" : "") + " через сейф XORUS")
+        : ("Разработка по заказу «" + s.title + "»: " + bk.message.slice(0, 260));
+
+      const created = this.tx(() => {
+        const curListing = this.one("SELECT status FROM site_listings WHERE id=?", s.id);
+        if (!curListing || curListing.status !== "open") throw new HttpError(409, "Этот лот уже забронирован");
+        const curBk = this.one("SELECT status FROM site_bookings WHERE id=?", bk.id);
+        if (!curBk || curBk.status !== "pending") throw new HttpError(409, "Эта заявка уже обработана");
+
+        this.sql.exec("UPDATE site_listings SET status='booked', updated_at=? WHERE id=? AND status='open'", nowS, s.id);
+        if (!this.one("SELECT changes() AS n").n) throw new HttpError(409, "Этот лот уже забронирован");
+
+        const taskId = this.run(
+          "INSERT INTO tasks(customer_id,title,descr,cat,price,days,status,responses,created_at,private_teen,delivery_format) VALUES(?,?,?,?,?,?,'closed',1,?,?,?)",
+          customerId,
+          (s.kind === "asset" ? "Сайт: " : "Заказ сайта: ") + s.title,
+          s.description + "\n\nКомментарий к брони: " + bk.message,
+          "Сайты",
+          bk.price,
+          bk.days,
+          nowS,
+          teenId,
+          "text"
+        );
+        const chatId = this.run(
+          "INSERT INTO chats(task_id,teen_id,customer_id,created_at,last_at) VALUES(?,?,?,?,?)",
+          taskId, teenId, customerId, nowS, nowS
+        );
+        const feePct = this.economy().feePercent;
+        const fee = Math.round(bk.price * feePct / 100);
+        const payDueAt = nowS + this.economy().paymentWindowMinutes * MINUTE;
+        const offerId = this.run(
+          "INSERT INTO offers(chat_id,task_id,customer_id,teen_id,amount,days,done_text,status,created_at,decided_at,fee_percent) VALUES(?,?,?,?,?,?,?,'accepted',?,?,?)",
+          chatId, taskId, customerId, teenId, bk.price, bk.days, doneText, nowS, nowS, feePct
+        );
+        const dealId = this.run(
+          "INSERT INTO deals(offer_id,chat_id,task_id,customer_id,teen_id,amount,fee,payout,days,done_text,stage,created_at,updated_at,due_at,pay_due_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+          offerId, chatId, taskId, customerId, teenId, bk.price, fee, bk.price, bk.days, doneText, "accepted", nowS, nowS, nowS + bk.days * DAY, payDueAt
+        );
+        this.run("UPDATE offers SET deal_id=? WHERE id=?", dealId, offerId);
+        this.run("INSERT INTO deal_events(deal_id,actor_id,type,note,created_at) VALUES(?,?,?,?,?)", dealId, me.id, "accepted", "Бронирование в разделе «Сайты» подтверждено — создана сделка XORUS", nowS);
+        this.sys(chatId, "Бронирование подтверждено. Создана сделка №" + dealId + " — внеси сумму в сейф XORUS для старта.");
+        this.run("UPDATE site_bookings SET status='confirmed', deal_id=?, chat_id=?, decided_at=? WHERE id=?", dealId, chatId, nowS, bk.id);
+        this.run("UPDATE site_bookings SET status='declined', decided_at=? WHERE listing_id=? AND status='pending' AND id<>?", nowS, s.id, bk.id);
+        this.run("UPDATE site_listings SET booked_deal_id=?, booked_by=?, updated_at=? WHERE id=?", dealId, bk.applicant_id, nowS, s.id);
+        return { dealId, chatId, taskId };
+      });
+      this.notify(customerId, "Бронирование подтверждено — внеси оплату в сейф по сделке №" + created.dealId, "deal:" + created.dealId);
+      if (teenId !== me.id) this.notify(teenId, "Бронирование подтверждено — открыта сделка №" + created.dealId, "deal:" + created.dealId);
+      return { ok: true, dealId: created.dealId, chatId: created.chatId, bookingId: bk.id, listingId: s.id };
+    }
+    if ((r = m(/^\/sites\/bookings\/(\d+)\/decline$/)) && M === "POST") {
+      const bookingId = +r[1];
+      const bk = this.one("SELECT * FROM site_bookings WHERE id=?", bookingId);
+      if (!bk) throw new HttpError(404, "Заявка не найдена");
+      const s = this.one("SELECT * FROM site_listings WHERE id=?", bk.listing_id);
+      if (!s) throw new HttpError(404, "Лот не найден");
+      if (s.owner_id !== me.id && bk.applicant_id !== me.id) throw new HttpError(403, "Нет доступа к этой заявке");
+      if (bk.status !== "pending") throw new HttpError(409, "Заявка уже обработана");
+      const nextStatus = bk.applicant_id === me.id ? "cancelled" : "declined";
+      this.run("UPDATE site_bookings SET status=?, decided_at=? WHERE id=?", nextStatus, Date.now(), bk.id);
+      if (s.owner_id === me.id) this.notify(bk.applicant_id, "Заявка по лоту «" + s.title + "» отклонена", "sites:" + s.id);
+      return { ok: true, status: nextStatus };
     }
 
     // ---------- moderator ----------

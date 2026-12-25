@@ -2409,7 +2409,7 @@ function App() {
   if (!me) {
     const gseg = route.split("/").filter(Boolean); const gtid = gseg[0] === "task" ? +gseg[1] : 0;
     const known = gseg[0]==="services" || gseg[0]==="radar" || gseg[0]==="sites" || !gseg[0] || gseg[0] === "task" || ["chats", "deals", "deal", "profile", "appeal", "new", "login"].includes(gseg[0]);
-    const gscreen = !known ? <NotFound /> : gseg[0] === "radar" ? <RadarView /> : gseg[0] === "sites" ? <SitesView /> : <Feed marketMotion={marketMotion} filters={filters} me={null} wide={wide} onQuestions={() => {}} />;
+    const gscreen = !known ? <NotFound /> : gseg[0] === "radar" ? <RadarView me={null} /> : gseg[0] === "sites" ? <SitesView me={null} /> : <Feed marketMotion={marketMotion} filters={filters} me={null} wide={wide} onQuestions={() => {}} />;
     return (
       <div className="app">
         {palette}
@@ -2462,8 +2462,8 @@ function App() {
   else if (seg[0] === "deal") screen = <DealPage id={+seg[1]} me={me} refreshMe={refreshMe} />;
   else if (seg[0] === "profile") screen = <Profile me={me} refreshMe={refreshMe} onLogout={logout} />;
   else if (seg[0] === "appeal") screen = <div className="page view" style={{ maxWidth: 680 }}><div style={{ display: "flex", alignItems: "center", gap: 12, margin: "14px 0" }}><button className="iconbtn" aria-label="Назад" onClick={() => go("/profile")}><Icon n="back" /></button><h1 className="h2" style={{ margin: 0 }}>Обжаловать решение</h1></div><Appeals onChanged={refreshMe} /></div>;
-  else if (seg[0] === "radar") screen = <RadarView />;
-  else if (seg[0] === "sites") screen = <SitesView />;
+  else if (seg[0] === "radar") screen = <RadarView me={me} />;
+  else if (seg[0] === "sites") screen = <SitesView me={me} />;
   else if (seg[0] === "new" && role === "customer") screen = <LiveContractComposer onPublished={id=>go("/task/"+id)} rates={me.platform} key={me.user.id} uid={me.user.id} cats={me.platform?.cats||CATS} market={me.market}/>;
   else screen = <Feed marketMotion={marketMotion} filters={filters} me={me} wide={wide} onQuestions={() => setQOpen(true)} />;
   const selectSkin = async (id: CardSkinId) => {
