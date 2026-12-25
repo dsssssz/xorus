@@ -13,11 +13,21 @@ api.env.XORUS_EMAIL_CODE_SECRET = "local-test-stand-email-hmac-secret-32chars";
 api.env.XORUS_SUPPORT_EMAIL = "support@xorus.local";
 
 // Exercise basic masking without fetching any real moderation rules or tokens.
+const devKvStore = new Map<string, { value: string; metadata?: any; expiration?: number }>();
+api.env.PRIV.put = async (key: string, value: string, opts?: { expirationTtl?: number; metadata?: any }) => {
+  devKvStore.set(key, { value: String(value), metadata: opts?.metadata, expiration: opts?.expirationTtl ? Math.floor(Date.now() / 1000) + opts.expirationTtl : undefined });
+};
+api.env.PRIV.list = async (opts?: { prefix?: string }) => {
+  const prefix = opts?.prefix || "";
+  const keys: any[] = [];
+  for (const [name, entry] of devKvStore.entries()) if (name.startsWith(prefix)) keys.push({ name, metadata: entry.metadata, expiration: entry.expiration });
+  return { keys };
+};
 api.env.PRIV.get = async (key: string) => key === "kupol-rules" ? JSON.stringify({
   ...testRules,
   contact: [String.raw`@[a-z_0-9]{3,}`, String.raw`(?:[0-9][ ().+-]*){10,}`],
   link: [String.raw`https?://[^\s]+`],
-}) : null;
+}) : (devKvStore.get(key)?.value ?? null);
 
 const now = Date.now();
 function makeHash(pw: string) {

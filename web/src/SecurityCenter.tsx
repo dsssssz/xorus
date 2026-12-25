@@ -91,26 +91,67 @@ function SecurityPanel({close,onLogout}:{close:()=>void;onLogout:()=>void}) {
   </section>;
 }
 
+type OpsEventItem = {
+  id: number;
+  level: string;
+  category: string;
+  event: string;
+  message: string;
+  path: string;
+  createdAt: number;
+};
+
+type OpsHealth = {
+  ok: boolean;
+  version: string;
+  now: number;
+  errors24h: number;
+  financeAnomalies24h: number;
+  aiErrors24h: number;
+  backup: { at: number; ok: boolean; bytes?: number; chunksCount?: number; attachmentCount?: number; mode?: string; backupId?: string } | null;
+  recentEvents: OpsEventItem[];
+};
+
 type Readiness = {
   metrics?:{event:string;n:number}[];
   version:string;now:number;db:boolean;rules:boolean;fresh:boolean;
   checks:{at:number;revision:string;suites:string[]}|null;
-  backup:{at:number;ok:boolean;bytes?:number}|null;
+  backup:{at:number;ok:boolean;bytes?:number;chunksCount?:number;mode?:string;backupId?:string}|null;
 };
 
 export function ReleasePanel() {
   const [data,set]=useState<Readiness>();
+  const [ops,setOps]=useState<OpsHealth|null>(null);
   const [error,fail]=useState("");
   const [busy,wait]=useState(false);
+  const [backupBusy,setBackupBusy]=useState(false);
+  const [backupMsg,setBackupMsg]=useState("");
   const revision=useRef(0);
   async function refresh(){
     const n=++revision.current;
     wait(true);
     try {
-      const result=await call<Readiness>("/mod/release");
-      if(n===revision.current){set(result);fail("");}
+      const [result, opsRes] = await Promise.all([
+        call<Readiness>("/mod/release"),
+        call<OpsHealth>("/mod/ops/health").catch(()=>null),
+      ]);
+      if(n===revision.current){set(result);setOps(opsRes);fail("");}
     } catch(e){if(n===revision.current)fail((e as Error).message);}
     finally{if(n===revision.current)wait(false);}
+  }
+  async function runChunkedBackup(){
+    setBackupBusy(true);
+    setBackupMsg("");
+    try {
+      const res = await call<{manifest:{backupId:string;totalBytes:number;chunks:unknown[];attachmentCount:number}}>("/mod/backups/export",{method:"POST",body:JSON.stringify({})});
+      const m = res.manifest;
+      setBackupMsg(`Чанковый бэкап ${m.backupId} готов · ${m.chunks.length} чанков · ${Math.max(1, Math.round(m.totalBytes/1024))} КБ`);
+      await refresh();
+    } catch(e) {
+      setBackupMsg("Ошибка бэкапа: " + (e as Error).message);
+    } finally {
+      setBackupBusy(false);
+    }
   }
   useEffect(()=>{
     refresh();
@@ -140,6 +181,51 @@ export function ReleasePanel() {
         <p className="mut">Тестовая база · {dateTime(checks.at)}</p>
         {checks.suites.map(s=><div key={s}>✓ {s}</div>)}
       </details> : <p>Для этой сборки нет отчёта автотестов.</p>}
+      {ops && <div className="ops-health-block" data-testid="ops-health-block">
+        <div className="ops-health-head">
+          <h3>Мониторинг и чанковые бэкапы</h3>
+          <button className="btn black sm" onClick={runChunkedBackup} disabled={backupBusy}>
+            {backupBusy ? "Создаём бэкап…" : "Создать чанковый бэкап"}
+          </button>
+        </div>
+        {backupMsg && <p className="mut" role="status">{backupMsg}</p>}
+        <div className="ops-health-grid">
+          <div className="ops-health-tile">
+            <small>Ошибки API (24ч)</small>
+            <b>{ops.errors24h}</b>
+          </div>
+          <div className="ops-health-tile">
+            <small>Финансовые аномалии</small>
+            <b>{ops.financeAnomalies24h}</b>
+          </div>
+          <div className="ops-health-tile">
+            <small>Сбои ИИ-провайдера</small>
+            <b>{ops.aiErrors24h}</b>
+          </div>
+          <div className="ops-health-tile">
+            <small>Чанковый бэкап</small>
+            <b>{ops.backup?.ok ? (ops.backup.chunksCount ? `${ops.backup.chunksCount} чанков` : "Актуален") : "Нет снимка"}</b>
+            {ops.backup?.bytes ? <small>{Math.max(1, Math.round(ops.backup.bytes / 1024))} КБ · {ops.backup.mode || "v3"}</small> : null}
+          </div>
+        </div>
+        <details open={ops.recentEvents.length > 0}>
+          <summary>Журнал событий надёжности · {ops.recentEvents.length}</summary>
+          {!ops.recentEvents.length ? <p className="mut">Критических событий пока нет.</p> : (
+            <div className="ops-events-list">
+              {ops.recentEvents.slice(0, 8).map((ev) => (
+                <div className="ops-event-row" key={ev.id} data-level={ev.level}>
+                  <div className="ops-event-meta">
+                    <b>{ev.category}</b>
+                    <span>{ev.event}</span>
+                    <span>{dateTime(ev.createdAt)}</span>
+                  </div>
+                  <div>{ev.message}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </details>
+      </div>}
     </>}
   </section>;
 }
