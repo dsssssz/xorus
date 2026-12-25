@@ -114,14 +114,12 @@ export function OfferCard(p: { offer: Offer; deal?: Deal | null; role: "teen" | 
   const format=p.deal?.deliveryFormat;
   return (
     <article className={"offer" + (dead ? " dead" : "") + (signed ? " signed" : "") + (p.role === "customer" ? " mine" : "")} style={{ ["--perf-bg" as any]: p.perfBg ?? "#fff" }} aria-label={"Предложение на " + rub(o.amount)}>
-      {isTaskDeliveryFormat(format) && <p className="mut">Формат результата · {taskDeliveryLabel(format)}</p>}
-
-
       {o.status === "declined" && <div className="stamp">ОТКЛОНЁН</div>}
       {o.status === "withdrawn" && <div className="stamp">ОТОЗВАН</div>}
       {signed && stage === "cancelled" && <div className="stamp" style={{ top: 160 }}>ОТМЕНЁН</div>}
       <div className="o-sec">
         <div className="o-top"><span className="o-no">{signed ? "Условия сделки" : "Предложение"} № {String(o.id).padStart(4, "0")}</span><span className="tag test">Тестовые деньги</span></div>
+        {isTaskDeliveryFormat(format) && <p className="mut o-delivery-format">Формат результата · {taskDeliveryLabel(format)}</p>}
         <p className="mut">{p.customer} → {p.teen}</p>
         {!p.compact && <div className="o-title">{p.title}</div>}
         {closed(stage) ? <section className="outcome">

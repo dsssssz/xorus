@@ -17,6 +17,8 @@ import { SEED_TASKS } from "./seed-tasks";
 import { getPublicAiStatus, type AiEnv } from "./ai-provider";
 import { handleAiSmartSearch, handleAiTaskDraft, handleAiSupport, handleAiKupolCheck, handleAiArbitration, type ArbitrationContext } from "./ai-routes";
 import { RADAR_STAGES, RADAR_SITE_STATUSES, RADAR_THEMES, RADAR_ACCENTS, RADAR_FORMATS, SITE_NICHES, SITE_COVERS, PREVIEW_SEC_HEADERS, randomPreviewToken, cleanText, parseIssues, parseServices, safeJsonArray, renderRadarPreviewPage, renderInvalidPreviewPage } from "./radar-sites";
+import { recordOpsEvent, getOpsHealthSummary, sanitizeForLog, type OpsEventInput } from "./monitoring";
+import { buildChunkedBackup, saveChunkedBackupToKV, loadChunkedBackupFromKV, restoreChunkedBackup, BackupIntegrityError, type ChunkedBackupManifest } from "./backup-chunks";
 
 export interface Env extends MailSettings, AiEnv {
   XORUS_PILOT?: string;
@@ -155,7 +157,7 @@ async function readBody(req: Request, path: string) {
     for (const c of chunks) { out.set(c, off); off += c.length; }
     return { _rawBytes: out };
   }
-  const max = isDealFile ? 36 * 1024 * 1024 : /^\/api\/deals\/\d+\/deliver$/.test(path) ? 768 * 1024 : path === "/api/files" ? 2 * 1024 * 1024 : path === "/api/me/sync" ? 256 * 1024 : 64 * 1024;
+  const max = isDealFile ? 36 * 1024 * 1024 : path.startsWith("/api/mod/backups/") ? 6 * 1024 * 1024 : /^\/api\/deals\/\d+\/deliver$/.test(path) ? 768 * 1024 : path === "/api/files" ? 2 * 1024 * 1024 : path === "/api/me/sync" ? 256 * 1024 : 64 * 1024;
   const tooLarge = new HttpError(413, "Слишком много данных");
   if (Number(req.headers.get("Content-Length")) > max) throw tooLarge;
   const reader = req.body.getReader();
@@ -240,6 +242,8 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS mfa_codes(token TEXT PRIMARY KEY, user_id INTEGER, code_hash TEXT, expires_at INTEGER, attempts INTEGER DEFAULT 0, created_at INTEGER)",
   "CREATE TABLE IF NOT EXISTS tg_tokens(token TEXT PRIMARY KEY, user_id INTEGER, expires_at INTEGER)",
   "CREATE TABLE IF NOT EXISTS errlog(id INTEGER PRIMARY KEY, src TEXT, msg TEXT, path TEXT, created_at INTEGER)",
+  "CREATE TABLE IF NOT EXISTS ops_events(id INTEGER PRIMARY KEY, level TEXT NOT NULL, category TEXT NOT NULL, event TEXT NOT NULL, message TEXT NOT NULL, meta_json TEXT NOT NULL DEFAULT '{}', path TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL)",
+  "CREATE INDEX IF NOT EXISTS idx_ops_events_cat_time ON ops_events(category, created_at DESC)",
   "CREATE TABLE IF NOT EXISTS pw_resets(user_id INTEGER PRIMARY KEY, code_hash TEXT, expires_at INTEGER, attempts INTEGER DEFAULT 0)",
   "CREATE TABLE IF NOT EXISTS case_evidence(id INTEGER PRIMARY KEY, case_id INTEGER, user_id INTEGER, text TEXT, created_at INTEGER)",
   "CREATE TABLE IF NOT EXISTS appeals(id INTEGER PRIMARY KEY, user_id INTEGER, case_id INTEGER UNIQUE, text TEXT, status TEXT DEFAULT 'open', outcome TEXT, reduce_to TEXT, reason TEXT, decided_by INTEGER, decided_at INTEGER, created_at INTEGER)",
@@ -510,12 +514,14 @@ export class XorusDB {
     } catch (e) { console.log("delivery scan failed", String(e)); }
     if(doBackup)try {
       const result = await this.backup();
-      await this.storage.put("backup-status", { at:Date.now(), ok:true, bytes:result.bytes });
+      await this.storage.put("backup-status", { at:Date.now(), ok:true, bytes:result.bytes, mode:"legacy-v2" });
+      this.recordOps({ level: "info", category: "backup", event: "scheduled_backup_ok", message: "Плановый снимок создан", meta: { key: result.key, bytes: result.bytes } });
       await this.storage.put("last-backup-day",day);
       lastDay=day;
     } catch (e) {
-      console.log("backup failed", String(e));
+      console.log("backup failed", sanitizeForLog(e));
       await this.storage.put("backup-status",{at:Date.now(),ok:false}).catch(()=>{});
+      this.recordOps({ level: "error", category: "backup", event: "scheduled_backup_failed", message: String(e) });
     }
     const now = Date.now();
     const backupAt=doBackup && lastDay!==day ? now+3600000 : nextBackupAt();
@@ -528,8 +534,20 @@ export class XorusDB {
     this.sql.exec("DELETE FROM rl WHERE rowid IN (SELECT rowid FROM rl WHERE start + win <= ? LIMIT 500)", now);
     this.sql.exec("DELETE FROM demo_logins WHERE rowid IN (SELECT rowid FROM demo_logins WHERE start <= ? LIMIT 100)", now - 3600000);
   }
+  memMeta = new Map<string, any>();
+  async metaGet(key: string) {
+    if (typeof this.storage?.get === "function") return await this.storage.get(key);
+    return this.memMeta.get(key);
+  }
+  async metaPut(key: string, value: any) {
+    if (typeof this.storage?.put === "function") return await this.storage.put(key, value);
+    this.memMeta.set(key, value);
+  }
+  recordOps(input: OpsEventInput) {
+    recordOpsEvent(this, input);
+  }
   backupTables() {
-    const skip = new Set(["product_counts","email_challenges","security_events","browser_keys","sessions","mfa_codes","rl","tg_tokens","demo_logins","pw_resets","errlog"]);
+    const skip = new Set(["product_counts","email_challenges","security_events","browser_keys","sessions","mfa_codes","rl","tg_tokens","demo_logins","pw_resets","errlog","ops_events"]);
     return this.q("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")
       .map(row=>String(row.name)).filter(name=>/^[a-z_]+$/.test(name) && !name.startsWith("sqlite_") && !name.startsWith("_cf_") && !skip.has(name));
   }
@@ -662,7 +680,105 @@ export class XorusDB {
       return count;
     });
     this.hits.clear();
+    this.recordOps({ level: "info", category: "backup", event: "legacy_restore_ok", message: "Восстановлен снимок " + key, meta: { key, rows } });
     return {ok:true,key,rows,withFiles:true};
+  }
+
+  recreateSchema() {
+    for (const row of this.q("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'")) {
+      const name = String(row.name);
+      if (!/^[a-z_0-9]+$/.test(name)) throw bad("Неизвестная таблица");
+      this.sql.exec("DROP TABLE " + name);
+    }
+    for (const stmt of SCHEMA) this.sql.exec(stmt);
+    this.migrate();
+    this.sql.exec("CREATE TABLE schema_v11(version INTEGER)");
+  }
+
+  async exportChunkedBackup(chunkSizeBytes?: number): Promise<{ manifest: ChunkedBackupManifest }> {
+    try {
+      const bundle = await buildChunkedBackup(this, { schemaVersion: snapshotSchema, chunkSizeBytes });
+      const savedManifest = await saveChunkedBackupToKV(this.env.PRIV, bundle);
+      const attachmentChunksCount = savedManifest.chunks.filter((c) => c.kind === "attachment").length;
+      await this.metaPut("backup-status", {
+        at: savedManifest.createdAt,
+        ok: true,
+        bytes: savedManifest.totalBytes,
+        dbBytes: savedManifest.dbBytes,
+        attachmentBytes: savedManifest.attachmentBytes,
+        chunksCount: savedManifest.chunks.length,
+        attachmentChunksCount,
+        attachmentCount: savedManifest.attachmentCount,
+        mode: "chunked-v3",
+        backupId: savedManifest.backupId,
+      });
+      this.recordOps({
+        level: "info",
+        category: "backup",
+        event: "chunked_backup_ok",
+        message: `Чанковый бэкап ${savedManifest.backupId} создан (${savedManifest.chunks.length} чанков, ${savedManifest.totalBytes} Б)`,
+        meta: {
+          backupId: savedManifest.backupId,
+          totalBytes: savedManifest.totalBytes,
+          dbBytes: savedManifest.dbBytes,
+          attachmentBytes: savedManifest.attachmentBytes,
+          chunksCount: savedManifest.chunks.length,
+          attachmentCount: savedManifest.attachmentCount,
+        },
+      });
+      return { manifest: savedManifest };
+    } catch (e: any) {
+      await this.metaPut("backup-status", { at: Date.now(), ok: false, mode: "chunked-v3" }).catch(() => {});
+      this.recordOps({
+        level: "error",
+        category: "backup",
+        event: "chunked_backup_failed",
+        message: String(e?.message || e || "Ошибка чанкового бэкапа"),
+      });
+      throw e;
+    }
+  }
+
+  async restoreChunked(input: { backupId?: string; manifest?: ChunkedBackupManifest; chunks?: Record<string, string> }) {
+    if ((typeof __XORUS_TEST_BUILD__ !== "undefined" && !__XORUS_TEST_BUILD__) || this.env.ISOLATED_TEST !== "1") {
+      throw new HttpError(403, "Восстановление сначала выполняется в отдельной изолированной среде");
+    }
+    let bundle: { manifest: ChunkedBackupManifest; chunks: Record<string, string> } | null = null;
+    if (input.manifest && input.chunks) {
+      bundle = { manifest: input.manifest, chunks: input.chunks };
+    } else if (input.backupId) {
+      bundle = await loadChunkedBackupFromKV(this.env.PRIV, String(input.backupId));
+      if (!bundle) throw new HttpError(404, "Чанковый бэкап не найден");
+    } else {
+      throw bad("Укажи backupId или передай manifest + chunks");
+    }
+    try {
+      const result = await restoreChunkedBackup(this, bundle, snapshotSchema);
+      this.hits.clear();
+      this.recordOps({
+        level: "info",
+        category: "backup",
+        event: "chunked_restore_ok",
+        message: `Восстановлен чанковый бэкап ${result.backupId} (${result.restoredRows} строк, ${result.restoredFiles} файлов)`,
+        meta: {
+          backupId: result.backupId,
+          restoredRows: result.restoredRows,
+          restoredFiles: result.restoredFiles,
+          verifiedChunks: result.verifiedChunks,
+          totalBytes: result.totalBytes,
+        },
+      });
+      return result;
+    } catch (e: any) {
+      this.recordOps({
+        level: "warn",
+        category: "backup",
+        event: "chunked_restore_rejected",
+        message: String(e?.message || e || "Восстановление отклонено"),
+      });
+      if (e instanceof BackupIntegrityError) throw new HttpError(e.status, e.message);
+      throw e;
+    }
   }
   /** Новые колонки в уже существующих таблицах (ALTER — не UPDATE, журналы только на добавление не страдают) */
   migrate() {
@@ -847,7 +963,10 @@ export class XorusDB {
       return out instanceof Response ? out : json(out);
     } catch (e: any) {
       if (e instanceof HttpError) return json({ error: e.message, ...(e.extra || {}) }, e.status);
-      try { this.run("INSERT INTO errlog(src,msg,path,created_at) VALUES('api',?,?,?)", String(e?.stack || e).slice(0, 1500), new URL(req.url).pathname.replace(/(\/parent\/invite\/).*/, "$1…").slice(0, 120), Date.now()); this.run("DELETE FROM errlog WHERE id < (SELECT MAX(id) - 500 FROM errlog)"); } catch {}
+      const safePath = new URL(req.url).pathname.replace(/(\/parent\/invite\/).*/, "$1…").slice(0, 120);
+      const safeErr = sanitizeForLog(e?.stack || e, 800);
+      try { this.run("INSERT INTO errlog(src,msg,path,created_at) VALUES('api',?,?,?)", safeErr, safePath, Date.now()); this.run("DELETE FROM errlog WHERE id < (SELECT MAX(id) - 500 FROM errlog)"); } catch {}
+      this.recordOps({ level: "error", category: "api_error", event: "unhandled_5xx", message: safeErr, path: safePath, meta: { method: req.method } });
       return unavailable(corsHeaders(req, this.env));
     }
   }
@@ -1391,7 +1510,11 @@ export class XorusDB {
         createdAt: t.created_at,
         deliveryFormat: t.delivery_format ?? null,
       }));
-      return await handleAiSmartSearch(this.env, String(b.query || ""), cats, openTasks);
+      const aiRes = await handleAiSmartSearch(this.env, String(b.query || ""), cats, openTasks);
+      if ((aiRes as any)?.degraded || (aiRes as any)?.error) {
+        this.recordOps({ level: "warn", category: "ai", event: "ai_search_degraded", message: String((aiRes as any).error || "AI search fallback"), path: "/ai/search" });
+      }
+      return aiRes;
     }
     if (p === "/ai/support" && M === "POST") {
       this.guestLimit(req, "ai-support", 40);
@@ -2718,7 +2841,10 @@ export class XorusDB {
         this.assertOpen(me, c);
         const res = this.tx(() => {
           const cur = this.one("SELECT * FROM deals WHERE id=?", d.id);
-          if (!cur || cur.stage !== "accepted") return { ok: false, status: 409, error: cur?.stage === "cancelled" ? "Сделка уже отменена" : "Оплата уже внесена" };
+          if (!cur || cur.stage !== "accepted") {
+        this.recordOps({ level: "warn", category: "finance", event: "duplicate_payment_blocked", message: "Повторная попытка оплаты сделки #" + d.id + " заблокирована", meta: { dealId: d.id, stage: cur?.stage || "none" } });
+        return { ok: false, status: 409, error: cur?.stage === "cancelled" ? "Сделка уже отменена" : "Оплата уже внесена" };
+      }
           if (cur.pay_due_at && now >= cur.pay_due_at) {
             this.sql.exec("UPDATE deals SET stage='cancelled', updated_at=? WHERE id=? AND stage='accepted'", now, d.id);
             if (this.one("SELECT changes() AS n").n) {
@@ -2733,7 +2859,10 @@ export class XorusDB {
           const h = this.pay.hold(cur);
           if (!h.ok) return { ok: false, status: 400, error: h.error! };
           this.sql.exec("UPDATE deals SET stage='held', updated_at=?, due_at=? WHERE id=? AND stage='accepted'", now, now + cur.days * DAY, d.id);
-          if (!this.one("SELECT changes() AS n").n) throw new HttpError(409, "Сделка уже изменена");
+          if (!this.one("SELECT changes() AS n").n) {
+        this.recordOps({ level: "warn", category: "finance", event: "concurrent_deal_conflict", message: "Параллельное изменение сделки #" + d.id + " заблокировано", meta: { dealId: d.id } });
+        throw new HttpError(409, "Сделка уже изменена");
+      }
           this.countProduct("deal_held");
           ev("held", "Тестовые деньги на удержании: " + cur.amount + " ₽ (комиссия сервиса " + cur.fee + " ₽)");
           this.sys(d.chat_id, "Деньги на удержании (тест): " + cur.amount + " ₽. Можно приступать к работе.");
@@ -3545,10 +3674,65 @@ export class XorusDB {
     // ---------- moderator ----------
     if (p.startsWith("/mod/")) {
       if (!isMod) throw new HttpError(403, "Только для модератора");
+      if (p === "/mod/ops/health" && M === "GET") {
+        const backupStatus = (await this.metaGet("backup-status")) ?? null;
+        return getOpsHealthSummary(this, { version: VERSION, backupStatus });
+      }
+      if (p.startsWith("/mod/backups")) {
+        const isOwnerMod = this.env.XORUS_OWNER_ID ? this.env.XORUS_OWNER_ID === String(me.id) : true;
+        if (!isOwnerMod && !isAdmin(req, this.env)) throw new HttpError(403, "Только для владельца платформы");
+        if (p === "/mod/backups/export" && M === "POST") {
+          const chunkBytes = b.chunkSizeBytes ? Number(b.chunkSizeBytes) : undefined;
+          return await this.exportChunkedBackup(chunkBytes);
+        }
+        if (p === "/mod/backups" && M === "GET") {
+          const listed = await this.env.PRIV.list({ prefix: "cbk-manifest-" });
+          return {
+            backups: listed.keys.map((k: any) => ({
+              backupId: k.name.replace(/^cbk-manifest-/, ""),
+              ...(k.metadata || {}),
+              expires: k.expiration ? k.expiration * 1000 : null,
+            })),
+          };
+        }
+        if ((r = m(/^\/mod\/backups\/(cbk-\d{8}-[a-f0-9]{24})\/manifest$/)) && M === "GET") {
+          const raw = await this.env.PRIV.get("cbk-manifest-" + r[1]);
+          if (!raw) throw new HttpError(404, "Манифест бэкапа не найден");
+          return { manifest: JSON.parse(raw) };
+        }
+        if ((r = m(/^\/mod\/backups\/(cbk-\d{8}-[a-f0-9]{24})\/chunk\/([a-z0-9_-]{3,80})$/)) && M === "GET") {
+          const raw = await this.env.PRIV.get("cbk-chunk-" + r[1] + "-" + r[2]);
+          if (typeof raw !== "string") throw new HttpError(404, "Чанк бэкапа не найден");
+          return { backupId: r[1], chunkId: r[2], payload: raw };
+        }
+        if (p === "/mod/backups/stage/manifest" && M === "POST") {
+          const mf = b.manifest;
+          if (!mf || !/^cbk-\d{8}-[a-f0-9]{24}$/.test(String(mf.backupId || ""))) throw bad("Некорректный манифест бэкапа");
+          await this.env.PRIV.put("cbk-manifest-" + mf.backupId, JSON.stringify(mf), { expirationTtl: 86400 });
+          return { ok: true, backupId: mf.backupId };
+        }
+        if (p === "/mod/backups/stage/chunk" && M === "POST") {
+          const bid = String(b.backupId || "");
+          const cid = String(b.chunkId || "");
+          if (!/^cbk-\d{8}-[a-f0-9]{24}$/.test(bid) || !/^[a-z0-9_-]{3,80}$/.test(cid) || typeof b.payload !== "string") {
+            throw bad("Некорректные параметры чанка");
+          }
+          await this.env.PRIV.put("cbk-chunk-" + bid + "-" + cid, b.payload, { expirationTtl: 86400 });
+          return { ok: true, backupId: bid, chunkId: cid };
+        }
+        if (p === "/mod/backups/restore" && M === "POST") {
+          if (b.confirm !== "RESTORE") throw bad("Нужно явное подтверждение confirm='RESTORE'");
+          return await this.restoreChunked({
+            backupId: b.backupId ? String(b.backupId) : undefined,
+            manifest: b.manifest,
+            chunks: b.chunks,
+          });
+        }
+      }
       if (p==="/mod/release" && M==="GET") {
         this.requireConfirmedStaff(me);
         if (this.env.XORUS_OWNER_ID !== String(me.id)) throw new HttpError(403,"Только для владельца");
-        const backup=await this.storage.get("backup-status");
+        const backup=await this.metaGet("backup-status");
         return {version:VERSION,now:Date.now(),backup:backup??null,
           metrics:this.q("SELECT event,SUM(n) AS n FROM product_counts WHERE day>=? GROUP BY event ORDER BY event",Math.floor(Date.now()/DAY)-6),
           rules:validRules(this.rules),fresh:this.rulesFresh,db:!!this.one("SELECT 1 AS ok"),
