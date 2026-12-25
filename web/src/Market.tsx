@@ -170,8 +170,8 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
         <div><b>{o.title}</b><p>{o.other} · {rub(o.price)} · {daysText(o.days)}</p><span className="mut">{orderState[o.state]}</span></div>
         <div>{o.state==="pending" && (teen ? <>
           <button className="btn black sm" disabled={busy} onClick={()=>act("/service-orders/"+o.id+"/accept")}>Открыть чат</button>
-          <button className="btn ghost sm" disabled={busy} onClick={()=>act("/service-orders/"+o.id+"/decline")}>Отклонить</button>
-        </> : <button className="btn ghost sm" disabled={busy} onClick={()=>act("/service-orders/"+o.id+"/cancel")}>Отменить</button>)}
+          <button className="btn deal-negative sm" disabled={busy} onClick={()=>act("/service-orders/"+o.id+"/decline")}>Отклонить</button>
+        </> : <button className="btn deal-negative sm" disabled={busy} onClick={()=>act("/service-orders/"+o.id+"/cancel")}>Отменить</button>)}
         {o.chatId && <a className="btn black sm" href={"#/chats/"+o.chatId}>В чат</a>}</div>
       </article>)}
     </> : mode==="Исполнители" ? <>

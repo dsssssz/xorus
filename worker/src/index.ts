@@ -14,8 +14,10 @@ import { check, checkTask, templateKey, rulesInfo, validRules, fold } from "./ku
 import { TestMoneyProvider, WITHDRAW_MIN, TASK_MIN, AUTO_ACCEPT_MS, AUTO_ACCEPT_HOURS, NO_RESPONSE_HOURS, NO_RESPONSE_MS, DEFAULT_PAYMENT_WINDOW_MIN, DEFAULT_MAX_REVISIONS, DEFAULT_REVISION_HOURS, computeSplit, type PaymentProvider } from "./payments";
 import { feedback, type Reputation } from "../../shared/reviews";
 import { SEED_TASKS } from "./seed-tasks";
+import { getPublicAiStatus, type AiEnv } from "./ai-provider";
+import { handleAiSmartSearch, handleAiTaskDraft, handleAiSupport, handleAiKupolCheck, handleAiArbitration, type ArbitrationContext } from "./ai-routes";
 
-export interface Env extends MailSettings {
+export interface Env extends MailSettings, AiEnv {
   XORUS_PILOT?: string;
   XORUS_SUPPORT_EMAIL?: string;
   XORUS_OWNER_ID?: string;
@@ -1100,7 +1102,7 @@ export class XorusDB {
       }
     }
 
-    if (p === "/health") return { supportEmail:readEmail(this.env.XORUS_SUPPORT_EMAIL), ok: !!this.one("SELECT 1 AS x"), version: VERSION, errors24h: this.one("SELECT COUNT(*) AS n FROM errlog WHERE src='api' AND created_at>?", Date.now() - DAY).n, market:true, registrationOpen: !(this.env.XORUS_PILOT === "1" && this.env.XORUS_ALLOW_PUBLIC_REGISTRATION !== "1"), emailLoginEnabled: mailChallengeAvailable(this.env), demoLogin: this.env.DEMO_LOGIN === "1", payments: this.pay.mode, kupolRules: validRules(this.rules), kupolVersion:4, realtime:this.live.supported(), tgAlerts: this.tgOn(), tg: this.tgOn() };
+    if (p === "/health") return { supportEmail:readEmail(this.env.XORUS_SUPPORT_EMAIL), ok: !!this.one("SELECT 1 AS x"), version: VERSION, errors24h: this.one("SELECT COUNT(*) AS n FROM errlog WHERE src='api' AND created_at>?", Date.now() - DAY).n, market:true, registrationOpen: !(this.env.XORUS_PILOT === "1" && this.env.XORUS_ALLOW_PUBLIC_REGISTRATION !== "1"), emailLoginEnabled: mailChallengeAvailable(this.env), demoLogin: this.env.DEMO_LOGIN === "1", payments: this.pay.mode, kupolRules: validRules(this.rules), kupolVersion:4, realtime:this.live.supported(), tgAlerts: this.tgOn(), tg: this.tgOn(), ai: getPublicAiStatus(this.env) };
 
     if (p==="/public/product-event" && M==="POST") {
       this.guestLimit(req,"product",90);
@@ -1147,6 +1149,41 @@ export class XorusDB {
       return { rates: this.rates(), task: this.publicTask(t, this.one("SELECT COUNT(*) AS n FROM deals WHERE customer_id=? AND stage='paid'", t.customer_id).n) };
     }
     if (p.startsWith("/public/")) throw new HttpError(404, "Нет такого адреса");
+
+    // ---------- AI (public / guest-accessible read-only scenarios) ----------
+    if (p === "/ai/status" && M === "GET") {
+      return getPublicAiStatus(this.env);
+    }
+    if (p === "/ai/search" && M === "POST") {
+      this.guestLimit(req, "ai-search", 60);
+      const nowAi = Date.now();
+      const rows = this.q(
+        TASK_SELECT + " WHERE t.private_teen IS NULL AND t.status='open' AND (t.expires_at IS NULL OR t.expires_at>?) AND u.status='active' AND u.role='customer' ORDER BY t.created_at DESC LIMIT 120",
+        nowAi,
+        nowAi,
+      );
+      const cats = [...new Set([...this.platform().cats, ...rows.map((t: any) => t.cat)])];
+      const openTasks = rows.map((t: any) => ({
+        id: t.id,
+        title: t.title,
+        desc: t.descr,
+        cat: t.cat,
+        price: t.price,
+        days: t.days,
+        customer: t.cust_name,
+        createdAt: t.created_at,
+        deliveryFormat: t.delivery_format ?? null,
+      }));
+      return await handleAiSmartSearch(this.env, String(b.query || ""), cats, openTasks);
+    }
+    if (p === "/ai/support" && M === "POST") {
+      this.guestLimit(req, "ai-support", 40);
+      try {
+        return await handleAiSupport(this.env, String(b.question || ""));
+      } catch (e: any) {
+        throw bad(e?.message || "Напиши вопрос для помощника поддержки");
+      }
+    }
 
     if ((typeof __XORUS_TEST_BUILD__ !== "undefined" && !__XORUS_TEST_BUILD__) && p.startsWith("/admin/")) throw new HttpError(404, "Нет такого адреса");
     if ((typeof __XORUS_TEST_BUILD__ === "undefined" || __XORUS_TEST_BUILD__) && (r = p.match(/^\/admin\/deals\/(\d+)\/backdate-delivery$/)) && M === "POST") {
@@ -2857,6 +2894,82 @@ export class XorusDB {
       const rows = this.q("SELECT * FROM notifications WHERE user_id=? ORDER BY id DESC LIMIT 40", me.id);
       if (M === "POST") this.run("UPDATE notifications SET read=1 WHERE user_id=? AND read IS NOT 1", me.id);
       return { items: rows.map((n) => ({ id: n.id, text: n.text, link: n.link, read: !!n.read, at: n.created_at })) };
+    }
+
+    // ---------- AI (authenticated scenarios) ----------
+    if (p === "/ai/task-draft" && M === "POST") {
+      this.burst("ai-draft:" + me.id, 30, 3600000);
+      try {
+        return await handleAiTaskDraft(this.env, String(b.idea || ""), b.answers, this.platform().cats);
+      } catch (e: any) {
+        throw bad(e?.message || "Опиши идею задачи");
+      }
+    }
+    if (p === "/ai/kupol-check" && M === "POST") {
+      this.burst("ai-kupol:" + me.id, 30, 3600000);
+      const rawText = [b.title, b.desc, b.text].filter((x) => typeof x === "string" && x.trim()).join("\n");
+      const result = await handleAiKupolCheck(this.env, rawText, this.rules);
+      let queuedCaseId: number | null = null;
+      if (result.flagged && b.enqueue !== false) {
+        const taskRow = b.taskId ? this.one("SELECT * FROM tasks WHERE id=?", integer(b.taskId)) : null;
+        // Never auto-ban or freeze accounts: strictly enqueue for moderator review with explanation
+        queuedCaseId = this.openCase({
+          level: result.riskLevel === "high" ? "high" : "normal",
+          type: "kupol",
+          task: taskRow || undefined,
+          reporter: me.id,
+          reason: "ИИ Купол: " + result.explanation,
+          freeze: false,
+        });
+      }
+      return { ...result, queuedCaseId };
+    }
+    if ((r = m(/^\/ai\/arbitration\/(\d+)$/)) && M === "POST") {
+      if (!isMod) throw new HttpError(403, "ИИ-помощник арбитража доступен только модератору");
+      const dealId = +r[1];
+      const d = this.one("SELECT * FROM deals WHERE id=?", dealId);
+      if (!d) throw new HttpError(404, "Сделка не найдена");
+      const offer = this.one("SELECT * FROM offers WHERE id=?", d.offer_id);
+      const files = this.q("SELECT id, kind, mime, size, created_at FROM files WHERE ref_id=? AND kind IN ('deal_source','deal_delivery','result','delivery') ORDER BY id ASC", dealId)
+        .map((f: any) => ({ id: f.id, role: f.kind === "deal_source" ? "source" : "delivery", name: (f.kind || "file") + "-" + f.id + " (" + (f.mime || "bin") + ")", size: f.size || 0, version: 1, createdAt: f.created_at }));
+      const events = this.q("SELECT note, created_at FROM deal_events WHERE deal_id=? ORDER BY id ASC", dealId)
+        .map((e: any) => ({ note: e.note, at: e.created_at }));
+      const revisions = this.q("SELECT version, kind, note, created_at FROM deal_versions WHERE deal_id=? AND kind='revision' ORDER BY id ASC", dealId)
+        .map((rv: any, idx: number) => ({ number: idx + 1, reason: rv.note || "", status: rv.kind, createdAt: rv.created_at }));
+      const cs = this.one("SELECT * FROM cases WHERE deal_id=? ORDER BY id DESC LIMIT 1", dealId);
+      const partyAnswers = cs
+        ? this.q("SELECT side, qset, answers FROM case_questions WHERE case_id=? AND answered_at IS NOT NULL", cs.id)
+            .map((q: any) => ({ side: q.side, question: q.qset, answer: String(q.answers || "").slice(0, 600) }))
+        : [];
+      const chatExcerpt = d.chat_id
+        ? this.q("SELECT m.body, m.created_at, u.role FROM messages m LEFT JOIN users u ON u.id=m.sender_id WHERE m.chat_id=? AND m.kind='text' ORDER BY m.id DESC LIMIT 15", d.chat_id)
+            .reverse()
+            .map((msg: any) => ({ from: msg.role || "system", text: String(msg.body || "").slice(0, 300), at: msg.created_at }))
+        : [];
+      const dueAt = d.paid_at ? d.paid_at + (d.days || 1) * DAY : null;
+      const ctx: ArbitrationContext = {
+        deal: {
+          id: d.id,
+          title: d.title,
+          stage: d.stage,
+          amount: d.amount,
+          fee: d.fee,
+          days: d.days,
+          doneText: offer?.done_text || d.done_text || "",
+          deliveryNote: d.delivery_note || null,
+          deliveredAt: d.delivered_at || null,
+          createdAt: d.created_at,
+          dueAt,
+          overdue: Boolean(dueAt && Date.now() > dueAt && !d.delivered_at),
+        },
+        files,
+        events,
+        revisions,
+        partyAnswers,
+        chatExcerpt,
+        caseReason: cs?.reason || undefined,
+      };
+      return await handleAiArbitration(this.env, ctx);
     }
 
     // ---------- moderator ----------

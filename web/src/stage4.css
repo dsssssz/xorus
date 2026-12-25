@@ -1,0 +1,413 @@
+/* XORUS Stage 4 — Visual Polish, Unified Action Colors, 3D Vault Sphere, Accessibility & Clean AI UI */
+
+/* 1. Unified positive (green) & negative (red) action buttons across all deal states */
+.btn.deal-positive,
+.o-act .btn.deal-positive,
+.cd button.cd-primary.deal-positive,
+.s2-price-box .btn.deal-positive,
+.s2-action-positive {
+  background: linear-gradient(180deg, #1b8a4b 0%, #146c3a 100%) !important;
+  color: #ffffff !important;
+  border: 1px solid #126134 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 6px 16px -8px rgba(20, 108, 58, 0.55) !important;
+}
+.btn.deal-positive:hover:not(:disabled),
+.o-act .btn.deal-positive:hover:not(:disabled),
+.cd button.cd-primary.deal-positive:hover:not(:disabled),
+.s2-price-box .btn.deal-positive:hover:not(:disabled),
+.s2-action-positive:hover:not(:disabled) {
+  background: linear-gradient(180deg, #1f9b55 0%, #167a42 100%) !important;
+  color: #ffffff !important;
+}
+
+.btn.deal-negative,
+.o-act .btn.deal-negative,
+.cd button.deal-negative,
+.s2-action-negative {
+  background: #fff1f2 !important;
+  color: #b42332 !important;
+  border: 1.5px solid #e39aa3 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+}
+.btn.deal-negative:hover:not(:disabled),
+.o-act .btn.deal-negative:hover:not(:disabled),
+.cd button.deal-negative:hover:not(:disabled),
+.s2-action-negative:hover:not(:disabled) {
+  background: #ffe1e4 !important;
+  border-color: #d66d7a !important;
+  color: #961a27 !important;
+}
+
+.btn.deal-negative-solid,
+.o-act .btn.deal-negative-solid {
+  background: linear-gradient(180deg, #cf2436 0%, #aa1928 100%) !important;
+  color: #ffffff !important;
+  border: 1px solid #961623 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 6px 16px -8px rgba(170, 25, 40, 0.5) !important;
+}
+.btn.deal-negative-solid:hover:not(:disabled),
+.o-act .btn.deal-negative-solid:hover:not(:disabled) {
+  background: linear-gradient(180deg, #dc2b3e 0%, #b81d2d 100%) !important;
+}
+
+/* 2. "Показать сейф" button: full width of bottom block, preserved original height */
+.vault-receipt--held {
+  background: linear-gradient(180deg, #f4f6f9 0%, #eceef3 100%) !important;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  padding: 12px 14px;
+}
+.vault-receipt--held .btn {
+  width: 100% !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  height: 44px;
+  padding: 0 18px;
+  white-space: nowrap;
+  background: linear-gradient(180deg, #ffffff 0%, #f3f5f8 100%);
+  color: #14161a;
+  border: 1px solid rgba(15, 23, 42, 0.16);
+  box-shadow: inset 0 1px 0 #ffffff, 0 4px 12px -8px rgba(15, 23, 42, 0.26);
+  font-weight: 600;
+}
+.vault-receipt--held .btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #ffffff 0%, #e9edf3 100%);
+  border-color: rgba(15, 23, 42, 0.26);
+}
+
+/* 3. Vault ("Сейф") 3D rotating metallic sphere around signature X */
+.lock-orb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(64vw, 256px, 34dvh);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  perspective: 820px;
+  background:
+    radial-gradient(circle at 30% 22%, rgba(255, 255, 255, 0.34), rgba(182, 188, 198, 0.14) 34%, rgba(22, 25, 32, 0.72) 70%, rgba(196, 202, 212, 0.26) 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.34),
+    inset -18px -22px 34px rgba(0, 0, 0, 0.55),
+    inset 12px 14px 26px rgba(255, 255, 255, 0.16),
+    0 24px 48px -20px rgba(0, 0, 0, 0.85),
+    0 0 60px -18px rgba(220, 228, 240, 0.22);
+}
+.lock-orb::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  pointer-events: none;
+}
+.lock-orb-grid {
+  position: absolute;
+  inset: 3px;
+  transform-style: preserve-3d;
+  transform: rotateX(-20deg) rotateY(25deg);
+}
+.lock-orb-grid i {
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(228, 232, 240, 0.44);
+  border-radius: 50%;
+  box-shadow: inset 0 0 8px rgba(255, 255, 255, 0.08);
+}
+.lock-orb-grid .lock-orb-equator {
+  transform: rotateX(90deg);
+  border-color: rgba(255, 255, 255, 0.62);
+}
+.lock-orb-grid .lock-orb-lat-n {
+  inset: 14%;
+  transform: rotateX(90deg) translateZ(56px);
+  border-color: rgba(220, 226, 236, 0.34);
+}
+.lock-orb-grid .lock-orb-lat-s {
+  inset: 14%;
+  transform: rotateX(90deg) translateZ(-56px);
+  border-color: rgba(220, 226, 236, 0.34);
+}
+.lock-orb-gyro {
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(235, 240, 248, 0.35);
+  border-top-color: rgba(255, 255, 255, 0.85);
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+.lock-orb .silver-seal {
+  width: 58%;
+  height: auto;
+  z-index: 2;
+  filter: brightness(1.38) contrast(1.06) drop-shadow(0 8px 18px rgba(0, 0, 0, 0.72));
+}
+.lock-state-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.11);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #f3f5f8;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lock-orb-grid {
+    animation: lock-orbit-3d 20s linear infinite;
+  }
+  .lock-orb-gyro {
+    animation: lock-gyro-spin 14s linear infinite reverse;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lock-orb-grid,
+  .lock-orb-gyro {
+    animation: none !important;
+  }
+}
+@keyframes lock-orbit-3d {
+  from { transform: rotateX(-20deg) rotateY(0deg); }
+  to { transform: rotateX(-20deg) rotateY(360deg); }
+}
+@keyframes lock-gyro-spin {
+  from { transform: rotateX(68deg) rotateY(14deg) rotateZ(0deg); }
+  to { transform: rotateX(68deg) rotateY(14deg) rotateZ(360deg); }
+}
+
+/* 4. Fix "+ Услуга" contrast inside .market-tabs.has-bubble */
+.market-tabs.has-bubble button.btn.black {
+  background: linear-gradient(180deg, #22262e 0%, #121418 100%) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(14, 16, 20, 0.25) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 4px 12px -6px rgba(14, 16, 20, 0.45) !important;
+  padding: 0 16px !important;
+  min-height: 44px;
+  font-weight: 650 !important;
+  margin-left: 4px;
+}
+.market-tabs.has-bubble button.btn.black:hover:not(:disabled) {
+  background: linear-gradient(180deg, #2c313b 0%, #181b21 100%) !important;
+  color: #ffffff !important;
+}
+
+/* 5. Centurion & 3D animation polish + global keyboard focus & mobile 16px inputs */
+.xcard-sheen {
+  will-change: transform;
+  transition: opacity 260ms ease;
+}
+.hero-pass-tilt {
+  will-change: transform;
+}
+:is(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid #14161a;
+  outline-offset: 2px;
+}
+dialog.deal-vault-lock :is(button, a):focus-visible,
+dialog.deal-payout :is(button, a):focus-visible {
+  outline-color: #ffffff;
+}
+
+@media (max-width: 720px) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* 6. Clean light-silver AI UI components (Scenarios 1–5) */
+.ai-bar {
+  margin: 10px 0 14px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #fafbfc 0%, #f2f4f8 100%);
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+.ai-bar-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.ai-bar-input {
+  flex: 1 1 220px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  background: #ffffff;
+  color: #111419;
+  font-size: 14.5px;
+}
+.ai-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #eef0f4 0%, #e4e7ee 100%);
+  color: #1c2028;
+  font-size: 12px;
+  font-weight: 650;
+  border: 1px solid rgba(15, 23, 42, 0.09);
+}
+.ai-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.ai-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  color: #1a1e26;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.ai-results-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+.ai-result-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  text-decoration: none;
+  color: inherit;
+}
+.ai-result-item:hover {
+  border-color: rgba(15, 23, 42, 0.22);
+}
+
+.ai-panel {
+  margin: 12px 0;
+  padding: 16px;
+  border-radius: 18px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.11);
+  box-shadow: 0 8px 24px -18px rgba(15, 23, 42, 0.24);
+}
+.ai-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.ai-panel-head h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #111419;
+}
+.ai-questions {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f5f7fa;
+  font-size: 13.5px;
+  color: #2b303a;
+}
+.ai-questions ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.ai-draft-box {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #fafbfc;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+}
+.ai-draft-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0 8px;
+  font-size: 13px;
+  color: #4b5260;
+}
+.ai-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* Moderator AI Arbitration Card */
+.ai-arb-card {
+  margin-top: 14px;
+  padding: 16px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #ffffff 0%, #f8f9fb 100%);
+  border: 1px solid rgba(15, 23, 42, 0.14);
+}
+.ai-arb-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.ai-arb-col {
+  padding: 12px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+}
+.ai-arb-col h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #545b68;
+}
+.ai-arb-col ul {
+  margin: 0;
+  padding-left: 16px;
+  display: grid;
+  gap: 6px;
+  font-size: 13.5px;
+  color: #161920;
+}
+.ai-arb-ref {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #eef1f5;
+  color: #4b5260;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.ai-arb-rec {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #f3f6fa;
+  border: 1px solid rgba(15, 23, 42, 0.11);
+}
+.ai-arb-guard {
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: #545b68;
+}

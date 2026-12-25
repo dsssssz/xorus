@@ -75,7 +75,7 @@ export function DealStatusStrip(p: {
           {sv.primaryAction && p.onPrimary && (
             <button
               type="button"
-              className="btn black wide"
+              className="btn deal-positive wide"
               style={{ marginTop: 6, minHeight: 44 }}
               disabled={p.busy}
               onClick={() => p.onPrimary!(sv.primaryAction.id)}
@@ -406,15 +406,15 @@ export function DealMutualCancelPanel(p: {
           <div className="mut" style={{ fontSize: 13, marginTop: 4 }}>Причина: {mc.reason}</div>
           <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
             {mc.byMe ? (
-              <button type="button" className="btn line sm" style={{ minHeight: 44 }} disabled={busy} onClick={() => p.onAction({ action: "withdraw" }, "Предложение отозвано")}>
+              <button type="button" className="btn deal-negative sm" style={{ minHeight: 44 }} disabled={busy} onClick={() => p.onAction({ action: "withdraw" }, "Предложение отозвано")}>
                 Отозвать предложение
               </button>
             ) : (
               <>
-                <button type="button" className="btn black sm" style={{ minHeight: 44 }} disabled={busy} onClick={() => p.onAction({ action: "accept" }, "Взаимное расторжение подтверждено")}>
+                <button type="button" className="btn deal-positive sm" style={{ minHeight: 44 }} disabled={busy} onClick={() => p.onAction({ action: "accept" }, "Взаимное расторжение подтверждено")}>
                   Подтвердить расторжение
                 </button>
-                <button type="button" className="btn line sm" style={{ minHeight: 44 }} disabled={busy} onClick={() => p.onAction({ action: "decline" }, "Предложение отклонено")}>
+                <button type="button" className="btn deal-negative sm" style={{ minHeight: 44 }} disabled={busy} onClick={() => p.onAction({ action: "decline" }, "Предложение отклонено")}>
                   Отклонить
                 </button>
               </>
@@ -429,7 +429,7 @@ export function DealMutualCancelPanel(p: {
             Взаимное расторжение
           </button>
           {d.stage === "held" && (
-            <button type="button" className="btn line sm" style={{ minHeight: 44 }} disabled={busy} onClick={() => { setOpenUrgent(!openUrgent); setOpenMc(false); }}>
+            <button type="button" className="btn deal-negative sm" style={{ minHeight: 44 }} disabled={busy} onClick={() => { setOpenUrgent(!openUrgent); setOpenMc(false); }}>
               Досрочное обращение в арбитраж
             </button>
           )}

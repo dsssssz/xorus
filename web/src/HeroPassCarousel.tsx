@@ -77,18 +77,19 @@ export function HeroPassCarousel({ tasks, count, maxPrice, services, tone, onOpe
     const tilt = tiltRef.current;
     if (!tilt) return;
 
-    const k = Math.min(1, dt * 11);
+    const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const k = Math.min(1, dt * (reduced ? 18 : 8.5));
     st.smoothPtrX += (st.ptrX - st.smoothPtrX) * k;
     st.smoothPtrY += (st.ptrY - st.smoothPtrY) * k;
 
-    const wantGyroY = clamp(-st.vel * 3.8, -14, 14);
-    const wantGyroZ = clamp(-st.vel * 0.7, -2.5, 2.5);
+    const wantGyroY = reduced ? 0 : clamp(-st.vel * 4.2, -15, 15);
+    const wantGyroZ = reduced ? 0 : clamp(-st.vel * 0.75, -2.8, 2.8);
     st.gyroY += (wantGyroY - st.gyroY) * Math.min(1, dt * 14);
     st.gyroZ += (wantGyroZ - st.gyroZ) * Math.min(1, dt * 14);
 
     const hasHover = !st.dragging && st.hoveredSlot !== null;
-    const rotY = hasHover ? -4 : (-6.5 + st.smoothPtrX * 8.5 + st.gyroY);
-    const rotX = hasHover ? 2 : (4.5 - st.smoothPtrY * 6.5);
+    const rotY = reduced ? 0 : (hasHover ? -3.5 : (-6 + st.smoothPtrX * 9.5 + st.gyroY));
+    const rotX = reduced ? 0 : (hasHover ? 1.8 : (4.2 - st.smoothPtrY * 7.2));
     const rotZ = hasHover ? 0 : st.gyroZ;
     const tz = hasHover ? 8 : 26;
     const sc = hasHover ? 0.968 : 1;
