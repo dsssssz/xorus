@@ -1,4 +1,5 @@
 import {PilotReadiness,type Eligibility} from "./PilotReadiness";
+import {EmailCode,type CodeResult,type EmailChallenge} from "./EmailCode";
 import {productEvent} from "./productMetrics";
 import { cardProgress, type CardProgress, type CardSkinId } from "../../shared/card-tiers";
 import { SilverBubble, type SilverMemory } from "./SilverBubble";
@@ -56,7 +57,7 @@ import { FeedNumber, Bookmark, beginner, recommendations, useSearchInterests, us
 import { NotFound, TermsCheck, LegalPage, HelpPage, ResetPassword, AccountBlock, ProfileEdit, GuardedImg, installErrorReporter, DocLinks } from "./account";
 
 declare const BUILD: string;
-type Me = { eligibility?:Eligibility; securityCenter?:boolean; card?: CardProgress; live?:boolean;platform?:Platform;cover?:string;until?:number;limits?:{no_orders:number;no_photos:number}; market?:boolean; reputation?: Reputation; user: { id: number; login: string; name: string; role: "teen" | "customer" | "moderator" | "parent"; ageBand: string | null; consent: boolean; status: string; avatar?: number | null }; balance: number; unread: number; questions: number; openCases: number; testMoney: boolean; parent?: { linked: boolean; consent: boolean; blockedUntil: number | null } | null; mfa?: { required: boolean; tgLinked: boolean; canLink: boolean; bot: string | null } | null };
+type Me = { eligibility?:Eligibility; canSwitchMode?: boolean; dualReputation?: { teen?: Reputation; customer?: Reputation }; securityCenter?:boolean; card?: CardProgress; live?:boolean;platform?:Platform;cover?:string;until?:number;limits?:{no_orders:number;no_photos:number}; market?:boolean; reputation?: Reputation; user: { id: number; login: string; name: string; role: "teen" | "customer" | "moderator" | "parent"; ageBand: string | null; consent: boolean; status: string; avatar?: number | null }; balance: number; unread: number; questions: number; openCases: number; testMoney: boolean; parent?: { linked: boolean; consent: boolean; blockedUntil: number | null } | null; mfa?: { required: boolean; tgLinked: boolean; canLink: boolean; bot: string | null } | null };
 
 const go = (p: string) => { if (location.hash !== "#" + p) location.hash = p; };
 function useRoute() {
@@ -90,14 +91,28 @@ const INTENT_TEXT: Record<Intent["kind"], [string, string]> = {
 };
 function AuthForm(p: { signup?: boolean; customer?: boolean; onIn: (role?: string) => void; title?: string; lead?: string }) {
   const [mode, setMode] = useState<"in" | "up">(p.signup ? "up" : "in");
+  const [inMethod, setInMethod] = useState<"password" | "email">("password");
+  const [emailInput, setEmailInput] = useState("");
+  const [emailChallenge, setEmailChallenge] = useState<EmailChallenge | null>(null);
+  const [pendingLogin, setPendingLogin] = useState<{ token: string; role?: string } | null>(null);
+  const [emailLoginEnabled, setEmailLoginEnabled] = useState(false);
   const [f, setF] = useState<any>({ login: "", password: "", name: "", role: p.customer ? "customer" : "teen", ageBand: "", terms: false });
   const [e, setE] = useState(""); const [busy, setBusy] = useState(false); const [resetMode, setResetMode] = useState(false);
   const [demo, setDemo] = useState(false);
   const [legacy, setLegacy] = useState(false);
   const [browserCheck,enableBrowserCheck]=useState(false);
   useEffect(() => {
-    call("/health").then(h => { setDemo(!!h.demoLogin); setLegacy(!h.registrationOpen);enableBrowserCheck(h.kupolVersion>=3); }).catch(() => {});
+    call("/health").then(h => { setDemo(!!h.demoLogin); setLegacy(!h.registrationOpen); setEmailLoginEnabled(!!h.emailLoginEnabled); enableBrowserCheck(h.kupolVersion>=3); }).catch(() => {});
   }, [mode]);
+  const startEmailLogin = async () => {
+    if (busy || !emailInput.trim()) return;
+    setBusy(true); setE("");
+    try {
+      const ch = await call<EmailChallenge>("/auth/email/start", { email: emailInput.trim() });
+      setEmailChallenge(ch);
+      setPendingLogin(null);
+    } catch (x) { setE(err(x)); } finally { setBusy(false); }
+  };
   const switchMode = (next: "in" | "up") => { setMode(next); setE(""); };
   const demoIn = async (role: string) => {
     setBusy(true); setE("");
@@ -128,24 +143,68 @@ function AuthForm(p: { signup?: boolean; customer?: boolean; onIn: (role?: strin
           <button disabled={busy} className={mode === "in" ? "on" : ""} onClick={() => switchMode("in")}>Уже есть аккаунт</button>
           <button disabled={busy} className={mode === "up" ? "on" : ""} onClick={() => switchMode("up")}>Создать аккаунт</button>
         </div>
-        {mode === "up" && (<>
-          {legacy && <p className="note" role="status">Регистрация станет доступна после обновления сервера. Если аккаунт уже есть, выбери «Вход».</p>}
-          <div className="field"><span>Роль</span><div className="seg"><SilverBubble />
-            <button className={f.role === "teen" ? "on" : ""} onClick={() => {set("role", "teen"); setE("");}}>Исполнитель</button>
-            <button className={f.role === "customer" ? "on" : ""} onClick={() => {set("role", "customer"); setE("");}}>Заказчик</button>
-          </div></div>
-          <div className="field"><span>Возраст</span><div className="seg"><SilverBubble />
-            <button type="button" className={f.ageBand === "under18" ? "on" : ""} onClick={() => set("ageBand", "under18")}>14–17 лет</button>
-            <button type="button" className={f.ageBand === "18+" ? "on" : ""} onClick={() => set("ageBand", "18+")}>18 и старше</button>
-          </div></div>
-          <label className="field"><span>Имя или псевдоним</span><input className="input" value={f.name} onChange={(x) => set("name", x.target.value)} maxLength={40} /></label>
+        {mode === "in" && emailLoginEnabled && (
+          <div className="seg" style={{ marginTop: 10 }}><SilverBubble />
+            <button type="button" disabled={busy} className={inMethod === "password" ? "on" : ""} onClick={() => { setInMethod("password"); setEmailChallenge(null); setE(""); }}>По паролю</button>
+            <button type="button" disabled={busy} className={inMethod === "email" ? "on" : ""} onClick={() => { setInMethod("email"); setE(""); }}>По коду из почты</button>
+          </div>
+        )}
+        {mode === "in" && inMethod === "email" ? (
+          emailChallenge ? (
+            <div style={{ marginTop: 12 }}>
+              <EmailCode
+                key={emailChallenge.id}
+                challenge={emailChallenge}
+                titleText="Введи код из письма"
+                leadPrefix="Отправили шестизначный код для входа на"
+                actionText="Войти по коду"
+                verifiedTitle="Вход подтверждён"
+                verifiedLead="Сервер подтвердил код из письма."
+                doneText="Открыть аккаунт"
+                changeEmail={() => { setEmailChallenge(null); setPendingLogin(null); }}
+                resend={async () => { await startEmailLogin(); }}
+                verify={async (id, code) => {
+                  const res = await call<{ result: CodeResult; token?: string; user?: { role?: string } }>("/auth/email/verify", { id, code });
+                  if (res.result === "verified" && res.token) {
+                    setPendingLogin({ token: res.token, role: res.user?.role });
+                  }
+                  return res.result;
+                }}
+                complete={() => {
+                  if (pendingLogin?.token) {
+                    auth.set(pendingLogin.token);
+                    p.onIn(pendingLogin.role);
+                  }
+                }}
+              />
+            </div>
+          ) : (
+            <div style={{ marginTop: 12 }}>
+              <label className="field"><span>Подтверждённая почта</span><input className="input" type="email" autoComplete="email" placeholder="name@example.com" value={emailInput} onChange={(x) => setEmailInput(x.target.value)} onKeyDown={(x) => { if (x.key === "Enter") startEmailLogin(); }} /></label>
+              {e && <div className="err">{e}</div>}
+              <button type="button" className="btn black wide" style={{ marginTop: 8 }} disabled={busy || !emailInput.includes("@")} onClick={startEmailLogin}>Получить 6-значный код</button>
+            </div>
+          )
+        ) : (<>
+          {mode === "up" && (<>
+            {legacy && <p className="note" role="status">Регистрация временно закрыта до запуска пилота. Доступен гостевой просмотр.</p>}
+            <div className="field"><span>Стартовый режим (можно переключать в профиле)</span><div className="seg"><SilverBubble />
+              <button type="button" className={f.role === "teen" ? "on" : ""} onClick={() => {set("role", "teen"); setE("");}}>Исполнитель</button>
+              <button type="button" className={f.role === "customer" ? "on" : ""} onClick={() => {set("role", "customer"); setE("");}}>Заказчик</button>
+            </div></div>
+            <div className="field"><span>Возраст</span><div className="seg"><SilverBubble />
+              <button type="button" className={f.ageBand === "under18" ? "on" : ""} onClick={() => set("ageBand", "under18")}>14–17 лет</button>
+              <button type="button" className={f.ageBand === "18+" ? "on" : ""} onClick={() => set("ageBand", "18+")}>18 и старше</button>
+            </div></div>
+            <label className="field"><span>Имя или псевдоним</span><input className="input" value={f.name} onChange={(x) => set("name", x.target.value)} maxLength={40} /></label>
+          </>)}
+          <label className="field"><span>Логин</span><input className="input" autoComplete="username" placeholder={mode === "up" ? "3–24 символа латиницей или цифрами" : ""} value={f.login} autoCapitalize="none" autoCorrect="off" onChange={(x) => set("login", x.target.value)} /></label>
+          <label className="field"><span>Пароль</span><input className="input" type="password" autoComplete={mode === "up" ? "new-password" : "current-password"} placeholder={mode === "up" ? "Минимум 8 символов" : ""} value={f.password} onChange={(x) => set("password", x.target.value)} onKeyDown={(x) => { if (x.key === "Enter") submit(); }} /></label>
+          {mode === "up" && <TermsCheck checked={f.terms} onChange={(v) => set("terms", v)} />}
+          {e && <div className="err">{e}</div>}
+          <button className="btn black wide" style={{ marginTop: 8 }} disabled={busy || (mode === "up" && (!f.terms || !f.ageBand || legacy))} onClick={submit}>{mode === "in" ? "Войти" : "Создать аккаунт"}</button>
+          {mode === "in" && <button type="button" className="btn text wide" style={{ marginTop: 6 }} onClick={() => setResetMode(true)}>Забыл пароль?</button>}
         </>)}
-        <label className="field"><span>Логин</span><input className="input" autoComplete="username" placeholder={mode === "up" ? "3–24 символа латиницей или цифрами" : ""} value={f.login} autoCapitalize="none" autoCorrect="off" onChange={(x) => set("login", x.target.value)} /></label>
-        <label className="field"><span>Пароль</span><input className="input" type="password" autoComplete={mode === "up" ? "new-password" : "current-password"} placeholder={mode === "up" ? "Минимум 8 символов" : ""} value={f.password} onChange={(x) => set("password", x.target.value)} onKeyDown={(x) => { if (x.key === "Enter") submit(); }} /></label>
-        {mode === "up" && <TermsCheck checked={f.terms} onChange={(v) => set("terms", v)} />}
-        {e && <div className="err">{e}</div>}
-        <button className="btn black wide" style={{ marginTop: 8 }} disabled={busy || (mode === "up" && (!f.terms || !f.ageBand || legacy))} onClick={submit}>{mode === "in" ? "Войти" : "Создать аккаунт"}</button>
-        {mode === "in" && <button type="button" className="btn text wide" style={{ marginTop: 6 }} onClick={() => setResetMode(true)}>Забыли пароль?</button>}
         {mode === "up" && <div className="note" style={{ marginTop: 12 }}>Не указывай настоящие фамилию, телефон, школу и адрес. Это тест: настоящих личных данных здесь быть не должно.</div>}
         {mode === "in" && demo && (
           <section className="demo" aria-label="Тестовый вход">
@@ -1441,6 +1500,23 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
               <h1 className="h1"><Nick name={u.name} role={u.role} /></h1>
               <div className="tmeta">
                 <span className="tag ink">{ROLE[u.role]}</span>
+                {p.me.canSwitchMode && (
+                  <button
+                    type="button"
+                    className="btn line sm"
+                    style={{ minHeight: 28, padding: "2px 10px", fontSize: 12 }}
+                    onClick={async () => {
+                      const nextMode = u.role === "teen" ? "customer" : "teen";
+                      try {
+                        await call("/me/mode", { mode: nextMode });
+                        toast(nextMode === "customer" ? "Режим переключён: Заказчик" : "Режим переключён: Исполнитель");
+                        p.refreshMe();
+                      } catch (x) { toast(err(x)); }
+                    }}
+                  >
+                    Переключить на «{u.role === "teen" ? "Заказчик" : "Исполнитель"}»
+                  </button>
+                )}
                 {u.ageBand && u.ageBand !== "18+" && <span className="tag">{AGE[u.ageBand]}</span>}
                 {u.role === "teen" && <span className="tag out">{u.consent ? "Согласие родителя есть" : "Нет согласия родителя"}</span>}
                 {p.me.reputation?.verified && <span className="tag"><Icon n="shield" s={13} /> Проверен</span>}
@@ -1804,7 +1880,7 @@ function ParentHome() {
   return (
     <div className="page view" style={{ maxWidth: 760 }}>
       <h1 className="h1" style={{ margin: "14px 0 4px" }}>Кабинет родителя</h1>
-      <div className="mut" style={{ marginBottom: 14 }}>Здесь видны сделки и выплаты. Тексты переписки доступны только при отдельной проверке модератором.</div>
+      <div className="note" style={{ marginBottom: 14 }}>Здесь видны статусы сделок, суммы, выплаты и разрешённые ограничения. Личная переписка в родительском кабинете недоступна.</div>
       {d.teens.map((t: any) => (
         <div key={t.id} style={{ marginBottom: 22 }}>
           <div className="card" style={{ display: "flex", gap: 12, alignItems: "center" }}>
