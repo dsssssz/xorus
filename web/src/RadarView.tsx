@@ -1,337 +1,778 @@
 import { SilverBubble } from "./SilverBubble";
 import { CardGrid } from "./motion";
-import { useEffect, useRef, useState } from "react"
-import { rub, toast } from "./ui"
-import "./radar-sites.css"
+import { useCallback, useEffect, useRef, useState } from "react";
+import { call, previewUrl, ApiError } from "./api";
+import { Icon, toast } from "./ui";
+import "./radar-sites.css";
+import "./stage5.css";
 
-const cities = ["Москва", "Краснодар", "Санкт-Петербург", "Казань", "Екатеринбург"]
-const places = ["Москве", "Краснодаре", "Санкт-Петербурге", "Казани", "Екатеринбурге"]
-const niches = ["Салоны красоты", "Автосервисы", "Кофейни и кафе", "Фитнес-клубы", "Компьютерные клубы", "Учебные центры", "Стоматологии", "Детейлинг"]
-const offers = [
-  ["уход за волосами", "Стрижка|2200", "Окрашивание|5400", "Укладка|1800", "Уход|2500"],
-  ["ремонт и обслуживание авто", "Диагностика|1200", "Замена масла|900", "Сход-развал|2100", "Замена колодок|1600"],
-  ["свежая обжарка и завтраки", "Эспрессо|160", "Флэт уайт|260", "Фильтр|190", "Сырники|390"],
-  ["тренировки в твоём ритме", "Разовое занятие|700", "Персональная тренировка|2100", "Йога|900", "Абонемент|3900"],
-  ["игры на мощных ПК", "Стандарт · час|150", "VIP · час|290", "Ночь|850", "Командная комната|1300"],
-  ["практические занятия", "Пробный урок|500", "Интенсив|4900", "Занятие в группе|1200", "Личный урок|2500"],
-  ["забота о твоей улыбке", "Осмотр|900", "Гигиена|4100", "Лечение кариеса|5600", "Снимок|650"],
-  ["профессиональный уход за авто", "Мойка|1700", "Полировка|12000", "Химчистка|8500", "Керамика|19000"]
-]
-const statuses = ["Нет сайта", "Шаблон • Tilda", "Устаревший сайт", "Свой сайт"]
-function business(slug: string, name: string, city: number, street: string, niche: number, site: number, audit: string) {
-  const issues = audit.split(", ")
-  const [headline, ...items] = offers[niche]
-  return {
-    slug, name, city: cities[city], place: places[city], address: cities[city] + ", " + street,
-    niche: niches[niche], status: statuses[site], site, issues, audit,
-    headline, services: items.map(item => {
-      const [service, price] = item.split("|")
-      return { service, price: Number(price) }
-    }),
-    hours: ["10:00–21:00", "09:00–20:00", "08:00–22:00", "06:00–23:00", "Круглосуточно", "10:00–20:00", "08:00–21:00", "09:00–22:00"][niche],
-    initials: name.split(" ").slice(0, 2).map(word => word[0]).join("").toUpperCase()
-  }
+const DEFAULT_CITIES = ["Москва", "Краснодар", "Санкт-Петербург", "Казань", "Екатеринбург"];
+const NICHES = [
+  "Салоны красоты",
+  "Автосервисы",
+  "Кофейни и кафе",
+  "Фитнес-клубы",
+  "Компьютерные клубы",
+  "Учебные центры",
+  "Стоматологии",
+  "Детейлинг",
+  "Другое",
+];
+const SITE_STATUSES = ["Нет сайта", "Шаблон • Tilda", "Устаревший сайт", "Свой сайт"];
+const STAGES = {
+  saved: "В базе",
+  working: "В работе",
+  demo_sent: "Демо отправлено",
+  meeting: "Ждут встречи",
+  closed: "Закрыто",
+} as const;
+type Stage = keyof typeof STAGES;
+
+interface RadarPreview {
+  id: number;
+  token: string;
+  theme: string;
+  accent: string;
+  format: string;
+  headline: string;
+  expiresAt: number;
+  revokedAt: number | null;
+  active: boolean;
+  views: number;
+  lastViewedAt: number | null;
+  createdAt: number;
 }
-const companies = [
-  business("lagunov", "Студия Павла Лагунова", 1, "Красная ул., 176", 0, 0, "Нет онлайн-записи, цены только в соцсетях"),
-  business("lab23", "Detailing Lab 23", 1, "Уральская ул., 114", 7, 1, "Нет калькулятора, фото грузятся 6,4 с, нет записи"),
-  business("zerno", "Кофейня Зерно", 0, "Пятницкая ул., 31", 2, 2, "Меню только в PDF, нет предзаказа"),
-  business("cyberarena", "CyberArena Pro", 3, "ул. Баумана, 58", 4, 0, "Бронь по телефону, нет схемы зала"),
-  business("garage24", "СТО Гараж 24", 4, "ул. Щорса, 7", 1, 0, "Нет прайса, запись только по телефону"),
-  business("belaya", "ДентСтудио Белая", 2, "Литейный пр., 42", 6, 1, "Нет расписания, не указаны цены, нет фото врачей"),
-  business("forma", "Форма Фитнес", 0, "ул. Вавилова, 64", 3, 2, "Нет расписания групп, нет пробного визита"),
-  business("akademiya", "Учебный центр Код+", 2, "Каменноостровский пр., 27", 5, 1, "Нет программы курса, нет формы заявки"),
-  business("kofe", "Обжарка и Тост", 1, "Северная ул., 324", 2, 0, "Нет меню на сайте, не указаны часы работы"),
-  business("avtolux", "АвтоЛюкс Сервис", 0, "Варшавское ш., 95", 1, 1, "Старый шаблон, не работает форма звонка"),
-  business("barber", "Барбершоп Цех", 3, "ул. Пушкина, 19", 0, 1, "Нет выбора мастера, неудобно на телефоне"),
-  business("arena5", "Арена 5 Киберклуб", 4, "пр. Ленина, 52", 4, 2, "Тарифы устарели, нет брони на ночь"),
-  business("shine", "Shine Studio", 2, "ул. Рубинштейна, 14", 7, 2, "Нет примеров до и после, медленная галерея"),
-  business("ulybka", "Клиника Улыбка+", 1, "ул. 40-летия Победы, 60", 6, 3, "Сложная навигация, нет записи в один клик"),
-  business("speak", "Школа SpeakLab", 0, "Мясницкая ул., 22", 5, 3, "Нет теста уровня, слабая мобильная версия"),
-  business("iron", "Iron Club", 4, "ул. Малышева, 71", 3, 3, "Абонементы не на первом экране"),
-  business("mayak", "Ателье волос Маяк", 3, "ул. Чистопольская, 36", 0, 2, "Нет фото работ, устаревшие цены"),
-  business("turbomotors", "ТурбоМоторс", 1, "Ростовское ш., 12", 1, 3, "Не виден телефон, нет расчёта ТО")
-].map((c, i) => ({ ...c, phone: "+7 (900) 000-23-" + (10 + i) }))
 
-type Company = typeof companies[number]
-const stages = { saved: "В базе", working: "В работе", demo_sent: "Демо отправлено", meeting: "Ждёт встречу" }
-type Stage = keyof typeof stages
-type CRM = Partial<Record<string, Stage>>
-const key = "xorus-radar-crm-v1"
-function loadCRM(): CRM {
+interface RadarCompany {
+  id: number;
+  name: string;
+  city: string;
+  address: string;
+  niche: string;
+  siteStatus: string;
+  websiteUrl: string;
+  phone: string;
+  contactName: string;
+  stage: Stage;
+  issues: string[];
+  notes: string;
+  hours: string;
+  services: { service: string; price: number }[];
+  previews: RadarPreview[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+function fmtDate(ts: number) {
   try {
-    const data = JSON.parse(localStorage.getItem(key) || "null")
-    if (data && typeof data === "object") return Object.fromEntries(companies
-      .filter(c => Object.hasOwn(stages, data[c.slug])).map(c => [c.slug, data[c.slug]]))
-  } catch { /* Storage may be unavailable. */ }
-  return {}
-}
-
-function Choices({ items, value, change, label }: {
-  items: string[], value: number, change: (index: number) => void, label: string
-}) {
-  return <div className="xr-row" role="group" aria-label={label}><SilverBubble />{items.map((item, i) =>
-    <button key={item} aria-pressed={i === value} onClick={() => change(i)}>{item}</button>)}</div>
-}
-
-function Badges({ c }: { c: Company }) {
-  return <div className="xr-row xr-badges">
-    <strong className="xr-tag">{c.status}</strong>
-  </div>
-}
-
-const digits = (s: string) => s.replace(/\D/g, "")
-export function RadarView() {
-  const [crm, setCRM] = useState(loadCRM)
-  const [mine, setMine] = useState(false)
-  const [stageFilter, setStageFilter] = useState<"all" | Exclude<Stage, "saved">>("all")
-  const [locations, setLocations] = useState(["Все города", ...cities])
-  const [city, setCity] = useState(0)
-  const [extra, setExtra] = useState("")
-  const [selected, setSelected] = useState<string[]>([])
-  const [query, setQuery] = useState("")
-  const [sort, setSort] = useState(0)
-  const [current, setCurrent] = useState<Company>()
-  useEffect(() => {
-    try { localStorage.setItem(key, JSON.stringify(crm)) }
-    catch { toast("База доступна только до перезагрузки") }
-  }, [crm])
-  function update(c: Company, stage?: Stage) {
-    const next = { ...crm }
-    if (stage) next[c.slug] = stage
-    else delete next[c.slug]
-    setCRM(next)
+    return new Date(ts).toLocaleString("ru-RU", {
+      day: "2-digit",
+      month: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return "";
   }
-  const saved = companies.filter(c => crm[c.slug])
-  const stagesForFilter = [
-    { id: "all", label: "В базе", count: saved.length },
-    { id: "working", label: "В работе", count: saved.filter(c => crm[c.slug] === "working").length },
-    { id: "demo_sent", label: "Демо отправлено", count: saved.filter(c => crm[c.slug] === "demo_sent").length },
-    { id: "meeting", label: "Ждут встречи", count: saved.filter(c => crm[c.slug] === "meeting").length },
-  ] as const
-  const q = query.trim().toLowerCase()
-  const visible = (mine ? saved : companies).filter(c =>
-    (!mine || stageFilter === "all" || crm[c.slug] === stageFilter) &&
-    (!city || c.city === locations[city]) && (!selected.length || selected.includes(c.niche)) &&
-    (!sort || c.site === sort - 1) && ((c.name + " " + c.address).toLowerCase().includes(q) ||
-    (/^[+()\d\s-]+$/.test(q) && digits(q) && digits(c.phone).includes(digits(q)))))
-  return <section className="xr-root" aria-label="Радар">
-    <div className="pilot-demo-label"><b>Радар · демо</b><span>Примеры компаний. Моя база хранится в этом браузере.</span></div>
-    <div className="xr-segment"><SilverBubble />
-      <button aria-pressed={!mine} onClick={() => setMine(false)}>Все компании ({companies.length})</button>
-      <button aria-pressed={mine} onClick={() => { setMine(true); if (!mine) setStageFilter("all") }}>Моя база ({saved.length})</button>
-    </div>
-    {mine && <div className="xr-base-scroll"><div className="xr-row xr-base-stages" role="group" aria-label="Статус компании"><SilverBubble />
-      {stagesForFilter.map(({id, label, count}) =>
-        <button key={id} type="button" aria-pressed={stageFilter === id}
-          onClick={() => setStageFilter(id)}>{label} <span>{count}</span></button>)}
-    </div></div>}
-    <div className="xr-row">
-      <input type="search" aria-label="Поиск компаний" placeholder="Поиск по названию, адресу или телефону..." value={query} onChange={e => setQuery(e.target.value)}/>
-      <Choices label="Сайт" items={["Любой сайт", "Без сайта", "На шаблоне Tilda"]} value={sort} change={setSort}/>
-    </div>
-    <div className="xr-filter-scroll"><div className="xr-row xr-city-controls">
-      <Choices items={locations} label="Город" value={city} change={setCity}/>
-      <form className="xr-add" onSubmit={e => {
-        e.preventDefault()
-        const name = extra.trim()
-        if (!name) return
-        const index = locations.findIndex(l => l.toLowerCase() === name.toLowerCase())
-        if (index < 0) setLocations([...locations, name])
-        setCity(index < 0 ? locations.length : index)
-        setExtra("")
-      }}>
-        <input placeholder="Добавить город..." aria-label="Новый город" value={extra} onChange={e => setExtra(e.target.value)}/>
-        <button aria-label="Добавить город">+</button>
-      </form>
-    </div></div>
-    <div className="xr-filter-scroll"><div className="xr-row xr-niche-controls">{niches.map(n => {
-      const active = selected.includes(n)
-      return <button key={n} aria-pressed={active} onClick={() => setSelected(active ? selected.filter(x => x !== n) : [...selected, n])}>{active && "✓ "}{n}</button>
-    })}{!!selected.length && <button onClick={() => setSelected([])}>Сбросить</button>}</div></div>
-    <CardGrid className="xr-grid">{visible.map(c =>
-      <article className="xr-card" key={c.slug} onClick={() => setCurrent(c)}>
-        <Badges c={c}/>
-        <div><h3>{c.name}</h3><p>{c.address}</p></div>
-        <div className="xr-row xr-meta-line"><span>{c.niche}</span>{mine && crm[c.slug] && <span className="xr-push">{stages[crm[c.slug]!]}</span>}</div>
-        <div className="xr-issues" aria-label="Найденные проблемы сайта">
-          {c.issues.map(issue => <span key={issue} className="xr-issue-chip">{issue}</span>)}
-        </div>
-        <footer><button className="xr-main" aria-label={"Открыть профиль " + c.name}>Открыть профиль →</button>
-          <button className="xr-save-btn" aria-pressed={!!crm[c.slug]} onClick={e => { e.stopPropagation(); update(c, crm[c.slug] ? undefined : "saved") }}>
-            {crm[c.slug] ? "✓ В базе" : "Сохранить"}
-          </button></footer>
-      </article>)}</CardGrid>
-    {!visible.length && <p>{mine && !saved.length ? "Сохрани компании из списка, чтобы добавить их в базу." : "По этим фильтрам компаний нет."}</p>}
-    {current && <Profile c={current} stage={crm[current.slug]} save={s => update(current, s)} close={() => setCurrent(undefined)}/>}
-  </section>
 }
 
-const backgrounds = ["#ffffff", "#fafafa", "#f4f4f5"]
-const themes = ["Белый", "Фарфор", "Серебро"].map((n, i) => n + " (" + backgrounds[i] + ")")
-const accents = ["Монохром", "Титан", "Сталь", "Пепел"]
-const formats = ["Сайт-демо", "КП", "Презентация"]
-const steps = ["Данные", "Демо", "Проверка", "Готово"]
+export function RadarView({ me }: { me?: any }) {
+  const [companies, setCompanies] = useState<RadarCompany[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [err, setErr] = useState("");
+  const [stageFilter, setStageFilter] = useState<"all" | Stage>("all");
+  const [cityFilter, setCityFilter] = useState("Все города");
+  const [nicheFilter, setNicheFilter] = useState("");
+  const [siteFilter, setSiteFilter] = useState("");
+  const [query, setQuery] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [currentId, setCurrentId] = useState<number | null>(null);
 
-function Profile({ c, stage, save, close }: { c: Company, stage?: Stage, save: (stage: Stage) => void, close: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  const [notice, setNotice] = useState("")
-  const [copiedId, setCopiedId] = useState<string | null>(null)
-  const [demo, setDemo] = useState(false)
-  const [previewMode, setPreviewMode] = useState<"desktop" | "mobile">("desktop")
-  const [tone, setTone] = useState(0)
-  const [address, setAddress] = useState(0)
-  const [draft, setDraft] = useState<string>()
-  const [step, setStep] = useState(0)
-  const [approved, setApproved] = useState(true)
-  const [bg, setBg] = useState(0)
-  const [accent, setAccent] = useState(0)
-  const [format, setFormat] = useState(0)
-  useEffect(() => {
-    const el = dialog.current!
-    el.showModal()
-    return () => el.close()
-  }, [])
-  useEffect(() => { dialog.current?.scrollTo(0, 0) }, [demo, step])
-  useEffect(() => {
-    if (!notice) return
-    const id = setTimeout(() => setNotice(""), 2200)
-    return () => clearTimeout(id)
-  }, [notice])
-  const copyTimer = useRef<number | undefined>(undefined)
-  useEffect(() => () => window.clearTimeout(copyTimer.current), [])
-  function notify(message: string) { setNotice(message); toast(message) }
-  async function copy(id: string, value: string, message: string) {
-    window.clearTimeout(copyTimer.current)
-    try { await navigator.clipboard.writeText(value) }
-    catch {
-      setCopiedId(null)
-      notify("Нет доступа к буферу обмена")
-      return
+  const load = useCallback(async () => {
+    if (!me) return;
+    setLoading(true);
+    setErr("");
+    try {
+      const res = await call<{ companies: RadarCompany[] }>("/radar/companies");
+      setCompanies(res.companies || []);
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : "Не удалось загрузить базу компаний");
+    } finally {
+      setLoading(false);
     }
-    copyTimer.current = window.setTimeout(() => setCopiedId(null), 1800)
-    setCopiedId(id)
-    notify(message)
+  }, [me]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (!me) {
+    return (
+      <section className="xr-root" aria-label="Радар">
+        <div className="s5-head">
+          <div>
+            <h1>Радар</h1>
+            <p className="s5-sub">
+              Личная серверная база компаний и защищённые ссылки на клиентские демо-превью. Без авто-рассылок и скрытого сбора данных.
+            </p>
+          </div>
+        </div>
+        <div className="s5-empty">
+          <h3>Войди в аккаунт, чтобы вести базу компаний</h3>
+          <p>
+            Компании, заметки, статусы и защищённые ссылки на превью хранятся в твоём аккаунте XORUS и синхронизируются между устройствами.
+          </p>
+          <a className="s5-btn-pos" href="#/login">Войти в аккаунт</a>
+        </div>
+      </section>
+    );
   }
-  function mark(s: Stage) { save(s); notify(c.name + " · " + stages[s]) }
-  const greeting = ["Здравствуйте!", "Добрый день!", "Привет!"][address]
-  const pitch = [
-    "Предлагаю показать, как упростить путь от первого визита до заявки.",
-    "Есть идея, как помочь гостям быстрее выбрать услугу. Показать пример?",
-    "Показать решение?"
-  ][tone]
-  const message = greeting + "\n\nПишу по поводу «" + c.name + "» (" + c.city + "). " + c.audit + ".\n" + pitch +
-    "\nМогу бесплатно подготовить персональное демо в Safe-View без обязательств."
-  const handle = c.slug + "_demo"
-  const email = "info@" + c.slug + ".example"
-  const contacts = [
-    ["Позвонить", c.phone, "tel:+" + digits(c.phone)],
-    ["Telegram", "@" + handle, "https://t.me/" + handle],
-    ["VK", "vk.com/" + handle, "https://vk.com/" + handle],
-    ["Instagram", "Не найден"],
-    ["WhatsApp", "Доступен", "https://wa.me/" + digits(c.phone)],
-    ["Email", email, "mailto:" + email],
-    ["Текущий сайт", c.site ? c.slug + ".example" : "Отсутствует"]
-  ]
-  const prompt = ["Создай персональное демо на русском языке.", formats[format], c.name, c.address, c.niche,
-    "Устрани проблемы — " + c.audit, "Фон — " + themes[bg], "Акцент — " + accents[accent],
-    ...c.services.map(s => s.service + " · " + rub(s.price)), "Скрой контакты, формы и оплату. Для отзывов, команды и карты оставь заглушки."].join("\n")
-  const url = "https://xorus.app/demo/" + c.slug
-  const services = <div className="xr-pairs">{c.services.map(s => <div key={s.service}>{s.service}<strong>{rub(s.price)}</strong></div>)}</div>
-  return <dialog ref={dialog} className="xr-dialog" aria-label={c.name} onCancel={close} onClick={e => { if (e.target === e.currentTarget) close() }}>
-    <div className="xr-stack">
-      <header className="xr-row"><h2>{c.name}</h2><button className="xr-push" aria-label="Закрыть" onClick={close}>×</button></header>
-      <p>{c.address}</p><Badges c={c}/>
-      <div className="xr-row"><SilverBubble />{(Object.keys(stages) as Stage[]).map(s =>
-        <button key={s} aria-pressed={stage === s} onClick={() => mark(s)}>{stages[s]}</button>)}</div>
-      <div className="xr-segment"><SilverBubble />
-        <button aria-pressed={!demo} onClick={() => setDemo(false)}>Профиль и сообщение</button>
-        <button aria-pressed={demo} onClick={() => setDemo(true)}>Собрать демо (4 шага)</button>
+
+  const allCities = ["Все города", ...Array.from(new Set([...DEFAULT_CITIES, ...companies.map((c) => c.city).filter(Boolean)]))];
+  const q = query.trim().toLowerCase();
+  const qDigits = q.replace(/\D/g, "");
+
+  const visible = companies.filter((c) => {
+    if (stageFilter !== "all" && c.stage !== stageFilter) return false;
+    if (cityFilter !== "Все города" && c.city !== cityFilter) return false;
+    if (nicheFilter && c.niche !== nicheFilter) return false;
+    if (siteFilter && c.siteStatus !== siteFilter) return false;
+    if (q) {
+      const hay = [c.name, c.city, c.address, c.niche, c.contactName, c.notes].join(" ").toLowerCase();
+      const phoneMatch = Boolean(qDigits) && c.phone.replace(/\D/g, "").includes(qDigits);
+      if (!hay.includes(q) && !phoneMatch) return false;
+    }
+    return true;
+  });
+
+  const stageCounts: { id: "all" | Stage; label: string; count: number }[] = [
+    { id: "all", label: "Все", count: companies.length },
+    { id: "saved", label: "В базе", count: companies.filter((c) => c.stage === "saved").length },
+    { id: "working", label: "В работе", count: companies.filter((c) => c.stage === "working").length },
+    { id: "demo_sent", label: "Демо отправлено", count: companies.filter((c) => c.stage === "demo_sent").length },
+    { id: "meeting", label: "Ждут встречи", count: companies.filter((c) => c.stage === "meeting").length },
+    { id: "closed", label: "Закрыто", count: companies.filter((c) => c.stage === "closed").length },
+  ];
+
+  const current = currentId ? companies.find((c) => c.id === currentId) || null : null;
+
+  return (
+    <section className="xr-root" aria-label="Радар">
+      <div className="s5-head">
+        <div>
+          <h1>Радар</h1>
+          <p className="s5-sub">
+            Личная база компаний в аккаунте · защищённые ссылки на клиентские демо-превью · без авто-рассылок и лишнего сбора данных.
+          </p>
+        </div>
+        <button type="button" className="s5-btn-pos" onClick={() => setAdding(true)}>
+          + Добавить компанию
+        </button>
       </div>
-      {!demo ? <>
-        <small>Демонстрационные контакты</small>
-        <div className="xr-pairs">{contacts.map(([label, text, href]) =>
-          <div key={label}><small>{label}</small>{href ? <a href={href} target="_blank" rel="noreferrer">{text}</a> : text}</div>)}
-          <button className={"xr-main" + (copiedId === "phone" ? " xr-copied" : "")} onClick={() => copy("phone", c.phone, "Номер скопирован")}>
-            {copiedId === "phone" ? "Скопировано ✓" : "Скопировать номер"}
+
+      <div className="xr-base-scroll">
+        <div className="xr-row xr-base-stages" role="group" aria-label="Статус компании">
+          <SilverBubble />
+          {stageCounts.map(({ id, label, count }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={stageFilter === id}
+              onClick={() => setStageFilter(id)}
+            >
+              {label} <span>{count}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="xr-row">
+        <input
+          type="search"
+          aria-label="Поиск компаний"
+          placeholder="Поиск по названию, адресу, контакту или телефону..."
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <div className="xr-row" role="group" aria-label="Статус сайта">
+          <SilverBubble />
+          {["", "Нет сайта", "Шаблон • Tilda", "Устаревший сайт"].map((st) => (
+            <button
+              key={st || "any"}
+              type="button"
+              aria-pressed={siteFilter === st}
+              onClick={() => setSiteFilter(st)}
+            >
+              {st || "Любой сайт"}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="xr-filter-scroll">
+        <div className="xr-row xr-city-controls" role="group" aria-label="Город">
+          <SilverBubble />
+          {allCities.map((city) => (
+            <button
+              key={city}
+              type="button"
+              aria-pressed={cityFilter === city}
+              onClick={() => setCityFilter(city)}
+            >
+              {city}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="xr-filter-scroll">
+        <div className="xr-row xr-niche-controls" role="group" aria-label="Ниша">
+          {NICHES.map((n) => (
+            <button
+              key={n}
+              type="button"
+              aria-pressed={nicheFilter === n}
+              onClick={() => setNicheFilter(nicheFilter === n ? "" : n)}
+            >
+              {nicheFilter === n && "✓ "}
+              {n}
+            </button>
+          ))}
+          {nicheFilter && (
+            <button type="button" onClick={() => setNicheFilter("")}>
+              Сбросить
+            </button>
+          )}
+        </div>
+      </div>
+
+      {err && <p role="alert" style={{ color: "#b91c1c", fontWeight: 600 }}>{err}</p>}
+
+      {loading && !companies.length ? (
+        <div className="s5-empty">
+          <p>Загружаем твою базу компаний...</p>
+        </div>
+      ) : !companies.length ? (
+        <div className="s5-empty">
+          <h3>В твоей базе пока нет компаний</h3>
+          <p>
+            Добавь первую компанию вручную — она сохранится в твоём аккаунте XORUS. Для каждой компании можно создать защищённую ссылку на клиентское демо-превью и отозвать её в любой момент.
+          </p>
+          <button type="button" className="s5-btn-pos" onClick={() => setAdding(true)}>
+            + Добавить первую компанию
           </button>
         </div>
-        <h3>Сообщение</h3>
-        <Choices label="Тон" items={["Деловой", "Дружелюбный", "Коротко"]} value={tone} change={i => { setTone(i); setDraft(undefined) }}/>
-        <Choices label="Обращение" items={["Официально", "Нейтрально", "Просто"]} value={address} change={i => { setAddress(i); setDraft(undefined) }}/>
-        <textarea aria-label="Сообщение" rows={8} value={draft ?? message} onChange={e => setDraft(e.target.value)}/>
-        <footer>
-          <button className={copiedId === "msg" ? "xr-copied" : undefined} onClick={() => copy("msg", draft ?? message, "Текст скопирован")}>
-            {copiedId === "msg" ? "Скопировано ✓" : "Скопировать текст"}
+      ) : !visible.length ? (
+        <div className="s5-empty">
+          <h3>По этим фильтрам компаний нет</h3>
+          <p>Сбрось фильтры или добавь новую компанию в базу.</p>
+          <button
+            type="button"
+            className="s5-btn-silver"
+            onClick={() => {
+              setStageFilter("all");
+              setCityFilter("Все города");
+              setNicheFilter("");
+              setSiteFilter("");
+              setQuery("");
+            }}
+          >
+            Сбросить фильтры
           </button>
-          <button className="xr-main" onClick={() => setDemo(true)}>Перейти к сборке демо →</button>
-        </footer>
-      </> : <>
-        <div className="xr-row"><SilverBubble />{steps.map((s, i) => <button key={s} disabled={!approved && i !== 0} aria-pressed={step === i} onClick={() => setStep(i)}>({i + 1}) {s}</button>)}</div>
-        {step === 0 ? <>
-          <section className="xr-card">
-            <h3><span className="xr-logo">{c.initials}</span> {c.name}</h3>
-            <p>{c.address} · {c.phone} · {c.hours}</p>
-            {services}
-            <strong>Что исправить</strong>
-            <ul>{c.issues.map(issue => <li key={issue}>{issue}</li>)}</ul>
-          </section>
-          <label className="xr-check"><input type="checkbox" checked={approved} onChange={e => setApproved(e.target.checked)}/>Подтверждаю, что материалы компании используются только для персонального демо-превью</label>
-          <button className="xr-main" disabled={!approved} onClick={() => setStep(1)}>Далее: настройка демо →</button>
-        </> : step === 1 ? <>
-          <strong>Фон</strong><Choices label="Фон" items={themes} value={bg} change={setBg}/>
-          <strong>Акцент</strong><Choices label="Акцент" items={accents} value={accent} change={setAccent}/>
-          <strong>Формат</strong><Choices label="Формат" items={formats} value={format} change={setFormat}/>
-          <details><summary>Или через свою нейросеть — готовый промпт</summary>
-            <textarea readOnly aria-label="Промпт" rows={10} value={prompt}/>
-            <button className={copiedId === "prompt" ? "xr-copied" : undefined} onClick={() => copy("prompt", prompt, "Промпт скопирован")}>
-              {copiedId === "prompt" ? "Скопировано ✓" : "Скопировать промпт"}
-            </button>
-          </details>
-          <button className="xr-main" onClick={() => setStep(2)}>Сгенерировать Safe-View превью →</button>
-        </> : <>
-          <section className="xr-frame">
-            <div className="xr-row xr-frame-bar">
-              <span className="xr-frame-url">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></svg>
-                <span>safe-view.xorus.demo/{c.slug}</span>
-              </span>
-              <div className="xr-device-switch xr-push" role="group" aria-label="Формат превью"><SilverBubble />
-                <button type="button" aria-pressed={previewMode === "desktop"} onClick={() => setPreviewMode("desktop")}>Desktop</button>
-                <button type="button" aria-pressed={previewMode === "mobile"} onClick={() => setPreviewMode("mobile")}>Mobile</button>
-              </div>
-              <strong className="xr-tag">SAFE-VIEW</strong>
-            </div>
-            <div className={"xr-preview-stage" + (previewMode === "mobile" ? " is-mobile" : "")}>
-              <div className="xr-preview xr-preview-device" style={{ background: backgrounds[bg] }}>
-                {previewMode === "mobile" && <div className="xr-phone-island" aria-hidden="true"/>}
-                <div className="xr-row"><b className="xr-logo">{c.initials}</b><strong>{c.name}</strong><i/><i/><button disabled>Запись</button></div>
-                <div className="xr-hero">
-                  <small>{formats[format]} · {c.niche}</small>
-                  <h3>{c.name} — {c.headline} в {c.place}</h3>
-                  <p>Выбери услугу и удобное время для визита.</p>
-                  <button style={{ background: ["#0a0a0c","#29292b","#444448","#52525b"][accent], color: backgrounds[bg] }}
-                    onClick={() => notify("Запись отключена в Safe-View")}>Записаться онлайн</button>
-                  <div className="xr-row"><span className="xr-tag">{c.address}</span><span className="xr-tag">{c.hours}</span></div>
+        </div>
+      ) : (
+        <CardGrid className="xr-grid">
+          {visible.map((c) => {
+            const activePv = c.previews.find((p) => p.active);
+            return (
+              <article className="xr-card" key={c.id} onClick={() => setCurrentId(c.id)}>
+                <div className="xr-row xr-badges">
+                  <strong className="xr-tag">{c.siteStatus}</strong>
+                  {activePv && (
+                    <span className="s5-pill-pv">
+                      Превью активно · {activePv.views} просм.
+                    </span>
+                  )}
                 </div>
-                <h4>{["Услуги", "Стоимость услуг", "Наши направления"][format]}</h4>{services}
-                {["Отзывы клиентов", "Команда и фото работ", "Карта проезда"].map(title =>
-                  <div key={title} className="xr-placeholder"><strong>{title}</strong><i/><i/></div>)}
-              </div>
-            </div>
-            <div className="xr-strip">Safe-View демо • контакты, формы и оплата скрыты</div>
-          </section>
-          {step === 2 ? <button className="xr-main" onClick={() => setStep(3)}>Подтвердить и подготовить ссылку →</button> : <>
-            <input aria-label="Ссылка на демо" readOnly value={url}/>
-            <small>Пример ссылки. Демо доступно только в этом окне.</small>
-            <button className={copiedId === "url" ? "xr-copied" : undefined} onClick={() => copy("url", url, "Ссылка скопирована")}>
-              {copiedId === "url" ? "Скопировано ✓" : "Скопировать ссылку на демо"}
+                <div>
+                  <h3>{c.name}</h3>
+                  <p>{c.city}{c.address ? ", " + c.address : ""}</p>
+                </div>
+                <div className="xr-row xr-meta-line">
+                  <span>{c.niche}</span>
+                  <span className="xr-push">{STAGES[c.stage] || c.stage}</span>
+                </div>
+                {c.issues.length > 0 && (
+                  <div className="xr-issues" aria-label="Отмеченные проблемы сайта">
+                    {c.issues.map((issue) => (
+                      <span key={issue} className="xr-issue-chip">{issue}</span>
+                    ))}
+                  </div>
+                )}
+                <footer>
+                  <button
+                    type="button"
+                    className="s5-btn-silver"
+                    style={{ flex: 1 }}
+                    aria-label={"Открыть карточку " + c.name}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setCurrentId(c.id);
+                    }}
+                  >
+                    Открыть карточку →
+                  </button>
+                </footer>
+              </article>
+            );
+          })}
+        </CardGrid>
+      )}
+
+      {adding && (
+        <AddCompanyDialog
+          close={() => setAdding(false)}
+          onCreated={async (id) => {
+            setAdding(false);
+            await load();
+            setCurrentId(id);
+          }}
+        />
+      )}
+
+      {current && (
+        <CompanyDialog
+          company={current}
+          close={() => setCurrentId(null)}
+          onChanged={load}
+          onDeleted={async () => {
+            setCurrentId(null);
+            await load();
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+function AddCompanyDialog({ close, onCreated }: { close: () => void; onCreated: (id: number) => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [name, setName] = useState("");
+  const [city, setCity] = useState("Краснодар");
+  const [address, setAddress] = useState("");
+  const [niche, setNiche] = useState(NICHES[0]);
+  const [siteStatus, setSiteStatus] = useState(SITE_STATUSES[0]);
+  const [contactName, setContactName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [hours, setHours] = useState("10:00–21:00");
+  const [issues, setIssues] = useState("");
+  const [notes, setNotes] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const res = await call<{ ok: boolean; id: number }>("/radar/companies", {
+        name,
+        city,
+        address,
+        niche,
+        siteStatus,
+        contactName,
+        phone,
+        hours,
+        issues,
+        notes,
+      });
+      toast("Компания добавлена в твою базу");
+      onCreated(res.id);
+    } catch (err) {
+      toast(err instanceof ApiError ? err.message : "Не удалось сохранить компанию");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <dialog
+      ref={ref}
+      className="xr-dialog"
+      aria-label="Добавить компанию в Радар"
+      onCancel={close}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close();
+      }}
+    >
+      <div className="xr-sheet">
+        <header>
+          <strong>Новая компания в базе</strong>
+          <button type="button" aria-label="Закрыть" onClick={close}>
+            <Icon n="x" s={20} />
+          </button>
+        </header>
+        <form className="s5-form" onSubmit={submit}>
+          <label className="s5-field">
+            Название компании *
+            <input value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={120} placeholder="Например, Detailing Lab 23" />
+          </label>
+          <div className="s5-form-grid">
+            <label className="s5-field">
+              Город *
+              <input value={city} onChange={(e) => setCity(e.target.value)} required minLength={2} maxLength={60} />
+            </label>
+            <label className="s5-field">
+              Ниша *
+              <select value={niche} onChange={(e) => setNiche(e.target.value)}>
+                {NICHES.map((n) => (
+                  <option key={n} value={n}>{n}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="s5-form-grid">
+            <label className="s5-field">
+              Адрес
+              <input value={address} onChange={(e) => setAddress(e.target.value)} maxLength={160} placeholder="Улица, дом" />
+            </label>
+            <label className="s5-field">
+              Состояние сайта
+              <select value={siteStatus} onChange={(e) => setSiteStatus(e.target.value)}>
+                {SITE_STATUSES.map((st) => (
+                  <option key={st} value={st}>{st}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="s5-form-grid">
+            <label className="s5-field">
+              Контактное лицо
+              <input value={contactName} onChange={(e) => setContactName(e.target.value)} maxLength={80} placeholder="Имя (только в твоей базе)" />
+            </label>
+            <label className="s5-field">
+              Телефон / контакт
+              <input value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={40} placeholder="+7 ..." />
+            </label>
+          </div>
+          <div className="s5-form-grid">
+            <label className="s5-field">
+              Часы работы
+              <input value={hours} onChange={(e) => setHours(e.target.value)} maxLength={60} placeholder="09:00–21:00" />
+            </label>
+            <label className="s5-field">
+              Найденные проблемы сайта
+              <input value={issues} onChange={(e) => setIssues(e.target.value)} placeholder="Через запятую: нет записи, нет прайса" />
+            </label>
+          </div>
+          <label className="s5-field">
+            Внутренняя заметка
+            <textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} placeholder="О чём договорились, бюджет, детали..." />
+            <small>Заметки и контакты видны только тебе и никогда не попадают в клиентское демо-превью.</small>
+          </label>
+          <div className="s5-pv-actions">
+            <button type="submit" className="s5-btn-pos" disabled={busy}>
+              {busy ? "Сохраняем..." : "Сохранить в базу"}
             </button>
-            <button className="xr-main" onClick={() => mark("demo_sent")}>Отметить «Демо отправлено»</button>
-          </>}
-        </>}
-      </>}
-      {notice && <output>{notice}</output>}
-    </div>
-  </dialog>
+            <button type="button" className="s5-btn-silver" onClick={close}>
+              Отмена
+            </button>
+          </div>
+        </form>
+      </div>
+    </dialog>
+  );
+}
+
+function CompanyDialog({
+  company,
+  close,
+  onChanged,
+  onDeleted,
+}: {
+  company: RadarCompany;
+  close: () => void;
+  onChanged: () => Promise<void>;
+  onDeleted: () => Promise<void>;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [tab, setTab] = useState<"card" | "preview">("card");
+  const [stage, setStage] = useState<Stage>(company.stage);
+  const [siteStatus, setSiteStatus] = useState(company.siteStatus);
+  const [contactName, setContactName] = useState(company.contactName);
+  const [phone, setPhone] = useState(company.phone);
+  const [address, setAddress] = useState(company.address);
+  const [hours, setHours] = useState(company.hours);
+  const [issues, setIssues] = useState(company.issues.join(", "));
+  const [notes, setNotes] = useState(company.notes);
+  const [saving, setSaving] = useState(false);
+
+  // Preview creator state
+  const [theme, setTheme] = useState("white");
+  const [accent, setAccent] = useState("monochrome");
+  const [format, setFormat] = useState("demo");
+  const [headline, setHeadline] = useState("Обновлённый сайт для «" + company.name + "»");
+  const [ttlHours, setTtlHours] = useState(72);
+  const [creatingPv, setCreatingPv] = useState(false);
+  const [copiedId, setCopiedId] = useState<number | null>(null);
+
+  useEffect(() => {
+    const el = ref.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
+
+  async function saveCard(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await call("/radar/companies/" + company.id, {
+        stage,
+        siteStatus,
+        contactName,
+        phone,
+        address,
+        hours,
+        issues,
+        notes,
+      }, "PATCH");
+      toast("Изменения сохранены в аккаунте");
+      await onChanged();
+    } catch (err) {
+      toast(err instanceof ApiError ? err.message : "Не удалось сохранить изменения");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function removeCompany() {
+    setSaving(true);
+    try {
+      await call("/radar/companies/" + company.id, undefined, "DELETE");
+      toast("Компания удалена из базы");
+      await onDeleted();
+    } catch (err) {
+      toast(err instanceof ApiError ? err.message : "Не удалось удалить компанию");
+      setSaving(false);
+    }
+  }
+
+  async function createPreview() {
+    setCreatingPv(true);
+    try {
+      await call("/radar/companies/" + company.id + "/previews", {
+        theme,
+        accent,
+        format,
+        headline,
+        ttlHours,
+        revokePrevious: true,
+      });
+      toast("Защищённая ссылка на демо-превью создана");
+      await onChanged();
+    } catch (err) {
+      toast(err instanceof ApiError ? err.message : "Не удалось создать ссылку");
+    } finally {
+      setCreatingPv(false);
+    }
+  }
+
+  async function revokePreview(pvId: number) {
+    try {
+      await call("/radar/previews/" + pvId + "/revoke", {});
+      toast("Ссылка отозвана");
+      await onChanged();
+    } catch (err) {
+      toast(err instanceof ApiError ? err.message : "Не удалось отозвать ссылку");
+    }
+  }
+
+  async function copyLink(pvId: number, url: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedId(pvId);
+      toast("Защищённая ссылка скопирована");
+      setTimeout(() => setCopiedId((cur) => (cur === pvId ? null : cur)), 2000);
+    } catch {
+      toast("Не удалось скопировать — выдели ссылку вручную");
+    }
+  }
+
+  const activePreviews = company.previews.filter((p) => p.active);
+
+  return (
+    <dialog
+      ref={ref}
+      className="xr-dialog"
+      aria-label={company.name}
+      onCancel={close}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close();
+      }}
+    >
+      <div className="xr-sheet">
+        <header>
+          <strong>{company.name}</strong>
+          <button type="button" aria-label="Закрыть" onClick={close}>
+            <Icon n="x" s={20} />
+          </button>
+        </header>
+
+        <div className="xr-segment" style={{ marginBottom: 14 }}>
+          <SilverBubble />
+          <button type="button" aria-pressed={tab === "card"} onClick={() => setTab("card")}>
+            Карточка и заметки
+          </button>
+          <button type="button" aria-pressed={tab === "preview"} onClick={() => setTab("preview")}>
+            Демо-превью ({activePreviews.length})
+          </button>
+        </div>
+
+        {tab === "card" ? (
+          <form className="s5-form" onSubmit={saveCard}>
+            <div className="s5-form-grid">
+              <label className="s5-field">
+                Статус работы
+                <select value={stage} onChange={(e) => setStage(e.target.value as Stage)}>
+                  {(Object.keys(STAGES) as Stage[]).map((st) => (
+                    <option key={st} value={st}>{STAGES[st]}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="s5-field">
+                Состояние сайта
+                <select value={siteStatus} onChange={(e) => setSiteStatus(e.target.value)}>
+                  {SITE_STATUSES.map((st) => (
+                    <option key={st} value={st}>{st}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className="s5-form-grid">
+              <label className="s5-field">
+                Контактное лицо
+                <input value={contactName} onChange={(e) => setContactName(e.target.value)} maxLength={80} />
+              </label>
+              <label className="s5-field">
+                Телефон / контакт
+                <input value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={40} />
+              </label>
+            </div>
+            <div className="s5-form-grid">
+              <label className="s5-field">
+                Адрес
+                <input value={address} onChange={(e) => setAddress(e.target.value)} maxLength={160} />
+              </label>
+              <label className="s5-field">
+                Часы работы
+                <input value={hours} onChange={(e) => setHours(e.target.value)} maxLength={60} />
+              </label>
+            </div>
+            <label className="s5-field">
+              Проблемы сайта (через запятую)
+              <input value={issues} onChange={(e) => setIssues(e.target.value)} />
+            </label>
+            <label className="s5-field">
+              Личная заметка (скрыта в клиентском превью)
+              <textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} />
+            </label>
+            <div className="s5-pv-actions">
+              <button type="submit" className="s5-btn-pos" disabled={saving}>
+                {saving ? "Сохраняем..." : "Сохранить изменения"}
+              </button>
+              <button type="button" className="s5-btn-neg" disabled={saving} onClick={removeCompany}>
+                Удалить из базы
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="s5-form">
+            <p className="s5-sub" style={{ margin: 0 }}>
+              Защищённая Safe-View ссылка открывает клиенту только концепт-превью. Внутренние заметки, контакты и доступ к твоему аккаунту полностью скрыты. Авто-рассылки не используются.
+            </p>
+            <div className="s5-form-grid">
+              <label className="s5-field">
+                Фон превью
+                <select value={theme} onChange={(e) => setTheme(e.target.value)}>
+                  <option value="white">Белый (#ffffff)</option>
+                  <option value="porcelain">Фарфор (#fafafa)</option>
+                  <option value="silver">Серебро (#f4f4f5)</option>
+                </select>
+              </label>
+              <label className="s5-field">
+                Акцент
+                <select value={accent} onChange={(e) => setAccent(e.target.value)}>
+                  <option value="monochrome">Монохром</option>
+                  <option value="titanium">Титан</option>
+                  <option value="steel">Сталь</option>
+                  <option value="emerald">Изумруд</option>
+                </select>
+              </label>
+            </div>
+            <div className="s5-form-grid">
+              <label className="s5-field">
+                Формат
+                <select value={format} onChange={(e) => setFormat(e.target.value)}>
+                  <option value="demo">Сайт-демо</option>
+                  <option value="proposal">Коммерческое предложение</option>
+                  <option value="presentation">Презентация</option>
+                </select>
+              </label>
+              <label className="s5-field">
+                Срок жизни ссылки
+                <select value={ttlHours} onChange={(e) => setTtlHours(Number(e.target.value))}>
+                  <option value={24}>24 часа</option>
+                  <option value={72}>72 часа (3 дня)</option>
+                  <option value={168}>7 дней</option>
+                  <option value={336}>14 дней</option>
+                </select>
+              </label>
+            </div>
+            <label className="s5-field">
+              Заголовок на странице превью
+              <input value={headline} onChange={(e) => setHeadline(e.target.value)} maxLength={140} />
+            </label>
+            <button type="button" className="s5-btn-pos" disabled={creatingPv} onClick={createPreview}>
+              {creatingPv
+                ? "Создаём..."
+                : activePreviews.length
+                  ? "Перевыпустить защищённую ссылку"
+                  : "Создать защищённую ссылку"}
+            </button>
+
+            {activePreviews.map((pv) => {
+              const url = previewUrl(pv.token);
+              return (
+                <div className="s5-pv-box" key={pv.id}>
+                  <div className="s5-pv-meta">
+                    <span className="s5-pill-pv">Активна · просмотров: {pv.views}</span>
+                    <span>Действует до {fmtDate(pv.expiresAt)}</span>
+                  </div>
+                  <div className="s5-pv-url">
+                    <input aria-label="Защищённая ссылка на демо-превью" readOnly value={url} />
+                  </div>
+                  <div className="s5-pv-actions">
+                    <button type="button" className="s5-btn-silver" onClick={() => copyLink(pv.id, url)}>
+                      {copiedId === pv.id ? "Скопировано ✓" : "Скопировать"}
+                    </button>
+                    <a className="s5-btn-pos" href={url} target="_blank" rel="noopener noreferrer">
+                      Открыть превью ↗
+                    </a>
+                    <button type="button" className="s5-btn-neg" onClick={() => revokePreview(pv.id)}>
+                      Отозвать
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </dialog>
+  );
 }
