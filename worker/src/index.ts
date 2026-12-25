@@ -480,11 +480,14 @@ export class XorusDB {
   }
   // Bump the marker name whenever SCHEMA or migrate() changes.
   initSchema() {
-    if (this.one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_v11'")) return;
+    // schema_v12: таблицы и колонки этапов 1–6. Боевая база уже помечена schema_v11,
+    // поэтому обновление идёт по отдельной отметке schema_v12 (schema_v11 сохраняется для отката).
+    if (this.one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_v12'")) return;
     this.tx(() => {
       for (const stmt of SCHEMA) this.sql.exec(stmt);
       this.migrate();
-      this.sql.exec("CREATE TABLE schema_v11(version INTEGER)");
+      this.sql.exec("CREATE TABLE IF NOT EXISTS schema_v11(version INTEGER)");
+      this.sql.exec("CREATE TABLE schema_v12(version INTEGER)");
     });
   }
   nextAlarm(now:number,backupAt:number) {
@@ -654,6 +657,7 @@ export class XorusDB {
       for (const stmt of SCHEMA) this.sql.exec(stmt);
       this.migrate();
       this.sql.exec("CREATE TABLE schema_v11(version INTEGER)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS schema_v12(version INTEGER)");
       let count = 0;
       for (const part of parts) {
         const allowed = new Set(this.q("PRAGMA table_info(" + part.table + ")").map(c=>c.name));
@@ -693,6 +697,7 @@ export class XorusDB {
     for (const stmt of SCHEMA) this.sql.exec(stmt);
     this.migrate();
     this.sql.exec("CREATE TABLE schema_v11(version INTEGER)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS schema_v12(version INTEGER)");
   }
 
   async exportChunkedBackup(chunkSizeBytes?: number): Promise<{ manifest: ChunkedBackupManifest }> {

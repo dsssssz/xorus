@@ -50,7 +50,7 @@ if (import.meta.main) {
   const api=await fixture();
   // Simulate an existing v1 database with users and tasks.
   for (const stmt of [
-    "ALTER TABLE schema_v11 RENAME TO schema_v1", "DROP INDEX session_activity", "ALTER TABLE sessions DROP COLUMN active_at",
+    "ALTER TABLE schema_v11 RENAME TO schema_v1", "DROP TABLE IF EXISTS schema_v12", "DROP INDEX session_activity", "ALTER TABLE sessions DROP COLUMN active_at",
     "ALTER TABLE users DROP COLUMN last_logout", "DROP TABLE reviews", "DROP TABLE showcase",
     "ALTER TABLE users DROP COLUMN verified_by", "ALTER TABLE users DROP COLUMN card_skin", "DROP INDEX real_release_by_user", "ALTER TABLE chats DROP COLUMN inquiry",
     "DROP TABLE services","DROP TABLE profile_style","DROP TABLE favorite_people","DROP TABLE service_orders",
