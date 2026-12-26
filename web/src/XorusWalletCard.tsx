@@ -101,48 +101,7 @@ function MetalChip({ id, skin }: { id: string; skin: CardSkin }) {
 }
 
 function CardFrameSvg({ id, skin, back }: { id: string; skin: CardSkin; back?: boolean }) {
-  if (skin.id !== "centurion") return <GuillocheFrame id={id} skin={skin} back={back} />;
-  if (skin.minimalFrame) {
-    return (
-      <svg className="xcard-frame" viewBox="0 0 318 188" fill="none" aria-hidden="true">
-        <rect
-          x="7"
-          y="7"
-          width="304"
-          height="174"
-          rx="13"
-          stroke={skin.frameStroke}
-          strokeOpacity="0.30"
-          strokeWidth="0.75"
-        />
-        <path d="M16 14 H26 M16 14 V24" stroke={skin.vignetteCorner} strokeOpacity="0.55" strokeWidth="0.85" />
-        <path d="M302 14 H292 M302 14 V24" stroke={skin.vignetteCorner} strokeOpacity="0.55" strokeWidth="0.85" />
-        <path d="M16 174 H26 M16 174 V164" stroke={skin.vignetteCorner} strokeOpacity="0.55" strokeWidth="0.85" />
-        <path d="M302 174 H292 M302 174 V164" stroke={skin.vignetteCorner} strokeOpacity="0.55" strokeWidth="0.85" />
-      </svg>
-    );
-  }
-
-  return (
-    <svg className="xcard-frame" viewBox="0 0 318 188" fill="none" aria-hidden="true">
-      <defs>
-        <pattern id={id} width="10" height="6" patternUnits="userSpaceOnUse">
-          <path d="M0 3 Q2.5 0.4 5 3 T10 3" stroke={skin.frameStroke} strokeWidth="0.72" fill="none" opacity="0.76" />
-          <path d="M0 3 Q2.5 5.6 5 3 T10 3" stroke={skin.frameStroke} strokeWidth="0.62" fill="none" opacity="0.54" />
-        </pattern>
-      </defs>
-      <rect x="6" y="6" width="306" height="176" rx="14" stroke={skin.frameStroke} strokeOpacity={skin.frameOpacity} strokeWidth="0.9" />
-      <rect x="12.5" y="12.5" width="293" height="163" rx="9.5" stroke={skin.frameStroke} strokeOpacity={skin.frameOpacity * 0.72} strokeWidth="0.72" />
-      <rect x="26" y="6.8" width="266" height="5.2" fill={`url(#${id})`} opacity="0.86" />
-      <rect x="26" y="176" width="266" height="5.2" fill={`url(#${id})`} opacity="0.86" />
-      <g transform="rotate(90 9.4 94)"><rect x="-66" y="91.4" width="144" height="5.2" fill={`url(#${id})`} opacity="0.82" /></g>
-      <g transform="rotate(90 308.6 94)"><rect x="233" y="91.4" width="144" height="5.2" fill={`url(#${id})`} opacity="0.82" /></g>
-      <path d="M12.5 26 C12.5 16.5 16.5 12.5 26 12.5 M15.5 23 L23 15.5 M15 18.5 L18.5 15" stroke={skin.vignetteCorner} strokeOpacity="0.76" strokeWidth="0.9" />
-      <path d="M305.5 26 C305.5 16.5 301.5 12.5 292 12.5 M302.5 23 L295 15.5 M303 18.5 L299.5 15" stroke={skin.vignetteCorner} strokeOpacity="0.76" strokeWidth="0.9" />
-      <path d="M12.5 162 C12.5 171.5 16.5 175.5 26 175.5 M15.5 165 L23 172.5 M15 169.5 L18.5 173" stroke={skin.vignetteCorner} strokeOpacity="0.76" strokeWidth="0.9" />
-      <path d="M305.5 162 C305.5 171.5 301.5 175.5 292 175.5 M302.5 165 L295 172.5 M303 169.5 L299.5 173" stroke={skin.vignetteCorner} strokeOpacity="0.76" strokeWidth="0.9" />
-    </svg>
-  );
+  return <GuillocheFrame id={id} skin={skin} back={back} />;
 }
 
 function skinCssVars(skin: CardSkin): React.CSSProperties {
@@ -243,7 +202,7 @@ export function XorusCardVisual({
               <div className="xcard-vignette" aria-hidden="true" />
             </>
           )}
-          {skin.id !== "centurion" && <AmexMetalSurfaceSvg id={uid + "metalFront"} />}
+          <AmexMetalSurfaceSvg id={uid + "metalFront"} />
           {showFilament && <div className="vx5-filament" aria-hidden="true" />}
           <CardFrameSvg id={uid + "gf"} skin={skin} />
           <div className="xcard-sheen" aria-hidden="true" />
@@ -256,22 +215,7 @@ export function XorusCardVisual({
 
 
           {/* Left EMV chip */}
-          {skin.id !== "centurion" ? (
-            <MetalChip id={uid + "chip"} skin={skin} />
-          ) : (
-            <svg className="xcard-emv" width="38" height="30" viewBox="0 0 38 30" fill="none" aria-hidden="true">
-              <defs>
-                <linearGradient id={uid + "chip"} x1="0" y1="0" x2="38" y2="30" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor={skin.chipGrad[0]} />
-                  <stop offset="48%" stopColor={skin.chipGrad[1]} />
-                  <stop offset="100%" stopColor={skin.chipGrad[2]} />
-                </linearGradient>
-              </defs>
-              <rect x="0.6" y="0.6" width="36.8" height="28.8" rx="6" fill={`url(#${uid}chip)`} stroke={skin.chipStroke} strokeWidth="0.9" />
-              <path d="M13 0.8v28.4M25 0.8v28.4M0.8 10.5h12.2M25 10.5h12.2M0.8 19.5h12.2M25 19.5h12.2M13 15h12" stroke={skin.chipLine} strokeWidth="1.05" />
-              <rect x="13" y="10.5" width="12" height="9" rx="1.6" fill="none" stroke={skin.chipLine} strokeWidth="0.9" />
-            </svg>
-          )}
+          <MetalChip id={uid + "chip"} skin={skin} />
 
           {/* Center engraved oval medallion with untouched XORUS "Styk" X */}
           <div className="xcard-medallion" aria-hidden="true">
@@ -348,23 +292,10 @@ export function XorusCardVisual({
           </div>
 
           {/* Bottom right: Curved ribbon banner (or engraved metal plaque) */}
-          {skin.id !== "centurion" ? (
-            <div className="xcard-since xcard-plaque" aria-hidden="true">
-              <span className="xcard-plaque-label">{ribbonTop}</span>
-              <span className="xcard-since-num">{ribbonBottom}</span>
-            </div>
-          ) : (
-            <div className="xcard-since" aria-hidden="true">
-              <svg className="xcard-ribbon" width="68" height="21" viewBox="0 0 68 21" fill="none">
-                <path d="M3 13.5 Q34 2.5 65 13.5 L60.5 19.5 Q34 10 7.5 19.5 Z" fill={skin.ribbonFill} stroke={skin.ribbonStroke} strokeWidth="0.75" />
-                <path id={uid + "rarc"} d="M8 15.8 Q34 6.8 60 15.8" fill="none" />
-                <text fill={skin.ribbonText} fontSize="5.2" fontWeight="700" letterSpacing="1.05" textAnchor="middle">
-                  <textPath href={`#${uid}rarc`} startOffset="50%">{ribbonTop}</textPath>
-                </text>
-              </svg>
-              <span className="xcard-since-num">{ribbonBottom}</span>
-            </div>
-          )}
+          <div className="xcard-since xcard-plaque" aria-hidden="true">
+            <span className="xcard-plaque-label">{ribbonTop}</span>
+            <span className="xcard-since-num">{ribbonBottom}</span>
+          </div>
         </div>
       </div>
 
@@ -377,7 +308,7 @@ export function XorusCardVisual({
         style={vars}
       >
         <div className="xcard-inner">
-          {skin.id !== "centurion" && <AmexMetalSurfaceSvg id={uid + "metalBack"} />}
+          <AmexMetalSurfaceSvg id={uid + "metalBack"} />
           <CardFrameSvg id={uid + "gb"} skin={skin} back />
           <div className="xcard-sheen" aria-hidden="true" />
           <div className="xcard-sweep" aria-hidden="true" />
