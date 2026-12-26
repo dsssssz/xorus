@@ -63,7 +63,7 @@ const js = files.find((f) => f.startsWith("main-") && f.endsWith(".js"));
 const css = files.find((f) => f.startsWith("main-") && f.endsWith(".css"));
 if (!js || !css) { console.error("нет js/css", files); process.exit(1); }
 writeFileSync(root + "/docs/assets/theme-init.js", `(()=>{try{localStorage.removeItem("xorus_theme")}catch{}const r=document.documentElement;r.removeAttribute("data-theme");r.style.colorScheme="light";document.querySelector('meta[name="theme-color"]')?.setAttribute("content","#ffffff")})();`);
-const origin = "https://dsssssz.github.io/xorus/";
+const origin = "https://xoruswork.ru/";
 const ogImage = origin + "og-image.png";
 const html = `<!doctype html>
 <html lang="ru">
@@ -103,7 +103,7 @@ const html = `<!doctype html>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
 <title>XORUS — Безопасные сделки, задачи и услуги</title>
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","name":"XORUS","url":"https://dsssssz.github.io/xorus/","logo":"https://dsssssz.github.io/xorus/icons/icon-512.png"},{"@type":"WebSite","name":"XORUS","url":"https://dsssssz.github.io/xorus/","inLanguage":"ru-RU","potentialAction":{"@type":"SearchAction","target":"https://dsssssz.github.io/xorus/#/?q={search_term_string}","query-input":"required name=search_term_string"}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","name":"XORUS","url":"https://xoruswork.ru/","logo":"https://xoruswork.ru/icons/icon-512.png"},{"@type":"WebSite","name":"XORUS","url":"https://xoruswork.ru/","inLanguage":"ru-RU","potentialAction":{"@type":"SearchAction","target":"https://xoruswork.ru/#/?q={search_term_string}","query-input":"required name=search_term_string"}}]}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='57 179 862 625'%3E%3Cpolygon points='57,804 265,804 890,179 682,179'/%3E%3Cpolygon points='57,179 265,179 427,340 322,444'/%3E%3Cpolygon points='531,624 635,521 919,804 711,804'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://xorus-api.pitlane-taksimaga.workers.dev" crossorigin>
 <link rel="stylesheet" href="assets/${css}">
@@ -122,7 +122,8 @@ writeFileSync(root + "/docs/sw.js", sw);
 writeFileSync(root + "/docs/index.html", html);
 writeFileSync(root + "/docs/version.json", JSON.stringify({ build: BUILD }));
 writeFileSync(root + "/docs/.nojekyll", "");
-writeFileSync(root + "/docs/robots.txt", "User-agent: *\nAllow: /\nSitemap: https://dsssssz.github.io/xorus/sitemap.xml\n");
+writeFileSync(root + "/docs/CNAME", "xoruswork.ru\n");
+writeFileSync(root + "/docs/robots.txt", "User-agent: *\nAllow: /\nSitemap: https://xoruswork.ru/sitemap.xml\n");
 if (existsSync(root + "/web/og-image.png")) copyFileSync(root + "/web/og-image.png", root + "/docs/og-image.png");
 for (const [slug,label,description] of publicCategories) {
   const folder=root+"/docs/categories/"+slug;
@@ -179,7 +180,7 @@ writeFileSync(root + "/docs/manifest.webmanifest", JSON.stringify({
     { src: "icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" }
   ]
 }));
-writeFileSync(root + "/docs/404.html", '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff"><script src="assets/theme-init.js"></script><meta http-equiv="refresh" content="0;url=/xorus/"><title>XORUS</title></head><body style="font-family:-apple-system,system-ui,sans-serif;padding:32px"><p>Такой страницы нет. <a href="/xorus/">Открыть XORUS</a></p></body></html>');
+writeFileSync(root + "/docs/404.html", '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff"><script src="assets/theme-init.js"></script><meta http-equiv="refresh" content="0;url=/"><title>XORUS</title></head><body style="font-family:-apple-system,system-ui,sans-serif;padding:32px"><p>Такой страницы нет. <a href="/">Открыть XORUS</a></p></body></html>');
 const chunks = files.filter((f) => f.startsWith("chunk-") && f.endsWith(".js"));
 console.log("build", BUILD, js, css, "chunks:", chunks.length);
 
