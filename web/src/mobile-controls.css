@@ -1,54 +1,57 @@
-@media (max-width: 768px) {
-  @keyframes platinum-edge {
-    from { transform: translateX(-61%) }
-    to { transform: translateX(-6%) }
+@property --platinum-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes platinum-edge {
+  to { --platinum-angle: 1turn }
+}
+
+:is(button, a, label):is(
+  .btn.black, .xbtn-ok, .xbtn-titanium, .s5-btn-pos, .s2-action-positive,
+  .deal-positive, .brief-swipe, .cd-primary, .email-action, .ops-state button,
+  .demo-btn[data-demo="moderator"], .trust-actions a, .send, .tabbar .plus
+):not([aria-pressed], [role="tab"], [role="switch"], .text, .market-tabs *,
+  .seg *, .x-seg *, .xsilver-seg *, .market-switch *, .deal-payout *,
+  .deal-vault-lock *, .vault-receipt *) {
+  position: relative;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    border-radius: inherit;
+    padding: 1px;
+    background: conic-gradient(from var(--platinum-angle), transparent 5%, #e3e6ea 19%,
+      #fff 22%, transparent 25%, transparent 55%, #e3e6ea 69%, #fff 72%, transparent 75%);
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+    animation: platinum-edge 4s linear infinite;
   }
 
-  @layer actions {
-    :is(#root, body) :is(button, a):is(
-      .brief-contract .btn.black.wide, .brief-swipe, .btn.black.create-task,
-      .profile-wallet-slot .btn.black.btn-action,
-      .btn.black.market-add-btn, .btn.black.market-request-primary,
-      .sheet:is([aria-label="Вывод"], [aria-label="Новый оффер"],
-        [aria-label="Условия"], [aria-label="Повторный заказ"]) .btn.black,
-      .sheet[aria-label="Запрос на услугу"] .market-row .btn.black,
-      .sheet:is([aria-label="Новая услуга"], [aria-label="Редактировать услугу"]) .market-row .xbtn-ok,
-      form .btn.black, .o-act .btn.black, .convo .btn.black.wide,
-      .s5-head .s5-btn-pos, .xr-root .s5-btn-pos, .s5-btn-pos[type="submit"],
-      .xbtn-ok.wide, .s2-action-positive, .deal-positive
-    ):not(.sm:not(.btn-action, .create-task, .market-add-btn, .market-row *), .text, .iconbtn,
-      .deal-payout *, .deal-vault-lock *, .vault-receipt *, [aria-pressed]) {
-      position: relative;
-      overflow: hidden;
-      isolation: isolate;
+  &:is(.tabbar .plus, .send)::before {
+    padding: 2px;
+  }
 
-      &::before, &::after {
-        content: "" !important;
-        position: absolute;
-        inset: 0 auto auto 0 !important;
-        width: 300%;
-        height: 1px;
-        z-index: -1;
-        pointer-events: none;
-        background: radial-gradient(ellipse 9% 100% at center, #fff, #e3e6ea 20%, transparent) !important;
-        animation: platinum-edge 6s linear infinite alternate;
-      }
-
-      &::after {
-        inset: auto auto 0 0 !important;
-        animation-direction: alternate-reverse;
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        &::before, &::after {
-          animation: none;
-          transform: translateX(-33.333%);
-          background: #e3e6ea55 !important;
-        }
-      }
+  @media (prefers-reduced-motion: reduce) {
+    &::before {
+      animation: none;
+      padding: 1px;
+      background: #e3e6ea;
     }
   }
 
+  @media (max-width: 768px) {
+    @media (prefers-reduced-motion: no-preference) {
+      &.btn-action:is(.profile-wallet-slot *)::before { padding: 2px }
+    }
+  }
+}
+
+@media (max-width: 768px) {
   :is(#root, body) :is(
     .xm-market-switch, .seg, .x-seg, .xsilver-seg, .xr-segment, .xr-device-switch,
     .income-head [role="group"], .market-tabs:not(.market-tabs-row *), .s5-sites-tabs

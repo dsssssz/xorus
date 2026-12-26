@@ -795,7 +795,7 @@ export function XorusWalletCard({
             onClick={toggleFlip}
             aria-pressed={flipped}
           >
-            <span className="xwallet-flip-icon" aria-hidden="true"><Icon n="rotate" s={14} sw={2}/></span> {flipped ? "Лицевая" : "Оборот"}
+            <span className="xwallet-flip-icon" aria-hidden="true"><Icon n="rotate" s={14} sw={2}/></span> <span className="xwallet-label">{flipped ? "Лицевая" : "Оборот"}</span>
           </button>
           <button
             type="button"
@@ -809,7 +809,7 @@ export function XorusWalletCard({
               <path d="M7 10h2" />
               <path d="M7 16v1.8A2.2 2.2 0 0 0 9.2 20h9.6a2.2 2.2 0 0 0 2.2-2.2v-5.6A2.2 2.2 0 0 0 18.8 10H17" />
             </svg>
-            {pickerOpen ? "Готово" : "Изменить"}
+            <span className="xwallet-label">{pickerOpen ? "Готово" : "Изменить"}</span>
           </button>
           {children}
         </div>

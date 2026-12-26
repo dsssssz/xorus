@@ -2195,11 +2195,11 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
                 progress={p.me.card ?? cardProgress(0, undefined)}
               >
                 {walletError ? <button className="btn line sm" onClick={load}>Повторить загрузку</button>
-                  : u.role === "customer" ? <button className="btn black sm btn-action" onClick={topup}>Пополнить +5 000</button>
+                  : u.role === "customer" ? <button className="btn black sm btn-action" onClick={topup}><span className="xwallet-arrow" aria-hidden="true">↑</span><span className="xwallet-label">Пополнить<span className="xwallet-detail"> +5 000</span></span></button>
                   : <button className="btn black sm btn-action" disabled={!w} onClick={() => {
                       if (w.balance < wMin) return toast("Минимальная сумма вывода — " + rub(wMin));
                       setWAmt(String(w.balance)); setWOpen(true);
-                    }}>Вывести (тест)</button>}
+                    }}><span className="xwallet-arrow" aria-hidden="true">↑</span><span className="xwallet-label">Вывести<span className="xwallet-detail"> (тест)</span></span></button>}
               </XorusWalletCard>
             </div>
           )}

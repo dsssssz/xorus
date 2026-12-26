@@ -1,3 +1,4 @@
+.xwallet-arrow { display: none }
 @media (max-width: 768px) {
   /* Override the shared mobile minimums only for these compact controls. */
   @layer actions {
@@ -305,14 +306,54 @@
 }
 
 @media (max-width: 768px) {
-  @layer actions {
-    #root .profile-page .xwallet-action-slot > button:is(.xwallet-flip-btn, .xwallet-customize-btn, .btn.black.sm.btn-action) {
-      --btn-h: 38px;
-      gap: 5px !important;
-      min-height: var(--btn-h) !important;
-      height: var(--btn-h) !important;
-      padding: 0 10px !important;
+  .profile-wallet-slot :is(.xwallet-aura, .xwallet-floor-shadow, .xwallet-detail) {
+    display: none;
+  }
+  .profile-wallet-slot .xcard-face { box-shadow: none }
+  #root .profile-wallet-slot .xwallet-deck { padding-block: 12px }
+  #root .profile-wallet-slot .xwallet-action-slot {
+    display: flex;
+    justify-content: center;
+    gap: clamp(24px, 9vw, 42px);
+    padding: 8px 0 22px;
+  }
+  #root .profile-wallet-slot .xwallet-action-slot > button {
+    position: relative;
+    overflow: visible;
+    flex: none;
+    width: 50px;
+  }
+  #root .profile-wallet-slot .xwallet-action-slot > .btn.line {
+    width: auto;
+    flex: 1;
+  }
+  .profile-wallet-slot .btn-action { order: -1 }
+  .profile-wallet-slot .xwallet-arrow { display: block; font-size: 25px; line-height: 1 }
+  .profile-wallet-slot .xwallet-label {
+    position: absolute;
+    top: calc(100% + 6px);
+    white-space: nowrap;
+    color: var(--mut);
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .profile-wallet-slot .xwallet-action-slot svg { width: 21px; height: 21px }
+
+  @layer actions.wallet {
+    #root .profile-page .xwallet-action-slot > button:is(.xwallet-flip-btn, .xwallet-customize-btn, .btn-action) {
+      min-height: 50px !important;
+      height: 50px !important;
+      padding: 0 !important;
+      border-radius: 999px !important;
+
+      &:not(.btn-action) {
+        background: linear-gradient(#fff, #f1f3f6) !important;
+        border-color: #e2e5ea !important;
+        box-shadow: inset 0 1px #fff, 0 2px 5px #10141a0d !important;
+      }
     }
+  }
+  @layer actions {
     .profile-page .income-head [role="group"] button {
       min-width: 38px !important;
       min-height: 28px !important;
