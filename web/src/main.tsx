@@ -60,6 +60,7 @@ import { SitesView } from "./SitesView";
 import { deliveryHelp,unsupportedResult } from "../../shared/delivery";
 import { History, DealFeedback } from "./reputation";
 import type { Reputation } from "../../shared/reviews";
+import { getReplyTemplates, getChatQuickPhrases } from "./quickTemplates";
 import { FeedNumber, Bookmark, beginner, recommendations, useSearchInterests, useFavorites, useList, GuestBookmarks } from "./discovery";
 import { NotFound, TermsCheck, LegalPage, HelpPage, ResetPassword, AccountBlock, ProfileEdit, GuardedImg, installErrorReporter, DocLinks } from "./account";
 import "./art-direction.css";
@@ -382,7 +383,7 @@ function CustomerPresence({ value }: { value?: Presence | null }) {
 }
 
 let quickReplyId=0;
-function TaskCard({ t, saved, toggle, skill, fresh, canReply, reasons }: {reasons?:string[];fresh:boolean;canReply:boolean; skill?: string; t: any; saved: boolean; toggle: () => void }) {
+function TaskCard({ t, saved, toggle, skill, fresh, canReply, reasons, interestMatch }: {interestMatch:boolean;reasons?:string[];fresh:boolean;canReply:boolean; skill?: string; t: any; saved: boolean; toggle: () => void }) {
 
   return <article className="card tcard" onClick={(e) => {
     if (e.defaultPrevented || (e.target as Element).closest("a,button,input,select,textarea,[role=button],[role=link]")) return;
@@ -407,6 +408,7 @@ function TaskCard({ t, saved, toggle, skill, fresh, canReply, reasons }: {reason
       {unsupportedResult(t.desc) && <span className="mut">Нужно уточнить формат сдачи</span>}
       {t.desc && <p>{t.desc.replace(/^Без опыта\. /, "")}</p>}
       <div className="tcard-pills">
+        {interestMatch && <span className="tcard-pill match-pill">Подходит по интересам</span>}
         {fresh && <span className="tcard-pill fresh"><i aria-hidden="true" />Новое</span>}
 
         {reasons && <details className="match-why" onClick={e=>e.stopPropagation()}>
@@ -462,6 +464,18 @@ function useFeedFilters(uid:number,services:boolean) {
     reset:()=>patch(initialFilters)};
 }
 const deadlineName = (n: number) => !n ? "Любой срок" : n === 1 ? "За день" : "До " + n + " дней";
+const focusLabels = { customer: "Ищу исполнителей", executor: "Беру задачи", both: "И то, и другое" };
+type InterestFocus = keyof typeof focusLabels;
+function readInterestMeta(key: string): { saved: boolean; focus: InterestFocus } {
+  try {
+    const meta = JSON.parse(localStorage.getItem(key) || "null");
+    if (typeof meta?.focus === "string" && Object.prototype.hasOwnProperty.call(focusLabels, meta.focus)) {
+      return { saved: meta.saved === true, focus: meta.focus };
+    }
+  } catch { /* Storage may be unavailable. */ }
+  return { saved: false, focus: "both" };
+}
+
 function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnType<typeof useFeedFilters>; me: Me | null; wide: boolean; onQuestions: () => void }) {
   const [data, setData] = useState<any>(null);
   const {q,setQ}=p.filters;
@@ -510,7 +524,36 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
   const uid = p.me?.user.id || 0;
   const [saved, toggle] = useFavorites(uid);
   const [skills,pick]=useList<string>("xorus-skills:"+uid,"string");
-  const [interests, choose] = useList<string>("xorus-interests:" + uid, "string");
+  const interestsKey = "xorus-interests:" + uid;
+  const metaKey = "xorus-interests-meta:" + uid;
+  const [interests] = useList<string>(interestsKey, "string");
+  const [interestsMeta, setInterestsMeta] = useState(() => readInterestMeta(metaKey));
+  const [editingInterests, setEditingInterests] = useState(false);
+  const [draftCats, setDraftCats] = useState<string[] | null>(null);
+  const [draftFocus, setDraftFocus] = useState<InterestFocus | null>(null);
+  const selected = draftCats ?? interests;
+  const focus = draftFocus ?? interestsMeta.focus;
+  const setup = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    setInterestsMeta(readInterestMeta(metaKey));
+    setEditingInterests(false);
+    setDraftCats(null);
+    setDraftFocus(null);
+  }, [metaKey]);
+
+  function saveInterests() {
+    const meta = { saved: true, focus };
+    try {
+      localStorage.setItem(interestsKey, JSON.stringify(selected));
+      localStorage.setItem(metaKey, JSON.stringify(meta));
+      window.dispatchEvent(new Event("xorus-list"));
+      setInterestsMeta(meta);
+      setEditingInterests(false);
+      setDraftCats(null);
+      setDraftFocus(null);
+    } catch { toast("Не удалось сохранить интересы в браузере"); }
+  }
   const all: any[] = data?.tasks || [];
   const [searches,rememberSearch]=useSearchInterests(uid);
   const searchTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
@@ -629,20 +672,60 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
   </dialog>;
   const grid = <>
     {data?.platform?.notice&&<p className="note ops-notice">{data.platform.notice}</p>}
-    {mode === "Для тебя" && <div className="match-box"><div className="mut">{interests.length ? "По выбранным интересам · без задач с твоим откликом" : "Учитываем поиск, избранное, отклики и выполненные заказы."}</div>
-      {searches.length>0 && <button className="forget-search" onClick={()=>{clearTimeout(searchTimer.current);rememberSearch([]);}}>Сбросить влияние поиска</button>}
-      <div className="chips">{(data?.platform?.cats||CATS).map((c:string) => <button key={c} aria-pressed={interests.includes(c)} className={"chip" + (interests.includes(c) ? " on" : "")} onClick={() => choose(c)}>{c}</button>)}</div>
-      <p className="mut">Навыки · сначала покажем совпадения</p>
-      <div className="chips">{Object.keys(skillPatterns).map(k=><button key={k} aria-pressed={skills.includes(k)} className={"chip"+(skills.includes(k)?" on":"")} onClick={()=>pick(k)}>{k}</button>)}</div></div>}
+    {mode === "Для тебя" && (!interestsMeta.saved || editingInterests ? (
+      <section ref={setup} className="for-you-setup" aria-labelledby="interest-title">
+        <h2 id="interest-title">Настрой вкладку „Для тебя“</h2>
+        <p className="mut">Выбери фокус и 2–3 любимые категории — лента подстроит порядок задач</p>
+        <div className="interest-options" role="group" aria-label="Фокус">
+          {(Object.keys(focusLabels) as InterestFocus[]).map(key =>
+            <button type="button" key={key} className={focus === key ? "btn black sm" : "btn line sm"}
+              aria-pressed={focus === key} onClick={() => setDraftFocus(key)}>{focusLabels[key]}</button>)}
+        </div>
+        <div className="interest-options" role="group" aria-label="Категории">
+          {(data?.platform?.cats || CATS).map((cat: string) => {
+            const active = selected.includes(cat);
+            return <button type="button" key={cat} className={active ? "btn black sm" : "btn line sm"}
+              aria-pressed={active} onClick={() => setDraftCats(active ? selected.filter(c => c !== cat) : [...selected, cat])}>{cat}</button>;
+          })}
+        </div>
+        <details>
+          <summary>Навыки и история поиска</summary>
+          <div className="interest-options">{Object.keys(skillPatterns).map(k =>
+            <button type="button" key={k} aria-pressed={skills.includes(k)} className={skills.includes(k) ? "btn black sm" : "btn line sm"} onClick={() => pick(k)}>{k}</button>)}</div>
+          {searches.length > 0 && <button className="btn text sm" onClick={() => { clearTimeout(searchTimer.current); rememberSearch([]); }}>Сбросить влияние поиска</button>}
+        </details>
+        <div className="interest-options">
+          <button type="button" className="btn black sm" onClick={saveInterests}>Сохранить</button>
+          {!!selected.length && <button type="button" className="btn text sm" onClick={() => setDraftCats([])}>Сбросить</button>}
+        </div>
+      </section>
+    ) : (
+      <div className="for-you-bar">
+        <div className="interest-summary">
+          <strong>{focusLabels[interestsMeta.focus]}</strong>
+          {interests.length ? interests.map(cat => <span key={cat}>{cat}</span>) : "Все категории"}
+        </div>
+        <button type="button" className="btn line sm" onClick={() => setEditingInterests(true)}>Настроить интересы</button>
+      </div>
+    ))}
     {mode === "Избранное" && <p className="mut">Здесь открытые задачи, сохранённые в этом браузере{!uid && " без входа"}.</p>}
     {retrying && !data && !down && <div role="status" className="note" style={{marginBottom:12}}>Лента загружается дольше обычного. Пробуем ещё раз…</div>}
     {taskPage.error && <div className="note" role="status">{taskPage.error} <button type="button" className="btn line sm" onClick={taskPage.retry}>Повторить</button></div>}
     <CardGrid className="grid tgrid" desktopKey={[cat,sort,mode,q.trim()].join("|")}>
       {taskPage.error ? null : taskPage.loading && data ? <LoadingCards/> : data === null ? (down ? <DownNote big message={down} onRetry={load} loading={loading} network={network} /> : <LoadingCards/>) : list.length ? list.map((t) =>
-        <TaskCard key={t.id} reasons={mode==="Для тебя"?matches.get(t.id):undefined} fresh={!!previous && t.createdAt>previous} canReply={(!u||u.role==="teen") && !unsupportedResult(t.desc)} skill={mode==="Для тебя"?skills.find(k=>skillPatterns[k]?.test(t.title+" "+t.desc+" "+t.cat)):undefined} t={down ? {...t, customerPresence:null} : t} saved={saved.includes(t.id)} toggle={() => toggle(t.id)} />
-      ) : <div className="empty" style={{gridColumn:"1 / -1"}}>
+        <TaskCard key={t.id} interestMatch={mode === "Для тебя" && interests.includes(t.cat)} reasons={mode==="Для тебя"?matches.get(t.id):undefined} fresh={!!previous && t.createdAt>previous} canReply={(!u||u.role==="teen") && !unsupportedResult(t.desc)} skill={mode==="Для тебя"?skills.find(k=>skillPatterns[k]?.test(t.title+" "+t.desc+" "+t.cat)):undefined} t={down ? {...t, customerPresence:null} : t} saved={saved.includes(t.id)} toggle={() => toggle(t.id)} />
+      ) : mode === "Для тебя" ? <div className="empty" style={{gridColumn:"1 / -1"}}>
+        <p>По выбранным интересам сейчас нет открытых задач</p>
+        <div className="feed-empty-actions">
+          <button className="btn black sm" onClick={() => {
+            setEditingInterests(true);
+            requestAnimationFrame(() => setup.current?.scrollIntoView({block: "center"}));
+          }}>Расширить категории</button>
+          <button className="btn line sm" onClick={() => { reset(); change("Все"); }}>Показать все задачи</button>
+        </div>
+      </div> : <div className="empty" style={{gridColumn:"1 / -1"}}>
         <XWatermark />
-        <p>{mode === "Избранное" && !saved.length ? "Нажми на закладку в карточке, чтобы сохранить задачу." : mode === "Для тебя" && !matches.size ? "Выбери другую категорию или добавь задачу в избранное." : q.trim() ? "По этому запросу задач нет." : chips.length ? "По этим фильтрам задач нет." : "Открытых задач пока нет."}</p>
+        <p>{mode === "Избранное" && !saved.length ? "Нажми на закладку в карточке, чтобы сохранить задачу." : q.trim() ? "По этому запросу задач нет." : chips.length ? "По этим фильтрам задач нет." : "Открытых задач пока нет."}</p>
         <div className="feed-empty-actions">
           {q.trim() && <button className="btn line sm" onClick={() => setQ("")}>Очистить запрос</button>}
           {(cat || days || budget || easy) &&
@@ -975,12 +1058,19 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
         {d.chatId && <button className="btn line wide" style={{marginTop:16}} onClick={() => go("/chats/" + d.chatId)}>Открыть чат</button>}
         {unsupportedResult(t.desc) && <p className="note">Уточни формат у заказчика. {deliveryHelp}</p>}
         {(!d.chatId || d.inquiry) && <>
-          <label className="field" style={{ marginTop: 16 }}>
-            <span>{question ? "Вопрос заказчику" : "Сообщение заказчику"}</span>
-            <textarea ref={field} onFocus={()=>beginReply(true)} className="input" rows={3} value={text} maxLength={500}
+          <div className="field" style={{ marginTop: 16 }}>
+            <label htmlFor="task-reply">{question ? "Вопрос заказчику" : "Сообщение заказчику"}</label>
+            {!question && <div className="quick-reply-templates">
+              <span className="mut">Быстрый шаблон отклика</span>
+              <div className="quick-reply-row">
+                {getReplyTemplates(t.cat).map(tpl => <button type="button" className="btn line sm" key={tpl.label}
+                  onClick={() => { setText(tpl.text); beginReply(true); field.current?.focus(); }}>{tpl.label}</button>)}
+              </div>
+            </div>}
+            <textarea id="task-reply" ref={field} onFocus={()=>beginReply(true)} className="input" rows={3} value={text} maxLength={500}
               placeholder={question ? "Что нужно уточнить по задаче?" : "Расскажи, как выполнишь задачу и когда сдашь результат"}
               onChange={x => setText(x.target.value)}/>
-          </label>
+          </div>
           <Warning text={warning}/>
           <SafetyHelp result={help} close={()=>showHelp(undefined)}/>
           {e && <div className="err">{e}</div>}
@@ -1252,6 +1342,11 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
       <KupolAlert chat={c}/>
       {c.view==="open" && <Warning text={warning}/> }
       {c.view==="open" && quoted && <div className="quote-bar"><span>Ответ · {quoted.text}</span><button aria-label="Отменить ответ" onClick={()=>reply(undefined)}>✕</button></div>}
+      {c.view === "open" && <div className="xchat-quick-bar">
+        {getChatQuickPhrases({ isExecutor: isTeen, dealStage: deal?.stage ?? null }).map(phrase =>
+          <button type="button" className="btn line sm" key={phrase} disabled={busy}
+            onClick={() => { typing(phrase); input.current?.focus(); }}>{phrase}</button>)}
+      </div>}
       {c.view === "open" ? (
         <div className="composer" style={p.wide ? undefined : { padding: "10px 14px calc(10px + var(--safe-b))" }}>
           <PhotoButton className="iconbtn attach" label="Отправить фото" disabled={busy} onPick={sendPhoto} />

@@ -467,3 +467,15 @@ dialog.deal-payout :is(button, a):focus-visible {
   color: #64748b;
   font-size: 11.5px;
 }
+
+.ai-bar--collapsed {
+  width: 100%;
+  min-height: 44px;
+  --btn-secondary-border: #b7bdc5;
+}
+.ai-bar--collapsed > :first-child { margin-right: auto; }
+.ai-bar--collapsed > :last-child { color: #555e68; font-size: 18px; }
+@media (max-width: 760px) {
+  .ai-bar .ai-bar-input { flex-basis: 100%; min-width: 0; font-size: 16px; }
+  .ai-bar .ai-badge { display: none; }
+}
