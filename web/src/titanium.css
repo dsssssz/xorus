@@ -348,17 +348,17 @@ body,.num,.tprice {font-family:Onest,system-ui,sans-serif}
   font-size:11.5px;
   font-weight:550;
 }
-.tcard-pill.fresh {background:#F1F4FA;border-color:rgba(14,16,20,.10);color:#1A202C}
-.tcard-pill.fresh i {width:5px;height:5px;border-radius:50%;background:#16A34A}
+.tcard-pill.fresh {background:#f1f3f5;border-color:rgba(14,16,20,.10);color:#111318}
+.tcard-pill.fresh i {width:5px;height:5px;border-radius:50%;background:#111318}
 .tcard-pill.ok {
-  background:#EDF9F2;
-  border-color:rgba(21,128,61,.16);
-  color:#15693A;
+  background:#f1f3f5;
+  border-color:rgba(17,19,24,.12);
+  color:#3f4652;
 }
 .tcard-body .tfoot {border:0;padding:4px 0 0;margin-top:auto}
 .tcard-body .who {position:relative}
 .tcard-body .who span {color:var(--sub)}
-.online-dot {position:absolute;left:23px;top:calc(50% + 6px);background:#2EA46E;border-radius:50%;width:11px;height:11px;border:2px solid var(--card)}
+.online-dot {position:absolute;left:23px;top:calc(50% + 6px);background:#2c313c;border-radius:50%;width:11px;height:11px;border:2px solid var(--card)}
 .feed .bookmark {width:44px;height:44px;flex:none;border-radius:10px}
 @media (hover:hover) and (pointer:fine) {
   .feed .tgrid .tcard:hover:not(:active) {
@@ -854,9 +854,9 @@ body:has(.filter-panel[open]) {overflow:hidden}
   white-space: nowrap;
 }
 .deal-status-pill.ok {
-  background: #ECF8F1;
-  border-color: rgba(16,120,66,.18);
-  color: #0F6A3B;
+  background: #f1f3f5;
+  border-color: rgba(17,19,24,.12);
+  color: #3f4652;
 }
 .deal-status-pill.warn {
   background: #FFF6EB;
@@ -985,7 +985,7 @@ body:has(.filter-panel[open]) {overflow:hidden}
   color: #0E1014;
   white-space: nowrap;
 }
-.deal-escrow-state.ok { background: #ECF8F1; border-color: rgba(16,120,66,.18); color: #0F6A3B; }
+.deal-escrow-state.ok { background: #f1f3f5; border-color: rgba(17,19,24,.12); color: #3f4652; }
 .deal-escrow-state.warn { background: #FFF6EB; border-color: rgba(180,98,10,.22); color: #9A4D08; }
 .deal-escrow-grid {
   display: flex;
@@ -1711,8 +1711,8 @@ body:has(.filter-panel[open]) {overflow:hidden}
     right: 16px;
     height: 2px;
     border-radius: 0 0 2px 2px;
-    background: linear-gradient(90deg, transparent, var(--sync-tone, #2563EB) 28%, var(--sync-tone, #2563EB) 72%, transparent);
-    box-shadow: 0 0 12px 1px var(--sync-tone, #2563EB);
+    background: linear-gradient(90deg, transparent, var(--sync-tone, #3f4652) 28%, var(--sync-tone, #3f4652) 72%, transparent);
+    box-shadow: 0 0 12px 1px var(--sync-tone, #3f4652);
     opacity: 0;
     transition: opacity 240ms ease;
     pointer-events: none;
@@ -1729,9 +1729,9 @@ body:has(.filter-panel[open]) {overflow:hidden}
     background: linear-gradient(
       125deg,
       transparent 20%,
-      rgba(160, 210, 255, 0.24) 37%,
-      rgba(214, 178, 255, 0.22) 48%,
-      rgba(165, 245, 220, 0.20) 58%,
+      rgba(202, 207, 214, 0.24) 37%,
+      rgba(248, 249, 250, 0.22) 48%,
+      rgba(218, 222, 228, 0.20) 58%,
       transparent 74%
     );
     transform: translate3d(calc((var(--rx, 0)) * 18px), calc((var(--ry, 0)) * 12px), 0);
@@ -1874,7 +1874,7 @@ body:has(.filter-panel[open]) {overflow:hidden}
     position: absolute;
     inset: -12% -14%;
     border-radius: 50%;
-    background: radial-gradient(circle at 50% 52%, var(--sync-tone, #2563EB) 0%, transparent 66%);
+    background: radial-gradient(circle at 50% 52%, var(--sync-tone, #3f4652) 0%, transparent 66%);
     filter: blur(26px);
     opacity: 0;
     transform: scale(0.92);
@@ -2031,9 +2031,9 @@ body:has(.filter-panel[open]) {overflow:hidden}
     background: linear-gradient(
       125deg,
       transparent 22%,
-      rgba(165, 214, 255, 0.16) 38%,
-      rgba(218, 186, 255, 0.14) 49%,
-      rgba(168, 245, 224, 0.13) 60%,
+      rgba(202, 207, 214, 0.16) 38%,
+      rgba(248, 249, 250, 0.14) 49%,
+      rgba(218, 222, 228, 0.13) 60%,
       transparent 74%
     );
     transform: translate3d(var(--foil-x, 0px), var(--foil-y, 0px), 0);

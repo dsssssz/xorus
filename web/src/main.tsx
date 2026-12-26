@@ -836,12 +836,12 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
   const passMax = passAll.reduce((max, task) => Math.max(max, task.price), 0);
   const passTickerTasks = useMemo(() => passAll.slice(0, 8), [passAll]);
   const vx5Tone = (c: string) => ({
-    "ТГ-боты": "#2563EB",
-    "Превью и дизайн": "#7C3AED",
-    "Монтаж": "#D97706",
-    "Игры и Discord": "#059669",
-    "Оформление": "#DB2777",
-    "Тексты": "#0284C7",
+    "ТГ-боты": "#111318",
+    "Превью и дизайн": "#505763",
+    "Монтаж": "#737b86",
+    "Игры и Discord": "#2c313c",
+    "Оформление": "#3f4652",
+    "Тексты": "#616975",
   }[c] || "#646974");
   const onVx5Move = (e: React.PointerEvent<HTMLElement>) => {
     const r = e.currentTarget.getBoundingClientRect();

@@ -48,8 +48,8 @@
 @media(max-width:360px){.discovery-tabs{gap:10px}.discovery-tabs button{font-size:13px}.trow{gap:6px}.tcard .tprice{font-size:16px}}
 .presence{display:flex;align-items:center;gap:5px;color:var(--mut);font-size:12px;line-height:1.5}
 .presence::before{content:"";width:7px;height:7px;background:var(--mut);border-radius:50%;flex:none}
-.presence.online::before{background:#13844b}
-.dark .presence.online::before{background:#53d993}
+.presence.online::before{background:#111318}
+.dark .presence.online::before{background:#f1f3f5}
 
 .guest-actions{display:flex;align-items:center;gap:4px;flex:none}
 .guest-actions .btn.text{color:var(--text);padding-inline:10px}

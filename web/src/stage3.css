@@ -3,9 +3,8 @@
   --x-silver-surf: linear-gradient(145deg, #f9fafc 0%, #eaedf3 52%, #f5f7fa 100%);
   --x-silver-hover: linear-gradient(145deg, #ffffff 0%, #dfe4ee 52%, #f1f4f9 100%);
   --x-titanium-surf: linear-gradient(145deg, #2d333d 0%, #171a20 58%, #252a33 100%);
-  --x-green-surf: linear-gradient(145deg, #1f9352 0%, #16723e 100%);
-  --x-green-soft: #edf9f2;
-  --x-green-ink: #136837;
+  --x-graphite-soft: #f1f3f5;
+  --x-graphite-ink: #3f4652;
   --x-red-soft: #fff2f3;
   --x-red-ink: #b91c2b;
   --x-hairline: rgba(15, 23, 42, 0.11);
@@ -126,7 +125,7 @@
   color: #1f242d;
   box-shadow: var(--x-specular);
 }
-.xchip.ok { background: var(--x-green-soft); color: var(--x-green-ink); border-color: rgba(19, 104, 55, 0.22); }
+.xchip.ok { background: var(--x-graphite-soft); color: var(--x-graphite-ink); border-color: var(--x-hairline); }
 .xchip.warn { background: #fff8eb; color: #9a5b00; border-color: rgba(154, 91, 0, 0.22); }
 .xchip.danger { background: var(--x-red-soft); color: var(--x-red-ink); border-color: rgba(185, 28, 43, 0.22); }
 
@@ -362,9 +361,9 @@
 }
 .xticket-msg.mod {
   align-self: flex-start;
-  background: var(--x-green-soft);
-  border: 1px solid rgba(19, 104, 55, 0.22);
-  color: #0e3b20;
+  background: var(--x-graphite-soft);
+  border: 1px solid var(--x-hairline);
+  color: #111318;
 }
 .xticket-msg-meta {
   font-size: 11.5px;
