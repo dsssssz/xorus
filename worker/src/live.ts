@@ -52,6 +52,7 @@ export class Live {
   ticket(uid:number,session:string){
     const now=Date.now();
     for(const [key,v] of this.tickets)if(v.expires<now)this.tickets.delete(key);
+    if(this.tickets.size>=4096){const oldest=this.tickets.keys().next().value;if(oldest)this.tickets.delete(oldest);}
     const key=crypto.randomUUID();
     this.tickets.set(key,{uid,session,expires:now+30000});
     return key;
@@ -77,6 +78,10 @@ export class Live {
   close(uid:number,session?:string){
     if(!this.supported())return;
     for(const ws of this.state.getWebSockets("u"+uid))if(!session||ws.deserializeAttachment().session===session){try{ws.send("logout");}catch{}try{ws.close(1000,"logout");}catch{}}
+  }
+  closeExcept(uid:number,keepSession?:string){
+    if(!this.supported())return;
+    for(const ws of this.state.getWebSockets("u"+uid))if(!keepSession||ws.deserializeAttachment().session!==keepSession){try{ws.send("logout");}catch{}try{ws.close(1000,"logout");}catch{}}
   }
   emit(uid:number,push=false){
     if(!this.supported()||!uid)return;

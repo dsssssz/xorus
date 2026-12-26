@@ -45,7 +45,7 @@ export function loadRules(raw:string|undefined){
 const LAT: Record<string, string> = { a: "а", e: "е", o: "о", p: "р", c: "с", x: "х", y: "у", k: "к", m: "м", t: "т", b: "в", h: "н", "0": "о", "1": "и", "3": "з", "4": "ч", "6": "б" };
 /** NFKC: полноширинные цифры «８９１８», жирные 𝐭𝐠, буквы в кружках ⓣⓖ → обычные; убираем невидимые символы и «зачёркивания» */
 export function fold(s: string) {
-  return s.normalize("NFKC").replace(/[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u206a-\u206f\u3164\ufeff\uffa0]/g, "").replace(/\p{M}+/gu, "");
+  return s.normalize("NFKC").replace(/[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2069\u206a-\u206f\u3164\ufeff\uffa0]/g, "").replace(/\p{M}+/gu, "");
 }
 export function norm(s: string) {
   return fold(s).toLowerCase().replace(/ё/g, "е").replace(/\s+/g, " ").trim();

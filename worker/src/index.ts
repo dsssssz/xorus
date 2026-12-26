@@ -16,7 +16,7 @@ import { feedback, type Reputation } from "../../shared/reviews";
 import { SEED_TASKS } from "./seed-tasks";
 import { getPublicAiStatus, type AiEnv } from "./ai-provider";
 import { handleAiSmartSearch, handleAiTaskDraft, handleAiSupport, handleAiKupolCheck, handleAiArbitration, type ArbitrationContext } from "./ai-routes";
-import { RADAR_STAGES, RADAR_SITE_STATUSES, RADAR_THEMES, RADAR_ACCENTS, RADAR_FORMATS, SITE_NICHES, SITE_COVERS, PREVIEW_SEC_HEADERS, randomPreviewToken, cleanText, parseIssues, parseServices, safeJsonArray, renderRadarPreviewPage, renderInvalidPreviewPage } from "./radar-sites";
+import { RADAR_STAGES, RADAR_SITE_STATUSES, RADAR_THEMES, RADAR_ACCENTS, RADAR_FORMATS, SITE_NICHES, SITE_COVERS, PREVIEW_SEC_HEADERS, randomPreviewToken, cleanText, sanitizeHttpUrl, parseIssues, parseServices, safeJsonArray, renderRadarPreviewPage, renderInvalidPreviewPage } from "./radar-sites";
 import { recordOpsEvent, getOpsHealthSummary, sanitizeForLog, type OpsEventInput } from "./monitoring";
 import { buildChunkedBackup, saveChunkedBackupToKV, loadChunkedBackupFromKV, restoreChunkedBackup, BackupIntegrityError, type ChunkedBackupManifest } from "./backup-chunks";
 
@@ -101,6 +101,8 @@ const SEC_HEADERS: Record<string, string> = {
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+  "X-Permitted-Cross-Domain-Policies": "none",
+  "Cross-Origin-Opener-Policy": "same-origin",
 };
 
 export default {
@@ -110,7 +112,10 @@ export default {
     try {
       if (req.method === "OPTIONS") return new Response(null, { headers: sec });
       const url = new URL(req.url);
-      if (/(?:^|\/)\.(?:env|git|wrangler|dev\.vars)(?:\/|\.|$)/i.test(decodeURIComponent(url.pathname))) return new Response("Not Found", { status: 404, headers: sec });
+      let decodedPath: string;
+      try { decodedPath = decodeURIComponent(url.pathname); }
+      catch { return Response.json({ error: "Некорректный адрес запроса" }, { status: 400, headers: sec }); }
+      if (/(?:^|\/)\.(?:env|git|wrangler|dev\.vars)(?:\/|\.|$)/i.test(decodedPath)) return new Response("Not Found", { status: 404, headers: sec });
       if (!url.pathname.startsWith("/api/") && !(req.method==="GET" && (/^\/task\/\d+$/.test(url.pathname) || /^\/preview\/[a-zA-Z0-9_-]{4,128}$/.test(url.pathname)))) return new Response("XORUS API", { status: 404, headers: sec });
       if(req.headers.get("Upgrade")?.toLowerCase()==="websocket" &&
          (url.pathname!=="/api/live" || !cors["Access-Control-Allow-Origin"]))return new Response(null,{status:403,headers:sec});
@@ -120,6 +125,7 @@ export default {
       if (res.status >= 500 && !(res.status === 502 && res.headers.get("Content-Type")?.startsWith("application/json"))) return unavailable(sec);
       const h = new Headers(res.headers);
       for (const [k, v] of Object.entries(sec)) h.set(k, v as string);
+      if (!h.has("Content-Security-Policy")) h.set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
       return new Response(res.body, { status: res.status, headers: h });
     } catch {
       return unavailable(sec);
@@ -179,7 +185,20 @@ async function readBody(req: Request, path: string) {
   try { data = JSON.parse(text + decoder.decode()); }
   catch { throw bad("Проверь формат данных"); }
   if (!data || typeof data !== "object" || Array.isArray(data)) throw bad("Проверь формат данных");
-  return data;
+  return sanitizeJsonTree(data, 0);
+}
+
+const MAX_JSON_DEPTH = 16;
+function sanitizeJsonTree(val: unknown, depth: number): any {
+  if (depth > MAX_JSON_DEPTH) throw bad("Слишком глубокая структура данных");
+  if (val === null || typeof val !== "object") return val;
+  if (Array.isArray(val)) return val.map((item) => sanitizeJsonTree(item, depth + 1));
+  const out: Record<string, unknown> = Object.create(null);
+  for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
+    if (k === "__proto__" || k === "constructor" || k === "prototype") continue;
+    out[k] = sanitizeJsonTree(v, depth + 1);
+  }
+  return out;
 }
 
 function integer(value: unknown) {
@@ -329,6 +348,7 @@ function nickForms(s: string, keepSep = false) {
 }
 const RESERVED = ["moderator", "moder", "admin", "administrator", "root", "system", "sysadmin", "owner", "superuser", "support", "xorus", "official", "ofits", "staff", "kupol", "podderzh", "horus"].map(collapse);
 const MAX_PW_LEN = 128;
+const stripUnsafeUnicode = (s: string) => s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "");
 const hasUnsafeHtmlInName = (s: string) => /<\s*\/?\s*(?:script|iframe|svg|img|object|embed|style|link|meta|form)\b|javascript\s*:|on(?:error|load|click|mouseover|focus)\s*=/i.test(s);
 /** Служебные слова в нике: любой регистр, пробелы и знаки внутри, цифры и кириллица вместо латиницы. Возвращает найденное слово или null */
 export function reservedNick(s: string): string | null {
@@ -1113,7 +1133,7 @@ export class XorusDB {
 
   async confirmPassword(me:any, password:unknown) {
     this.limit("security-confirm:"+me.id,10,600000);
-    if (!me.pw_hash || typeof password!=="string" || password.length>1024 ||
+    if (!me.pw_hash || typeof password!=="string" || password.length>MAX_PW_LEN ||
         !await verifyPw(password,me.pw_hash,me.pw_salt)) throw new HttpError(403,"Проверь текущий пароль");
     this.assertCurrentPassword(me);
   }
@@ -1121,7 +1141,7 @@ export class XorusDB {
   // ---------- auth ----------
   auth(req: Request, need = true): any {
     const t = bearer(req);
-    const s = t ? this.one("SELECT u.*, s.mfa AS s_mfa, s.confirmed AS staff_confirmed, s.token AS s_token FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires_at>?", t, Date.now()) : null;
+    const s = t ? this.one("SELECT u.*, s.mfa AS s_mfa, s.confirmed AS staff_confirmed, s.token AS s_token, s.live_id AS s_live FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires_at>?", t, Date.now()) : null;
     if (s?.locked_until > Date.now()) {
       if (!need) return null;
       throw new HttpError(401,"Вход временно заморожен");
@@ -1161,7 +1181,7 @@ export class XorusDB {
   tgOn() { return !!(this.env.XORUS_TG_TOKEN && this.env.XORUS_TG_USERNAME && this.env.XORUS_TG_SECRET); }
   tgRaw(chatId: string, text: string): Promise<number> {
     if (!this.tgOn()) return Promise.resolve(0);
-    return fetch("https://api.telegram.org/bot" + this.env.XORUS_TG_TOKEN + "/sendMessage", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true }) })
+    return fetch("https://api.telegram.org/bot" + this.env.XORUS_TG_TOKEN + "/sendMessage", { method: "POST", redirect: "error", signal: AbortSignal.timeout(8000), headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true }) })
       .then((r) => r.status).catch(() => 0);
   }
   tgSend(user: number, text: string, link = "") {
@@ -1636,7 +1656,7 @@ export class XorusDB {
       if (String(b.password || "").length < 8 || String(b.password || "").length > MAX_PW_LEN) throw bad("Пароль родителя от 8 до " + MAX_PW_LEN + " символов");
       if (b.adult !== true) throw bad("Родительский кабинет — только для взрослых 18+");
       if (b.terms !== true) throw bad("Нужно принять правила и политику конфиденциальности");
-      const name = String(b.name || "").trim().slice(0, 40); if (name.length < 2) throw bad("Напиши, как к тебе обращаться");
+      const name = stripUnsafeUnicode(String(b.name || "")).trim().slice(0, 40); if (name.length < 2) throw bad("Напиши, как к тебе обращаться");
       if (reservedNick(login) || reservedNick(name)) throw bad("Такой ник нельзя: он похож на служебное слово");
       if (hasUnsafeHtmlInName(name)) throw bad("Убери HTML-теги и скрипты из имени");
       if (check(name, this.rules).severity) throw bad("Проверь ник. Убери контакты и запрещённые слова");
@@ -1673,7 +1693,7 @@ export class XorusDB {
       const rawAge = b.ageBand;
       const age = rawAge === "18+" ? "18+" : (rawAge === "under18" || rawAge === "14-15" || rawAge === "16-17") ? "under18" : (role === "customer" && !rawAge ? "18+" : null);
       if (!age) throw bad("Выбери возраст: до 18 лет или 18 и старше");
-      const name = String(b.name || "").trim().slice(0, 40);
+      const name = stripUnsafeUnicode(String(b.name || "")).trim().slice(0, 40);
       if (name.length < 2) throw bad("Напиши имя (можно выдуманное)");
       if (hasUnsafeHtmlInName(name)) throw bad("Убери HTML-теги и скрипты из имени");
       if (check(name, this.rules).severity) throw bad("Проверь ник. Убери контакты и запрещённые слова");
@@ -2123,6 +2143,7 @@ export class XorusDB {
       const chat=b.chatId ? this.chatFor(me,integer(b.chatId)) : (dealRef ? this.chatFor(me, dealRef.chat_id) : null);
       if((!service && !chat) || (service && chat)) throw bad("Выбери услугу, сделку или чат");
       const teen=service?.teen_id ?? chat.teen_id;
+      if(teen===me.id) throw new HttpError(403,"Нельзя оформить заказ у самого себя");
       if(!this.availableTeen(teen) || this.blockedPair(me.id,teen)) throw new HttpError(403,"Исполнитель сейчас недоступен");
       if(p==="/favorites"){
         if(typeof b.save!=="boolean") throw bad("Выбери действие");
@@ -2255,7 +2276,7 @@ export class XorusDB {
     if (p === "/me/profile" && M === "GET") return { name: me.name, about: me.about || "", login: me.login, termsAt: me.terms_at ?? null, tgLinked: !!this.one("SELECT 1 AS x FROM tg_links WHERE user_id=?", me.id) };
     if (p === "/me/profile" && M === "POST") {
       this.burst("prof:" + me.id, 20, 3600000);
-      const name = String(b.name ?? me.name).trim().slice(0, 40); const about = String(b.about ?? me.about ?? "").trim().slice(0, 300);
+      const name = stripUnsafeUnicode(String(b.name ?? me.name)).trim().slice(0, 40); const about = stripUnsafeUnicode(String(b.about ?? me.about ?? "")).trim().slice(0, 300);
       if (name.length < 2) throw bad("Имя — минимум 2 символа");
       if (name !== me.name && reservedNick(name)) throw bad("Такой ник нельзя: он похож на служебное слово");
       if (hasUnsafeHtmlInName(name)) throw bad("Убери HTML-теги и скрипты из имени");
@@ -2267,11 +2288,13 @@ export class XorusDB {
     }
     if (p === "/me/password" && M === "POST") {
       this.limit("pwch:" + me.id, 10, 3600000);
-      if (!await verifyPw(String(b.old || ""), me.pw_hash, me.pw_salt)) throw bad("Текущий пароль не подходит");
-      const np = String(b.password || ""); if (np.length < 8) throw bad("Новый пароль — минимум 8 символов"); if (np === String(b.old)) throw bad("Новый пароль совпадает со старым");
+      const oldPw = String(b.old || "");
+      if (oldPw.length > MAX_PW_LEN || !await verifyPw(oldPw, me.pw_hash, me.pw_salt)) throw bad("Текущий пароль не подходит");
+      const np = String(b.password || ""); if (np.length < 8 || np.length > MAX_PW_LEN) throw bad("Новый пароль — от 8 до " + MAX_PW_LEN + " символов"); if (np === oldPw) throw bad("Новый пароль совпадает со старым");
       const h = await hashPw(np);
       this.assertCurrentPassword(me);
       this.tx(() => { this.run("DELETE FROM pw_resets WHERE user_id=?", me.id); this.run("DELETE FROM tg_tokens WHERE user_id=?", me.id); this.run("UPDATE users SET pw_hash=?, pw_salt=? WHERE id=?", h.hash, h.salt, me.id); this.run("DELETE FROM sessions WHERE user_id=? AND token<>?", me.id, me.s_token); });
+      this.live.closeExcept(me.id, me.s_live);
       this.tgSend(me.id, "Пароль изменён. Остальные входы завершены. Если это был не ты — напиши в поддержку XORUS.");
       return { ok: true };
     }
@@ -2279,7 +2302,8 @@ export class XorusDB {
       if (isMod) throw new HttpError(403, "Аккаунт модератора удаляет администратор");
       if (me.demo) throw new HttpError(403, "Тестовый аккаунт удалить нельзя");
       this.limit("del:" + me.id, 10, 3600000);
-      if (!await verifyPw(String(b.password || ""), me.pw_hash, me.pw_salt)) throw bad("Пароль не подходит");
+      const delPw = String(b.password || "");
+      if (delPw.length > MAX_PW_LEN || !await verifyPw(delPw, me.pw_hash, me.pw_salt)) throw bad("Пароль не подходит");
       this.assertCurrentPassword(me);
       const active = this.one("SELECT COUNT(*) AS n FROM deals WHERE (teen_id=? OR customer_id=?) AND stage IN ('accepted','held','delivered','dispute')", me.id, me.id).n;
       if (active) throw new HttpError(409, "Сначала заверши или отмени сделки: активных — " + active);
@@ -2318,6 +2342,7 @@ export class XorusDB {
         this.run("DELETE FROM notifications WHERE user_id=?", me.id);
         this.run("DELETE FROM sessions WHERE user_id=?", me.id);
       });
+      this.live.close(me.id);
       return { ok: true };
     }
     if(p==="/safety/quiet" && M==="POST"){
@@ -2707,6 +2732,7 @@ export class XorusDB {
       const act = r[2]; const now = Date.now();
       if (act === "withdraw") { if (me.id !== o.customer_id) throw new HttpError(403, "Нельзя"); this.run("UPDATE offers SET status='withdrawn', decided_at=? WHERE id=?", now, o.id); this.sys(c.id, "Заказчик отозвал предложение"); return { ok: true }; }
       if (me.id !== o.teen_id) throw new HttpError(403, "Отвечает исполнитель");
+      if (o.customer_id === o.teen_id) throw new HttpError(403, "Нельзя заключить сделку с самим собой");
       if (act === "decline") { this.run("UPDATE offers SET status='declined', decided_at=? WHERE id=?", now, o.id); this.sys(c.id, "Предложение отклонено"); this.notify(o.customer_id, "Предложение отклонено", "chat:" + c.id); return { ok: true }; }
       if (!me.consent) throw new HttpError(403, "Нужно согласие родителя");
       if (me.status !== "active") throw new HttpError(423, "Аккаунт на проверке");
@@ -2716,7 +2742,8 @@ export class XorusDB {
         const fee = Math.round(o.amount*(o.fee_percent??5)/100);
         const payDueAt = now + this.economy().paymentWindowMinutes * MINUTE;
         const d = this.run("INSERT INTO deals(offer_id,chat_id,task_id,customer_id,teen_id,amount,fee,payout,days,done_text,stage,created_at,updated_at,due_at,pay_due_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", o.id, o.chat_id, o.task_id, o.customer_id, o.teen_id, o.amount, fee, o.amount, o.days, o.done_text, "accepted", now, now, now + o.days * DAY, payDueAt);
-        this.run("UPDATE offers SET status='accepted', decided_at=?, deal_id=? WHERE id=?", now, d, o.id);
+        this.sql.exec("UPDATE offers SET status='accepted', decided_at=?, deal_id=? WHERE id=? AND status='sent'", now, d, o.id);
+        if (this.one("SELECT changes() AS n").n !== 1) throw new HttpError(409, "Предложение уже неактивно");
         this.run("INSERT INTO deal_events(deal_id,actor_id,type,note,created_at) VALUES(?,?,?,?,?)", d, me.id, "accepted", "Исполнитель принял предложение", now);
         this.sys(c.id, "Сделка заключена. Ждём, когда заказчик внесёт деньги на удержание.");
         this.notifyParent(o.teen_id, "Новая сделка: «" + (this.one("SELECT title FROM tasks WHERE id=?", o.task_id)?.title || "") + "» (" + o.amount + " ₽)");
@@ -3202,7 +3229,7 @@ export class XorusDB {
         "Content-Type":"application/octet-stream","Content-Disposition":'attachment; filename="result-'+f.id+'.'+f.kind.slice(7)+'"',
         "Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Content-Security-Policy":sandboxCsp
       }});
-      return new Response(out, { headers: { "Content-Type": f.mime, "X-Content-Type-Options": "nosniff", "Content-Security-Policy": sandboxCsp, "Content-Disposition": "inline" } });
+      return new Response(out, { headers: { "Content-Type": f.mime, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": sandboxCsp, "Content-Disposition": "inline" } });
     }
     if (p === "/parent/my-invite" && M === "POST") {
       if (me.role !== "teen" && !(me.role==="customer" && this.env.XORUS_PILOT==="1" && this.workEligibility(me).underage)) throw new HttpError(403, "Ссылка доступна в профиле подростка");
@@ -3238,7 +3265,7 @@ export class XorusDB {
         if (![0, 1, 3, 7].includes(days)) throw bad("Срок: 1, 3 или 7 дней");
         const until = days ? Date.now() + days * DAY : 0;
         this.run("UPDATE parent_links SET blocked_until=? WHERE id=?", until, pl.id);
-        if (days) this.run("DELETE FROM sessions WHERE user_id=?", teenId);
+        if (days) { this.run("DELETE FROM sessions WHERE user_id=?", teenId); this.live.close(teenId); }
         this.notify(teenId, days ? "Родитель временно приостановил аккаунт на " + days + " " + (days === 1 ? "день" : "дня") + ". Деньги на удержании никуда не денутся." : "Родитель снял приостановку аккаунта.");
         return this.parentOverview(me);
       }
@@ -3420,7 +3447,9 @@ export class XorusDB {
       const siteStatus = (RADAR_SITE_STATUSES as readonly string[]).includes(String(b.siteStatus || ""))
         ? String(b.siteStatus)
         : "Нет сайта";
-      const websiteUrl = cleanText(b.websiteUrl, 200);
+      const urlCheck = sanitizeHttpUrl(b.websiteUrl, 200);
+      if (!urlCheck.ok) throw bad(urlCheck.error);
+      const websiteUrl = urlCheck.url;
       const phone = cleanText(b.phone, 40);
       const contactName = cleanText(b.contactName, 80);
       const stage = (RADAR_STAGES as readonly string[]).includes(String(b.stage || "")) ? String(b.stage) : "saved";
@@ -3456,7 +3485,12 @@ export class XorusDB {
       const siteStatus = b.siteStatus !== undefined
         ? ((RADAR_SITE_STATUSES as readonly string[]).includes(String(b.siteStatus)) ? String(b.siteStatus) : existing.site_status)
         : existing.site_status;
-      const websiteUrl = b.websiteUrl !== undefined ? cleanText(b.websiteUrl, 200) : existing.website_url;
+      let websiteUrl = existing.website_url;
+      if (b.websiteUrl !== undefined) {
+        const urlCheck = sanitizeHttpUrl(b.websiteUrl, 200);
+        if (!urlCheck.ok) throw bad(urlCheck.error);
+        websiteUrl = urlCheck.url;
+      }
       const phone = b.phone !== undefined ? cleanText(b.phone, 40) : existing.phone;
       const contactName = b.contactName !== undefined ? cleanText(b.contactName, 80) : existing.contact_name;
       const stage = b.stage !== undefined
@@ -4553,7 +4587,7 @@ export class XorusDB {
   sanctionTeen(c: any, decision: string, fromCase: number, me: any) {
     const tid = c.teen_id; const now = Date.now();
     this.run("UPDATE users SET status=? WHERE id=?", decision === "ban" ? "banned" : "hidden", tid);
-    if (decision === "ban") this.run("DELETE FROM sessions WHERE user_id=?", tid);
+    if (decision === "ban") { this.run("DELETE FROM sessions WHERE user_id=?", tid); this.live.close(tid); }
     this.run("UPDATE offers SET status='withdrawn', decided_at=? WHERE teen_id=? AND status='sent'", now, tid);
     for (const ch of this.q("SELECT id FROM chats WHERE teen_id=? AND frozen=0", tid)) { this.run("UPDATE chats SET frozen=1, frozen_at=? WHERE id=?", now, ch.id); this.sys(ch.id, "Чат закрыт: аккаунт исполнителя ограничен после проверки."); }
     for (const d of this.q("SELECT * FROM deals WHERE teen_id=? AND stage IN ('accepted','held','delivered','dispute')", tid)) {
@@ -5267,7 +5301,7 @@ export class XorusDB {
       if (["ban", "hide_profile", "police"].includes(decision) && c.adult_id && !tgtTeen) this.holdDealsOfBanned(c.adult_id, id, me);
       if (tgtTeen && ["ban", "hide_profile"].includes(decision)) this.sanctionTeen(c, decision, id, me);
       if (decision === "police") this.caseLog(id, me.id, "escalation", "Эскалация по плану действий: полиция и родители (вручную, вне системы)");
-      if (decision === "ban" && c.adult_id && !tgtTeen) { this.run("UPDATE users SET status='banned' WHERE id=?", c.adult_id); this.run("DELETE FROM sessions WHERE user_id=?", c.adult_id); this.run("UPDATE tasks SET status='hidden' WHERE customer_id=? AND status IS NOT 'hidden'", c.adult_id); this.run("UPDATE chats SET frozen=1 WHERE customer_id=? AND frozen IS NOT 1", c.adult_id); }
+      if (decision === "ban" && c.adult_id && !tgtTeen) { this.run("UPDATE users SET status='banned' WHERE id=?", c.adult_id); this.run("DELETE FROM sessions WHERE user_id=?", c.adult_id); this.live.close(c.adult_id); this.run("UPDATE tasks SET status='hidden' WHERE customer_id=? AND status IS NOT 'hidden'", c.adult_id); this.run("UPDATE chats SET frozen=1 WHERE customer_id=? AND frozen IS NOT 1", c.adult_id); }
       this.run("UPDATE messages SET locked=0 WHERE locked IS NOT 0 AND chat_id=? AND ? NOT IN ('restrict_pair','hide_profile','ban','police')", c.chat_id, decision);
       if (c.reporter_id) this.notify(c.reporter_id, c.type === "support" ? "Ответ поддержки по обращению № " + c.id + ": " + reason : c.type === "dispute" ? "Спор разобран: " + DECISIONS[decision] + "." : "Мы проверили твою жалобу. Проверка завершена — спасибо за сигнал.");
       const other = [c.teen_id, c.adult_id].filter((x) => x && x !== c.reporter_id);
