@@ -74,6 +74,7 @@ import { FeedNumber, Bookmark, beginner, recommendations, useSearchInterests, us
 import { NotFound, TermsCheck, LegalPage, HelpPage, ResetPassword, AccountBlock, ProfileEdit, GuardedImg, installErrorReporter, DocLinks } from "./account";
 import "./art-direction.css";
 import "./buttons.css";
+import "./mobile-avito.css";
 import { Checklist, HowItWorks, PublicProfile, ShareProfile } from "./Trust";
 
 declare const BUILD: string;
@@ -352,9 +353,9 @@ function GuestTabBar(p: { route: string }) {
   const r = p.route;
   const B = (kind: Intent["kind"], ic: string, label: string, route: string) => <button className="tab" aria-label={label} onClick={() => askAuth({ kind, route })}><span className="ti"><Icon n={ic} s={21} /></span>{label}</button>;
   return (
-    <nav className="tabbar"><SilverBubble />
+    <nav className="tabbar">
       <a className={"tab" + (r === "/" || r === "/services" || r.startsWith("/task") ? " on" : "")} href="#/" aria-label="Лента"><span className="ti"><Icon n="grid" s={21} /></span>Лента</a>
-      {B("deals", "bag", "Сделки", "/deals")}
+      <a className={"tab" + (r === "/radar" || r === "/sites" ? " on" : "")} href="#/radar"><span className="ti"><Icon n="radar" s={21} /></span>Радар</a>
       <button className="plus" aria-label="Создать задачу" onClick={() => askAuth({ kind: "post", route: "/new" })}><Icon n="plus" s={24} sw={2.4} /></button>
       {B("chats", "chat", "Чаты", "/chats")}
       {B("profile", "user", "Профиль", "/profile")}
@@ -403,15 +404,16 @@ function MobileHead(p: { me: Me; onBell: () => void }) {
     </header>
   );
 }
-function TabBar(p: { me: Me; route: string; chats: number }) {
+function TabBar(p: { me: Me; route: string; chats: number; createService: () => void }) {
   const r = p.route; const role = p.me.user.role;
   const T = (path: string, ic: string, label: string, on: boolean, count?: number) => <a className={"tab" + (on ? " on" : "")} href={"#" + path} aria-label={label}><span className="ti"><Icon n={ic} s={21} /></span>{label}{count ? <span className="badge">{count}</span> : null}</a>;
-  if (role === "parent") return <nav className="tabbar"><SilverBubble />{T("/", "people", "Ребёнок", r === "/")}{T("/profile", "user", "Профиль", r === "/profile")}</nav>;
-  if (role === "moderator") return <nav className="tabbar"><SilverBubble />{T("/mod", "case", "Дела", r === "/" || r.startsWith("/mod/case") || r === "/mod", p.me.openCases)}{T("/mod/appeals", "shield", "Апелляции", r.startsWith("/mod/appeals"))}{T("/mod/log", "log", "Журнал", r === "/mod/log")}{T("/mod/users", "people", "Аккаунты", r === "/mod/users")}{T("/profile", "user", "Профиль", r === "/profile")}</nav>;
+  if (role === "parent") return <nav className="tabbar">{T("/", "people", "Ребёнок", r === "/")}{T("/profile", "user", "Профиль", r === "/profile")}</nav>;
+  if (role === "moderator") return <nav className="tabbar">{T("/mod", "case", "Дела", r === "/" || r.startsWith("/mod/case") || r === "/mod", p.me.openCases)}{T("/mod/appeals", "shield", "Апелляции", r.startsWith("/mod/appeals"))}{T("/mod/log", "log", "Журнал", r === "/mod/log")}{T("/mod/users", "people", "Аккаунты", r === "/mod/users")}{T("/profile", "user", "Профиль", r === "/profile")}</nav>;
   return (
-    <nav className="tabbar"><SilverBubble />
+    <nav className="tabbar">
       {T("/", "grid", "Лента", r === "/" || r === "/services" || r.startsWith("/task"))}
-      {T("/deals", "bag", "Сделки", r.startsWith("/deal"))}
+      {T("/radar", "radar", "Радар", r === "/radar" || r === "/sites")}
+      {role === "teen" && <button className="plus" aria-label="Создать услугу" onClick={p.createService}><Icon n="plus" s={24} sw={2.4} /></button>}
       {role === "customer" && <a className="plus" href="#/new" aria-label="Создать задачу"><Icon n="plus" s={24} sw={2.4} /></a>}
       {T("/chats", "chat", "Чаты", r.startsWith("/chats"), p.chats)}
       {T("/profile", "user", "Профиль", r === "/profile")}
@@ -435,7 +437,13 @@ function fmtReplyMin(m: number) {
   if (m < 1440) return "~" + Math.round(m / 60) + " ч";
   return "~" + Math.round(m / 1440) + " дн.";
 }
-function TaskSignals({task:t}:{task:Task}) {
+function TaskSignals({task:t, compact}:{task:Task; compact?:boolean}) {
+  if (compact) return <div className="task-signals">
+    <span>Отклики: {t.responsesCount}/{t.responsesLimit ?? 15}</span>
+    <span>Оплачено сделок: {t.customerPaidDeals ?? 0}</span>
+    {t.customerAvgReplyMin != null && <span>{fmtReplyMin(t.customerAvgReplyMin)}</span>}
+    {t.responsesFull && <span className="trust-pill">Отклики набраны</span>}
+  </div>;
   return <div className="task-signals">
     <span>Отклики: {t.responsesCount} из {t.responsesLimit}</span>
     {t.responsesFull && <span className="trust-pill">Отклики набраны</span>}
@@ -444,7 +452,7 @@ function TaskSignals({task:t}:{task:Task}) {
   </div>;
 }
 
-function TaskCard({ t, saved, toggle, skill, fresh, canReply, reasons, interestMatch }: {interestMatch:boolean;reasons?:string[];fresh:boolean;canReply:boolean; skill?: string; t: any; saved: boolean; toggle: () => void }) {
+function TaskCard({ mobile, t, saved, toggle, skill, fresh, canReply, reasons, interestMatch  }: {mobile?:boolean;interestMatch:boolean;reasons?:string[];fresh:boolean;canReply:boolean; skill?: string; t: any; saved: boolean; toggle: () => void  }) {
 
   return <article className="card tcard" onClick={(e) => {
     if (e.defaultPrevented || (e.target as Element).closest("a,button,input,select,textarea,[role=button],[role=link]")) return;
@@ -455,7 +463,7 @@ function TaskCard({ t, saved, toggle, skill, fresh, canReply, reasons, interestM
       <CategoryIcon name={t.cat} size={26} />
       <div style={{ minWidth: 0 }}>
         <strong>{t.cat}</strong>
-        <small>{t.days} {plural(t.days, "день", "дня", "дней")}{beginner(t) ? " · Без опыта" : ""}</small>
+        <small>{t.days} {plural(t.days, "день", "дня", "дней")}{!mobile && beginner(t) ? " · Без опыта" : ""}</small>
       </div>
       <div className="tprice num">{rub(t.price)}</div>
     </div>
@@ -478,7 +486,7 @@ function TaskCard({ t, saved, toggle, skill, fresh, canReply, reasons, interestM
         </details>}
         {(skill || t.responded) && <span className="tcard-pill ok">{t.responded ? "Отклик отправлен" : skill}</span>}
       </div>
-      <TaskSignals task={t}/>
+      <TaskSignals task={t} compact={mobile}/>
       <div className="tfoot">
         <div className="who"><Avatar name={t.customer} size={32} img={t.customerAvatar} />
           <div style={{ minWidth: 0 }}><b>{t.customer}{t.verified && <span title="Профиль проверен модератором"> ✓</span>}</b>
@@ -486,7 +494,7 @@ function TaskCard({ t, saved, toggle, skill, fresh, canReply, reasons, interestM
             <span>{t.rating && "★ " + t.rating + " · "}{ago(t.createdAt)}{ago(t.createdAt) !== "только что" && " назад"}</span>
           </div>
         </div>
-        {canReply && !t.responsesFull && !t.responded && <button className="btn line sm respond-quick" onClick={e=>{
+        {!mobile && canReply && !t.responsesFull && !t.responded && <button className="btn line sm respond-quick" onClick={e=>{
           quickReplyId=t.id;rememberCard(t.id,e.currentTarget.closest("article")!);go("/task/"+t.id);
         }}>Откликнуться</button>}
         <Bookmark active={saved} toggle={toggle} />
@@ -541,7 +549,7 @@ function readInterestMeta(key: string): { saved: boolean; focus: InterestFocus }
   return { saved: false, focus: "both" };
 }
 
-function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnType<typeof useFeedFilters>; me: Me | null; wide: boolean; onQuestions: () => void }) {
+function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMotion: React.RefObject<SilverMemory>; filters: ReturnType<typeof useFeedFilters>; me: Me | null; wide: boolean; onQuestions: () => void }) {
   const [data, setData] = useState<any>(null);
   const {q,setQ}=p.filters;
   const {cat, setCat, budget, setBudget, sort, setSort, mode, change, days, setDays, easy, setEasy} = p.filters;
@@ -726,6 +734,10 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
   const [serviceCount,setServiceCount]=useState(0);
   const total=services ? serviceCount : pageInfo?.total ?? list.length;
   const beginnerCount = useMemo(() => all.filter(beginner).length, [all]);
+  const filterActions = <>
+    <button className="btn ghost sm" onClick={reset}>{p.wide ? "Сбросить фильтры" : "Сбросить"}</button>
+    <button className="btn black sm" onClick={()=>showOptions(false)}>Показать {total} {services ? plural(total,"услугу","услуги","услуг") : plural(total,"задачу","задачи","задач")}</button>
+  </>;
   const refinements = <dialog ref={panel} className="filter-panel" aria-label="Фильтры"
     onCancel={()=>showOptions(false)} onClick={e=>{if(e.target===panel.current)showOptions(false)}}>
     <div className="refine">
@@ -769,8 +781,7 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
 
       </div>
       </fieldset>
-    <button className="btn ghost sm" onClick={reset}>Сбросить фильтры</button>
-    <button className="btn black sm" onClick={()=>showOptions(false)}>Показать {total} {services ? plural(total,"услугу","услуги","услуг") : plural(total,"задачу","задачи","задач")}</button>
+    {p.wide ? filterActions : <div className="filter-actions">{filterActions}</div>}
     </div>
   </dialog>;
   const grid = <>
@@ -816,7 +827,7 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
     {taskPage.error && <div className="note" role="status">{taskPage.error} <button type="button" className="btn line sm" onClick={taskPage.retry}>Повторить</button></div>}
     <CardGrid className="grid tgrid" desktopKey={[cat,sort,mode,q.trim()].join("|")}>
       {taskPage.error ? null : taskPage.loading && data ? <LoadingCards/> : data === null ? (down ? <DownNote big message={down} onRetry={load} loading={loading} network={network} /> : <LoadingCards/>) : list.length ? list.map((t) =>
-        <TaskCard key={t.id} interestMatch={mode === "Для тебя" && interests.includes(t.cat)} reasons={mode==="Для тебя"?matches.get(t.id):undefined} fresh={!!previous && t.createdAt>previous} canReply={(!u||u.role==="teen") && !unsupportedResult(t.desc)} skill={mode==="Для тебя"?skills.find(k=>skillPatterns[k]?.test(t.title+" "+t.desc+" "+t.cat)):undefined} t={down ? {...t, customerPresence:null} : t} saved={saved.includes(t.id)} toggle={() => toggle(t.id)} />
+        <TaskCard mobile={!p.wide} key={t.id} interestMatch={mode === "Для тебя" && interests.includes(t.cat)} reasons={mode==="Для тебя"?matches.get(t.id):undefined} fresh={!!previous && t.createdAt>previous} canReply={(!u||u.role==="teen") && !unsupportedResult(t.desc)} skill={mode==="Для тебя"?skills.find(k=>skillPatterns[k]?.test(t.title+" "+t.desc+" "+t.cat)):undefined} t={down ? {...t, customerPresence:null} : t} saved={saved.includes(t.id)} toggle={() => toggle(t.id)} />
       ) : mode === "Для тебя" ? <div className="empty" style={{gridColumn:"1 / -1"}}>
         <p>По выбранным интересам сейчас нет открытых задач</p>
         <div className="feed-empty-actions">
@@ -975,6 +986,7 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
         }} uid={uid} route={services ? "/services" : "/"} mobile={!p.wide} hits={data ? list : undefined} onCommand={openPalette} />
         <button className="filters-button" aria-label="Фильтры" aria-expanded={options} onClick={() => showOptions(true)}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M2 7h5m5 0h10M2 17h11m5 0h4" /><circle cx="9.5" cy="7" r="2.5" /><circle cx="15.5" cy="17" r="2.5" /></svg>
+          {!p.wide && chips.length > 0 && <span className="filter-count">{chips.length}</span>}
           <span className="filters-label">Фильтры{chips.length > 0 && " · " + chips.length}</span>
         </button>
       </div>}
@@ -1027,7 +1039,7 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
     </div>}
     </>}
     {services ?
-      <div className="feed-swap" key={"svc|"+uid}><Services pickId={pickServiceId} onPickHandled={() => setPickServiceId(null)} onMode={setSvcMode} onCount={setServiceCount} onCatalog={setCatalog} role={u?.role} consent={u?.consent && (p.me?.eligibility?.orderAllowed ?? true)} cats={data?.platform?.cats || CATS} {...{ q, cat, budget, days, sort }} login={() => askAuth({ kind: "post", route: "/services" })} /></div>
+      <div className="feed-swap" key={"svc|"+uid}><Services createService={p.createService} serviceOpened={p.serviceOpened} pickId={pickServiceId} onPickHandled={() => setPickServiceId(null)} onMode={setSvcMode} onCount={setServiceCount} onCatalog={setCatalog} role={u?.role} consent={u?.consent && (p.me?.eligibility?.orderAllowed ?? true)} cats={data?.platform?.cats || CATS} {...{ q, cat, budget, days, sort }} login={() => askAuth({ kind: "post", route: "/services" })} /></div>
       : grid}
     {!featuredAboveFilters && featured}
     <footer className="feed-footer">Тестовый режим · автоприёмка через 72 ч после сдачи без спора<br/><a href="#/how-it-works">Как это работает</a></footer>
@@ -1166,7 +1178,12 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
     field.current?.focus({preventScroll:true});
     field.current?.scrollIntoView({block:"center"});
   }
+  const { wide } = useWide();
   const eligible = !!t && !t.responsesFull && (!p.me || isTeen) && !d.chatId && (!t.status || t.status === "open");
+  const replyAction = (action: React.ReactNode) =>
+    !wide && (replyStarted || question || !eligible)
+      ? <div className="task-sticky-action">{action}</div>
+      : action;
   const body = !t ? <div className="empty">{detailError ? <><p role="status">{detailError}</p><a className="btn line sm" href="#/">К ленте задач</a></> : <><XLoader />Загружаем…</>}</div> : (
     <div className="view brief-contract">
       <div className="task-tools">
@@ -1212,7 +1229,7 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
           {p.me?.eligibility?.orderAllowed===false ? <p className="note">
             Для новых сделок заверши проверки в <a href="#/profile">профиле</a>.
           </p> : !p.me ? <>
-            <button className="btn black wide" disabled={unsupportedResult(t.desc)} onClick={() => askAuth({ kind: "respond", route: "/task/" + p.id, taskId: p.id, text })}>Продолжить отклик</button>
+            {replyAction(<button className="btn black wide" disabled={unsupportedResult(t.desc)} onClick={() => askAuth({ kind: "respond", route: "/task/" + p.id, taskId: p.id, text })}>Продолжить отклик</button>)}
             <button className="btn ghost wide" style={{ marginTop: 8 }} onClick={() => askAuth({ kind: "write", route: "/task/" + p.id, taskId: p.id, text: text === defaultReply ? "" : text })}>Задать вопрос</button>
             <p className="mut">Войди, чтобы отправить сообщение. Текст сохранится.</p>
           </> : <>
@@ -1231,15 +1248,18 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
               {bid && <Terms price={bid.amount} days={bid.days} change={(amount,days)=>setBid({amount,days})}/>}
             </>}
             {question && <p className="mut">{d.questionsEnabled ? "Вопрос не засчитывается как отклик. Позже можно вернуться к задаче и откликнуться." : "В этой версии сервера вопрос откроет чат и будет учтён как отклик."}</p>}
-            {p.me.user.consent && !question && !warning && !unsupportedResult(t.desc)
+            {replyAction(p.me.user.consent && !question && !warning && !unsupportedResult(t.desc)
               ? <ContractSwipeAction key={t.id} onConfirm={respond}/>
               : <button className="btn black wide" disabled={busy || !!warning || !p.me.user.consent || !question || !text.trim()} onClick={respond}>
                 {!p.me.user.consent ? "Нужно согласие родителя" : question ? "Отправить вопрос" : "Отклик недоступен"}
-              </button>}
+              </button>)}
             {!d.chatId && <button className="btn ghost wide" style={{marginTop:8}} disabled={busy || !!submitted} onClick={() => setQuestion(!question)}>{question ? "Перейти к отклику" : "Задать вопрос"}</button>}
           </>}
         </>}
       </>}
+      {!wide && t.responsesFull && !d.chatId && <div className="task-sticky-action">
+        <button className="btn black wide" disabled>Отклики набраны</button>
+      </div>}
       {eligible && !question && !replyStarted && <div className="task-sticky-action">
         <button className="btn black wide" type="button" disabled={unsupportedResult(t.desc)} onClick={startReply}>Откликнуться</button>
       </div>}
@@ -2721,6 +2741,7 @@ function App() {
   useEffect(initTelegramWebApp, []);
   useEffect(() => syncTelegramBackButton(route), [route]);
   const [me, setMe] = useState<Me | null>(null); const [ready, setReady] = useState(false);
+  const [createService, setCreateService] = useState(false);
   const marketMotion = useRef<SilverMemory>(null);
   const filters = useFeedFilters(me?.user.id??0,route==="/services");
   useEffect(() => {
@@ -2864,7 +2885,7 @@ function App() {
   else if (seg[0] === "radar") screen = <RadarView me={me} />;
   else if (seg[0] === "sites") screen = <SitesView me={me} />;
   else if (seg[0] === "new" && role === "customer") screen = <LiveContractComposer onPublished={id=>go("/task/"+id)} rates={me.platform} key={me.user.id} uid={me.user.id} cats={me.platform?.cats||CATS} market={me.market}/>;
-  else screen = <Feed marketMotion={marketMotion} filters={filters} me={me} wide={wide} onQuestions={() => setQOpen(true)} />;
+  else screen = <Feed createService={createService} serviceOpened={() => setCreateService(false)} marketMotion={marketMotion} filters={filters} me={me} wide={wide} onQuestions={() => setQOpen(true)} />;
   const selectSkin = async (id: CardSkinId) => {
     const token = auth.token;
     const { card } = await call<{ card: CardProgress }>("/profile/card-skin", { skin: id });
@@ -2889,7 +2910,12 @@ function App() {
           {tid ? <Suspense fallback={<InlineFallback />}><TaskDetail id={tid} me={me} onReport={setReport} asDrawer /></Suspense> : null}
         </div>
       </>))}
-      {!wide && chrome && <TabBar me={me} route={route} chats={me.unreadMessages || me.unreadChats || 0} />}
+      {!wide && chrome && <TabBar createService={() => {
+        if (!me.market) return toast("Публикация услуг пока недоступна");
+        if (!me.user.consent || me.eligibility?.orderAllowed === false) return toast("Для публикации заверши проверки в профиле");
+        setCreateService(true);
+        go("/services");
+      }} me={me} route={route} chats={me.unreadMessages || me.unreadChats || 0} />}
       <Notifications open={bell} onClose={() => setBell(false)} onRead={refreshMe} />
       <Questions open={qOpen} onClose={() => setQOpen(false)} onDone={refreshMe} />
       <Report target={report} onClose={() => setReport(null)} onDone={onReportDone} />

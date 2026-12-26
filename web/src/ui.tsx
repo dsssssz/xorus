@@ -68,6 +68,7 @@ const IC: Record<string, string> = {
   wallet: "M4 7h15v12H4zM4 7l11-3v3M16 13h2",
   chev: "M9 6l6 6-6 6",
   log: "M6 4h12v16H6zM9 8h6M9 12h6M9 16h4",
+  radar: "M21 12a9 9 0 1 1-9-9 M17 12a5 5 0 1 1-5-5 M12 12l8-8 M13 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0",
   people: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm-6 9a6 6 0 0 1 12 0M16 11a3 3 0 1 0 0-6M21 20a5 5 0 0 0-4-4.9",
   case: "M4 7h16v13H4zM9 7V4h6v3M4 12h16",
   rotate: "M3 4v6h6M3 10a9 9 0 1 1 2 8",
@@ -101,7 +102,7 @@ export function CategoryIcon({name="", size=17}:{name?:string; size?:number}) {
 
 export function Icon(p: { n: string; s?: number; sw?: number; style?: React.CSSProperties }) {
   if (p.n === "grid") return <CategoryIcon size={p.s ?? 22}/>;
-  return <svg width={p.s ?? 22} height={p.s ?? 22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={p.sw ?? 1.9} strokeLinecap="round" strokeLinejoin="round" style={p.style} aria-hidden="true"><path d={IC[p.n] || ""} /></svg>;
+  return <svg width={p.s ?? 22} height={p.s ?? 22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={p.sw ?? (p.n === "radar" ? 1.75 : 1.9)} strokeLinecap="round" strokeLinejoin="round" style={p.style} aria-hidden="true"><path d={IC[p.n] || ""} /></svg>;
 }
 export function Avatar(p: { name: string; size?: number; dark?: boolean; img?: number | null }) {
   const s = p.size ?? 36;
@@ -152,7 +153,7 @@ export function useWide() {
   const get = () => (typeof window !== "undefined" ? window.innerWidth : 390);
   const [w, setW] = useState(get());
   useEffect(() => { const f = () => setW(get()); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
-  return { w, wide: w >= 760, desk: w >= 1100 };
+  return { w, wide: w >= 769, desk: w >= 1100 };
 }
 export function usePoll(fn: () => void, ms: number, deps: unknown[],live=false, reconnect=fn) {
   useReconnect(reconnect);

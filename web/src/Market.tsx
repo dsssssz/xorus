@@ -100,7 +100,7 @@ export const SEED_SERVICES = [
   },
 ];
 
-export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatalog,onCount,onMode,pickId,onPickHandled}:{pickId?:number|null;onPickHandled?:()=>void;onMode:(mode:string)=>void;onCount:(n:number)=>void;onCatalog:(list:any[])=>void;role?:string;consent?:boolean;cats:string[];q:string;cat:string;budget:string;days:number;sort:string;login:()=>void}){
+export function Services({createService,serviceOpened,role,consent,cats,q,cat,budget,days,sort,login,onCatalog,onCount,onMode,pickId,onPickHandled}:{createService?:boolean;serviceOpened?:()=>void;pickId?:number|null;onPickHandled?:()=>void;onMode:(mode:string)=>void;onCount:(n:number)=>void;onCatalog:(list:any[])=>void;role?:string;consent?:boolean;cats:string[];q:string;cat:string;budget:string;days:number;sort:string;login:()=>void}){
   const [data,set]=useState<any>(),[error,fail]=useState(""),[busy,wait]=useState(false);
   const [mode,tab]=useState("Каталог"),[open,edit]=useState(false);
   const [order,confirm]=useState<any>();
@@ -110,6 +110,11 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
   const fresh={title:"",desc:"",cat:cat||cats[0],price:"1500",days:"3"};
   const [form,change]=useState(fresh);
   const customer=role==="customer",teen=role==="teen";
+  useEffect(()=>{
+    if (!createService) return;
+    if (teen && consent) edit(true);
+    serviceOpened?.();
+  },[createService,serviceOpened,teen,consent]);
   const path=role?"/services":"/public/services";
   const revision=React.useRef(0);
   const reload=async()=>{

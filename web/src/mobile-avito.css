@@ -1,0 +1,227 @@
+@media (max-width: 768px) {
+  :root {
+    --btn-primary-bg: #111;
+    --mobile-safe: env(safe-area-inset-bottom, 0px);
+    --mobile-line: 1px solid rgb(0 0 0 / 8%);
+  }
+  body, body .app { background: #f5f5f7; color: #111; accent-color: #111 }
+  body :is(.page, .xr-root, .route-view, .card, .convo) {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  body :is(.page, .xr-root) {
+    padding-inline: 16px;
+    padding-bottom: calc(88px + var(--mobile-safe));
+  }
+  body .page .card, .xr-root article, .chatlist .ci { background: white; box-shadow: none }
+  .app .xr-root { background: #f5f5f7; padding-inline: 16px }
+  .app .xr-root .s5-empty, .app .profile-page .card { background: white; border-radius: 16px }
+  .app .chatlist { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px }
+  .app .chatlist .ci { min-width: 0; max-width: 100%; background: white }
+  body .online-dot { background: #111; box-shadow: none }
+  @layer actions {
+    body :is(button, a[href], summary, [role=button], .simple-check, .deadline label, input:not([type=hidden],[type=checkbox],[type=radio]), textarea, select) {
+      min-width: 44px !important;
+      min-height: 44px !important;
+      box-sizing: border-box;
+    }
+    body a[href]:not([class]) { display: inline-flex; align-items: center }
+    body :is(input, textarea, select) { font-size: 16px !important }
+    .app .feed .feed-tools button.filters-button {
+      background: #f2f2f7 !important;
+      border: none !important;
+      padding: 0 !important;
+      overflow: visible !important;
+    }
+  }
+
+  .app .mhead:has(.guest-actions), .app .mhead {
+    position: relative; top: auto; height: 44px; min-height: 0;
+    padding: 6px 16px; background: white; border: none; box-shadow: none;
+  }
+  .mhead .guest-actions > :last-child, .xm-secbar-wrap, .feed .feed-entry,
+  .feed-controls .discovery-tabs, .feed .filters-label,
+  .feed .results-bar .xref-sort > :not(.xref-sort-reset) { display: none !important }
+
+  .app main.page.feed { padding: 0 16px calc(88px + var(--mobile-safe)); gap: 0; margin: 0 auto }
+  .app .feed .feed-controls {
+    position: sticky; top: 0; z-index: 32;
+    display: flex; flex-flow: column nowrap; align-items: stretch; gap: 2px;
+    margin: 0 -16px; padding: 8px 16px 6px; width: auto;
+    background: rgb(255 255 255 / 94%); border-bottom: 1px solid rgb(0 0 0 / 6%);
+    -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+  }
+  .feed .feed-controls .feed-tools {
+    order: -1; flex: none; display: flex; align-items: center; gap: 8px;
+    width: 100%; padding: 0; margin: 0;
+  }
+  .app .feed .feed-tools .search.finder, .app .feed .feed-tools button.filters-button {
+    position: relative; flex: 1; min-width: 0; height: 44px; margin: 0;
+    border-radius: 12px; background: #f2f2f7; border: none; box-shadow: none;
+    padding: 0 10px; font-size: 16px; gap: 6px;
+  }
+  .app .feed .feed-tools button.filters-button { flex: 0 0 44px; width: 44px }
+  .app .feed-tools .finder .finder-ai { padding: 0 6px; border: none; background: transparent }
+  .app .feed-tools .finder .finder-ai[aria-pressed=true] { color: #111; text-decoration: underline }
+  .feed-tools .finder input { flex: 1; width: 0 }
+  .feed-tools .finder .suggest { left: 0; transform: none; width: calc(100vw - 32px) }
+  .filter-count, .tabbar .tab .badge {
+    position: absolute; background: #111; color: white; font-size: 11px;
+    border-radius: 99px; padding: 2px 5px; line-height: 14px;
+  }
+  .filter-count { top: -4px; right: -4px }
+  .feed .feed-modes:not(:has(.market-switch)) { display: none }
+  .feed .feed-controls .feed-modes { margin: 0; padding: 0; width: 100% }
+  .app .feed .market-switch {
+    width: 100%; display: flex; flex-wrap: nowrap; align-items: center; border: none; padding: 2px;
+    background: #f2f2f7; box-shadow: none; border-radius: 11px; height: 36px;
+    margin: 4px 0; overflow: visible;
+  }
+  .feed .market-switch .sliding-bubble, .app .tabbar .plus::after, .feed .market-switch a::after { display: none }
+  .app .feed .market-switch a {
+    flex: 1; position: relative; padding: 0 6px; height: 44px; white-space: nowrap; background: transparent; color: #6e6e73;
+    font-size: 13px; font-weight: 600; box-shadow: none;
+  }
+  .app .feed .market-switch a[aria-current] { color: #111 }
+  .app .feed .market-switch a[aria-current]::before {
+    content: ""; position: absolute; inset: 6px 0; border-radius: 9px;
+    background: white; z-index: -1; box-shadow: 0 1px 3px #0002;
+  }
+  .app .feed .category-scroll {
+    display: flex; overflow-x: auto; margin: 0 -16px; padding: 2px 16px;
+    scrollbar-width: none; width: auto; background: white;
+  }
+  .feed .category-track { flex-wrap: nowrap; gap: 6px; padding: 0 }
+  .app .feed .category-track .chip {
+    flex: none; height: 44px; padding: 0 10px; font-size: 13px;
+    border: 0; background: transparent; box-shadow: none;
+  }
+  .feed .category-track .sliding-bubble { clip-path: inset(4px 0 round 18px) }
+  .app .feed .results-bar.xref-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    flex-wrap: nowrap !important; min-height: 24px; padding: 0; margin: 0 !important; border: none; background: transparent;
+    scroll-margin-top: 110px;
+  }
+  .feed .results-bar .xref-count { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; color: #6e6e73 }
+  .feed .results-bar .xref-sort { display: flex; border: none; background: transparent; padding: 0 }
+  .feed .xref-sort:not(:has(.xref-sort-reset)) { display: none }
+
+  .app .feed .grid.tgrid {
+    display: grid; grid-template-columns: minmax(0,1fr); gap: 10px;
+    padding: 8px 0 0; margin: 0;
+  }
+  .app .feed .tgrid .card.tcard {
+    position: relative; display: block; min-height: 148px; height: auto;
+    background: white; border-radius: 16px; border: 1px solid rgb(17 17 17 / 7%);
+    box-shadow: none; padding: 14px 16px;
+  }
+  .app .feed .tcard .tcard-band {
+    display: flex; gap: 10px; align-items: center; min-height: 0;
+    padding: 0 36px 0 0; margin: 0 0 6px; background: none; border: none;
+  }
+  .tcard .tcard-band > :first-child, .tcard .task-cover, .tcard .tcard-pills,
+  .tcard .tfoot > :not(.bookmark), .app .feed .tcard .tfoot .respond-quick,
+  .app .feed .tcard .tfoot .who, .tcard .tcard-band::before { display: none !important }
+  .tcard .tcard-band > :nth-child(2) { display: flex; align-items: center; gap: 5px; white-space: nowrap; min-width: 0; overflow: hidden }
+  .tcard .tcard-band > :nth-child(2) small::before { content: "· "; color: #a1a1aa }
+  .feed .tcard .tcard-band :is(strong,small) {
+    font-size: 12.5px; color: #6e6e73; font-weight: 400; margin: 0;
+  }
+  .tcard-band strong { overflow: hidden; text-overflow: ellipsis }
+  .feed .tcard .tcard-band .tprice {
+    order: -1; flex: none; margin: 0; padding: 0; color: #111;
+    font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums;
+  }
+  .feed .tcard .tcard-body { display: block; position: static; padding: 0; margin: 0 }
+  .app .feed .tcard .tcard-body .ttitle {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+    overflow: hidden; margin: 0 0 4px; color: #111;
+    font-size: 15.5px; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em;
+  }
+  @layer actions {
+    /* The article handles taps across the whole card. */
+    .app .feed .tcard a.ttitle { min-height: 0 !important }
+    .app .feed .tgrid .card.tcard .tfoot button.btn.line.sm.respond-quick,
+    .app .feed .tgrid .card.tcard .tfoot button.respond-quick { display: none !important }
+  }
+  .app .feed .tcard .tcard-body p {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+    overflow: hidden; margin: 0 0 8px;
+    font-size: 13.5px; font-weight: 400; line-height: 1.4; color: #52525b;
+  }
+  .feed .tcard .task-signals {
+    display: flex; gap: 6px; flex-wrap: wrap; font-size: 12px;
+    color: #6e6e73; padding: 0; margin: 0;
+  }
+  .tcard .task-signals > span:last-child { flex-basis: auto }
+  .tcard .task-signals span + span:not(.trust-pill)::before { content: "· "; margin-right: 3px }
+  .feed .tcard .tfoot { display: contents }
+  .feed .tcard .tfoot button.bookmark {
+    position: absolute; top: 6px; right: 6px; width: 44px; height: 44px;
+    border: none; background: transparent; box-shadow: none; margin: 0;
+  }
+
+  .app .tabbar {
+    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr);
+    position: fixed; inset: auto 0 0; z-index: 45;
+    background: rgb(255 255 255 / 92%); border-top: var(--mobile-line);
+    -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+    padding: 6px 8px calc(6px + var(--mobile-safe));
+  }
+  .tabbar .tab { justify-content: center; padding: 0; font-size: 10.5px; font-weight: 500; color: #8e8e93 }
+  .tabbar .tab.on, .tabbar .tab.on .ti { background: transparent; box-shadow: none; color: #111; font-weight: 600 }
+  .tabbar .tab .ti { height: 24px }
+  .app .tabbar .plus {
+    justify-self: center; width: 44px; height: 44px; background: #111;
+    color: white; border: none; border-radius: 14px; box-shadow: none;
+  }
+  body:has(.convo) .tabbar { display: none !important }
+  .convo .composer { flex: none; padding-bottom: calc(10px + var(--mobile-safe)) !important; background: white }
+  .convo .composer .input { flex: 1; width: 0 }
+  .convo .msgs { flex: 1; min-height: 0; overflow-y: auto }
+
+  dialog.filter-panel, .app .sheet.task-sheet {
+    position: fixed; inset: auto 0 0; margin: 0; width: 100%; max-width: 100%;
+    max-height: 86dvh; border: 0; border-radius: 20px 20px 0 0;
+    background: white; padding: 0; overflow: hidden;
+  }
+  dialog.filter-panel[open] { display: flex; flex-direction: column }
+  dialog.filter-panel::before, .task-sheet .sheet-grab {
+    content: ""; display: block; flex: none; width: 36px; height: 4px;
+    background: #d1d1d6; border-radius: 999px; margin: 8px auto;
+  }
+  dialog.filter-panel .refine {
+    overflow-y: auto; overscroll-behavior: contain; min-height: 0;
+    padding: 0 16px; gap: 14px;
+  }
+  dialog.filter-panel .refine > * { flex: none; min-width: 0 }
+  .filter-actions, .task-sheet .task-sticky-action {
+    position: sticky; bottom: 0; z-index: 4; background: white;
+    padding: 8px 16px calc(8px + var(--mobile-safe)); margin: 0 -16px;
+    border-top: var(--mobile-line);
+  }
+  .filter-actions { display: flex; flex-direction: column-reverse }
+  .filter-actions .black, .task-sheet .btn.black.wide, .task-sheet .brief-swipe {
+    --btn-h: 48px; --btn-r: 14px; width: 100%; height: 48px;
+    background: #111; color: white; border-radius: 14px;
+  }
+  .app .sheet.task-sheet { max-height: 92dvh; overflow-y: auto; padding: 0 16px 0 }
+  .task-sheet .brief-contract { padding: 0; margin-bottom: 0; display: flex; flex-direction: column }
+  .task-sheet .brief-contract > * { flex: none; min-width: 0 }
+  .task-sheet .brief-contract:not(:has(.task-sticky-action)) { padding-bottom: calc(16px + var(--mobile-safe)) }
+  .task-sheet .task-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 4px }
+  .task-sheet .task-tools :is(.iconbtn,.bookmark) { width: 44px; height: 44px; border: none; background: transparent; box-shadow: none }
+  .task-sheet .task-sticky-action {
+    order: 1;
+    padding: 12px 16px calc(12px + var(--mobile-safe));
+    margin: 12px -16px 0;
+    background: rgb(255 255 255 / 96%);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+  }
+  .task-sheet .task-sticky-action .brief-swipe { margin: 0 }
+  .task-sheet .task-sticky-action .brief-swipe span[aria-live] { color: white; background: none; animation: none }
+  .task-sheet .brief-thumb { width: 44px; height: 44px; top: 2px }
+}
