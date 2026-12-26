@@ -846,12 +846,14 @@
 
   .app .feed .feed-featured .mobile-top-card .mobile-top-mark {
     position: absolute;
-    right: -92px;
-    bottom: -78px;
-    width: 236px;
+    right: 48px;
+    top: 37px;
+    bottom: auto;
+    width: 54px;
     height: auto;
     aspect-ratio: 862 / 625;
-    opacity: 0.9;
+    transform: none;
+    opacity: 1;
     pointer-events: none;
     z-index: 0;
     filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.12));

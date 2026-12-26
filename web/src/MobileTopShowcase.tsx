@@ -25,16 +25,16 @@ function TopMark() {
   const id = useId();
   return <svg className="mobile-top-mark" viewBox="57 179 862 625" aria-hidden="true" focusable="false">
     <defs>
-      <linearGradient id={id} x1="8%" y1="0%" x2="92%" y2="100%">
-        <stop offset="0" stopColor="#f7f8fa" stopOpacity="0.72" />
-        <stop offset=".22" stopColor="#c5cad2" stopOpacity="0.38" />
-        <stop offset=".46" stopColor="#eef0f3" stopOpacity="0.62" />
-        <stop offset=".62" stopColor="#8d949e" stopOpacity="0.28" />
-        <stop offset=".82" stopColor="#d8dce3" stopOpacity="0.55" />
-        <stop offset="1" stopColor="#aeb4bd" stopOpacity="0.34" />
+      <linearGradient id={id} x1="12%" y1="8%" x2="86%" y2="92%">
+        <stop offset="0%" stopColor="#FFFFFF" />
+        <stop offset="48%" stopColor="#E3E6EA" />
+        <stop offset="100%" stopColor="#AEB6C0" />
       </linearGradient>
     </defs>
-    <g fill={`url(#${id})`}>
+    <g transform="translate(0 28)" fill="#050608" opacity="0.55">
+      {X_OUTLINES.map((points, i) => <polygon key={"u" + i} points={points.map(pair => pair.join(",")).join(" ")} />)}
+    </g>
+    <g fill={`url(#${id})`} stroke="rgba(255,255,255,0.46)" strokeWidth="9" strokeLinejoin="miter">
       {X_OUTLINES.map((points, i) => <polygon key={i} points={points.map(pair => pair.join(",")).join(" ")} />)}
     </g>
   </svg>;
