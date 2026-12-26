@@ -1,8 +1,9 @@
 import {publicCategories} from "../shared/task-categories";
 // Сборка сайта в docs/ (GitHub Pages). Версия ставится в имя файлов, <meta> и version.json.
-import { rmSync, mkdirSync, writeFileSync, readdirSync, copyFileSync } from "node:fs";
+import { rmSync, mkdirSync, writeFileSync, readdirSync, copyFileSync, existsSync } from "node:fs";
 const root = import.meta.dir + "/..";
 const BUILD = process.env.BUILD || new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
+const TODAY = new Date().toISOString().slice(0, 10);
 rmSync(root + "/docs/assets", { recursive: true, force: true }); mkdirSync(root + "/docs/assets", { recursive: true });
 mkdirSync(root + "/docs/fonts", { recursive: true });
 for (const f of readdirSync(root + "/web/fonts")) copyFileSync(root + "/web/fonts/" + f, root + "/docs/fonts/" + f);
@@ -16,24 +17,38 @@ const localOCR: Bun.BunPlugin = {
     }));
   }
 };
-const out = await Bun.build({ plugins: [localOCR], external: ["../fonts/*"], entrypoints: [root + "/web/src/main.tsx"], outdir: root + "/docs/assets", minify: true, naming: "[name]-[hash].[ext]", define: { BUILD: JSON.stringify(BUILD), "process.env.NODE_ENV": '"production"' }, target: "browser" });
+const out = await Bun.build({
+  plugins: [localOCR],
+  external: ["../fonts/*"],
+  entrypoints: [root + "/web/src/main.tsx"],
+  outdir: root + "/docs/assets",
+  format: "esm",
+  splitting: true,
+  minify: true,
+  naming: { entry: "[name]-[hash].[ext]", chunk: "chunk-[name]-[hash].[ext]", asset: "[name]-[hash].[ext]" },
+  define: { BUILD: JSON.stringify(BUILD), "process.env.NODE_ENV": '"production"' },
+  target: "browser",
+});
 if (!out.success) { console.error(out.logs); process.exit(1); }
 const files = readdirSync(root + "/docs/assets");
-const js = files.find((f) => f.endsWith(".js")); const css = files.find((f) => f.endsWith(".css"));
+const js = files.find((f) => f.startsWith("main-") && f.endsWith(".js"));
+const css = files.find((f) => f.startsWith("main-") && f.endsWith(".css"));
 if (!js || !css) { console.error("нет js/css", files); process.exit(1); }
-writeFileSync(root + "/docs/assets/theme-init.js", `(()=>{try{localStorage.removeItem("xorus_theme")}catch{}const r=document.documentElement;r.removeAttribute("data-theme");r.style.colorScheme="light";document.querySelector('meta[name="theme-color"]')?.setAttribute("content","#FFFFFF")})();`);
+writeFileSync(root + "/docs/assets/theme-init.js", `(()=>{try{localStorage.removeItem("xorus_theme")}catch{}const r=document.documentElement;r.removeAttribute("data-theme");r.style.colorScheme="light";document.querySelector('meta[name="theme-color"]')?.setAttribute("content","#ffffff")})();`);
+const origin = "https://dsssssz.github.io/xorus/";
+const ogImage = origin + "og-image.png";
 const html = `<!doctype html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#FFFFFF">
+<meta name="theme-color" content="#ffffff">
 <meta name="build" content="${BUILD}">
 <meta name="robots" content="index, follow">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://xorus-api.pitlane-taksimaga.workers.dev; font-src 'self'; connect-src 'self' https://xorus-api.pitlane-taksimaga.workers.dev wss://xorus-api.pitlane-taksimaga.workers.dev${process.env.DEV_CSP === "1" ? " http://127.0.0.1:3497 ws://127.0.0.1:3497" : ""}; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
-<meta name="description" content="Найди онлайн-задачу или размести заказ в тестовом XORUS. Монтаж, дизайн, ТГ-боты и тексты. Реальных выплат пока нет.">
-<link rel="canonical" href="https://dsssssz.github.io/xorus/">
+<meta name="description" content="XORUS — безопасные сделки, онлайн-задачи и услуги под защитой Купол. Монтаж, дизайн, ТГ-боты, тексты и разработка.">
+<link rel="canonical" href="${origin}">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="XORUS">
@@ -42,18 +57,21 @@ const html = `<!doctype html>
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ru_RU">
 <meta property="og:site_name" content="XORUS">
-<meta property="og:url" content="https://dsssssz.github.io/xorus/">
-<meta property="og:title" content="XORUS — онлайн-задачи и безопасные сделки">
-<meta property="og:description" content="Задачи по дизайну, монтажу, ботам и текстам. Тестовый режим, реальных выплат пока нет.">
-<meta property="og:image" content="https://dsssssz.github.io/xorus/icons/icon-512.png">
+<meta property="og:url" content="${origin}">
+<meta property="og:title" content="XORUS — Безопасные сделки, задачи и услуги">
+<meta property="og:description" content="Безопасные сделки · Задачи и услуги · Защита Купол. Онлайн-задачи, исполнители и эскроу.">
+<meta property="og:image" content="${ogImage}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="XORUS — Безопасные сделки, задачи и услуги, защита Купол">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="XORUS — онлайн-задачи и безопасные сделки">
-<meta name="twitter:description" content="Бери оплачиваемые онлайн-задачи или размещай заказы на XORUS. Безопасная сделка и быстрый старт.">
-<meta name="twitter:image" content="https://dsssssz.github.io/xorus/icons/icon-512.png">
+<meta name="twitter:title" content="XORUS — Безопасные сделки, задачи и услуги">
+<meta name="twitter:description" content="Безопасные сделки · Задачи и услуги · Защита Купол. Онлайн-задачи, исполнители и эскроу.">
+<meta name="twitter:image" content="${ogImage}">
 <script src="assets/theme-init.js"></script>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<title>XORUS — онлайн-задачи и безопасные сделки</title>
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+<title>XORUS — Безопасные сделки, задачи и услуги</title>
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","name":"XORUS","url":"https://dsssssz.github.io/xorus/","logo":"https://dsssssz.github.io/xorus/icons/icon-512.png"},{"@type":"WebSite","name":"XORUS","url":"https://dsssssz.github.io/xorus/","inLanguage":"ru-RU","potentialAction":{"@type":"SearchAction","target":"https://dsssssz.github.io/xorus/#/?q={search_term_string}","query-input":"required name=search_term_string"}}]}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='57 179 862 625'%3E%3Cpolygon points='57,804 265,804 890,179 682,179'/%3E%3Cpolygon points='57,179 265,179 427,340 322,444'/%3E%3Cpolygon points='531,624 635,521 919,804 711,804'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://xorus-api.pitlane-taksimaga.workers.dev" crossorigin>
@@ -74,33 +92,53 @@ writeFileSync(root + "/docs/index.html", html);
 writeFileSync(root + "/docs/version.json", JSON.stringify({ build: BUILD }));
 writeFileSync(root + "/docs/.nojekyll", "");
 writeFileSync(root + "/docs/robots.txt", "User-agent: *\nAllow: /\nSitemap: https://dsssssz.github.io/xorus/sitemap.xml\n");
-const origin="https://dsssssz.github.io/xorus/";
+if (existsSync(root + "/web/og-image.png")) copyFileSync(root + "/web/og-image.png", root + "/docs/og-image.png");
 for (const [slug,label,description] of publicCategories) {
   const folder=root+"/docs/categories/"+slug;
   const url=origin+"categories/"+slug+"/";
   mkdirSync(folder,{recursive:true});
   writeFileSync(folder+"/index.html",`<!doctype html><html lang="ru"><head><meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1"><title>${label} · XORUS</title>
-  <meta name="description" content="${description} Тестовый режим · реальных выплат нет.">
-  <meta property="og:title" content="${label} · XORUS"><meta property="og:description" content="${description}">
-  <meta property="og:image" content="${origin}icons/icon-512.png"><link rel="canonical" href="${url}">
+  <meta name="description" content="${description} Безопасные сделки под защитой Купол.">
+  <meta property="og:type" content="website"><meta property="og:site_name" content="XORUS"><meta property="og:locale" content="ru_RU">
+  <meta property="og:url" content="${url}"><meta property="og:title" content="${label} · XORUS"><meta property="og:description" content="${description}">
+  <meta property="og:image" content="${ogImage}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${label} · XORUS"><meta name="twitter:description" content="${description}"><meta name="twitter:image" content="${ogImage}">
+  <link rel="canonical" href="${url}">
   <style>body{font:16px/1.5 system-ui;max-width:36rem;margin:10vh auto;padding:0 20px;color:#15161a}a{color:inherit}</style></head>
   <body><main><p><a href="../../">XORUS</a></p><h1>${label}</h1><p>${description}</p>
-  <p>Тестовый режим · реальных выплат нет</p><a href="../../?category=${encodeURIComponent(label)}#/">Открыть ленту этой категории</a></main></body></html>`);
+  <p>Безопасные сделки под защитой Купол</p><a href="../../?category=${encodeURIComponent(label)}#/">Открыть ленту этой категории</a></main></body></html>`);
 }
 const pages=[origin,...publicCategories.map(([slug])=>origin+"categories/"+slug+"/")];
 writeFileSync(root+"/docs/sitemap.xml",`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${pages.map(url=>`<url><loc>${url}</loc></url>`).join("\n")}
+${pages.map(url=>`<url><loc>${url}</loc><lastmod>${TODAY}</lastmod></url>`).join("\n")}
 </urlset>
 `);
 mkdirSync(root + "/docs/icons", { recursive: true });
 for (const f of readdirSync(root + "/web/icons")) copyFileSync(root + "/web/icons/" + f, root + "/docs/icons/" + f);
 mkdirSync(root + "/docs/img", { recursive: true });
 for (const f of readdirSync(root + "/web/img")) copyFileSync(root + "/web/img/" + f, root + "/docs/img/" + f);
-writeFileSync(root + "/docs/manifest.webmanifest", JSON.stringify({ name: "XORUS", short_name: "XORUS", description: "Биржа цифровых микрозадач: ТГ-боты, превью, монтаж, Discord и тексты. Безопасная сделка от 500 ₽.", start_url: "./#/", scope: "./", display: "standalone", orientation: "portrait", background_color: "#FFFFFF", theme_color: "#FFFFFF", lang: "ru", icons: [{ src: "icons/icon-192.png", sizes: "192x192", type: "image/png" }, { src: "icons/icon-512.png", sizes: "512x512", type: "image/png" }, { src: "icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" }] }));
-writeFileSync(root + "/docs/404.html", '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#FFFFFF"><script src="assets/theme-init.js"></script><meta http-equiv="refresh" content="0;url=./"><title>XORUS</title></head><body style="font-family:-apple-system,system-ui,sans-serif;padding:32px"><p>Такой страницы нет. <a href="./">Открыть XORUS</a></p></body></html>');
-console.log("build", BUILD, js, css);
+writeFileSync(root + "/docs/manifest.webmanifest", JSON.stringify({
+  name: "XORUS — Безопасные сделки",
+  short_name: "XORUS",
+  description: "Безопасные сделки · Задачи и услуги · Защита Купол. Онлайн-задачи и исполнители.",
+  start_url: "./",
+  scope: "./",
+  display: "standalone",
+  orientation: "portrait",
+  background_color: "#ffffff",
+  theme_color: "#ffffff",
+  lang: "ru",
+  icons: [
+    { src: "icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+    { src: "icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+    { src: "icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" }
+  ]
+}));
+writeFileSync(root + "/docs/404.html", '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff"><script src="assets/theme-init.js"></script><meta http-equiv="refresh" content="0;url=./"><title>XORUS</title></head><body style="font-family:-apple-system,system-ui,sans-serif;padding:32px"><p>Такой страницы нет. <a href="./">Открыть XORUS</a></p></body></html>');
+const chunks = files.filter((f) => f.startsWith("chunk-") && f.endsWith(".js"));
+console.log("build", BUILD, js, css, "chunks:", chunks.length);
 
 // Same-origin OCR assets. Loaded only when a public photo is selected.
 const ocr=root+"/docs/assets/ocr";
