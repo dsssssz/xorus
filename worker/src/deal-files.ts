@@ -1,6 +1,27 @@
 // Серверная проверка файлов сделок (исходники и версии результатов):
 // изображения, видео, документы и безопасные ZIP-архивы.
-import { rejectDangerousFilename, hasTrailingJpegPayload } from "./media-guard";
+import { rejectDangerousFilename, hasTrailingJpegPayload, detectDangerousPayload } from "./media-guard";
+
+function hasTrailingPngPayload(bytes: Uint8Array): boolean {
+  // Walk PNG chunks starting at byte 8 (after 8-byte signature) until IEND.
+  let off = 8;
+  while (off + 12 <= bytes.length) {
+    const len = ((bytes[off] << 24) | (bytes[off + 1] << 16) | (bytes[off + 2] << 8) | bytes[off + 3]) >>> 0;
+    const type = String.fromCharCode(bytes[off + 4], bytes[off + 5], bytes[off + 6], bytes[off + 7]);
+    const next = off + 12 + len;
+    if (next > bytes.length) return false;
+    if (type === "IEND") {
+      return bytes.length - next > 16;
+    }
+    off = next;
+  }
+  return false;
+}
+
+function hasDangerousPdfAction(bytes: Uint8Array): boolean {
+  const sample = new TextDecoder("latin1").decode(bytes.subarray(0, Math.min(bytes.length, 262144)));
+  return /\/(?:JavaScript|JS|Launch|OpenAction|AA|RichMedia|EmbeddedFile|XFA)\b/i.test(sample);
+}
 
 function startsWithBytes(src: Uint8Array, sig: number[]) {
   if (src.length < sig.length) return false;
@@ -111,7 +132,7 @@ export function inspectDealFile(bytes: Uint8Array, filename: unknown): DealFileG
   if (typeof filename !== "string" || !filename.trim()) {
     return { ok: false, reason: "Укажи имя файла", rule: "missing_name" };
   }
-  const cleanName = filename.trim().replace(/[\\/:*?"<>|]+/g, "_");
+  const cleanName = filename.replace(/[\x00-\x1f\x7f]+/g, "").trim().replace(/[\\/:*?"<>|]+/g, "_");
   const badName = rejectDangerousFilename(cleanName);
   if (badName) return { ok: false, reason: badName, rule: "dangerous_filename" };
 
@@ -143,9 +164,19 @@ export function inspectDealFile(bytes: Uint8Array, filename: unknown): DealFileG
     return { ok: false, reason: "Загрузка исполняемых файлов и скриптов запрещена", rule: "executable_magic" };
   }
 
+  if (ext === "png" || ext === "jpg" || ext === "jpeg" || ext === "webp") {
+    const dangerPayload = detectDangerousPayload(bytes);
+    if (dangerPayload) {
+      return { ok: false, reason: dangerPayload, rule: "dangerous_payload" };
+    }
+  }
+
   if (ext === "png") {
     if (!startsWithBytes(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) {
       return { ok: false, reason: "Файл не является корректным PNG", rule: "bad_png_magic" };
+    }
+    if (hasTrailingPngPayload(bytes)) {
+      return { ok: false, reason: "PNG повреждён или содержит скрытые данные после изображения", rule: "png_polyglot" };
     }
   } else if (ext === "jpg" || ext === "jpeg") {
     if (!startsWithBytes(bytes, [0xff, 0xd8, 0xff])) {
@@ -171,6 +202,9 @@ export function inspectDealFile(bytes: Uint8Array, filename: unknown): DealFileG
   } else if (ext === "pdf") {
     if (!startsWithBytes(bytes, [0x25, 0x50, 0x44, 0x46, 0x2d])) {
       return { ok: false, reason: "Файл не является корректным PDF", rule: "bad_pdf_magic" };
+    }
+    if (hasDangerousPdfAction(bytes)) {
+      return { ok: false, reason: "PDF содержит активные скрипты или автозапуск и отклонён", rule: "pdf_active_content" };
     }
   } else if (ext === "txt") {
     const txt = new TextDecoder("utf-8", { fatal: false }).decode(bytes);

@@ -11,6 +11,7 @@ const groups = [
   ["Уровни карт", "card-tiers"],
   ["Центр безопасности", "security-center"],
   ["Каталог, почта и предзапуск", "product-pilot"],
+  ["Аудит безопасности (13 классов)", "security-13"],
 ];
 
 export async function checkRelease() {
