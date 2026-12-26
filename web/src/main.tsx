@@ -46,7 +46,7 @@ import { Sculpture } from "./Sculpture";
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { call, auth, ApiError, uploadPhoto, uploadChatAttachment, readPublicFeed, API } from "./api";
-import { CategoryIcon, Wordmark, XLoader, XWatermark, Icon, Avatar, AuthImg, PhotoViewer, PhotoButton, Nick, Sheet, Toaster, toast, useWide, usePoll, rub, num, ago, time, dateTime, dateShort, plural , XEmblem } from "./ui";
+import { CategoryIcon, Wordmark, XLoader, XWatermark, Icon, Avatar, AuthImg, PhotoViewer, PhotoButton, Nick, Sheet, Toaster, toast, useWide, usePoll, rub, num, ago, time, dateTime, dateShort, plural, PlatinumX } from "./ui";
 import { dealCaption, OfferCard, OfferComposer, Tracker, ResultDownloads, Lock, type Offer, type Deal } from "./offer";
 import "./app.css";
 import "./discovery.css";
@@ -71,13 +71,14 @@ import { History, DealFeedback } from "./reputation";
 import type { Reputation } from "../../shared/reviews";
 import { getReplyTemplates, getChatQuickPhrases } from "./quickTemplates";
 import { FeedNumber, Bookmark, beginner, recommendations, useSearchInterests, useFavorites, useList, GuestBookmarks } from "./discovery";
-import { NotFound, TermsCheck, LegalPage, HelpPage, ResetPassword, AccountBlock, ProfileEdit, GuardedImg, installErrorReporter, DocLinks } from "./account";
+import { NotFound, TermsCheck, LegalPage, HelpPage, ResetPassword, AccountBlock, ProfileEdit, GuardedImg, installErrorReporter } from "./account";
 import "./art-direction.css";
 import "./buttons.css";
 import "./mobile-avito.css";
 import "./mobile-compact.css";
 import "./mobile-controls.css";
 import "./mobile-floating.css";
+import "./auth.css";
 import { useCompactLayout } from "./useCompactLayout";
 import { HowItWorks, PublicProfile, ShareProfile } from "./Trust";
 
@@ -151,7 +152,7 @@ function AuthForm(p: { customer?: boolean; onIn: (role?: string) => void }) {
   const [emailChallenge, setEmailChallenge] = useState<EmailChallenge | null>(null);
   const [pendingLogin, setPendingLogin] = useState<{ token: string; role?: string } | null>(null);
   const [emailLoginEnabled, setEmailLoginEnabled] = useState(false);
-  const [f, setF] = useState<any>({ login: "", password: "", name: "", role: p.customer ? "customer" : "teen", ageBand: "", terms: false });
+  const [f, setF] = useState<any>({ login: "", password: "", name: "", role: p.customer ? "customer" : "teen", terms: false });
   const [e, setE] = useState(""); const [busy, setBusy] = useState(false); const [resetMode, setResetMode] = useState(false);
   const [browserCheck,enableBrowserCheck]=useState(false);
   useEffect(() => {
@@ -190,7 +191,7 @@ function AuthForm(p: { customer?: boolean; onIn: (role?: string) => void }) {
       const result=action==="login" ? await call("/auth/login",{login:f.login,password:f.password,browserKey:device})
         : action==="code" ? await call("/auth/tg/verify",{token:challenge.token,code})
         : action==="cloud" ? await call("/auth/tg/cloud-password",{challengeId:challenge.challengeId,password:f.password})
-        : await call("/auth/tg/complete",{onboardingToken:challenge.onboardingToken,name:f.name,role:f.role,ageBand:f.ageBand,terms:f.terms,browserKey:device});
+        : await call("/auth/tg/complete",{onboardingToken:challenge.onboardingToken,name:f.name,role:f.role,ageBand:"under18",terms:f.terms,browserKey:device});
       if (result.needOnboarding || result.needCloudPassword) {
         setChallenge(result); setStep(result.needOnboarding?"join":"cloud");
         set("name",result.suggestedName||""); set("password","");
@@ -199,43 +200,50 @@ function AuthForm(p: { customer?: boolean; onIn: (role?: string) => void }) {
       }
     } catch (x) { popup?.close(); setE(err(x)); } finally { setBusy(false); }
   };
-  if (resetMode) return <ResetPassword initialLogin={f.login} onBack={() => setResetMode(false)} />;
-  return <div className="tg-auth">
+  if (resetMode) return <div className="tg-auth" data-step="reset">
+    <div className="auth-mark"><PlatinumX animated h={34} /></div>
+    <ResetPassword initialLogin={f.login} onBack={() => setResetMode(false)} />
+  </div>;
+  return <div className="tg-auth" data-step={step}>
+    <div className="auth-mark"><PlatinumX animated h={step==="start" ? 54 : 34} /></div>
     <h1 className="h1">{step==="join"?"Как тебя зовут?":step==="cloud"?"Облачный пароль":step==="code"?"Код из Telegram":"Вход в XORUS"}</h1>
     {step==="start" && <>
-      <p className="sub">Получи одноразовый код в Telegram — без пароля.</p>
-      <button className="btn black wide" disabled={busy} onClick={()=>submit("start")}>Получить код в Telegram</button>
-      <button className="btn text wide sm" disabled={busy} onClick={()=>{setE("");setStep("login");}}>Войти по логину и паролю</button>
+      <p className="sub">Одноразовый код придёт в Telegram. Без паролей и лишних шагов.</p>
+      <button className="btn black wide" disabled={busy} onClick={()=>submit("start")}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M21.8 2.4 2.3 10c-1.3.5-1.3 1.3-.2 1.7l5 1.6 1.9 6c.2.6.6.7 1.1.2l2.8-2.7 5.2 3.8c.9.5 1.5.2 1.7-.8L23 3.5c.2-1-.3-1.5-1.2-1.1ZM9.7 17.6l-1.1-4.7 10.6-6.6-8.8 8.1Z"/>
+        </svg>
+        Получить код в Telegram
+      </button>
+      <button className="btn text wide sm" disabled={busy} onClick={()=>{setE("");setStep("login");}}><span>Уже есть логин? <b>Войти по логину</b></span></button>
     </>}
     {step==="code" && <>
       <p className="sub">Нажми «Старт» в чате с ботом и введи код здесь. Ссылка действует 10 минут.</p>
-      <a className="btn line wide" target="_blank" rel="noopener noreferrer" href={challenge.url}>Открыть Telegram</a>
+      <a className="btn text wide auth-open" target="_blank" rel="noopener noreferrer" href={challenge.url}>Открыть Telegram</a>
       <input className="input tg-code" aria-label="Код из Telegram" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*" maxLength={6} placeholder="000000" value={code}
         onChange={x=>setCode(x.target.value.replace(/\D/g,""))} onKeyDown={x=>{if(x.key==="Enter" && code.length===6) submit("code");}}/>
       <button className="btn black wide" disabled={busy||code.length!==6} onClick={()=>submit("code")}>Войти</button>
       <button className="btn text wide sm" disabled={busy} onClick={()=>submit("start")}>Получить новый код</button>
     </>}
     {step==="cloud" && <>
-      {challenge.hint && <p className="sub">Подсказка: {challenge.hint}</p>}
+      <p className="sub">{challenge.hint ? "Подсказка: " + challenge.hint : "Введи облачный пароль XORUS."}</p>
       <label className="field"><span>Пароль</span><input type="password" className="input" autoComplete="current-password" maxLength={128} value={f.password} onChange={x=>set("password",x.target.value)} onKeyDown={x=>{if(x.key==="Enter") submit("cloud");}}/></label>
       <button className="btn black wide" disabled={busy||!f.password} onClick={()=>submit("cloud")}>Продолжить</button>
-      <button className="btn text wide sm" onClick={()=>setForgot(true)}>Забыли пароль?</button>
+      <button className="btn text wide sm" onClick={()=>setForgot(true)}>Забыл пароль?</button>
       {forgot && <p className="note">Обратись в поддержку XORUS{support && <> · <a href={"mailto:"+support}>{support}</a></>}</p>}
     </>}
     {step==="join" && <>
+      <p className="sub">Заполни профиль, чтобы начать.</p>
       <label className="field"><span>Имя или псевдоним</span><input className="input" value={f.name} onChange={(x) => set("name", x.target.value)} maxLength={40} /></label>
       <div className="field"><span>Роль</span><div className="seg"><SilverBubble />
         <button type="button" className={f.role === "teen" ? "on" : ""} onClick={() => {set("role", "teen"); setE("");}}>Исполнитель</button>
         <button type="button" className={f.role === "customer" ? "on" : ""} onClick={() => {set("role", "customer"); setE("");}}>Заказчик</button>
       </div></div>
-      <div className="field"><span>Возраст</span><div className="seg"><SilverBubble />
-        <button type="button" className={f.ageBand === "under18" ? "on" : ""} onClick={() => set("ageBand", "under18")}>14–17 лет</button>
-        <button type="button" className={f.ageBand === "18+" ? "on" : ""} onClick={() => set("ageBand", "18+")}>18+</button>
-      </div></div>
       <TermsCheck checked={f.terms} onChange={v=>set("terms",v)}/>
-      <button className="btn black wide" disabled={busy||!f.terms||!f.ageBand||f.name.trim().length<2} onClick={()=>submit("join")}>Создать аккаунт</button>
+      <button className="btn black wide" disabled={busy||!f.terms||f.name.trim().length<2} onClick={()=>submit("join")}>Создать аккаунт</button>
     </>}
     {step==="login" && <>
+        {!emailChallenge && <p className="sub">{inMethod==="email" ? "Введи почту, привязанную к аккаунту." : "Введи логин и пароль."}</p>}
         {emailLoginEnabled && (
           <div className="seg" style={{ marginTop: 10 }}><SilverBubble />
             <button type="button" disabled={busy} className={inMethod === "password" ? "on" : ""} onClick={() => { setInMethod("password"); setEmailChallenge(null); setE(""); }}>По паролю</button>
@@ -244,7 +252,7 @@ function AuthForm(p: { customer?: boolean; onIn: (role?: string) => void }) {
         )}
         {inMethod === "email" ? (
           emailChallenge ? (
-            <div style={{ marginTop: 12 }}>
+            <>
               <EmailCode
                 key={emailChallenge.id}
                 challenge={emailChallenge}
@@ -270,13 +278,13 @@ function AuthForm(p: { customer?: boolean; onIn: (role?: string) => void }) {
                   }
                 }}
               />
-            </div>
+            </>
           ) : (
-            <div style={{ marginTop: 12 }}>
+            <>
               <label className="field"><span>Подтверждённая почта</span><input className="input" type="email" autoComplete="email" placeholder="name@example.com" value={emailInput} onChange={(x) => setEmailInput(x.target.value)} onKeyDown={(x) => { if (x.key === "Enter") startEmailLogin(); }} /></label>
 
-              <button type="button" className="btn black wide" style={{ marginTop: 8 }} disabled={busy || !emailInput.includes("@")} onClick={startEmailLogin}>Получить 6-значный код</button>
-            </div>
+              <button type="button" className="btn black wide" disabled={busy || !emailInput.includes("@")} onClick={startEmailLogin}>Получить 6-значный код</button>
+            </>
           )
         ) : (<>
           <label className="field"><span>Логин</span><input className="input" autoComplete="username" value={f.login} autoCapitalize="none" autoCorrect="off" onChange={(x) => set("login", x.target.value)} /></label>
@@ -287,19 +295,26 @@ function AuthForm(p: { customer?: boolean; onIn: (role?: string) => void }) {
     </>}
     {e && <div role="alert" className="err">{e}</div>}
     {step!=="start" && <button className="btn text wide sm" disabled={busy} onClick={()=>{setStep("start");setForgot(false);setE("");set("password","");setEmailChallenge(null);setInMethod("password");}}>Назад</button>}
-    <DocLinks />
+    {step==="start" && <div className="auth-legal">
+      Продолжая, ты соглашаешься с <a href="#/terms" target="_blank" rel="noopener">Правилами</a> и <a href="#/privacy" target="_blank" rel="noopener">Конфиденциальностью</a>
+    </div>}
   </div>;
 }
 
 function AuthSheet(p: { intent: Intent | null; onClose: () => void; onIn: (role?: string) => void }) {
-  const [last, setLast] = useState<Intent | null>(null);
-  useEffect(() => { if (p.intent) setLast(p.intent); }, [p.intent]);
-  const i = p.intent || last;
+  const panel = useRef<HTMLDialogElement>(null);
+  const open = !!p.intent;
+  useEffect(() => {
+    if (!open) return;
+    const dialog = panel.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [open]);
   return (
-    <Sheet open={!!p.intent} onClose={p.onClose} label="Вход в XORUS">
-      <button className="iconbtn" aria-label="Закрыть" onClick={p.onClose} style={{ position: "absolute", top: 12, right: 14 }}><Icon n="x" /></button>
-      <AuthForm key={i?.kind} customer={i?.kind === "post"} onIn={p.onIn} />
-    </Sheet>
+    <dialog ref={panel} className="auth-dialog" aria-label="Вход в XORUS" onCancel={p.onClose}>
+      <button className="auth-close" aria-label="Закрыть" onClick={p.onClose}><Icon n="x" /></button>
+      {p.intent && <AuthForm key={p.intent.kind} customer={p.intent.kind === "post"} onIn={p.onIn} />}
+    </dialog>
   );
 }
 function DownNote(p: { message: string; onRetry: () => void; big?: boolean; network?: boolean; loading?: boolean }) {
@@ -2228,27 +2243,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
             <div className="profile-id-copy">
               <h1 className="h1"><Nick name={u.name} role={u.role} /></h1>
               <div className="tmeta">
-                {(!compact || !p.me.canSwitchMode) && <span className="tag ink">{ROLE[u.role]}</span>}
-                {p.me.canSwitchMode && (
-                  <button
-                    type="button"
-                    className="btn line sm"
-                    aria-label={compact ? ROLE[u.role] + ", переключить на «" + (u.role === "teen" ? "Заказчик" : "Исполнитель") + "»" : undefined}
-                    style={{ minHeight: 28, padding: "2px 10px", fontSize: 12 }}
-                    onClick={async () => {
-                      const nextMode = u.role === "teen" ? "customer" : "teen";
-                      try {
-                        await call("/me/mode", { mode: nextMode });
-                        toast(nextMode === "customer" ? "Режим переключён: Заказчик" : "Режим переключён: Исполнитель");
-                        p.refreshMe();
-                      } catch (x) { toast(err(x)); }
-                    }}
-                  >
-                    {compact ? ROLE[u.role] + " ⇄" : <>Переключить на «{u.role === "teen" ? "Заказчик" : "Исполнитель"}»</>}
-                  </button>
-                )}
-                {u.ageBand && u.ageBand !== "18+" && <span className="tag">{AGE[u.ageBand]}</span>}
-                {u.role === "teen" && (p.me.eligibility?.underage ?? (!!u.ageBand && u.ageBand !== "18+")) && <span className="tag out">{u.consent ? "Согласие родителя есть" : "Нет согласия родителя"}</span>}
+                <span className="tag ink">{ROLE[u.role]}</span>
                 {p.me.reputation?.verified && <span className="tag"><Icon n="shield" s={13} /> Проверен</span>}
                 {u.status !== "active" && <span className="tag ink">На проверке</span>}
                 {(p.me as any).avatarPending && <span className="tag out">Фото на проверке</span>}

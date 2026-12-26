@@ -360,10 +360,4 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
  :is(.btn,.tabbar .plus,.theme-switch):active{transform:none}
 }
 
-.tg-auth { min-width: 0; overflow-wrap: anywhere; }
-.tg-auth .h1 { margin: 6px 0 12px; padding-right: 48px; font-size: 26px; }
-.tg-auth .sub { margin: 0 0 18px; }
-.tg-auth .input, .tgbox .input { min-width: 0; font-size: 16px; }
-.tg-auth .tg-code { margin: 16px 0; font-size: 26px; text-align: center; letter-spacing: .27em; font-variant-numeric: tabular-nums; }
-.tg-auth .btn.wide { max-width: 100%; white-space: normal; }
-.tg-auth .btn.text { margin-top: 6px; font-size: 14px; }
+.tgbox .input { min-width: 0; font-size: 16px; }

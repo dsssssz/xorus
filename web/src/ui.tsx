@@ -22,13 +22,52 @@ export const X_OUTLINES = [
   [[57,179],[322,444],[427,340],[265,179]],
   [[531,624],[711,804],[919,804],[635,521]],
 ];
+const xPolygons = X_OUTLINES.map((points,i) => <polygon key={i} points={points.map(pair => pair.join(",")).join(" ")} />);
+
 export function XEmblem(p: { h: number; color?: string; style?: React.CSSProperties; className?: string }) {
   return (
     <svg aria-hidden="true" viewBox="57 179 862 625" width={Math.round((p.h * 862) / 625 * 100) / 100} height={p.h} style={p.style} className={p.className} fill={p.color ?? "currentColor"}>
-      {X_OUTLINES.map((points,i) => <polygon key={i} points={points.map(pair => pair.join(",")).join(" ")} />)}
+      {xPolygons}
     </svg>
   );
 }
+export function PlatinumX({ h, animated = false }: { h: number; animated?: boolean }) {
+  const id = React.useId();
+  return (
+    <svg aria-hidden="true" className={animated ? "auth-x" : undefined}
+      viewBox="57 179 862 625" width={h * 862 / 625} height={h}>
+      <defs>
+        <linearGradient id={id} x1="310" y1="179" x2="666" y2="804" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#475060" />
+          <stop offset=".24" stopColor="#dfe6ef" />
+          <stop offset=".36" stopColor="#79828e" />
+          <stop offset=".49" stopColor="#3a4354" />
+          <stop offset=".53" stopColor="#bcc2cc" />
+          <stop offset=".65" stopColor="#fff" />
+          <stop offset=".82" stopColor="#79828e" />
+          <stop offset="1" stopColor="#475060" />
+        </linearGradient>
+        {animated && <>
+          <clipPath id={id+"-clip"}>{xPolygons}</clipPath>
+          <linearGradient id={id+"-light"} x2="100%" y2="12%">
+            <stop stopColor="white" stopOpacity="0" />
+            <stop offset=".5" stopColor="white" stopOpacity=".85" />
+            <stop offset="1" stopColor="white" stopOpacity="0" />
+          </linearGradient>
+        </>}
+      </defs>
+      {animated && <g fill="#475060">
+        <g transform="translate(0 36)">{xPolygons}</g>
+        <g transform="translate(0 18)" fill="#79828e">{xPolygons}</g>
+      </g>}
+      <g fill={`url(#${id})`} stroke="#79828e" strokeWidth="9" strokeLinejoin="round">{xPolygons}</g>
+      {animated && <g clipPath={`url(#${id}-clip)`}>
+        <rect className="auth-x-light" x="-360" y="179" width="360" height="625" fill={`url(#${id}-light)`} />
+      </g>}
+    </svg>
+  );
+}
+
 export function XWatermark(p: { h?: number }) {
   return <XEmblem h={p.h ?? 30} className="x-watermark" />;
 }
@@ -42,7 +81,7 @@ export function Wordmark(p: { size?: number; weight?: number; onClick?: () => vo
   return (
     <a className="wm" href="#/" onClick={p.onClick} role="img" aria-label="XORUS" style={{ fontSize: s, fontWeight: p.weight ?? 800 }}>
       <span className="wm-mark" style={{ marginRight: Math.round(s * 0.06 * 100) / 100 }}>
-        <XEmblem h={Math.round(s * 0.72 * 100) / 100} />
+        <PlatinumX h={Math.round(s * 0.72 * 100) / 100} />
       </span>
       <span>ORUS</span>
     </a>
