@@ -2279,19 +2279,20 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
           </div>
           {compact ? <>
             <MoreButton label="Действия профиля" onClick={() => {setSharing(false);setMenu(true)}} />
+            {sharing&&<ProfileQr id={u.id} name={u.name} close={()=>setSharing(false)}/>}
             <Sheet open={menu} onClose={() => setMenu(false)} label="Действия профиля">
-              {sharing?<ProfileQr id={u.id} close={()=>setSharing(false)}/>:<div className="mobile-actions">
+              <div className="mobile-actions">
                 <h2 className="h2">Профиль</h2>
                 <button onClick={() => { setMenu(false); setEditing(true); }}>Редактировать профиль</button>
-                <ShareProfile id={u.id} onShare={()=>setSharing(true)} />
+                <ShareProfile name={u.name} id={u.id} onShare={()=>{setMenu(false);setSharing(true)}} />
                 <button onClick={() => {
                   setMenu(false);
                   document.querySelector(".profile-settings")?.scrollIntoView({ block: "start" });
                 }}>Настройки и облачный пароль</button>
                 <button onClick={p.onLogout}>Выйти</button>
-              </div>}
+              </div>
             </Sheet>
-          </> : <ShareProfile id={u.id} />}
+          </> : <ShareProfile name={u.name} id={u.id} />}
           {p.me.reputation && <ProfileHeroMetrics info={p.me.reputation} openAwards={compact ? () => vault[1](0) : undefined} />}
         </div>
       </header>

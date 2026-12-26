@@ -156,6 +156,7 @@ export type XorusCardVisualProps = {
   serial?: string;
   backAction?: { label: React.ReactNode; onClick: () => void };
   showFilament?: boolean;
+  badge?: string;
   valKey?: string | number;
 };
 
@@ -172,6 +173,7 @@ export function XorusCardVisual({
   serial,
   backAction,
   showFilament,
+  badge,
   valKey,
 }: XorusCardVisualProps) {
   const rawId = useId();
@@ -205,6 +207,15 @@ export function XorusCardVisual({
             </>
           )}
           <AmexMetalSurfaceSvg id={uid + "metalFront"} />
+          {badge&&<>
+            <svg className="metal-lines" viewBox="0 0 318 188" fill="none" stroke="currentColor" aria-hidden>
+              <path d="M118 -4L268 192M158 -4L290 192M194 -4L306 192"/>
+              <path d="M102 192Q190 66 322 27" strokeDasharray="13 12"/>
+              <circle cx="211" cy="72" r="11"/>
+            </svg>
+            <span className="metal-badge">{badge}</span>
+          </>}
+          {!badge&&<>
           {showFilament && <div className="vx5-filament" aria-hidden="true" />}
           <CardFrameSvg id={uid + "gf"} skin={skin} />
           <div className="xcard-sheen" aria-hidden="true" />
@@ -285,6 +296,7 @@ export function XorusCardVisual({
             </svg>
           </div>
 
+          </>}
           {/* Bottom left: Balance / Budget + Holder */}
           <div key={valKey ?? "base"} className={"xcard-holder" + (valKey !== undefined ? " hero-pass-val-fade" : "")}>
             <strong className="xcard-val num" data-long={isLongValue ? "true" : "false"} aria-live="polite">
@@ -417,8 +429,8 @@ export function XorusWalletCard({balance,held,holderName,progress,action,childre
   const [asked,setAsked]=useState(false);
   const [saving,setSaving]=useState(false);
   const [hidden,hide]=useState(()=>{try{return localStorage.getItem(privacyKey)==="1"}catch{return false}});
-  const stack=useRef<HTMLDivElement>(null),hero=useRef<HTMLDivElement>(null),sheet=useRef<HTMLDivElement>(null);
-  const start=useRef({x:0,y:0,top:false});
+  const pocket=useRef<HTMLDivElement>(null),stack=useRef<HTMLDivElement>(null),hero=useRef<HTMLDivElement>(null),sheet=useRef<HTMLDivElement>(null);
+  const start=useRef({x:0,y:0});
   const closing=useRef(false);
   const money=hidden?()=>"•••• ₽":rub;
   const left=skinThreshold(preview)-progress.earned;
@@ -437,11 +449,16 @@ export function XorusWalletCard({balance,held,holderName,progress,action,childre
     const target=hero.current!,panel=sheet.current!;
     if(reverse)panel.parentElement!.scrollTop=0;
     const a=stack.current!.getBoundingClientRect(),b=target.getBoundingClientRect();
+    // Clip in the hero’s local coordinates, before the uniform scale.
+    const bottom=pocket.current!.getBoundingClientRect().bottom;
+    const cut=Math.max(0,100*(a.bottom-bottom)/a.height);
     const options:KeyframeAnimationOptions={duration:reduced()?0:reverse?285:430,direction:reverse?"reverse":"normal",easing:reverse?"ease-in":"cubic-bezier(.2,.88,.25,1)" ,fill:"both"};
     const animations=[
-      target.animate([{transform:`translate(${a.left-b.left}px,${a.top-b.top}px) scale(${a.width/b.width})`},{transform:"none"}],options),
-      panel.animate([{transform:"translateY(100%)"},{transform:"none"}],options),
-      panel.parentElement!.animate([{opacity:0},{opacity:1}],options)
+      target.animate([
+        {clipPath:`inset(0 0 ${cut}% 0)`,transform:`translate(${a.left-b.left}px,${a.top-b.top}px) scale(${a.width/b.width})`},
+        {clipPath:"inset(-20% -100% 0 -100%)",transform:"none"}
+      ],options),
+      panel.parentElement!.parentElement!.animate([{opacity:0},{opacity:1}],options)
     ];
     return Promise.all(animations.map(a=>a.finished.catch(()=>{}))).then(()=>animations.forEach(a=>a.cancel()));
   }
@@ -459,17 +476,17 @@ export function XorusWalletCard({balance,held,holderName,progress,action,childre
     const previous=document.body.style.overflow;
     document.body.style.overflow="hidden";
     root.inert=true;
-    sheet.current!.querySelector("button")!.focus({preventScroll:true});
+    sheet.current!.parentElement!.querySelector("button")!.focus({preventScroll:true});
     void morph();
     return ()=>{
       document.body.style.overflow=previous;
       root.inert=false;
-      stack.current?.focus({preventScroll:true});
+      pocket.current?.focus({preventScroll:true});
     };
   },[open]);
-  function card(id:CardSkinId,front=true){
+  function card(id:CardSkinId,front=true,label=id){
     return <div className={"metal-face"+(!front?" turned":"")}>
-      <XorusCardVisual variant="wallet" skin={CARD_SKINS[id]} primaryValue={<Digits value={balance==null?"—":money(balance)}/>}
+      <XorusCardVisual variant="wallet" badge={CARD_SKINS[label].name} skin={CARD_SKINS[id]} primaryValue={<Digits value={balance==null?"—":money(balance)}/>}
         secondaryLine={holderName.toUpperCase().slice(0,18)} isLongValue={(balance??0)>=1000000}
         ribbonTop="В РЕЗЕРВЕ" ribbonBottom={held==null?"—":money(held)} progress={progress}/>
     </div>;
@@ -480,12 +497,13 @@ export function XorusWalletCard({balance,held,holderName,progress,action,childre
   }
   function show(){setPreview(active);customize(false);setOpen(true)}
   return <Privacy.Provider value={hidden}>
-    <div className="wallet-stack" role="button" ref={stack} tabIndex={0} aria-label="Карта и финансы"
+    <div className="wallet-stack" role="button" ref={pocket} tabIndex={0} aria-label="Карта и финансы"
       onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();show()}}} onClick={show}>
-      <div className="metal-under" aria-hidden>{card(active==="platinum"?"obsidian":"platinum")}</div>
-      <Tilt>{card(active)}</Tilt>
+      <div className="metal-under" aria-hidden>{card("platinum")}</div>
+      <div className="wallet-card" ref={stack}>
+        {card("obsidian",true,active)}
+      </div>
     </div>
-    <div className="wallet-hint">Нажми на карту · Финансы и доход</div>
     {open&&createPortal(<div className="finance-mask" onClick={e=>{if(e.target===e.currentTarget)close()}}>
       <div className="finance" role="dialog" aria-modal="true" aria-label="Карта и финансы"
         onKeyDown={e=>{
@@ -498,7 +516,7 @@ export function XorusWalletCard({balance,held,holderName,progress,action,childre
             }
           }
         }}
-        onTouchStart={e=>{if(!e.currentTarget.contains(e.target as Node))return;start.current={x:e.touches[0].clientX,y:e.touches[0].clientY,top:e.currentTarget.scrollTop<=0}}}
+        onTouchStart={e=>{if(!e.currentTarget.contains(e.target as Node))return;start.current={x:e.touches[0].clientX,y:e.touches[0].clientY}}}
         onTouchMove={e=>{
           const el=hero.current;
           if(!el?.contains(e.target as Node)||e.touches.length!==1)return;
@@ -511,31 +529,29 @@ export function XorusWalletCard({balance,held,holderName,progress,action,childre
         onTouchEnd={e=>{
           resetDrag();
           if(!e.currentTarget.contains(e.target as Node))return;
-          const {x,y,top}=start.current,dx=e.changedTouches[0].clientX-x,dy=e.changedTouches[0].clientY-y;
-          if(top&&dy>65&&dy>Math.abs(dx))close();
-          else if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)*1.4&&hero.current?.contains(e.target as Node))
+          const {x,y}=start.current,dx=e.changedTouches[0].clientX-x,dy=e.changedTouches[0].clientY-y;
+          if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)*1.4&&hero.current?.contains(e.target as Node))
             void pick(styles[(index+(dx<0?1:3))%4]);
         }}>
+        <header>
+          <button aria-label="Закрыть" onClick={close}><Icon n="x" s={21}/></button>
+          <b>Карта XORUS</b>
+          <button aria-label={hidden?"Показать суммы":"Скрыть суммы"} onClick={()=>{
+            hide(!hidden);try{localStorage.setItem(privacyKey,hidden?"0":"1")}catch{}
+          }}><svg width="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>{hidden&&<path d="M3 3L21 21"/>}</svg></button>
+        </header>
         <div className="metal-hero" ref={hero}>
           {styles.map((id,i)=>{
             const delta=(i-index+5)%4-1;
-            return <div key={id} className="metal-slide" aria-hidden={!!delta}
-              style={{transform:`translateX(calc(${delta*104}% + var(--drag, 0px)))`,visibility:Math.abs(delta)>1?"hidden":"visible"}}
+            return <div key={id} className={"metal-slide"+(delta===-1?" previous":delta===2?" offscreen":"")} aria-hidden={!!delta}
+              style={{transform:`translateX(calc(${delta*105}% + var(--drag, 0px)))`,visibility:Math.abs(delta)>1?"hidden":"visible"}}
               onClick={()=>delta?pick(id):flip(!back)}>
               <Tilt>{card(!delta?preview:id,!!delta||!back)}</Tilt>
             </div>;
           })}
         </div>
         <div className="finance-body" ref={sheet}>
-          <div className="finance-grip" onPointerDown={e=>{
-            e.currentTarget.setPointerCapture(e.pointerId);
-            start.current.y=e.clientY;
-          }} onPointerUp={e=>{if(e.clientY-start.current.y>48)close()}}/>
-          <header><button aria-label={hidden?"Показать суммы":"Скрыть суммы"} onClick={()=>{
-            hide(!hidden);try{localStorage.setItem(privacyKey,hidden?"0":"1")}catch{}
-          }}><svg width="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>{hidden&&<path d="M3 3L21 21"/>}</svg></button>
-          <b>Карта и финансы</b><button aria-label="Закрыть" onClick={close}><Icon n="x" s={18}/></button></header>
-          <div className="metal-choice">{styles.map(id=><button key={id} aria-label={CARD_SKINS[id].name} disabled={saving} aria-pressed={id===preview} onClick={()=>pick(id)}>{picker?CARD_SKINS[id].name:""}</button>)}</div>
+          {picker&&<div className="metal-choice">{styles.map(id=><button key={id} aria-label={CARD_SKINS[id].name} disabled={saving} aria-pressed={id===preview} onClick={()=>pick(id)}>{CARD_SKINS[id].name}</button>)}</div>}
           {picker&&!asked&&orientation?.requestPermission&&!reduced()&&
             <button className="btn text sm" onClick={async()=>{
               setAsked(true);

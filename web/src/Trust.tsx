@@ -1,7 +1,7 @@
 import {profileQr} from "./profileQr";
 import React, { useEffect, useState } from "react";
 import { ApiError, profileUrl, publicUser, type PublicUser } from "./api";
-import { XEmblem, toast, Sheet, Icon, XWatermark } from "./ui";
+import { XEmblem, toast, Icon, XWatermark } from "./ui";
 import "./trust.css";
 
 const steps = [
@@ -41,38 +41,74 @@ export function HowItWorks({create,switchMode}: {create: () => void; switchMode:
   </main>;
 }
 
-export function ProfileQr({id,close}:{id:number;close:()=>void}){
-  const [light,setLight]=useState(false);
-  const x=React.useRef(0);
-  const url=new URL(profileUrl(id),location.origin).href;
-  const path=React.useMemo(()=>profileQr(url).map((row,y)=>row.map((v,x)=>v?`M${x} ${y}h1v1h-1z`:"").join("")).join(""),[url]);
-  async function share(native=false){
-    try{
-      if(native&&navigator.share){await navigator.share({title:"Профиль XORUS",url});return}
-      await navigator.clipboard.writeText(url);
-      toast("Ссылка на профиль скопирована");
-    }catch(e){if(!(e instanceof Error&&e.name==="AbortError"))toast("Не удалось поделиться ссылкой")}
+const finishes=[
+  ["#121214","#616166","#242426"],
+  ["#555558","#101012","#767679","#19191b"],
+  ["#4a3218","#946820","#513717"],
+  ["#000","#000"]
+];
+
+export function ProfileQr({id,name,close}:{id:number;name:string;close:()=>void}){
+  const [style,setStyle]=useState(0);
+  const dialog=React.useRef<HTMLDialogElement>(null);
+  const start=React.useRef([0,0]);
+  const url=new URL(profileUrl(id),location.origin);
+  const grid=React.useMemo(()=>profileQr(url.href),[url.href]);
+  const n=grid.length,mid=n/2;
+  React.useLayoutEffect(()=>{
+    const el=dialog.current!;
+    el.showModal();
+    return ()=>el.close();
+  },[]);
+  async function copy(){
+    try{await navigator.clipboard.writeText(url.href)}
+    catch{toast("Не удалось скопировать ссылку")}
   }
-  return <section className="qr-profile">
-    <header><h2 className="h2">Поделиться профилем</h2><button className="iconbtn" aria-label="Назад" onClick={close}><Icon n="x"/></button></header>
-    <button className={"qr-card"+(light?" silver":"")} onClick={()=>setLight(!light)}
-      onTouchStart={e=>x.current=e.touches[0].clientX} onTouchEnd={e=>{if(Math.abs(e.changedTouches[0].clientX-x.current)>40)setLight(!light)}}>
-      <b>XORUS</b>
-      <svg role="img" aria-label="QR-код профиля" viewBox="-4 -4 41 41" shapeRendering="crispEdges">
-        <path d={path} fill="#101114"/>
+  return <dialog ref={dialog} className="qr-profile" aria-label="Поделиться" onCancel={close}>
+    <header><h2>Поделиться</h2><button aria-label="Закрыть" onClick={close}><Icon n="x"/></button></header>
+    <div className="qr-center">
+      <strong>{name}</strong>
+      <button onClick={copy} aria-label="Скопировать адрес">{url.host.replace(/(.{9}).{9,}(.{5})/,"$1…$2")}{url.pathname}
+        <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" fill="none" strokeWidth="1.5">
+          <rect x="6" y="6" width="8" height="8" rx="2"/><path d="M4 10Q2 10 2 8V4Q2 2 4 2H8Q10 2 10 4"/>
+        </svg>
+      </button>
+      <svg className="qr-tile" role="img" aria-label="QR-код профиля" viewBox={`-4 -4 ${n+8} ${n+8}`}
+        onTouchStart={e=>start.current=[e.touches[0].clientX,e.touches[0].clientY]}
+        onTouchEnd={e=>{
+          const dx=e.changedTouches[0].clientX-start.current[0];
+          if(Math.abs(dx)>Math.max(35,Math.abs(e.changedTouches[0].clientY-start.current[1])))
+            setStyle(i=>(i+(dx<0?1:3))%4);
+        }}>
+        <defs>{finishes.map((colors,i)=><linearGradient key={i} id={"finish"+i} gradientUnits="userSpaceOnUse" x1={0} y1={n} x2={n} y2={0}>
+          {colors.map((color,j)=><stop key={j} offset={j/(colors.length-1)} stopColor={color}/>)}
+        </linearGradient>)}</defs>
+        <rect x="-4" y="-4" width={n+8} height={n+8} fill="white"/>
+        <g fill={`url(#finish${style})`}>
+          {grid.map((row,y)=><g key={style+"-"+y} className="qr-row" style={{animationDelay:y*6+"ms"}}>
+            {row.map((v,x)=>v&&!(x<7&&y<7||x>=n-7&&y<7||x<7&&y>=n-7)&&
+              Math.max(Math.abs(x+.5-mid),Math.abs(y+.5-mid))>Math.floor(n/10)
+              ?<circle key={x} cx={x+.5} cy={y+.5} r=".46"/>:null)}
+          </g>)}
+          {[[0,0],[n-7,0],[0,n-7]].map(([x,y])=><g key={x+y*10}>
+            <rect x={x+.5} y={y+.5} width="6" height="6" rx="1.6" fill="none" stroke={`url(#finish${style})`}/>
+            <rect x={x+2} y={y+2} width="3" height="3" rx=".65"/>
+          </g>)}
+        </g>
+        <path fill={finishes[style][0]} transform={`translate(${mid} ${mid}) scale(${n*.00017}) translate(-488 -492)`}
+          d="M57 804H265L890 179H682Z M57 179H265L427 340L322 444Z M531 624L635 521L919 804H711Z"/>
       </svg>
-      <small>{light?"Platinum":"Obsidian"} · № {id}</small>
-    </button>
-    <button className="btn black wide" onClick={()=>share()}>Скопировать ссылку</button>
-    {typeof navigator.share==="function"&&<button className="btn line wide" onClick={()=>share(true)}>Поделиться</button>}
-  </section>;
+    </div>
+    <button className="qr-copy" onClick={copy}>Скопировать ссылку</button>
+  </dialog>;
 }
-export function ShareProfile({id, compact, onShare}: {id:number; compact?:boolean; onShare?:()=>void}) {
+export function ShareProfile({id, name, compact, onShare}: {id:number; name:string; compact?:boolean; onShare?:()=>void}) {
   const [open,setOpen]=useState(false);
   return <><button className="trust-share" aria-label="Поделиться профилем" onClick={onShare??(()=>setOpen(true))}>
     {compact?<Icon n="share"/>:"Поделиться профилем"}
   </button>
-  {!onShare&&<Sheet open={open} label="Поделиться профилем" onClose={()=>setOpen(false)}><ProfileQr id={id} close={()=>setOpen(false)}/></Sheet>}</>;
+  {!onShare&&open&&<ProfileQr id={id} name={name} close={()=>setOpen(false)}/>}</>;
+
 }
 
 
@@ -100,7 +136,7 @@ export function PublicProfile({id}: {id:number}) {
         <article key={i}><strong>{review.name} · {review.rating}/5</strong><p>{review.comment}</p>
           <small>{new Date(review.date).toLocaleDateString("ru-RU")}</small></article>) : <div className="empty"><XWatermark/>Отзывов пока нет</div>}</div></section>
     </> : <p role="status">{error || "Загрузка профиля…"}</p>}
-    <div className="trust-actions"><a href="#/">Перейти к задачам</a>{user && <ShareProfile id={id}/>}</div>
+    <div className="trust-actions"><a href="#/">Перейти к задачам</a>{user && <ShareProfile name={user.name} id={id}/>}</div>
   </main>;
 }
 
