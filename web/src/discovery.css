@@ -43,7 +43,7 @@
  .refine label{min-width:0}
  .refine .btn{grid-column:span 2}
 }
-@media(max-width:899px){.topnav .wm > span:last-of-type{display:none}.topnav .search{padding:0 8px}.topnav .search input{font-size:13px}}
+@media(max-width:899px){.topnav .wm > span:last-of-type{display:none}.topnav .search{padding:0 8px}.topnav .search input{font-size:16px}}
 @media(max-width:550px){.discovery-tabs{gap:15px;margin-bottom:12px}.discovery-tabs button{font-size:14px}.tcard{padding:14px}.tcard .tprice{font-size:18px}.mhead{gap:6px}}
 @media(max-width:360px){.discovery-tabs{gap:10px}.discovery-tabs button{font-size:13px}.trow{gap:6px}.tcard .tprice{font-size:16px}}
 .presence{display:flex;align-items:center;gap:5px;color:var(--mut);font-size:12px;line-height:1.5}

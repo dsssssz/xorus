@@ -189,6 +189,7 @@ export function OfferCard(p: { offer: Offer; deal?: Deal | null; role: "teen" | 
               {files.map((f,i)=><button className="btn text sm" key={i} onClick={()=>attach(files.filter((_,n)=>n!==i))}>Файл {i+1} · {f.ext} · Убрать</button>)}
             </>}
             <textarea className="input" rows={3} maxLength={mode === "deliver" ? 600 : 300} value={txt} onChange={(e) => setTxt(e.target.value)} placeholder={mode === "deliver" ? "Опиши результат работы и что приложено" : "Что не так? Деньги останутся на удержании, модератор спросит обе стороны"} />
+            {txt.trim().length < 3 && <p className="mut" role="status">{mode === "deliver" ? "Опиши результат" : "Укажи причину спора"} — минимум 3 символа.</p>}
             <div className="o-act">
               <button className={"btn " + (mode === "deliver" ? "deal-positive" : "deal-negative-solid")} disabled={reading || txt.trim().length < 3} onClick={() => { mode === "deliver" ? p.onDeliver?.(txt.trim(),files) : p.onDispute?.(txt.trim()); }}>{mode === "deliver" ? "Сдать" : "Открыть спор"}</button>
               <button className="btn ghost deal-negative" disabled={reading} onClick={() => { setMode(""); setTxt(""); attach([]); }}>Отмена</button>

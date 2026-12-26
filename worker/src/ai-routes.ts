@@ -225,7 +225,7 @@ function buildFallbackTaskDraft(
   ].filter(Boolean).join("\n").slice(0, 1150);
 
   const questions: string[] = [];
-  if (!parsed.maxBudget && !parsed.minBudget) questions.push("Какой ориентировочный бюджет вы готовы заложить (от 500 до 50 000 ₽)?");
+  if (!parsed.maxBudget && !parsed.minBudget) questions.push("Какой бюджет планируешь (от 500 до 50 000 ₽)?");
   if (!parsed.maxDays) questions.push("За сколько дней нужен готовый результат (от 1 до 30 дней)?");
   questions.push("Какой именно результат и в каком формате должен сдать исполнитель (файлы, видео, макет, исходники)?");
 
@@ -566,7 +566,7 @@ function buildFallbackArbitration(ctx: ArbitrationContext): ArbitrationAnalysis 
 
   if (ctx.deal.deliveredAt || ctx.deal.deliveryNote) {
     facts.push({
-      text: "Исполнитель сдал работу" + (ctx.deal.deliveryNote ? " с описанием: «" + ctx.deal.deliveryNote.slice(0, 140) + "»" : "") + ".",
+      text: "Работа сдана" + (ctx.deal.deliveryNote ? " с описанием: «" + ctx.deal.deliveryNote.slice(0, 140) + "»" : "") + ".",
       ref: "Сдача результата",
     });
   } else {

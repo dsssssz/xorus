@@ -94,3 +94,10 @@
 }
 .market-switch a{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px}
 .market-switch a:hover:not([aria-current]){background:var(--bg);color:var(--text)}
+
+@media (max-width: 899px) {
+  .market-tabs button:not(.btn), .quote-bar button, .message-meta button, .person-star {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

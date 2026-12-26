@@ -1,3 +1,4 @@
+import { LoadError } from "./LoadError";
 import { SilverBubble } from "./SilverBubble";
 import { CardGrid } from "./motion";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -246,9 +247,7 @@ export function RadarView({ me }: { me?: any }) {
         </div>
       </div>
 
-      {err && <p role="alert" style={{ color: "#b91c1c", fontWeight: 600 }}>{err}</p>}
-
-      {loading && !companies.length ? (
+      {err ? <LoadError message={err} retry={load} /> : loading && !companies.length ? (
         <div className="s5-empty">
           <p>Загружаем твою базу компаний...</p>
         </div>

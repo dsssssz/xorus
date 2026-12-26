@@ -392,6 +392,9 @@ export function PortfolioShowcase3D(p: { userId: number; editable?: boolean; dea
           <span>Публикую добровольно и подтверждаю, что не раскрываю чужие личные данные или материалы клиента без разрешения.</span>
         </label>
         {err && <div className="err" style={{ marginBottom: 8 }}>{err}</div>}
+        <div className="mut" role="status">
+          {title.trim().length < 3 ? "Введи название от 3 символов." : !file ? "Прикрепи фото или видео." : !voluntary ? "Подтверди условия публикации." : null}
+        </div>
         <div className="xpanel-actions">
           <button type="button" className="xbtn xbtn-ok wide" disabled={busy || !voluntary || title.trim().length < 3 || !file} onClick={submit}>Опубликовать пример</button>
           <button type="button" className="xbtn xbtn-silver wide" onClick={() => setOpen(false)}>Отмена</button>

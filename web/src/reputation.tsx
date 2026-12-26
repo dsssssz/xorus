@@ -36,7 +36,7 @@ export function DealFeedback({ deal, reload }: { deal: Deal; reload: () => void 
   const [note, select] = useState("");
   const [busy, setBusy] = useState(false);
   // Older Workers do not return review. Never promise a save they cannot perform.
-  if (deal.stage !== "paid" || deal.review === undefined) return null;
+  if ((deal.stage !== "paid" && deal.stage !== "split") || deal.review === undefined) return null;
   async function submit(action: string, body: unknown) {
     setBusy(true);
     try {

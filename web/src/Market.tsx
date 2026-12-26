@@ -27,7 +27,7 @@ export function FavoritePerson({chatId,serviceId,favoriteId,saved,refresh}:{favo
 }
 
 const orderState:Record<string,string>={pending:"Ожидает ответа",accepted:"Запрос принят",declined:"Отклонён",cancelled:"Отменён"};
-import { deliveryHelp, unsupportedResult } from "../../shared/delivery";
+import { TASK_MIN, deliveryHelp, unsupportedResult } from "../../shared/delivery";
 
 const RepeatOrderSheet = lazy(() => withChunkCss("Stage3", import("./Stage3")).then(m => ({ default: m.RepeatOrderSheet })));
 
@@ -158,6 +158,11 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
   useEffect(()=>onMode(mode),[onMode,mode]);
   useEffect(()=>onCount(items.length),[items.length,onCount]);
   const pending=data?.orders?.filter((o:any)=>o.state==="pending").length;
+  const missing = form.title.trim().length < 5 ? "Добавь название от 5 символов."
+    : !form.cat ? "Выбери категорию."
+    : form.desc.trim().length < 10 ? "Опиши результат работы — минимум 10 символов."
+    : !(+form.price >= TASK_MIN && +form.price <= 50000) ? `Укажи цену от ${TASK_MIN} до 50 000 ₽.`
+    : !(+form.days >= 1 && +form.days <= 30) ? "Укажи срок от 1 до 30 дней." : "";
   const warning=listingWarning(form.title+" "+form.desc) || (unsupportedResult(form.desc)?deliveryHelp:"");
   return <section className="market">
     {!role && <div className="market-row market-demo">
@@ -237,9 +242,10 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
       <label className="field"><span>Категория</span><select className="input" value={form.cat} onChange={e=>change({...form,cat:e.target.value})}>{cats.map(c=><option key={c}>{c}</option>)}</select></label>
       <label className="field"><span>Что получит заказчик</span><textarea rows={3} className="input" maxLength={1200} value={form.desc} onChange={e=>change({...form,desc:e.target.value})}/></label>
       <Terms price={form.price} days={form.days} change={(price,days)=>change({...form,price,days})}/>
-      {!warning && <p className="mut">{deliveryHelp}</p>}
+      {missing && <p className="mut" role="status">{missing}</p>}
+      {!warning && !missing && <p className="mut">{deliveryHelp}</p>}
       <p className={warning?"err":"mut"}>{warning||"Только удалённая работа. Не указывай контакты и личные данные."}</p>
-      <div className="market-row"><button className="xbtn xbtn-silver sm" onClick={()=>{edit(false);setEditingService(null);}}>Отмена</button><button className="xbtn xbtn-ok sm" disabled={!!warning||busy} onClick={()=>{ const target = editingService ? "/services/"+editingService.id+"/edit" : "/services"; const msg = editingService ? "Услуга обновлена" : "Услуга опубликована"; setEditingService(null); act(target, form, msg); }}>{editingService?"Сохранить":"Опубликовать"}</button></div>
+      <div className="market-row"><button className="xbtn xbtn-silver sm" onClick={()=>{edit(false);setEditingService(null);}}>Отмена</button><button className="xbtn xbtn-ok sm" disabled={!!missing||!!warning||busy} onClick={()=>{ const target = editingService ? "/services/"+editingService.id+"/edit" : "/services"; const msg = editingService ? "Услуга обновлена" : "Услуга опубликована"; setEditingService(null); act(target, form, msg); }}>{editingService?"Сохранить":"Опубликовать"}</button></div>
     </Sheet>
     <Sheet open={!!order} onClose={()=>confirm(null)} label="Запрос на услугу">
       <h2 className="h2">{order?.title}</h2>

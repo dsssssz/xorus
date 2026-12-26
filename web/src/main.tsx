@@ -1,3 +1,4 @@
+import { LoadError } from "./LoadError";
 import {chatFileExtensions} from "../../shared/delivery";
 import { withChunkCss } from "./lazyCss";
 import {useReconnect, NetworkStatus} from "./useReconnect";
@@ -256,7 +257,7 @@ function AuthForm(p: { signup?: boolean; customer?: boolean; onIn: (role?: strin
           {mode === "up" && <TermsCheck checked={f.terms} onChange={(v) => set("terms", v)} />}
           {e && <div className="err">{e}</div>}
           <button className="btn black wide" style={{ marginTop: 8 }} disabled={busy || (mode === "up" && (!f.terms || !f.ageBand || legacy))} onClick={submit}>{mode === "in" ? "Войти" : "Создать аккаунт"}</button>
-          {mode === "in" && <button type="button" className="btn text wide" style={{ marginTop: 6 }} onClick={() => setResetMode(true)}>Забыл пароль?</button>}
+          {mode === "in" && <button type="button" className="btn text wide" style={{ marginTop: 6 }} onClick={() => setResetMode(true)}>Не помнишь пароль?</button>}
         </>)}
         {mode === "up" && <div className="note" style={{ marginTop: 12 }}>Не указывай настоящие фамилию, телефон, школу и адрес. Это тест: настоящих личных данных здесь быть не должно.</div>}
         {mode === "in" && demo && (
@@ -456,7 +457,7 @@ function TaskCard({ t, saved, toggle, skill, fresh, canReply, reasons, interestM
 
         {reasons && <details className="match-why" onClick={e=>e.stopPropagation()}>
           <summary>Почему эта задача?</summary>
-          <ul>{reasons.map(reason=><li key={reason}>{reason}</li>)}</ul>
+          <ul>{reasons.map(reason=><li key={reason}>{reason === "откликался" ? "У тебя есть отклики на похожие задачи" : reason}</li>)}</ul>
         </details>}
         {(skill || t.responded) && <span className="tcard-pill ok">{t.responded ? "Отклик отправлен" : skill}</span>}
       </div>
@@ -1105,7 +1106,7 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
     if(warning || busy || submitted || p.me?.eligibility?.orderAllowed===false)return false;
     setBusy(true); setE("");
     try {
-      const message=text.trim() || (question ? "" : "Готов выполнить задачу в срок. Давайте обсудим детали в чате.");
+      const message=text.trim() || (question ? "" : "Могу выполнить задачу в срок. Обсудим детали в чате.");
       const r:any=await call("/tasks/"+p.id+"/respond",{text:message,question,...(!question && bid ? bid : {})});
       if(r.kupol==="help"){showHelp(r);setText("");return false;}
       try {sessionStorage.removeItem(replyDraftKey(uid,p.id));} catch {}
@@ -1179,7 +1180,7 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
           <SafetyHelp result={help} close={()=>showHelp(undefined)}/>
           {e && <div className="err">{e}</div>}
           {p.me?.eligibility?.orderAllowed===false ? <p className="note">
-            Для новых сделок завершите проверки в <a href="#/profile">профиле</a>.
+            Для новых сделок заверши проверки в <a href="#/profile">профиле</a>.
           </p> : !p.me ? <>
             <button className="btn black wide" disabled={unsupportedResult(t.desc)} onClick={() => askAuth({ kind: "respond", route: "/task/" + p.id, taskId: p.id, text })}>Продолжить отклик</button>
             <button className="btn ghost wide" style={{ marginTop: 8 }} onClick={() => askAuth({ kind: "write", route: "/task/" + p.id, taskId: p.id, text: text === defaultReply ? "" : text })}>Задать вопрос</button>
@@ -1370,7 +1371,7 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
       pendingClientId.current = "";
       setC((old:any)=>old?.frozen?old:r.chat);
       setText(""); reply(undefined); ping.current=0;
-      if (r.kupol === "masked") toast("Контакты и ссылки скрыты: общайтесь в XORUS");
+      if (r.kupol === "masked") toast("Контакты и ссылки скрыты: общайся в XORUS");
       if (r.kupol === "help") showHelp(r);
       if (r.kupol === "held") toast("Купол остановил сообщение. Собеседник его не видит.");
       const latestId = r.chat?.messages?.[r.chat.messages.length - 1]?.id;
@@ -1382,7 +1383,7 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
     } finally { setBusy(false); }
   };
   const sendAttachment = async (f: File) => { setBusy(true); try { await uploadChatAttachment(f, p.id); load(); } catch (x) { toast(err(x)); } finally { setBusy(false); } };
-  if (!c) return <div className="empty">{e || <><XLoader />Загружаем чат…</>}</div>;
+  if (!c) return e ? <LoadError message={e} retry={load} /> : <div className="empty"><XLoader />Загружаем чат…</div>;
   const isTeen = c.role === "teen";
   const names = { customer: isTeen ? c.other.name : p.me.user.name, teen: isTeen ? p.me.user.name : c.other.name };
   const deal: Deal | null = c.deal;
@@ -1409,7 +1410,7 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
         const result = await act("/deals/" + o.dealId + "/pay");
         if (result?.deal?.stage==="held") setVault({ deal: result.deal, feePct: o.feePercent ?? 5 });
       }} onCancel={() => act("/deals/" + o.dealId + "/cancel", {}, "Сделка отменена")} onDeliver={(note,files) => act("/deals/" + o.dealId + "/deliver", { note,files }, "Работа сдана")}
-      onAcceptWork={() => o.dealId && acceptWork(o.dealId)} onDispute={(reason) => act("/deals/" + o.dealId + "/dispute", { reason }, "Спор открыт")} onNoResponse={() => act("/deals/" + o.dealId + "/no-response", {}, "Передано модератору. Заказчик получил уведомление")} />
+      onAcceptWork={() => o.dealId && acceptWork(o.dealId)} onDispute={(reason) => act("/deals/" + o.dealId + "/dispute", { reason }, "Спор открыт")} onNoResponse={() => act("/deals/" + o.dealId + "/no-response", {}, "Передано модератору. Уведомление отправлено заказчику")} />
   );
   const convo = (
     <div ref={container} className="convo" style={p.wide ? undefined : { position:"fixed", insetInline:0, top:"var(--vv-top, 0px)", height:"var(--vv-height, 100dvh)" }}>
@@ -1509,7 +1510,7 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
     {p.desk && (
       <aside className="dealside">
         <div className="eyebrow" style={{ marginBottom: 10 }}>Сделка по задаче</div>
-        {latest ? card(latest) : <div className="note">{isTeen ? "Когда заказчик пришлёт оффер, здесь появится карточка сделки." : "Договоритесь в чате и отправь оффер: сумма, срок и что считается «готово»."}</div>}
+        {latest ? card(latest) : <div className="note">{isTeen ? "Когда заказчик пришлёт оффер, здесь появится карточка сделки." : "Обсуди условия в чате и отправь оффер: сумма, срок и что считается «готово»."}</div>}
         {canOffer && <button className="btn black wide" style={{ marginTop: 12 }} onClick={() => setCompose(true)}>Предложить сделку</button>}
         <div className="note" style={{ marginTop: 12, fontSize: 12.5 }}><b style={{ color: "var(--text)" }}>Тестовый режим.</b> Деньги в сделках выдуманные: удержание, выплата и комиссия {c.feePercent??5}% записываются в журнал, но никуда не уходят.</div>
       </aside>
@@ -1520,13 +1521,21 @@ function Chats(p: { id?: number; me: Me; wide: boolean; desk: boolean; onReport:
   const [list, setList] = useState<any[] | null>(null);
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [totalUnread, setTotalUnread] = useState(0);
-  usePoll(() => {
+  const [failed, setFailed] = useState(false);
+  const revision = useRef(0);
+  const load = () => {
+    const request = ++revision.current;
     call(unreadOnly ? "/chats?unread=1" : "/chats").then((r: any) => {
+      if (request !== revision.current) return;
+      setFailed(false);
       setList(r.chats);
       setTotalUnread(r.totalUnread || 0);
       p.setChatBadge(r.totalUnread || 0);
-    }).catch(() => {});
-  }, 10000, [p.id, unreadOnly], true);
+    }).catch(() => { if (request === revision.current) setFailed(true); });
+  };
+  usePoll(load, 10000, [p.id, unreadOnly], true);
+  const content = failed ? <LoadError message="Не удалось загрузить чаты" retry={load} />
+    : list ? <ChatList chats={list} active={p.id} /> : <div className="empty"><XLoader />Загружаем…</div>;
   const filterBar = (
     <div style={{ margin: "0 12px 12px" }}>
       <div className="xsilver-seg" role="tablist" aria-label="Фильтр чатов">
@@ -1539,11 +1548,11 @@ function Chats(p: { id?: number; me: Me; wide: boolean; desk: boolean; onReport:
   );
   if (!p.wide) {
     if (p.id) return <ChatView key={p.id} id={p.id} me={p.me} wide={false} desk={false} onReport={p.onReport} onQuestions={p.onQuestions} refreshMe={p.refreshMe} />;
-    return <div className="page view"><h1 className="h1" style={{ margin: "6px 0 10px" }}>Чаты</h1>{filterBar}{p.me.questions > 0 && <button className="qbanner" onClick={p.onQuestions}><Icon n="shield" s={22} /><span style={{ flex: 1 }}><b>Есть вопросы по проверке</b></span><Icon n="chev" s={18} /></button>}{list ? <ChatList chats={list} /> : <div className="empty"><XLoader />Загружаем…</div>}</div>;
+    return <div className="page view"><h1 className="h1" style={{ margin: "6px 0 10px" }}>Чаты</h1>{filterBar}{p.me.questions > 0 && <button className="qbanner" onClick={p.onQuestions}><Icon n="shield" s={22} /><span style={{ flex: 1 }}><b>Есть вопросы по проверке</b></span><Icon n="chev" s={18} /></button>}{content}</div>;
   }
   return (
     <div className={"chatpane view" + (p.id ? "" : " chat-idle")}>
-      <div className="chatlist"><h2 className="h2" style={{ margin: "8px 12px 10px" }}>Чаты</h2>{filterBar}{list ? <ChatList chats={list} active={p.id} /> : null}</div>
+      <div className="chatlist"><h2 className="h2" style={{ margin: "8px 12px 10px" }}>Чаты</h2>{filterBar}{content}</div>
       {p.id ? <ChatView key={p.id} id={p.id} me={p.me} wide desk={p.desk} onReport={p.onReport} onQuestions={p.onQuestions} refreshMe={p.refreshMe} /> : <div className="empty" style={{ alignSelf: "center" }}><XWatermark />Выбери чат слева</div>}
     </div>
   );
@@ -1552,11 +1561,18 @@ function Chats(p: { id?: number; me: Me; wide: boolean; desk: boolean; onReport:
 /* ---------------- deals ---------------- */
 function Deals(p: { me: Me }) {
   const [list, setList] = useState<Deal[] | null>(null);
-  usePoll(() => { call("/deals").then((r: any) => setList(r.deals)).catch(() => {}); }, 15000, []);
+  const [failed, setFailed] = useState(false);
+  const load = () => {
+    call("/deals").then(r => {
+      setList(r.deals);
+      setFailed(false);
+    }).catch(() => setFailed(true));
+  };
+  usePoll(load, 15000, []);
   return (
     <div className="page view" style={{ maxWidth: 980 }}>
       <h1 className="h1" style={{ margin: "14px 0" }}>Сделки</h1>
-      {!list ? <div className="empty"><XLoader />Загружаем…</div> : !list.length ? <div className="empty"><XWatermark />Сделок пока нет. Сделка появляется, когда исполнитель принимает оффер.</div> : (
+      {failed ? <LoadError message="Не удалось загрузить сделки" retry={load} /> : !list ? <div className="empty"><XLoader />Загружаем…</div> : !list.length ? <div className="empty"><XWatermark />Сделок пока нет. Сделка появляется, когда исполнитель принимает оффер.</div> : (
         <div className="grid tgrid">
           {list.map((d) => (
             <a key={d.id} className="card tcard" href={"#/deal/" + d.id} style={{ textDecoration: "none" }}>
@@ -1619,6 +1635,7 @@ function formatAutoAccept(deliveredAt: number | null | undefined, nowMs: number)
 
 function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
   const [d, setD] = useState<Deal | null>(null); const [chat, setChat] = useState<any>(null); const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [vaultOpen, setVaultOpen] = useState(false);
   const [repeatOpen, setRepeatOpen] = useState(false);
@@ -1629,11 +1646,17 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
     try {
       const {deal}=await call("/deals/"+p.id);
       if(request!==revision.current)return;
-      setD(deal);
       const chat=await call("/chats/"+deal.chatId);
-      if(request===revision.current)setChat(chat);
-    } catch (x) {
-      if(request===revision.current && navigator.onLine)toast(err(x));
+      if(request!==revision.current)return;
+      if (deal.id !== p.id || !chat.offers?.some((o: Offer) => o.id === deal.offerId)) {
+        setFailed(true);
+        return;
+      }
+      setD(deal);
+      setChat(chat);
+      setFailed(false);
+    } catch {
+      if(request===revision.current)setFailed(true);
     }
   }, [p.id]);
   usePoll(load, 5000, [p.id],true);
@@ -1642,7 +1665,8 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
     return () => clearInterval(t);
   }, []);
   const act = async (path: string, body: any, ok?: string) => { setBusy(true); try { await call(path, body); if (ok) toast(ok); await load(); p.refreshMe(); return true; } catch (x) { toast(err(x)); return false; } finally { setBusy(false); } };
-  if (!d || !chat || d.id!==p.id || !chat.offers.some((o:Offer)=>o.id===d.offerId)) return <div className="empty"><XLoader />Загружаем сделку…</div>;
+  if (failed) return <LoadError message="Не удалось загрузить сделку" retry={load} />;
+  if (!d || !chat || d.id!==p.id) return <div className="empty"><XLoader />Загружаем сделку…</div>;
   const o: Offer = chat.offers.find((x: Offer) => x.id === d.offerId);
   const isTeen = d.role === "teen";
   const activeStep = dealStepIndex(d.stage);
@@ -1697,7 +1721,7 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
         <div className="deal-col-main">
           <OfferCard compact key={d.id} offer={o} deal={d} role={d.role} title={d.title} customer={isTeen ? d.other : p.me.user.name} teen={isTeen ? p.me.user.name : d.other} frozen={d.frozen||chat.blocked} busy={busy}
             onPay={async () => { if (await act("/deals/" + d.id + "/pay", {})) setVaultOpen(true); }} onCancel={() => act("/deals/" + d.id + "/cancel", {}, "Сделка отменена")} onDeliver={(note,files) => act("/deals/" + d.id + "/deliver", { note,files }, "Работа сдана")}
-            onAcceptWork={async () => { if (await act("/deals/" + d.id + "/accept", {}, "Работа принята")) setPayoutOpen(true); }} onDispute={(reason) => act("/deals/" + d.id + "/dispute", { reason }, "Спор открыт")} onNoResponse={() => act("/deals/" + d.id + "/no-response", {}, "Передано модератору. Заказчик получил уведомление")} />
+            onAcceptWork={async () => { if (await act("/deals/" + d.id + "/accept", {}, "Работа принята")) setPayoutOpen(true); }} onDispute={(reason) => act("/deals/" + d.id + "/dispute", { reason }, "Спор открыт")} onNoResponse={() => act("/deals/" + d.id + "/no-response", {}, "Передано модератору. Уведомление отправлено заказчику")} />
           <DealFilesVault deal={d} isTeen={isTeen} onReload={load} />
           <DealRevisionPanel deal={d} isTeen={isTeen} busy={busy} onRevision={(note) => act("/deals/" + d.id + "/revision", { note }, "Работа отправлена на доработку")} />
           <DealMutualCancelPanel
@@ -1849,7 +1873,7 @@ function TgBlock() {
     <>
       <div className="sect"><span className="h2">Уведомления в Telegram</span></div>
       <div className="card tgbox">
-        <p style={{ margin: 0 }}>Бот напишет о новых сообщениях, предложениях, оплате, выплате и проверках, чтобы ты не пропустил важное. Сами переписки в Telegram не отправляются.</p>
+        <p style={{ margin: 0 }}>Бот напишет о новых сообщениях, предложениях, оплате, выплате и проверках. Сами переписки в Telegram не отправляются.</p>
         {!st ? <div className="mut" style={{ marginTop: 8 }}>Проверяем…</div> : !st.enabled ? (
           <div className="tgrow"><button className="btn line" disabled>Скоро</button></div>
         ) : action ? (
@@ -1957,7 +1981,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
       </header>
 
       {!!p.me.limits?.no_orders && <p className="note profile-hero-note">Родитель приостановил новые заказы и отклики.</p>}
-      {!!p.me.limits?.no_photos && <p className="note profile-hero-note">Родитель отключил отправку фотографий.</p>}
+      {!!p.me.limits?.no_photos && <p className="note profile-hero-note">Отправка фотографий отключена в родительских настройках.</p>}
       {u.status === "hidden" && (
         <a className="holdbox profile-hero-note" href="#/appeal" style={{ display: "block", textDecoration: "none", color: "inherit" }}>
           <b style={{ fontSize: 17 }}>Профиль скрыт после проверки</b>
@@ -2168,7 +2192,7 @@ function CaseCard(p: { id: number; onChanged: () => void; wide: boolean }) {
         <div style={{ fontWeight: 700, fontSize: 16.5, margin: "4px 0" }}>{c.what}</div>
         <div className="sub">{c.reason}</div>
         {c.patternCount>=2 && <div className="note">За сутки Купол задержал подозрительные сообщения этого заказчика в чатах с разными исполнителями ({c.patternCount}). Проверь контекст каждого сигнала.</div>}
-        {c.type!=="quiet" && c.reporterSide && <div className="mut" style={{ marginTop: 8 }}>Пожаловался: {c.reporterSide} · ложных жалоб у него: <b style={{ color: "var(--text)" }}>{c.reporterFalse}</b> из {c.reporterTotal}. Другой стороне это не показывается.</div>}
+        {c.type!=="quiet" && c.reporterSide && <div className="mut" style={{ marginTop: 8 }}>Жалоба от стороны «{c.reporterSide}» · ложных жалоб: <b style={{ color: "var(--text)" }}>{c.reporterFalse}</b> из {c.reporterTotal}. Другой стороне это не показывается.</div>}
       </div>
       {c.type==="quiet"?<div className="card" style={{marginTop:12}}>
         <b>На момент обращения</b><p className="mut">Автор просит проверить чат без уведомления собеседника.</p>
@@ -2491,7 +2515,7 @@ function AppealCard(p: { id: number; onChanged: () => void; wide: boolean }) {
       {!p.wide && <button className="iconbtn" aria-label="Назад" onClick={() => go("/mod/appeals")} style={{ marginBottom: 8 }}><Icon n="back" /></button>}
       <div className="eyebrow">Апелляция № {a.id} · {dateTime(a.createdAt)}</div>
       <h2 className="h2" style={{ margin: "4px 0" }}><Nick name={a.user?.name || "—"} role={a.user?.role} /></h2>
-      <div className="mut" style={{ fontSize: 14.5 }}>Обжалует: <b style={{ color: "var(--text)" }}>{a.decisionLabel}</b> · дело <a href={"#/mod/case/" + a.caseId}>№ {a.caseId}</a> · решал {a.decidedBy || "—"}{a.decidedByMe ? " (ты)" : ""}</div>
+      <div className="mut" style={{ fontSize: 14.5 }}>Обжалует: <b style={{ color: "var(--text)" }}>{a.decisionLabel}</b> · дело <a href={"#/mod/case/" + a.caseId}>№ {a.caseId}</a> · модератор {a.decidedBy || "—"}{a.decidedByMe ? " (ты)" : ""}</div>
       <div className="evi" style={{ marginTop: 12 }}><small>Текст апелляции</small>{a.text}</div>
       {a.photos.length > 0 && <div className="pgrid" style={{ marginTop: 10 }}>{a.photos.map((id: number) => <AuthImg key={id} id={id} alt="Фото к апелляции" className="pimg" zoom />)}</div>}
       {a.case && <div className="note" style={{ marginTop: 12 }}><b style={{ color: "var(--text)" }}>{a.case.what}.</b> Причина решения: {a.case.decisionReason || "—"}</div>}
@@ -2532,7 +2556,7 @@ function ModAppeals(p: { id?: number; wide: boolean }) {
         <a key={a.id} className={"casei" + (p.id === a.id ? " on" : "")} href={"#/mod/appeals/" + a.id} style={{ display: "block", textDecoration: "none" }}>
           <div className="eyebrow">№ {a.id} · {ago(a.createdAt)}</div>
           <b><Nick name={a.user?.name || "—"} role={a.user?.role} /></b> <span className="mut">· {a.decisionLabel}</span>
-          <div className="mut" style={{ fontSize: 13.5, marginTop: 2 }}>{a.status === "decided" ? a.outcomeLabel : a.canDecide ? "Можно разобрать" : "Решал ты — разберёт другой модератор"}</div>
+          <div className="mut" style={{ fontSize: 13.5, marginTop: 2 }}>{a.status === "decided" ? a.outcomeLabel : a.canDecide ? "Можно разобрать" : "Это твоё решение. Апелляцию рассмотрит другой модератор"}</div>
         </a>
       ))}
     </div>
@@ -2623,9 +2647,9 @@ function App() {
     const i = pendingIntent; const role = me.user.role;
     if (role === "teen" && (i.kind === "respond" || i.kind === "write")) return;
     pendingIntent = null;
-    if ((i.kind === "respond" || i.kind === "write") && role === "customer") toast("Откликаются исполнители. Ты вошёл как заказчик: свои задачи создаются через «+».");
+    if ((i.kind === "respond" || i.kind === "write") && role === "customer") toast("Откликаются исполнители. У тебя аккаунт заказчика. Создай задачу через «+».");
     else if (i.kind === "post" && role === "teen") { toast("Задачи публикуют заказчики. Выбирай задачу в ленте."); go("/"); }
-    else if (i.kind === "report") toast("Ты вошёл. Нажми «Пожаловаться» ещё раз.");
+    else if (i.kind === "report") toast("Вход выполнен. Нажми «Пожаловаться» ещё раз.");
   }, [me]);
   if (!ready) return <div style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center" }}><XLoader /></div>;
   const closeSheet = () => { setAuthIntent(null); const s = route.split("/").filter(Boolean)[0] || ""; if (s && s !== "task" && s !== "services" && s !== "radar" && s !== "sites") go("/"); };
@@ -2708,7 +2732,7 @@ function App() {
     else screen = <ModCases id={seg[0] === "mod" && seg[1] === "case" ? +seg[2] : undefined} wide={wide} refreshMe={refreshMe} />;
   } else if (seg[0] === "chats") { screen = <Chats key="chats" id={seg[1] ? +seg[1] : undefined} me={me} wide={wide} desk={desk} onReport={setReport} onQuestions={() => setQOpen(true)} refreshMe={refreshMe} setChatBadge={() => {}} />; if (!wide && seg[1]) chrome = false; if (wide) full = true; }
   else if (seg[0] === "deals") screen = <Deals me={me} />;
-  else if (seg[0] === "deal") screen = <DealPage id={+seg[1]} me={me} refreshMe={refreshMe} />;
+  else if (seg[0] === "deal") screen = <DealPage key={seg[1]} id={+seg[1]} me={me} refreshMe={refreshMe} />;
   else if (seg[0] === "profile") screen = <Profile me={me} refreshMe={refreshMe} onLogout={logout} />;
   else if (seg[0] === "appeal") screen = <div className="page view" style={{ maxWidth: 680 }}><div style={{ display: "flex", alignItems: "center", gap: 12, margin: "14px 0" }}><button className="iconbtn" aria-label="Назад" onClick={() => go("/profile")}><Icon n="back" /></button><h1 className="h2" style={{ margin: 0 }}>Обжаловать решение</h1></div><Appeals onChanged={refreshMe} /></div>;
   else if (seg[0] === "radar") screen = <RadarView me={me} />;

@@ -35,7 +35,7 @@ export function recommendations(tasks: MatchTask[], interests: string[], saved: 
     if(search>=0)reasons.push("В недавнем поиске были задачи этой категории");
     if(experience.some(x=>x.cat===t.cat && x.n>0))reasons.push("У тебя есть выполненные заказы в этой категории");
     if(favoriteCats.has(t.cat))reasons.push("В избранном есть задачи этой категории");
-    if(repliedCats.has(t.cat))reasons.push("Ты откликался на похожие задачи");
+    if(repliedCats.has(t.cat))reasons.push("откликался");
     if(easy)reasons.push("Можно начать без опыта");
     if(!reasons.length)reasons.push("Открытая задача из общей ленты. Выбери интересы для более точного подбора.");
     results.push({id:t.id,points,reasons});

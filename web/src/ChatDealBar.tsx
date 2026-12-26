@@ -96,6 +96,7 @@ export function ChatDeliveryCard({ deal: d, active, busy, at, onAccept, onDisput
       disputing ? <>
         <textarea autoFocus aria-label="Причина спора" rows={3} maxLength={300} value={reason} disabled={busy}
           onChange={e => setReason(e.target.value)} placeholder="Что не совпало с условиями сделки?" />
+        {reason.trim().length < 3 && <div className="cd-info" role="status">Укажи причину спора — минимум 3 символа.</div>}
         <div className="cd-row">
           <button className="cd-primary" disabled={busy || reason.trim().length < 3} onClick={() => onDispute(reason.trim())}>Открыть спор</button>
           <button className="deal-negative" disabled={busy} onClick={() => setDisputing(false)}>Отмена</button>

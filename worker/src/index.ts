@@ -2186,10 +2186,10 @@ export class XorusDB {
         const task=this.run("INSERT INTO tasks(customer_id,title,descr,cat,price,days,created_at,private_teen,responses) VALUES(?,?,?,?,?,?,?,?,1)",o.customer_id,o.title,o.descr,o.cat,o.price,o.days,now,me.id);
         const chat=this.run("INSERT INTO chats(task_id,teen_id,customer_id,created_at,last_at) VALUES(?,?,?,?,?)",task,me.id,o.customer_id,now,now);
         this.run("UPDATE service_orders SET state='accepted',chat_id=? WHERE id=?",chat,o.id);
-        this.sys(chat,"Запрос принят. Уточните условия и оформите предложение сделки в XORUS.");
+        this.sys(chat,"Запрос принят. Уточни условия и оформи предложение сделки в XORUS.");
         return chat;
       });
-      this.notify(o.customer_id,"Исполнитель принял запрос. Уточните условия в чате.","chat:"+chatId);
+      this.notify(o.customer_id,"Запрос принят. Уточни условия в чате.","chat:"+chatId);
       return {chatId};
     }
     if((r=m(/^\/tasks\/(\d+)\/candidates$/)) && M==="GET"){
@@ -2609,7 +2609,7 @@ export class XorusDB {
         if(bid) this.run("UPDATE chats SET bid_price=?,bid_days=? WHERE id=?",bid.amount,bid.days,c);
         this.run("UPDATE tasks SET responses=responses+1 WHERE id=?", t.id);
         this.countProduct("response_sent");
-        this.sys(c, "Отклик на задачу «" + t.title + "». Общайтесь и договаривайтесь только здесь — так работает защита XORUS.");
+        this.sys(c, "Отклик на задачу «" + t.title + "». Общайся и договаривайся только здесь — так работает защита XORUS.");
         return c;
       });
       if (text) this.postMessage(me, this.one("SELECT * FROM chats WHERE id=?", chatId), text);
@@ -2745,7 +2745,7 @@ export class XorusDB {
         const d = this.run("INSERT INTO deals(offer_id,chat_id,task_id,customer_id,teen_id,amount,fee,payout,days,done_text,stage,created_at,updated_at,due_at,pay_due_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", o.id, o.chat_id, o.task_id, o.customer_id, o.teen_id, o.amount, fee, o.amount, o.days, o.done_text, "accepted", now, now, now + o.days * DAY, payDueAt);
         this.sql.exec("UPDATE offers SET status='accepted', decided_at=?, deal_id=? WHERE id=? AND status='sent'", now, d, o.id);
         if (this.one("SELECT changes() AS n").n !== 1) throw new HttpError(409, "Предложение уже неактивно");
-        this.run("INSERT INTO deal_events(deal_id,actor_id,type,note,created_at) VALUES(?,?,?,?,?)", d, me.id, "accepted", "Исполнитель принял предложение", now);
+        this.run("INSERT INTO deal_events(deal_id,actor_id,type,note,created_at) VALUES(?,?,?,?,?)", d, me.id, "accepted", "Предложение принято исполнителем", now);
         this.sys(c.id, "Сделка заключена. Ждём, когда заказчик внесёт деньги на удержание.");
         this.notifyParent(o.teen_id, "Новая сделка: «" + (this.one("SELECT title FROM tasks WHERE id=?", o.task_id)?.title || "") + "» (" + o.amount + " ₽)");
         // задача закрывается после первого принятого оффера; остальные ждущие офферы снимаются
@@ -3162,7 +3162,7 @@ export class XorusDB {
       const x = this.one("SELECT * FROM case_questions WHERE id=? AND user_id=?", +r[1], me.id); if (!x) throw new HttpError(404, "Нет такого вопроса");
       if (x.answered_at || x.declined) throw bad("Ответ уже отправлен");
       const now = Date.now();
-      if (b.declined) { this.run("UPDATE case_questions SET declined=1, answered_at=? WHERE id=?", now, x.id); this.caseLog(x.case_id, me.id, "answer_declined", x.side === "teen" ? "Подросток выбрал «Не хочу отвечать»" : "Сторона отказалась отвечать"); }
+      if (b.declined) { this.run("UPDATE case_questions SET declined=1, answered_at=? WHERE id=?", now, x.id); this.caseLog(x.case_id, me.id, "answer_declined", x.side === "teen" ? "Ответ подростка — «Не хочу отвечать»" : "Сторона отказалась отвечать"); }
       else {
         const ans = Array.isArray(b.answers) ? b.answers.slice(0, 5).map((a: any) => String(a).slice(0, 60)) : [];
         const own = String(b.ownWords || "").slice(0, 600);
@@ -3639,7 +3639,7 @@ export class XorusDB {
         const cur = this.one("SELECT status FROM site_listings WHERE id=?", listingId);
         if (!cur || cur.status !== "open") throw new HttpError(409, "Этот лот уже забронирован или закрыт");
         const dup = this.one("SELECT id FROM site_bookings WHERE listing_id=? AND applicant_id=? AND status='pending'", listingId, me.id);
-        if (dup) throw new HttpError(409, "Ты уже отправил заявку на этот лот");
+        if (dup) throw new HttpError(409, "Твоя заявка на этот лот уже отправлена");
         return this.run(
           "INSERT INTO site_bookings(listing_id,applicant_id,price,days,message,status,created_at) VALUES(?,?,?,?,?,'pending',?)",
           listingId, me.id, price, days, message, nowS

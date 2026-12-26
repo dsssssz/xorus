@@ -335,7 +335,7 @@ export function AiArbitrationPanel(p: {
                   <button
                     type="button"
                     className="xbtn xbtn-silver sm"
-                    onClick={() => p.onRequestEvidence!(analysis.missingEvidence?.join("; ") || "Приложите недостающие доказательства по критериям оффера")}
+                    onClick={() => p.onRequestEvidence!(analysis.missingEvidence?.join("; ") || "Приложи недостающие доказательства по критериям оффера")}
                   >
                     Запросить доказательства
                   </button>

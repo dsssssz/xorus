@@ -1,3 +1,4 @@
+import { LoadError } from "./LoadError";
 import { SilverBubble } from "./SilverBubble";
 import { CardGrid } from "./motion";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -304,9 +305,7 @@ export function SitesView({ me }: { me?: any }) {
         </select>
       </div>
 
-      {err && <p role="alert" style={{ color: "#b91c1c", fontWeight: 600 }}>{err}</p>}
-
-      {loading && !listings.length ? (
+      {err ? <LoadError message={err} retry={load} /> : loading && !listings.length ? (
         <div className="s5-empty">
           <p>Загружаем реальный каталог...</p>
         </div>
@@ -661,7 +660,9 @@ function ListingDetailsDialog({
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const [detailError, setDetailError] = useState("");
   const loadOne = useCallback(async () => {
+    setDetailError("");
     setLoading(true);
     try {
       const res = await call<{ listing: SiteListing; bookings: SiteBooking[] }>("/sites/" + id);
@@ -670,12 +671,11 @@ function ListingDetailsDialog({
       setPrice(res.listing.price);
       setDays(res.listing.days);
     } catch (err) {
-      toast(err instanceof ApiError ? err.message : "Не удалось загрузить лот");
-      close();
+      setDetailError(err instanceof ApiError ? err.message : "Не удалось загрузить лот");
     } finally {
       setLoading(false);
     }
-  }, [id, close]);
+  }, [id]);
 
   useEffect(() => {
     void loadOne();
@@ -745,7 +745,7 @@ function ListingDetailsDialog({
 
   return (
     <Popup title={listing ? (listing.kind === "asset" ? "Готовый сайт" : "Заказ на разработку") : "Загрузка..."} close={close}>
-      {loading || !listing ? (
+      {detailError ? <LoadError message={detailError} retry={loadOne} /> : loading || !listing ? (
         <p style={{ padding: "18px 0" }}>Загружаем карточку лота...</p>
       ) : (
         <div className="sh-details">
