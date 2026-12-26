@@ -62,6 +62,7 @@ import { History, DealFeedback } from "./reputation";
 import type { Reputation } from "../../shared/reviews";
 import { FeedNumber, Bookmark, beginner, recommendations, useSearchInterests, useFavorites, useList, GuestBookmarks } from "./discovery";
 import { NotFound, TermsCheck, LegalPage, HelpPage, ResetPassword, AccountBlock, ProfileEdit, GuardedImg, installErrorReporter, DocLinks } from "./account";
+import "./buttons.css";
 
 declare const BUILD: string;
 type Me = { eligibility?:Eligibility; canSwitchMode?: boolean; dualReputation?: { teen?: Reputation; customer?: Reputation }; securityCenter?:boolean; card?: CardProgress; live?:boolean;platform?:Platform;cover?:string;until?:number;limits?:{no_orders:number;no_photos:number}; market?:boolean; reputation?: Reputation; user: { id: number; login: string; name: string; role: "teen" | "customer" | "moderator" | "parent"; ageBand: string | null; consent: boolean; status: string; avatar?: number | null }; balance: number; unread: number; unreadChats?: number; unreadMessages?: number; questions: number; openCases: number; testMoney: boolean; parent?: { linked: boolean; consent: boolean; blockedUntil: number | null } | null; mfa?: { required: boolean; tgLinked: boolean; canLink: boolean; bot: string | null } | null };
@@ -1760,8 +1761,8 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
                 progress={p.me.card ?? cardProgress(0, undefined)}
               >
                 {walletError ? <button className="btn line sm" onClick={load}>Повторить загрузку</button>
-                  : u.role === "customer" ? <button className="btn black sm" onClick={topup}>Пополнить +5 000</button>
-                  : <button className="btn black sm" disabled={!w} onClick={() => {
+                  : u.role === "customer" ? <button className="btn black sm btn-action" onClick={topup}>Пополнить +5 000</button>
+                  : <button className="btn black sm btn-action" disabled={!w} onClick={() => {
                       if (w.balance < wMin) return toast("Минимальная сумма вывода — " + rub(wMin));
                       setWAmt(String(w.balance)); setWOpen(true);
                     }}>Вывести (тест)</button>}

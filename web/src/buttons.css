@@ -1,0 +1,213 @@
+:root {
+  --btn-r: 12px;
+  --btn-h: 44px;
+  --btn-h-compact: 36px;
+  --btn-primary-bg: #141414;
+  --btn-primary-hover: #262626;
+  --btn-primary-fg: #ffffff;
+  --btn-secondary-bg: #ffffff;
+  --btn-secondary-hover: #f5f5f7;
+  --btn-secondary-border: rgba(20,20,20,.14);
+  --btn-secondary-border-hover: rgba(20,20,20,.24);
+  --btn-secondary-fg: #141414;
+  --btn-danger-bg: #ffffff;
+  --btn-danger-hover: rgba(185,28,28,.06);
+  --btn-danger-border: rgba(185,28,28,.26);
+  --btn-danger-fg: #b91c1c;
+  --btn-ease: cubic-bezier(.23,1,.32,1);
+}
+
+/* Layered important declarations outrank unlayered component overrides. */
+@layer actions {
+  :where(button, a, label):is(
+    .btn, .xbtn, .xbtn-ok, .xbtn-titanium, .xbtn-silver, .xbtn-danger,
+    .s2-action-positive, .s2-action-negative, .s2-file-acts button,
+    :is(button, a):is(.s5-btn-pos, .s5-btn-silver, .s5-btn-neg),
+    .filters-button, .cd button, .cd a[href^="#/deal/"], .email-action,
+    .demo-btn, .ops-state button, .xwallet-flip-btn, .xwallet-customize-btn,
+    .medal-studio section > button, .medal-studio .mint-stage + button
+  ):not(.brief-swipe, .sh-top button, #cmdk-list button, .tabbar .plus) {
+    --action-bg: var(--btn-secondary-bg);
+    --action-fg: var(--btn-secondary-fg);
+    --action-border: var(--btn-secondary-border);
+    --action-hover: var(--btn-secondary-hover);
+    --action-hover-border: var(--btn-secondary-border-hover);
+    --action-focus: var(--btn-primary-bg);
+    --action-height: var(--btn-h);
+    --action-padding: 18px;
+    --action-size: 14px;
+
+    &:where(.black, .deal-positive, .s2-action-positive, .xbtn-ok, .xbtn-titanium,
+      .s5-btn-pos, .cd-primary, .email-action, .ops-state button, .demo-btn[data-demo="moderator"]
+    ):where(:not(.vault-receipt .btn)) {
+      --action-bg: var(--btn-primary-bg);
+      --action-fg: var(--btn-primary-fg);
+      --action-border: var(--btn-primary-bg);
+      --action-hover: var(--btn-primary-hover);
+      --action-hover-border: var(--btn-primary-hover);
+    }
+
+    &:where(.deal-negative, .deal-negative-solid, .decline, .s2-action-negative, .xbtn-danger, .s5-btn-neg) {
+      --action-bg: var(--btn-danger-bg);
+      --action-fg: var(--btn-danger-fg);
+      --action-border: var(--btn-danger-border);
+      --action-hover: var(--btn-danger-hover);
+      --action-hover-border: var(--btn-danger-border);
+    }
+
+    &:where(.btn.sm, .xbtn.sm, .s2-file-acts button, .ops-state button):where(:not(
+      .wide, .create-task, .nav-post-btn, .topnav *, .mhead *, .guest-actions *,
+      .market-tabs *, .filter-panel *, .deal-payout *, .deal-vault-lock *
+    )) {
+      --action-height: var(--btn-h-compact);
+      --action-padding: 14px;
+      --action-size: 13px;
+      @media (max-width: 760px) {
+        --action-height: 40px;
+      }
+    }
+
+    /* Main actions that carry .sm only for legacy sizing keep the full 44px height. */
+    &:where(.btn-action) {
+      --action-height: var(--btn-h);
+      --action-padding: 18px;
+      --action-size: 14px;
+    }
+
+    /* Quiet text actions keep a transparent surface but share geometry, weight and feedback. */
+    &:where(.btn.text):where(:not(.deal-negative, .deal-negative-solid, .decline)) {
+      --action-bg: transparent;
+      --action-border: transparent;
+      --action-hover: rgba(20,20,20,.05);
+      --action-hover-border: transparent;
+      --action-fg: #4b4f58;
+    }
+
+    &:where(.deal-payout .btn, .deal-vault-lock .btn) {
+      --action-bg: var(--btn-secondary-bg);
+      --action-fg: var(--btn-secondary-fg);
+      --action-border: var(--btn-secondary-bg);
+      --action-hover: var(--btn-secondary-hover);
+      --action-hover-border: var(--btn-secondary-bg);
+      --action-focus: var(--btn-secondary-bg);
+    }
+
+    &:where(.btn.black)::after {
+      content: none !important;
+    }
+
+    &.demo-btn b {
+      font-size: inherit !important;
+      font-weight: inherit !important;
+    }
+
+    & {
+      background: var(--action-bg) !important;
+      color: var(--action-fg) !important;
+      border: 1px solid var(--action-border) !important;
+      box-shadow: none !important;
+      border-radius: var(--btn-r) !important;
+      font-size: var(--action-size) !important;
+      font-weight: 600 !important;
+      line-height: 1.2 !important;
+      transition: background-color 150ms var(--btn-ease), border-color 150ms var(--btn-ease),
+        color 150ms var(--btn-ease), transform 160ms var(--btn-ease) !important;
+    }
+
+    &:not(.demo-btn) {
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      box-sizing: border-box !important;
+      min-height: var(--action-height) !important;
+      height: auto !important;
+      padding: 0 var(--action-padding) !important;
+      gap: 8px !important;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--action-focus) !important;
+      outline-offset: 2px !important;
+    }
+
+    &:is(:disabled, [aria-disabled="true"]) {
+      opacity: .45 !important;
+      cursor: not-allowed !important;
+      transform: none !important;
+    }
+
+    &:not(:disabled, [aria-disabled="true"]) {
+      @media (hover: hover) {
+        &:hover {
+          background: var(--action-hover) !important;
+          border-color: var(--action-hover-border) !important;
+        }
+      }
+      &:active {
+        transform: scale(.97) !important;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      & {
+        transition: background-color 150ms var(--btn-ease), border-color 150ms var(--btn-ease),
+          color 150ms var(--btn-ease) !important;
+      }
+      /* Doubled & outranks the :not(:disabled):active press rule so the press scale is removed too. */
+      &&:is(:hover, :active) {
+        transform: none !important;
+      }
+    }
+  }
+}
+
+/* The native picker is a pseudo-element and cannot be selected inside :is(). */
+@layer actions {
+  .cd input[type="file"] {
+    &::file-selector-button {
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      box-sizing: border-box !important;
+      min-height: var(--btn-h) !important;
+      height: auto !important;
+      padding: 0 18px !important;
+      gap: 8px !important;
+      font-size: 14px !important;
+      font-weight: 600 !important;
+      line-height: 1.2 !important;
+      border-radius: var(--btn-r) !important;
+      background: var(--btn-secondary-bg) !important;
+      color: var(--btn-secondary-fg) !important;
+      border: 1px solid var(--btn-secondary-border) !important;
+      box-shadow: none !important;
+      transition: background-color 150ms var(--btn-ease), border-color 150ms var(--btn-ease),
+        color 150ms var(--btn-ease), transform 160ms var(--btn-ease) !important;
+    }
+    &:focus-visible::file-selector-button {
+      outline: 2px solid var(--btn-primary-bg) !important;
+      outline-offset: 2px !important;
+    }
+    &:is(:disabled, [aria-disabled="true"])::file-selector-button {
+      opacity: .45 !important;
+      cursor: not-allowed !important;
+      transform: none !important;
+    }
+    @media (hover: hover) {
+      &:not(:disabled, [aria-disabled="true"])::file-selector-button:hover {
+        background: var(--btn-secondary-hover) !important;
+        border-color: var(--btn-secondary-border-hover) !important;
+      }
+    }
+    &:where(:not(:disabled, [aria-disabled="true"]))::file-selector-button:active {
+      transform: scale(.97) !important;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      &:is(:enabled, :disabled)::file-selector-button {
+        transition: background-color 150ms var(--btn-ease), border-color 150ms var(--btn-ease),
+          color 150ms var(--btn-ease) !important;
+        transform: none !important;
+      }
+    }
+  }
+}

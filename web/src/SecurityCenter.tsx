@@ -184,7 +184,7 @@ export function ReleasePanel() {
       {ops && <div className="ops-health-block" data-testid="ops-health-block">
         <div className="ops-health-head">
           <h3>Мониторинг и чанковые бэкапы</h3>
-          <button className="btn black sm" onClick={runChunkedBackup} disabled={backupBusy}>
+          <button className="btn black sm btn-action" onClick={runChunkedBackup} disabled={backupBusy}>
             {backupBusy ? "Создаём бэкап…" : "Создать чанковый бэкап"}
           </button>
         </div>

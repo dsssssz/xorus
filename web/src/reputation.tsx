@@ -55,7 +55,7 @@ export function DealFeedback({ deal, reload }: { deal: Deal; reload: () => void 
         {feedback.map(v => <option key={v}>{v}</option>)}
       </select>
       <p className="mut">Оценку и отзыв можно оставить один раз. Они появятся в профиле участника без твоего имени.</p>
-      <button className="btn black sm" disabled={busy || !score || !note} onClick={() => submit("review",{score,note})}>Оставить отзыв</button>
+      <button className="btn black sm btn-action" disabled={busy || !score || !note} onClick={() => submit("review",{score,note})}>Оставить отзыв</button>
     </>}
     {deal.role === "teen" && (!deal.frozen || deal.featured) && <div>
       <p className="mut">Заказчики в твоих чатах увидят только название задачи и категорию.</p>
