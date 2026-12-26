@@ -1,7 +1,7 @@
 // Service worker XORUS. Версия подставляется при сборке.
-const BUILD = "202612261335";
+const BUILD = "202612261350";
 const CACHE = "xorus-" + BUILD;
-const PRECACHE = ["./", "./index.html", "./assets/main-y2hyn6gc.js", "./assets/main-w8h2dq1t.css", "./assets/theme-init.js"];
+const PRECACHE = ["./", "./index.html", "./assets/main-zm334mf3.js", "./assets/main-8betxn3s.css", "./assets/theme-init.js"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith("xorus-") && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
@@ -10,10 +10,12 @@ self.addEventListener("fetch", (e) => {
   const req = e.request; const url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== location.origin) return; // API никогда не кэшируем вместе с сайтом
   if (req.mode === "navigate" || url.pathname.endsWith("index.html") || url.pathname.endsWith("version.json")) {
-    e.respondWith(fetch(req, { cache: "no-store" }).then((r) => { const cp = r.clone(); caches.open(CACHE).then((c) => c.put(req, cp)); return r; }).catch(() => caches.match(req).then((r) => r || caches.match("./index.html"))));
+    e.respondWith(fetch(req, { cache: "no-store" }).then((r) => { if (r.ok) { const cp = r.clone(); caches.open(CACHE).then((c) => c.put(req, cp)); } return r; }).catch(() => caches.match(req).then((r) => r || caches.match("./index.html"))));
     return;
   }
-  if (url.pathname.includes("/assets/")) e.respondWith(caches.match(req).then((r) => r || fetch(req).then((n) => { const cp = n.clone(); caches.open(CACHE).then((c) => c.put(req, cp)); return n; })));
+  if (url.pathname.includes("/assets/")) {
+    e.respondWith(caches.match(req).then((r) => r || fetch(req).then((n) => { if (n.ok) { const cp = n.clone(); caches.open(CACHE).then((c) => c.put(req, cp)); } return n; })));
+  }
 });
 
 // Zero-payload Web Push. No names, chat contents, or financial data on the lock screen.

@@ -1,20 +1,20 @@
 import {useReconnect, NetworkStatus} from "./useReconnect";
-import {PilotReadiness,type Eligibility} from "./PilotReadiness";
-import {EmailCode,type CodeResult,type EmailChallenge} from "./EmailCode";
+import type { Eligibility } from "./PilotReadiness";
+import type { CodeResult, EmailChallenge } from "./EmailCode";
 import {productEvent} from "./productMetrics";
 import { cardProgress, type CardProgress, type CardSkinId } from "../../shared/card-tiers";
 import { SilverBubble, type SilverMemory } from "./SilverBubble";
 import "./theme";
 import "./stage3.css";
 import "./stage4.css";
-import { AiSearchResultsPanel, type AiSearchResult, AiArbitrationPanel } from "./Stage4AI";
-import { TaskManagePanel, MyTasksSection, PortfolioShowcase3D, RepeatOrderSheet } from "./Stage3";
-import {LiveContractComposer} from "./LiveContractComposer";
+import type { AiSearchResult } from "./Stage4AI";
+
+
 import { ChatDealBar, ChatDeliveryCard, ChatDeliverSheet } from "./ChatDealBar";
 import {TaskContract, ContractSwipeAction} from "./TaskContract";
-import { HeroPassCarousel } from "./HeroPassCarousel";
-import { DealEscrowTracker, DealPayoutOverlay, DealVaultLockOverlay } from "./DealEscrowScene";
-import { DealStatusStrip, DealFilesVault, DealRevisionPanel, DealMutualCancelPanel, WalletHistorySection, ModSplitControl } from "./DealStage2";
+
+
+
 import { MobileTopShowcase } from "./MobileTopShowcase";
 import { CommandPalette, SearchButton, openPalette, type SortKey } from "./CommandPalette";
 import {useLive,useDraft,PushControl,BlockList,FamilySafety,Cover,Quarantine,Dashboard,type Platform} from "./Platform";
@@ -25,17 +25,17 @@ import {contextRisk} from "../../shared/safety";
 import {Finder,recordView,ShareTask,LoadingCards} from "./Finder";
 import {searchItems} from "./taskSearch";
 import {Activity} from "./Activity";
-import { IncomeChart } from "./IncomeChart";
+
 import {Services, Candidates, Terms, ChatTools, Bubble, PaidMark} from "./Market";
 import {listingWarning} from "../../shared/listing";
-import { ProfileAwardsCard, ProfileHeroMetrics, ProfilePortfolioCard } from "./ProfileOverview";
-import { XorusWalletCard } from "./XorusWalletCard";
+
+
 import { CardSelectionContext, useCardSkin } from "./cardSkins";
 import {DealSignal} from "./SilverSeal";
 import { Kupol, KupolAlert, Warning, SafetyHelp, rememberReport, ScanStatus, DealSafety, browserKey } from "./Kupol";
 import { CardGrid, MagneticButton, rememberCard, useFeedReturn, useTaskOpening } from "./motion";
 import { Sculpture } from "./Sculpture";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { call, auth, ApiError, uploadPhoto, readPublicFeed, API } from "./api";
 import { CategoryIcon, Wordmark, XLoader, XWatermark, Icon, Avatar, AuthImg, PhotoViewer, PhotoButton, Nick, Sheet, Toaster, toast, useWide, usePoll, rub, num, ago, time, dateTime, dateShort, plural , XEmblem } from "./ui";
@@ -53,10 +53,19 @@ import "./silverBubble.css";
 import "./safety-pack.css";
 import "./product-pilot.css";
 import "./native.css";
+import "./sites.css";
+import "./stage5.css";
+import "./live-contract.css";
+import "./deal-escrow.css";
+import "./stage2.css";
+import "./income-chart.css";
+import "./wallet-cards.css";
+import "./email-code.css";
+import "./medal-vault.css";
 import {useTaskPage} from "./useTaskPage";
-import { SecurityCenter } from "./SecurityCenter";
-import { RadarView } from "./RadarView";
-import { SitesView } from "./SitesView";
+
+
+
 import { deliveryHelp,unsupportedResult } from "../../shared/delivery";
 import { History, DealFeedback } from "./reputation";
 import type { Reputation } from "../../shared/reviews";
@@ -67,6 +76,43 @@ import "./art-direction.css";
 import "./buttons.css";
 
 declare const BUILD: string;
+
+/* Ленивые чанки вторичных разделов (не тормозят первый экран Ленты) */
+const HeroPassCarousel = lazy(() => import("./HeroPassCarousel").then(m => ({ default: m.HeroPassCarousel })));
+const RadarView = lazy(() => import("./RadarView").then(m => ({ default: m.RadarView })));
+const SitesView = lazy(() => import("./SitesView").then(m => ({ default: m.SitesView })));
+const LiveContractComposer = lazy(() => import("./LiveContractComposer").then(m => ({ default: m.LiveContractComposer })));
+const XorusWalletCard = lazy(() => import("./XorusWalletCard").then(m => ({ default: m.XorusWalletCard })));
+const ProfileAwardsCard = lazy(() => import("./ProfileOverview").then(m => ({ default: m.ProfileAwardsCard })));
+const ProfileHeroMetrics = lazy(() => import("./ProfileOverview").then(m => ({ default: m.ProfileHeroMetrics })));
+const ProfilePortfolioCard = lazy(() => import("./ProfileOverview").then(m => ({ default: m.ProfilePortfolioCard })));
+const IncomeChart = lazy(() => import("./IncomeChart").then(m => ({ default: m.IncomeChart })));
+const SecurityCenter = lazy(() => import("./SecurityCenter").then(m => ({ default: m.SecurityCenter })));
+const PilotReadiness = lazy(() => import("./PilotReadiness").then(m => ({ default: m.PilotReadiness })));
+const EmailCode = lazy(() => import("./EmailCode").then(m => ({ default: m.EmailCode })));
+const AiSearchResultsPanel = lazy(() => import("./Stage4AI").then(m => ({ default: m.AiSearchResultsPanel })));
+const AiArbitrationPanel = lazy(() => import("./Stage4AI").then(m => ({ default: m.AiArbitrationPanel })));
+const TaskManagePanel = lazy(() => import("./Stage3").then(m => ({ default: m.TaskManagePanel })));
+const MyTasksSection = lazy(() => import("./Stage3").then(m => ({ default: m.MyTasksSection })));
+const PortfolioShowcase3D = lazy(() => import("./Stage3").then(m => ({ default: m.PortfolioShowcase3D })));
+const RepeatOrderSheet = lazy(() => import("./Stage3").then(m => ({ default: m.RepeatOrderSheet })));
+const DealEscrowTracker = lazy(() => import("./DealEscrowScene").then(m => ({ default: m.DealEscrowTracker })));
+const DealPayoutOverlay = lazy(() => import("./DealEscrowScene").then(m => ({ default: m.DealPayoutOverlay })));
+const DealVaultLockOverlay = lazy(() => import("./DealEscrowScene").then(m => ({ default: m.DealVaultLockOverlay })));
+const DealStatusStrip = lazy(() => import("./DealStage2").then(m => ({ default: m.DealStatusStrip })));
+const DealFilesVault = lazy(() => import("./DealStage2").then(m => ({ default: m.DealFilesVault })));
+const DealRevisionPanel = lazy(() => import("./DealStage2").then(m => ({ default: m.DealRevisionPanel })));
+const DealMutualCancelPanel = lazy(() => import("./DealStage2").then(m => ({ default: m.DealMutualCancelPanel })));
+const WalletHistorySection = lazy(() => import("./DealStage2").then(m => ({ default: m.WalletHistorySection })));
+const ModSplitControl = lazy(() => import("./DealStage2").then(m => ({ default: m.ModSplitControl })));
+
+function RouteFallback() {
+  return <div className="page view" style={{ minHeight: "42vh", display: "flex", alignItems: "center", justifyContent: "center" }}><XLoader /></div>;
+}
+function InlineFallback() {
+  return <div style={{ padding: "14px 0", display: "flex", justifyContent: "center" }}><XLoader h={18} /></div>;
+}
+
 type Me = { eligibility?:Eligibility; canSwitchMode?: boolean; dualReputation?: { teen?: Reputation; customer?: Reputation }; securityCenter?:boolean; card?: CardProgress; live?:boolean;platform?:Platform;cover?:string;until?:number;limits?:{no_orders:number;no_photos:number}; market?:boolean; reputation?: Reputation; user: { id: number; login: string; name: string; role: "teen" | "customer" | "moderator" | "parent"; ageBand: string | null; consent: boolean; status: string; avatar?: number | null }; balance: number; unread: number; unreadChats?: number; unreadMessages?: number; questions: number; openCases: number; testMoney: boolean; parent?: { linked: boolean; consent: boolean; blockedUntil: number | null } | null; mfa?: { required: boolean; tgLinked: boolean; canLink: boolean; bot: string | null } | null };
 
 const go = (p: string) => { if (location.hash !== "#" + p) location.hash = p; };
@@ -832,7 +878,7 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
           </> : <h2>{services ? "Подборка услуг" : "Подборка задач"}</h2>}
         </div>
         {p.wide && showFeaturedTasks && (
-          <HeroPassCarousel
+          <Suspense fallback={null}><HeroPassCarousel
             key={services ? "svc" : "tasks"}
             services={services}
             tasks={passAll}
@@ -841,7 +887,7 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
             tone={vx5Tone}
             onOpenTask={(id) => (services ? setPickServiceId(id) : go("/task/" + id))}
             onHoverTask={setPassHover}
-          />
+          /></Suspense>
         )}
         {p.wide && <div className={"vx5-sculp" + (passHover ? " glowing" : "")}><Sculpture /></div>}
       </div>
@@ -919,11 +965,11 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
     </div>
     {!services && (aiMode || aiBusy || aiRes) && (
       aiBusy ? <div className="ai-hint" role="status">✦ ИИ подбирает задачи…</div> :
-      aiRes ? <AiSearchResultsPanel res={aiRes} onReset={clearAi} onApply={filters=>{
+      aiRes ? <Suspense fallback={<InlineFallback />}><AiSearchResultsPanel res={aiRes} onReset={clearAi} onApply={filters=>{
         p.filters.applyAi(filters);
         clearAi();
         toast("Фильтры ИИ-поиска применены");
-      }}/> :
+      }}/></Suspense> :
       <div className="ai-hint">
         <div className="ai-examples">
           {["Монтаж шортсов до 2000 ₽","ТГ-бот за 3 дня","Превью для YouTube"].map(example=>
@@ -2589,15 +2635,15 @@ function App() {
       <div className="app">
         {palette}
         {wide ? <GuestNav route={route}/> : <><GuestHead /><MobileSectionBar route={route} /></>}
-        <div className="route-view" key={gtid ? "feed" : gseg[0] || "feed"}>{gscreen}</div>
+        <div className="route-view" key={gtid ? "feed" : gseg[0] || "feed"}><Suspense fallback={<RouteFallback />}>{gscreen}</Suspense></div>
         {wide ? (<>
           <div className={"scrim" + (gtid ? " on" : "")} style={{ top: 64, zIndex: 39 }} onClick={() => go("/")} />
-          <aside className={"drawer" + (gtid ? " on" : "")} aria-hidden={!gtid}>{gtid ? <TaskDetail id={gtid} me={null} onReport={() => {}} asDrawer /> : null}</aside>
+          <aside className={"drawer" + (gtid ? " on" : "")} aria-hidden={!gtid}>{gtid ? <Suspense fallback={<InlineFallback />}><TaskDetail id={gtid} me={null} onReport={() => {}} asDrawer /></Suspense> : null}</aside>
         </>) : (<>
           <div className={"scrim" + (gtid ? " on" : "")} style={{ zIndex: 59 }} onClick={() => go("/")} />
           <div className={"sheet task-sheet" + (gtid ? " on" : "")} aria-hidden={!gtid}>
             <div className="sheet-grab" aria-hidden="true" />
-            {gtid ? <TaskDetail id={gtid} me={null} onReport={() => {}} asDrawer /> : null}
+            {gtid ? <Suspense fallback={<InlineFallback />}><TaskDetail id={gtid} me={null} onReport={() => {}} asDrawer /></Suspense> : null}
           </div>
         </>)}
         {!wide && <GuestTabBar route={route} />}
@@ -2654,15 +2700,15 @@ function App() {
       {wide ? <TopNav me={me} route={route} chats={me.unreadMessages || me.unreadChats || 0} onBell={() => setBell(true)} /> : chrome && <><MobileHead me={me} onBell={() => setBell(true)} />{role !== "parent" && role !== "moderator" && <MobileSectionBar route={route} />}</>}
       {me.parent && (!me.parent.consent || (me.eligibility?.pilot && me.eligibility.underage && !me.eligibility.guardianVerified)) && (seg.length === 0 || seg[0] === "profile") && <ConsentBar linked={me.parent.linked} />}
       {!!me.until&&me.until>Date.now()&&<div className="note ops-hold">Проверка до {dateTime(me.until)} · общение и новые заказы временно ограничены. <a className="btn line sm" href="#/help">Поддержка</a></div>}
-      <div className="route-view" key={tid ? "feed" : route.split("/").slice(1,3).join("/") || "feed"}>{screen}</div>
+      <div className="route-view" key={tid ? "feed" : route.split("/").slice(1,3).join("/") || "feed"}><Suspense fallback={<RouteFallback />}>{screen}</Suspense></div>
       {role !== "moderator" && (wide ? (<>
         <div className={"scrim" + (tid ? " on" : "")} style={{ top: 64, zIndex: 39 }} onClick={() => go("/")} />
-        <aside className={"drawer" + (tid ? " on" : "")} aria-hidden={!tid}>{tid ? <TaskDetail id={tid} me={me} onReport={setReport} asDrawer /> : null}</aside>
+        <aside className={"drawer" + (tid ? " on" : "")} aria-hidden={!tid}>{tid ? <Suspense fallback={<InlineFallback />}><TaskDetail id={tid} me={me} onReport={setReport} asDrawer /></Suspense> : null}</aside>
       </>) : (<>
         <div className={"scrim" + (tid ? " on" : "")} style={{ zIndex: 59 }} onClick={() => go("/")} />
         <div className={"sheet task-sheet" + (tid ? " on" : "")} aria-hidden={!tid}>
           <div className="sheet-grab" aria-hidden="true" />
-          {tid ? <TaskDetail id={tid} me={me} onReport={setReport} asDrawer /> : null}
+          {tid ? <Suspense fallback={<InlineFallback />}><TaskDetail id={tid} me={me} onReport={setReport} asDrawer /></Suspense> : null}
         </div>
       </>))}
       {!wide && chrome && <TabBar me={me} route={route} chats={me.unreadMessages || me.unreadChats || 0} />}
@@ -2683,7 +2729,7 @@ function App() {
   } catch {}
 })();
 installErrorReporter();
-createRoot(document.getElementById("root")!).render(<><App /><ScanStatus/><NetworkStatus/></>);
+createRoot(document.getElementById("root")!).render(<Suspense fallback={<RouteFallback />}><App /><ScanStatus/><NetworkStatus/></Suspense>);
 
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   navigator.serviceWorker.register("sw.js").catch(() => {});
