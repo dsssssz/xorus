@@ -336,6 +336,22 @@ const OUTCOMES: Record<string, string> = { uphold: "Решение оставл�
 const REPORT_CRITICAL = ["Неподходящий контент (18+)", "Угрозы или шантаж", "Просят фото или встречу"];
 
 const SITE = "https://dsssssz.github.io/xorus/";
+
+function telegramTarget(link: string) {
+  const routes = new Map([
+    ["chat", "chats"], ["deal", "deal"], ["task", "task"],
+    ["support", "support"], ["mod", "mod/case"], ["appeal", "mod/appeals"],
+  ]);
+  const match = /^(\w+):(\d+)$/.exec(link);
+  if (match) {
+    const route = routes.get(match[1]);
+    if (route) return SITE + "#/" + route + "/" + match[2];
+    if (match[1] === "sites") return SITE + "#/sites";
+  }
+  if (["profile", "services", "parent", "appeal"].includes(link)) return SITE + "#/" + link;
+  return SITE;
+}
+
 const CYR_PH: Record<string, string> = { а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ё: "e", ж: "zh", з: "z", и: "i", й: "y", к: "k", л: "l", м: "m", н: "n", о: "o", п: "p", р: "r", с: "s", т: "t", у: "u", ф: "f", х: "h", ц: "c", ч: "ch", ш: "sh", щ: "sh", ъ: "", ь: "", ы: "y", э: "e", ю: "yu", я: "ya" };
 const CYR_SHAPE: Record<string, string> = { ...CYR_PH, а: "a", в: "b", е: "e", ё: "e", к: "k", м: "m", н: "h", о: "o", р: "p", с: "c", т: "t", у: "y", х: "x" };
 const SYM: Record<string, string> = { "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s", "!": "i", "|": "i" };
@@ -1180,16 +1196,20 @@ export class XorusDB {
 
   // ---------- Telegram (отдельный бот XORUS; пока нет секретов — ничего не делает) ----------
   tgOn() { return !!(this.env.XORUS_TG_TOKEN && this.env.XORUS_TG_USERNAME && this.env.XORUS_TG_SECRET); }
-  tgRaw(chatId: string, text: string): Promise<number> {
+  tgRaw(chatId: string, text: string, button?: { text: string } & ({ url: string } | { web_app: { url: string } })): Promise<number> {
     if (!this.tgOn()) return Promise.resolve(0);
-    return fetch("https://api.telegram.org/bot" + this.env.XORUS_TG_TOKEN + "/sendMessage", { method: "POST", redirect: "error", signal: AbortSignal.timeout(8000), headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true }) })
+    return fetch("https://api.telegram.org/bot" + this.env.XORUS_TG_TOKEN + "/sendMessage", { method: "POST", redirect: "error", signal: AbortSignal.timeout(8000), headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+      chat_id: chatId, text, disable_web_page_preview: true,
+      reply_markup: button ? { inline_keyboard: [[button]] } : undefined,
+    }) })
       .then((r) => r.status).catch(() => 0);
   }
   tgSend(user: number, text: string, link = "") {
     if (!this.tgOn()) return;
     const l = this.one("SELECT chat_id FROM tg_links WHERE user_id=?", user); if (!l) return;
-    const path = link.startsWith("chat:") ? "#/chats/" + link.slice(5) : link.startsWith("deal:") ? "#/deal/" + link.slice(5) : link.startsWith("mod:") ? "#/mod/case/" + link.slice(4) : link.startsWith("appeal:") ? "#/mod/appeals/" + link.slice(7) : "";
-    this.tgRaw(l.chat_id, "XORUS · " + text + (path ? "\n" + SITE + path : "")).then((st) => {
+    this.tgRaw(l.chat_id, "XORUS · " + text, {
+      text: "Открыть в XORUS", url: telegramTarget(link),
+    }).then((st) => {
       if (st === 403 && this.one("DELETE FROM tg_links WHERE user_id=? AND chat_id=? RETURNING user_id", user, l.chat_id)) {
         this.run("DELETE FROM pw_resets WHERE user_id=?", user);
         this.run("DELETE FROM mfa_codes WHERE user_id=?", user);
@@ -1224,6 +1244,10 @@ export class XorusDB {
       if (old && old.chat_id!==chatId) await this.tgRaw(old.chat_id,"Telegram для входа в XORUS изменён. Если это не ты, обратись в поддержку.");
       this.securityEvent(usr.id,"link","Telegram");
       await this.tgRaw(chatId, "Готово! Telegram подключён к аккаунту «" + usr.name + "». Буду писать о сообщениях, предложениях, оплате и проверках. Отключить: /stop или в профиле XORUS.");
+    } else if (/^\/(?:start|help)(?:@\w+)?$/.test(text)) {
+      await this.tgRaw(chatId, "Открой XORUS. Для уведомлений нажми «Подключить Telegram» в профиле. Отключить их можно командой /stop.", {
+        text: "Открыть XORUS", web_app: { url: SITE },
+      });
     } else if (/^\/stop(@\w+)?$/.test(text)) {
       const had = this.one("SELECT l.user_id, u.role FROM tg_links l JOIN users u ON u.id=l.user_id WHERE l.chat_id=?", chatId);
       if (had?.role === "moderator") { await this.tgRaw(chatId, "Для модератора этот чат — второй фактор входа, отключить его командой нельзя. Уведомления о делах можно просто заглушить в Telegram."); return; }

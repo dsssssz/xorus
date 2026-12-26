@@ -1,3 +1,4 @@
+import { initTelegramWebApp, syncTelegramBackButton } from "./telegramWebApp";
 import { LoadError } from "./LoadError";
 import {chatFileExtensions} from "../../shared/delivery";
 import { withChunkCss } from "./lazyCss";
@@ -2616,6 +2617,8 @@ function ModUsers() {
 /* ---------------- app ---------------- */
 function App() {
   const route = useRoute(); const { wide, desk } = useWide();
+  useEffect(initTelegramWebApp, []);
+  useEffect(() => syncTelegramBackButton(route), [route]);
   const [me, setMe] = useState<Me | null>(null); const [ready, setReady] = useState(false);
   const marketMotion = useRef<SilverMemory>(null);
   const filters = useFeedFilters(me?.user.id??0,route==="/services");
