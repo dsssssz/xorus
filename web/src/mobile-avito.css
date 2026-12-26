@@ -1,3 +1,4 @@
+.days-short { display: none; }
 @media (max-width: 768px) {
   :root {
     --btn-primary-bg: #111;
@@ -45,11 +46,11 @@
   .feed-controls .discovery-tabs, .feed .filters-label,
   .feed .results-bar .xref-sort > :not(.xref-sort-reset) { display: none !important }
 
-  .app main.page.feed { padding: 0 16px calc(88px + var(--mobile-safe)); gap: 0; margin: 0 auto }
+  .app main.page.feed { padding: 0 12px calc(88px + var(--mobile-safe)); gap: 0; margin: 0 auto }
   .app .feed .feed-controls {
     position: sticky; top: 0; z-index: 32;
     display: flex; flex-flow: column nowrap; align-items: stretch; gap: 2px;
-    margin: 0 -16px; padding: 8px 16px 6px; width: auto;
+    margin: 0 -12px; padding: 8px 12px 6px; width: auto;
     background: rgb(255 255 255 / 94%); border-bottom: 1px solid rgb(0 0 0 / 6%);
     -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
   }
@@ -90,7 +91,7 @@
     background: white; z-index: -1; box-shadow: 0 1px 3px #0002;
   }
   .app .feed .category-scroll {
-    display: flex; overflow-x: auto; margin: 0 -16px; padding: 2px 16px;
+    display: flex; overflow-x: auto; margin: 0 -12px; padding: 2px 12px;
     scrollbar-width: none; width: auto; background: white;
   }
   .feed .category-track { flex-wrap: nowrap; gap: 6px; padding: 0 }
@@ -100,7 +101,7 @@
   }
   .feed .category-track .sliding-bubble { clip-path: inset(4px 0 round 18px) }
   .app .feed .results-bar.xref-bar {
-    display: flex; justify-content: space-between; align-items: center;
+    display: none !important; justify-content: space-between; align-items: center;
     flex-wrap: nowrap !important; min-height: 24px; padding: 0; margin: 0 !important; border: none; background: transparent;
     scroll-margin-top: 110px;
   }
@@ -109,59 +110,76 @@
   .feed .xref-sort:not(:has(.xref-sort-reset)) { display: none }
 
   .app .feed .grid.tgrid {
-    display: grid; grid-template-columns: minmax(0,1fr); gap: 10px;
-    padding: 8px 0 0; margin: 0;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+    align-items: stretch; padding: 8px 0 0; margin: 0;
   }
+  .app .feed .tgrid > .empty { grid-column: 1 / -1 }
   .app .feed .tgrid .card.tcard {
-    position: relative; display: block; min-height: 148px; height: auto;
-    background: white; border-radius: 16px; border: 1px solid rgb(17 17 17 / 7%);
-    box-shadow: none; padding: 14px 16px;
+    position: relative; display: flex; flex-direction: column; min-width: 0;
+    min-height: 0; height: 100%;
+    background: white; border-radius: 14px; border: 1px solid rgb(0 0 0 / 6%);
+    box-shadow: none; padding: 10px 11px 11px;
   }
   .app .feed .tcard .tcard-band {
-    display: flex; gap: 10px; align-items: center; min-height: 0;
-    padding: 0 36px 0 0; margin: 0 0 6px; background: none; border: none;
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px;
+    align-items: start; min-height: 0;
+    padding: 0; margin: 0 0 6px; background: none; border: none;
   }
   .tcard .tcard-band > :first-child, .tcard .task-cover, .tcard .tcard-pills,
   .tcard .tfoot > :not(.bookmark), .app .feed .tcard .tfoot .respond-quick,
   .app .feed .tcard .tfoot .who, .tcard .tcard-band::before { display: none !important }
-  .tcard .tcard-band > :nth-child(2) { display: flex; align-items: center; gap: 5px; white-space: nowrap; min-width: 0; overflow: hidden }
+  .tcard .tcard-band > :nth-child(2) {
+    display: flex; align-items: baseline; gap: 4px; white-space: nowrap;
+    min-width: 0; overflow: hidden; order: 2;
+  }
   .tcard .tcard-band > :nth-child(2) small::before { content: "· "; color: #a1a1aa }
   .feed .tcard .tcard-band :is(strong,small) {
-    font-size: 12.5px; color: #6e6e73; font-weight: 400; margin: 0;
+    font-size: 11.5px; color: #6e6e73; font-weight: 400; margin: 0; line-height: 1.3;
   }
-  .tcard-band strong { overflow: hidden; text-overflow: ellipsis }
+  .tcard-band strong { overflow: hidden; text-overflow: ellipsis; min-width: 0 }
+  .tcard .tcard-band > :nth-child(2) small { flex: none }
   .feed .tcard .tcard-band .tprice {
-    order: -1; flex: none; margin: 0; padding: 0; color: #111;
-    font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums;
+    order: -1; margin: 0; padding: 0 32px 0 0; color: #111; white-space: nowrap;
+    font-size: 17px; font-weight: 700; line-height: 1.2;
+    font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
   }
-  .feed .tcard .tcard-body { display: block; position: static; padding: 0; margin: 0 }
+  .feed .tcard .tcard-body { display: flex; flex-direction: column; flex: 1; position: static; padding: 0; margin: 0; min-width: 0 }
   .app .feed .tcard .tcard-body .ttitle {
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
     overflow: hidden; margin: 0 0 4px; color: #111;
-    font-size: 15.5px; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em;
+    font-size: 13.5px; font-weight: 600; line-height: 1.25; letter-spacing: -0.01em;
+    min-height: calc(13.5px * 1.25 * 2);
   }
   @layer actions {
     /* The article handles taps across the whole card. */
     .app .feed .tcard a.ttitle { min-height: 0 !important }
     .app .feed .tgrid .card.tcard .tfoot button.btn.line.sm.respond-quick,
     .app .feed .tgrid .card.tcard .tfoot button.respond-quick { display: none !important }
+    .app .feed .tgrid .card.tcard.service .tfoot button.xbtn.respond-quick { display: none !important; }
   }
   .app .feed .tcard .tcard-body p {
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
     overflow: hidden; margin: 0 0 8px;
-    font-size: 13.5px; font-weight: 400; line-height: 1.4; color: #52525b;
+    font-size: 12px; font-weight: 400; line-height: 1.35; color: #6e6e73;
   }
   .feed .tcard .task-signals {
-    display: flex; gap: 6px; flex-wrap: wrap; font-size: 12px;
-    color: #6e6e73; padding: 0; margin: 0;
+    display: flex; align-items: center; gap: 5px; flex-wrap: nowrap;
+    margin-top: auto; padding: 0; min-width: 0; overflow: hidden;
+    font-size: 11px; line-height: 1.3; color: #6e6e73; white-space: nowrap;
   }
-  .tcard .task-signals > span:last-child { flex-basis: auto }
-  .tcard .task-signals span + span:not(.trust-pill)::before { content: "· "; margin-right: 3px }
+  .tcard .task-signals > span { flex: none }
+  .tcard .task-signals span + span:not(.trust-pill)::before { content: "· "; margin-right: 2px }
+  .feed .tcard .task-signals .trust-pill {
+    font-size: 10px; line-height: 16px; padding: 0 5px; border-radius: 999px;
+    background: #f2f2f7; color: #111; border: 0;
+  }
   .feed .tcard .tfoot { display: contents }
   .feed .tcard .tfoot button.bookmark {
-    position: absolute; top: 6px; right: 6px; width: 44px; height: 44px;
+    position: absolute; top: 0; right: 0; width: 44px; height: 44px;
     border: none; background: transparent; box-shadow: none; margin: 0;
   }
+  .feed .tcard .tfoot button.bookmark svg { width: 17px; height: 17px }
+  .app .feed .tcard.service .tfoot .service-owner-actions { display: none }
 
   .app .tabbar {
     display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr);
@@ -224,4 +242,51 @@
   .task-sheet .task-sticky-action .brief-swipe { margin: 0 }
   .task-sheet .task-sticky-action .brief-swipe span[aria-live] { color: white; background: none; animation: none }
   .task-sheet .brief-thumb { width: 44px; height: 44px; top: 2px }
+  .days-full { display: none; }
+  .days-short { display: inline; }
+  .app .feed .xm-feed-tops {
+    display: flex; align-items: center; gap: 6px;
+    overflow-x: auto; scrollbar-width: none;
+    margin: 2px -12px 0; padding: 2px 12px 4px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .app .feed .xm-feed-tops::-webkit-scrollbar { display: none; }
+  .app .feed .xm-feed-modes, .app .feed .xm-feed-sort {
+    display: flex; align-items: center; gap: 4px; flex: none;
+  }
+  .app .feed .xm-feed-sort { margin-left: auto; }
+  .app .feed .xm-feed-tops button {
+    flex: none; height: 36px; min-height: 44px !important; min-width: 44px !important;
+    padding: 0 10px; border: 0; border-radius: 999px;
+    background: transparent; color: #6e6e73;
+    font-size: 13px; font-weight: 600; white-space: nowrap;
+  }
+  .app .feed .xm-feed-tops button.on {
+    background: #fff; color: #111;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+  }
+  .app .feed .feed-featured {
+    margin: 4px 0 2px;
+  }
+  .app .feed .feed-featured .mobile-top { margin: 0 0 6px; }
+  .app .feed .results-bar.xref-bar { min-height: 20px; }
+  .app .feed .feed-featured .mobile-top-deck { height: 108px; }
+  .app .feed .feed-featured .mobile-top-title { -webkit-line-clamp: 1; font-size: 14px; }
+  .app .feed .feed-featured .mobile-top-price strong { font-size: 18px; }
+  .app .feed .feed-featured .silver-seal { width: 72px; height: 72px; }
+  .app .feed .feed-featured .mobile-top-head { min-height: 22px; margin-bottom: 2px; }
+  .app .feed .feed-featured .mobile-top-card { padding: 10px 12px 9px; inset: 0 0 6px 0; }
+  .app .feed .xm-feed-tops { gap: 2px; }
+  .app .feed .xm-feed-modes, .app .feed .xm-feed-sort { gap: 0; }
+  .app .feed .xm-feed-tops button { padding: 0 7px; font-size: 12.5px; min-width: 0 !important; }
+  .app .feed .tgrid .card.tcard.service .tfoot button.respond-quick,
+  .app .feed .tgrid .card.tcard.service .tfoot .respond-quick { display: none !important; }
+  .app .feed .market-demo { display: none; }
+}
+
+@media (max-width: 768px) {
+  .app .feed .tgrid .card.tcard.service .tfoot button.xbtn.respond-quick,
+  .app .feed .tgrid .card.tcard.service .tfoot button.xbtn.xbtn-silver.sm.respond-quick {
+    display: none !important;
+  }
 }

@@ -438,11 +438,10 @@ function fmtReplyMin(m: number) {
   return "~" + Math.round(m / 1440) + " дн.";
 }
 function TaskSignals({task:t, compact}:{task:Task; compact?:boolean}) {
-  if (compact) return <div className="task-signals">
-    <span>Отклики: {t.responsesCount}/{t.responsesLimit ?? 15}</span>
-    <span>Оплачено сделок: {t.customerPaidDeals ?? 0}</span>
-    {t.customerAvgReplyMin != null && <span>{fmtReplyMin(t.customerAvgReplyMin)}</span>}
-    {t.responsesFull && <span className="trust-pill">Отклики набраны</span>}
+  if (compact) return <div className="task-signals" aria-label={"Отклики: " + t.responsesCount + " из " + (t.responsesLimit ?? 15) + ". Оплачено сделок: " + (t.customerPaidDeals ?? 0)}>
+    <span aria-hidden="true">{t.responsesCount}/{t.responsesLimit ?? 15}</span>
+    <span aria-hidden="true">Сделок: {t.customerPaidDeals ?? 0}</span>
+    {t.responsesFull && <span className="trust-pill">Набраны</span>}
   </div>;
   return <div className="task-signals">
     <span>Отклики: {t.responsesCount} из {t.responsesLimit}</span>
@@ -463,7 +462,7 @@ function TaskCard({ mobile, t, saved, toggle, skill, fresh, canReply, reasons, i
       <CategoryIcon name={t.cat} size={26} />
       <div style={{ minWidth: 0 }}>
         <strong>{t.cat}</strong>
-        <small>{t.days} {plural(t.days, "день", "дня", "дней")}{!mobile && beginner(t) ? " · Без опыта" : ""}</small>
+        <small>{mobile ? t.days + " дн." : t.days + " " + plural(t.days, "день", "дня", "дней")}{!mobile && beginner(t) ? " · Без опыта" : ""}</small>
       </div>
       <div className="tprice num">{rub(t.price)}</div>
     </div>
@@ -1038,10 +1037,19 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
       </button>)}
     </div>}
     </>}
+    {!p.wide && browsing && <div className="xm-feed-tops" role="toolbar" aria-label="Подборка и сортировка">
+      {!services && <div className="xm-feed-modes" role="group" aria-label="Подборка">
+        {(["Все", "Для тебя", "Избранное"] as const).map(v => <button key={v} type="button" className={mode === v ? "on" : ""} aria-pressed={mode === v} onClick={() => change(v)}>{v}</button>)}
+      </div>}
+      <div className="xm-feed-sort" role="group" aria-label="Сортировка">
+        {(["new", "price", "cheap"] as const).map(k => <button key={k} type="button" className={sort === k ? "on" : ""} aria-pressed={sort === k} onClick={() => setSort(k)}>{k === "new" ? "Новые" : k === "price" ? "Дороже" : "Дешевле"}</button>)}
+      </div>
+    </div>}
+    {!p.wide && featured}
     {services ?
       <div className="feed-swap" key={"svc|"+uid}><Services createService={p.createService} serviceOpened={p.serviceOpened} pickId={pickServiceId} onPickHandled={() => setPickServiceId(null)} onMode={setSvcMode} onCount={setServiceCount} onCatalog={setCatalog} role={u?.role} consent={u?.consent && (p.me?.eligibility?.orderAllowed ?? true)} cats={data?.platform?.cats || CATS} {...{ q, cat, budget, days, sort }} login={() => askAuth({ kind: "post", route: "/services" })} /></div>
       : grid}
-    {!featuredAboveFilters && featured}
+    {!featuredAboveFilters && p.wide && featured}
     <footer className="feed-footer">Тестовый режим · автоприёмка через 72 ч после сдачи без спора<br/><a href="#/how-it-works">Как это работает</a></footer>
   </main>;
 }

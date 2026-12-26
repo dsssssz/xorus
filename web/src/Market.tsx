@@ -5,7 +5,7 @@ import { CardGrid } from "./motion";
 import {searchItems} from "./taskSearch";
 import React,{lazy, Suspense, useEffect,useState} from "react";
 import {call,fileUrl} from "./api";
-import {XWatermark,XLoader,CategoryIcon,Icon,Sheet,toast,rub,plural} from "./ui";
+import {XWatermark,XLoader,CategoryIcon,Icon,Sheet,toast,rub,plural,useWide} from "./ui";
 import {History} from "./reputation";
 import {listingWarning} from "../../shared/listing";
 
@@ -148,6 +148,7 @@ export function Services({createService,serviceOpened,role,consent,cats,q,cat,bu
       await reload();
     }catch(e){toast((e as Error).message);}finally{wait(false);}
   }
+  const wide = useWide().wide;
   const services:any[]=examples ? SEED_SERVICES : (data?.services ?? []);
   useEffect(()=>{
     if(!pickId)return;
@@ -207,12 +208,15 @@ export function Services({createService,serviceOpened,role,consent,cats,q,cat,bu
       </article>)}
     </> : <CardGrid className="grid tgrid">
       {!items.length && !error && <p className="empty"><XWatermark />{!data && !examples ? "Загружаем услуги…" : scope.length?"По этим фильтрам услуг нет":mode==="Мои услуги"?"У тебя пока нет услуг":"Услуг пока нет"}</p>}
-      {items.map(s=><article key={s.id} className="card tcard service">
+      {items.map(s=><article key={s.id} className="card tcard service" onClick={(e) => {
+          if ((e.target as Element).closest("button,a,input,select,textarea")) return;
+          if (!s.mine) confirm(s);
+        }}>
         <div className="tcard-band">
           <CategoryIcon name={s.cat} size={26} />
           <div style={{ minWidth: 0 }}>
             <strong>{s.cat}</strong>
-            <small>{daysText(s.days)}</small>
+            <small><span className="days-full">{daysText(s.days)}</span><span className="days-short">{s.days} дн.</span></small>
           </div>
           <div className="tprice num">{rub(s.price)}</div>
         </div>
@@ -236,7 +240,7 @@ export function Services({createService,serviceOpened,role,consent,cats,q,cat,bu
                   : <button className="xbtn xbtn-silver sm" disabled={busy} onClick={()=>act("/services/"+s.id+"/pause", {}, "Услуга поставлена на паузу")}>Пауза</button>}
                 <button className="xbtn xbtn-danger sm" disabled={busy} onClick={()=>window.confirm("Снять услугу и отменить ожидающие запросы?")&&act("/services/"+s.id+"/close", {}, "Услуга снята")}>Снять</button>
               </div>
-            ) : !teen && <button className="xbtn xbtn-silver sm respond-quick" onClick={()=>confirm(s)}>{s.demo ? "Посмотреть пример" : "Заказать"}</button>}
+            ) : !teen && wide && <button className="xbtn xbtn-silver sm respond-quick" onClick={()=>confirm(s)}>{s.demo ? "Посмотреть пример" : "Заказать"}</button>}
           </div>
         </div>
       </article>)}
