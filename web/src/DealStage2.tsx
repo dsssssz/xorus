@@ -230,8 +230,7 @@ export function DealFilesVault(p: {
           />
           <button
             type="button"
-            className="btn black sm"
-            style={{ minHeight: 44 }}
+            className="btn black sm btn-action"
             disabled={progress !== null}
             onClick={() => inputRef.current?.click()}
           >

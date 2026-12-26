@@ -358,7 +358,7 @@ export function PortfolioShowcase3D(p: { userId: number; editable?: boolean; dea
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <span className="xchip">{items.length} / 3</span>
           {p.editable && items.length < 3 && (
-            <button type="button" className="xbtn xbtn-ok sm" onClick={() => { setErr(""); setOpen(true); }}>+ Добавить пример</button>
+            <button type="button" className="xbtn xbtn-ok sm btn-action" onClick={() => { setErr(""); setOpen(true); }}>+ Добавить пример</button>
           )}
         </div>
       </div>
