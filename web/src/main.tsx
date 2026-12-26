@@ -1,3 +1,4 @@
+import { withChunkCss } from "./lazyCss";
 import {useReconnect, NetworkStatus} from "./useReconnect";
 import type { Eligibility } from "./PilotReadiness";
 import type { CodeResult, EmailChallenge } from "./EmailCode";
@@ -11,13 +12,16 @@ import type { AiSearchResult } from "./Stage4AI";
 
 
 import { ChatDealBar, ChatDeliveryCard, ChatDeliverSheet } from "./ChatDealBar";
+import "./chat-deal.css";
 import {TaskContract, ContractSwipeAction} from "./TaskContract";
+import "./task-contract.css";
 
 
 
 import { MobileTopShowcase } from "./MobileTopShowcase";
 import { CommandPalette, SearchButton, openPalette, type SortKey } from "./CommandPalette";
 import {useLive,useDraft,PushControl,BlockList,FamilySafety,Cover,Quarantine,Dashboard,type Platform} from "./Platform";
+import "./platform.css";
 import { skillPatterns } from "./discovery";
 import { initTactileSurface } from "./tactile";
 initTactileSurface();
@@ -48,20 +52,12 @@ import "./finder.css";
 import "./titanium.css";
 import "./audit.css";
 import "./feed-refine.css";
-import "./radar-sites.css";
+import "./section-nav.css";
 import "./silverBubble.css";
 import "./safety-pack.css";
 import "./product-pilot.css";
 import "./native.css";
-import "./sites.css";
-import "./stage5.css";
-import "./live-contract.css";
-import "./deal-escrow.css";
-import "./stage2.css";
-import "./income-chart.css";
 import "./wallet-cards.css";
-import "./email-code.css";
-import "./medal-vault.css";
 import {useTaskPage} from "./useTaskPage";
 
 
@@ -78,33 +74,33 @@ import "./buttons.css";
 declare const BUILD: string;
 
 /* Ленивые чанки вторичных разделов (не тормозят первый экран Ленты) */
-const HeroPassCarousel = lazy(() => import("./HeroPassCarousel").then(m => ({ default: m.HeroPassCarousel })));
-const RadarView = lazy(() => import("./RadarView").then(m => ({ default: m.RadarView })));
-const SitesView = lazy(() => import("./SitesView").then(m => ({ default: m.SitesView })));
-const LiveContractComposer = lazy(() => import("./LiveContractComposer").then(m => ({ default: m.LiveContractComposer })));
-const XorusWalletCard = lazy(() => import("./XorusWalletCard").then(m => ({ default: m.XorusWalletCard })));
-const ProfileAwardsCard = lazy(() => import("./ProfileOverview").then(m => ({ default: m.ProfileAwardsCard })));
-const ProfileHeroMetrics = lazy(() => import("./ProfileOverview").then(m => ({ default: m.ProfileHeroMetrics })));
-const ProfilePortfolioCard = lazy(() => import("./ProfileOverview").then(m => ({ default: m.ProfilePortfolioCard })));
-const IncomeChart = lazy(() => import("./IncomeChart").then(m => ({ default: m.IncomeChart })));
-const SecurityCenter = lazy(() => import("./SecurityCenter").then(m => ({ default: m.SecurityCenter })));
-const PilotReadiness = lazy(() => import("./PilotReadiness").then(m => ({ default: m.PilotReadiness })));
-const EmailCode = lazy(() => import("./EmailCode").then(m => ({ default: m.EmailCode })));
-const AiSearchResultsPanel = lazy(() => import("./Stage4AI").then(m => ({ default: m.AiSearchResultsPanel })));
-const AiArbitrationPanel = lazy(() => import("./Stage4AI").then(m => ({ default: m.AiArbitrationPanel })));
-const TaskManagePanel = lazy(() => import("./Stage3").then(m => ({ default: m.TaskManagePanel })));
-const MyTasksSection = lazy(() => import("./Stage3").then(m => ({ default: m.MyTasksSection })));
-const PortfolioShowcase3D = lazy(() => import("./Stage3").then(m => ({ default: m.PortfolioShowcase3D })));
-const RepeatOrderSheet = lazy(() => import("./Stage3").then(m => ({ default: m.RepeatOrderSheet })));
-const DealEscrowTracker = lazy(() => import("./DealEscrowScene").then(m => ({ default: m.DealEscrowTracker })));
-const DealPayoutOverlay = lazy(() => import("./DealEscrowScene").then(m => ({ default: m.DealPayoutOverlay })));
-const DealVaultLockOverlay = lazy(() => import("./DealEscrowScene").then(m => ({ default: m.DealVaultLockOverlay })));
-const DealStatusStrip = lazy(() => import("./DealStage2").then(m => ({ default: m.DealStatusStrip })));
-const DealFilesVault = lazy(() => import("./DealStage2").then(m => ({ default: m.DealFilesVault })));
-const DealRevisionPanel = lazy(() => import("./DealStage2").then(m => ({ default: m.DealRevisionPanel })));
-const DealMutualCancelPanel = lazy(() => import("./DealStage2").then(m => ({ default: m.DealMutualCancelPanel })));
-const WalletHistorySection = lazy(() => import("./DealStage2").then(m => ({ default: m.WalletHistorySection })));
-const ModSplitControl = lazy(() => import("./DealStage2").then(m => ({ default: m.ModSplitControl })));
+const HeroPassCarousel = lazy(() => withChunkCss("HeroPassCarousel", import("./HeroPassCarousel")).then(m => ({ default: m.HeroPassCarousel })));
+const RadarView = lazy(() => withChunkCss("RadarView", import("./RadarView")).then(m => ({ default: m.RadarView })));
+const SitesView = lazy(() => withChunkCss("SitesView", import("./SitesView")).then(m => ({ default: m.SitesView })));
+const LiveContractComposer = lazy(() => withChunkCss("LiveContractComposer", import("./LiveContractComposer")).then(m => ({ default: m.LiveContractComposer })));
+const XorusWalletCard = lazy(() => withChunkCss("XorusWalletCard", import("./XorusWalletCard")).then(m => ({ default: m.XorusWalletCard })));
+const ProfileAwardsCard = lazy(() => withChunkCss("ProfileOverview", import("./ProfileOverview")).then(m => ({ default: m.ProfileAwardsCard })));
+const ProfileHeroMetrics = lazy(() => withChunkCss("ProfileOverview", import("./ProfileOverview")).then(m => ({ default: m.ProfileHeroMetrics })));
+const ProfilePortfolioCard = lazy(() => withChunkCss("ProfileOverview", import("./ProfileOverview")).then(m => ({ default: m.ProfilePortfolioCard })));
+const IncomeChart = lazy(() => withChunkCss("IncomeChart", import("./IncomeChart")).then(m => ({ default: m.IncomeChart })));
+const SecurityCenter = lazy(() => withChunkCss("SecurityCenter", import("./SecurityCenter")).then(m => ({ default: m.SecurityCenter })));
+const PilotReadiness = lazy(() => withChunkCss("PilotReadiness", import("./PilotReadiness")).then(m => ({ default: m.PilotReadiness })));
+const EmailCode = lazy(() => withChunkCss("EmailCode", import("./EmailCode")).then(m => ({ default: m.EmailCode })));
+const AiSearchResultsPanel = lazy(() => withChunkCss("Stage4AI", import("./Stage4AI")).then(m => ({ default: m.AiSearchResultsPanel })));
+const AiArbitrationPanel = lazy(() => withChunkCss("Stage4AI", import("./Stage4AI")).then(m => ({ default: m.AiArbitrationPanel })));
+const TaskManagePanel = lazy(() => withChunkCss("Stage3", import("./Stage3")).then(m => ({ default: m.TaskManagePanel })));
+const MyTasksSection = lazy(() => withChunkCss("Stage3", import("./Stage3")).then(m => ({ default: m.MyTasksSection })));
+const PortfolioShowcase3D = lazy(() => withChunkCss("Stage3", import("./Stage3")).then(m => ({ default: m.PortfolioShowcase3D })));
+const RepeatOrderSheet = lazy(() => withChunkCss("Stage3", import("./Stage3")).then(m => ({ default: m.RepeatOrderSheet })));
+const DealEscrowTracker = lazy(() => withChunkCss("DealEscrowScene", import("./DealEscrowScene")).then(m => ({ default: m.DealEscrowTracker })));
+const DealPayoutOverlay = lazy(() => withChunkCss("DealEscrowScene", import("./DealEscrowScene")).then(m => ({ default: m.DealPayoutOverlay })));
+const DealVaultLockOverlay = lazy(() => withChunkCss("DealEscrowScene", import("./DealEscrowScene")).then(m => ({ default: m.DealVaultLockOverlay })));
+const DealStatusStrip = lazy(() => withChunkCss("DealStage2", import("./DealStage2")).then(m => ({ default: m.DealStatusStrip })));
+const DealFilesVault = lazy(() => withChunkCss("DealStage2", import("./DealStage2")).then(m => ({ default: m.DealFilesVault })));
+const DealRevisionPanel = lazy(() => withChunkCss("DealStage2", import("./DealStage2")).then(m => ({ default: m.DealRevisionPanel })));
+const DealMutualCancelPanel = lazy(() => withChunkCss("DealStage2", import("./DealStage2")).then(m => ({ default: m.DealMutualCancelPanel })));
+const WalletHistorySection = lazy(() => withChunkCss("DealStage2", import("./DealStage2")).then(m => ({ default: m.WalletHistorySection })));
+const ModSplitControl = lazy(() => withChunkCss("DealStage2", import("./DealStage2")).then(m => ({ default: m.ModSplitControl })));
 
 function RouteFallback() {
   return <div className="page view" style={{ minHeight: "42vh", display: "flex", alignItems: "center", justifyContent: "center" }}><XLoader /></div>;

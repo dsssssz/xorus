@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast, num, rub } from "./ui";
-import { pushUserSync, pullUserSync } from "./Stage3";
+import { pushUserSync, pullUserSync } from "./userSync";
 
 function readList<T extends number | string>(key: string, type: "number" | "string"): T[] {
   try {

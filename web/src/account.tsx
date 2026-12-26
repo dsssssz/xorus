@@ -1,11 +1,14 @@
-import { EmailCode, type CodeResult } from "./EmailCode";
-import { SupportCenter } from "./Stage3";
-import { AiSupportHelper } from "./Stage4AI";
+import { withChunkCss } from "./lazyCss";
+import type { CodeResult } from "./EmailCode";
 import { Cover, profileCovers } from "./Platform";
 import { SilverBubble } from "./SilverBubble";
-import React, { useEffect, useState } from "react";
+import React, {lazy, Suspense, useEffect, useState } from "react";
 import { call, uploadPhoto } from "./api";
 import { Avatar, Icon, PhotoButton, Sheet, toast, AuthImg } from "./ui";
+
+const EmailCode = lazy(() => withChunkCss("EmailCode", import("./EmailCode")).then(m => ({ default: m.EmailCode })));
+const SupportCenter = lazy(() => withChunkCss("Stage3", import("./Stage3")).then(m => ({ default: m.SupportCenter })));
+const AiSupportHelper = lazy(() => withChunkCss("Stage4AI", import("./Stage4AI")).then(m => ({ default: m.AiSupportHelper })));
 
 const go = (p: string) => { if (location.hash !== "#" + p) location.hash = p; };
 const errText = (x: any) => (x && x.message) || "Что-то пошло не так";
@@ -112,8 +115,8 @@ export function HelpPage(p: { loggedIn: boolean; standalone?: boolean; initialDe
         <p style={{ margin: "6px 0 10px" }}>Если есть опасность, сразу звони 112. Чтобы остановить переписку, нажми флажок в чате, выбери причину и отправь жалобу.</p>
         <div className="phones"><a className="phone" href="tel:112"><b className="num">112</b><span>Экстренные службы</span></a><a className="phone" href="tel:124"><b className="num">124</b><span>Детский телефон доверия</span></a><a className="phone" href="tel:88002000122"><b className="num">8-800-2000-122</b><span>Бесплатно и анонимно</span></a></div>
       </div>
-      <AiSupportHelper onOpenTicket={() => { document.querySelector(".s3-support")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} />
-      <SupportCenter loggedIn={p.loggedIn} initialDealId={p.initialDealId} initialTicketId={p.initialTicketId} />
+      <Suspense fallback={null}><AiSupportHelper onOpenTicket={() => { document.querySelector(".s3-support")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} /></Suspense>
+      <Suspense fallback={null}><SupportCenter loggedIn={p.loggedIn} initialDealId={p.initialDealId} initialTicketId={p.initialTicketId} /></Suspense>
       <div className="sect" style={{ marginTop: 18 }}><span className="h2">Частые вопросы</span></div>
       <div className="card">{FAQ.map(([q, a]) => <details key={q} className="faq"><summary>{q}</summary><p>{a}</p></details>)}</div>
     </div>
@@ -171,7 +174,7 @@ export function ResetPassword(p: { onBack: () => void; initialLogin?: string }) 
       </>)}
       {step === 2 && (<>
         {msg && <div className="note" style={{ margin: "8px 0 12px" }}>{msg}</div>}
-        <EmailCode
+        <Suspense fallback={null}><EmailCode
           key={round}
           challenge={{ id: "reset-" + round, email: login.trim() }}
           titleText="Код восстановления"
@@ -189,7 +192,7 @@ export function ResetPassword(p: { onBack: () => void; initialLogin?: string }) 
             return result;
           }}
           complete={() => setStep(3)}
-        />
+        /></Suspense>
       </>)}
       {step === 3 && (<>
         <div className="sub" style={{ marginBottom: 12 }}>Придумай новый пароль минимум из 8 символов.</div>

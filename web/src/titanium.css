@@ -399,61 +399,6 @@ body,.num,.tprice {font-family:Onest,system-ui,sans-serif}
   margin:4px auto 12px;
 }
 
-/* Safe-Deal & Auto-Accept 72h Strip (inside TaskDetail Quick-View) */
-.escrow-strip {
-  margin:14px 0 16px;
-  padding:14px 16px;
-  border-radius:12px;
-  background:#F8F9FB;
-  border:1px solid rgba(14,16,20,.09);
-  display:flex;
-  flex-direction:column;
-  gap:8px;
-}
-.escrow-strip-head {
-  display:flex;
-  align-items:center;
-  gap:7px;
-  font-size:14px;
-  color:var(--text);
-}
-.escrow-strip-grid {
-  display:flex;
-  flex-wrap:wrap;
-  gap:6px 14px;
-  font-size:13px;
-  color:var(--sub);
-}
-.escrow-strip-grid b {color:var(--text);font-weight:650}
-.escrow-strip small {font-size:12px;line-height:1.45;color:var(--sub)}
-
-/* Live Safe-Deal Fee Calculator (inside CreateTask) */
-.fee-calc {
-  margin:12px 0 14px;
-  padding:14px 16px;
-  border-radius:12px;
-  background:#F8F9FB;
-  border:1px solid rgba(14,16,20,.10);
-  display:flex;
-  flex-direction:column;
-  gap:9px;
-}
-.fee-calc-head {display:flex;align-items:center;gap:7px;font-size:14px;color:var(--text)}
-.fee-calc-rows {display:flex;flex-direction:column;gap:5px;font-size:13.5px;color:var(--sub)}
-.fee-calc-rows>div {display:flex;justify-content:space-between;gap:12px}
-.fee-calc-rows b {color:var(--text);font-weight:600}
-.fee-calc-total {
-  margin-top:4px;
-  padding-top:7px;
-  border-top:1px dashed rgba(14,16,20,.14);
-  font-size:14.5px;
-  color:var(--text);
-}
-.fee-calc-total b {font-weight:700}
-.fee-calc-sub {font-size:12.5px;color:var(--sub)}
-.fee-calc-warn {font-size:13px;color:#B45309;font-weight:550}
-.fee-calc small {font-size:12px;color:var(--sub);line-height:1.4}
-
 .feed-footer {
   margin-top:36px;
   padding-top:18px;
@@ -499,35 +444,8 @@ body:has(.filter-panel[open]) {overflow:hidden}
 @keyframes slide-filter {from {transform:translateX(100%)}}
 @keyframes fade-filter {from {opacity:0}}
 
-/* Trust strip, Quick Sort bar, Emil tactile press, Focus rings, Command Palette */
-.trust-strip {
-  display:flex;
-  flex-wrap:wrap;
-  align-items:center;
-  gap:8px;
-  margin:0 0 12px;
-  font-size:13px;
-  font-weight:550;
-  color:var(--text);
-}
-.trust-strip span {
-  display:inline-flex;
-  align-items:center;
-  gap:6px;
-  padding:5px 10px;
-  border-radius:8px;
-  background:#F4F5F8;
-  border:1px solid rgba(14,16,20,.06);
-  color:var(--text);
-}
-.trust-strip span::before {
-  content:"";
-  width:5px;
-  height:5px;
-  border-radius:50%;
-  background:#0E1014;
-  opacity:.7;
-}
+/* Quick Sort bar, Emil tactile press, Focus rings, Command Palette */
+
 .results-bar {
   display:flex;
   align-items:center;
@@ -594,7 +512,6 @@ body:has(.filter-panel[open]) {overflow:hidden}
   outline-offset:2px;
 }
 
-
 @media(max-width:1099px) {
   .feed .tgrid {grid-template-columns:repeat(2,minmax(0,1fr))}
   .feed-tools {flex:1 1 430px}
@@ -630,8 +547,7 @@ body:has(.filter-panel[open]) {overflow:hidden}
   .app .mhead:has(.guest-actions) {padding-inline:12px;gap:6px}
   .app .mhead .guest-actions {gap:6px}
   .app .mhead .guest-actions .btn {padding:0 11px;font-size:13px}
-  .trust-strip {gap:4px;font-size:12px;margin-bottom:6px}
-  .trust-strip span {padding:3px 4px;gap:3px}
+
   .results-bar {margin:0 0 8px;gap:4px;flex-wrap:nowrap}
   .results-count {flex:none;max-width:38%;overflow-wrap:anywhere}
   .sort-pills {min-width:0;flex:1;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none;padding-bottom:2px}
@@ -661,7 +577,6 @@ body:has(.filter-panel[open]) {overflow:hidden}
  .route-view,.feed-swap{animation:none!important}
  .sliding-bubble,.drawer,.scrim,.sheet.task-sheet,.tabbar .tab .ti,.topnav .navlink::after{transition:none!important}
 }
-
 
 /* ==========================================================================
    Controls Polish: Unified tactile chips/tags, Light Sliding Bubbles, Deal View
@@ -949,22 +864,6 @@ body:has(.filter-panel[open]) {overflow:hidden}
   color: #9A4D08;
 }
 
-.deal-stepper-card {
-  padding: 16px 18px;
-  margin-bottom: 18px;
-  background: #FFFFFF;
-  border: 1px solid rgba(14,16,20,.08);
-  border-radius: 14px;
-}
-.deal-stepper {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  position: relative;
-}
 .deal-step {
   position: relative;
   display: flex;
@@ -1205,9 +1104,7 @@ body:has(.filter-panel[open]) {overflow:hidden}
   .deal-layout {
     grid-template-columns: 1fr;
   }
-  .deal-stepper-card {
-    padding: 14px 12px;
-  }
+
   .deal-step-label {
     font-size: 11.5px;
   }
@@ -1224,7 +1121,6 @@ body:has(.filter-panel[open]) {overflow:hidden}
   }
   .deal-countdown-bar > span { transition: none !important; }
 }
-
 
 /* Fix stray native fieldset border on .filter-modes + light sliding bubble on .discovery-tabs */
 .filter-panel .filter-modes {
@@ -1279,7 +1175,6 @@ body:has(.filter-panel[open]) {overflow:hidden}
     color: #0E1014;
   }
 }
-
 
 /* ==========================================================================
    Desktop Wide Layout, Enlarged 3D X-Sculpture, Lowered Floating Drawers
@@ -1417,39 +1312,7 @@ body:has(.filter-panel[open]) {overflow:hidden}
     perspective: 1150px;
     transform-style: preserve-3d;
   }
-  .vx5-metal {
-    position: relative;
-    z-index: 5;
-    width: clamp(288px, 19vw, 314px);
-    height: 186px;
-    padding: 18px 20px 15px;
-    border-radius: 20px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    color: #fff;
-    overflow: hidden;
-    background:
-      repeating-linear-gradient(90deg, rgba(255,255,255,0.024) 0 1px, transparent 1px 3px),
-      linear-gradient(135deg, #232834 0%, #0D0F14 48%, #1A202D 100%);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.24),
-      inset 0 -1px 0 rgba(0, 0, 0, 0.65),
-      3px 5px 0 #0B0D12,
-      4px 6px 0 rgba(255, 255, 255, 0.06),
-      0 32px 64px -20px rgba(10, 12, 18, 0.50);
-    transform:
-      translateZ(20px)
-      rotateY(calc(-8deg + var(--rx, 0) * 9deg))
-      rotateX(calc(5deg - var(--ry, 0) * 7deg));
-    transition: transform 260ms cubic-bezier(.22,1,.36,1), opacity 260ms ease;
-    will-change: transform;
-  }
-  .vx5-scene:has(.vx5-glass:hover) .vx5-metal {
-    opacity: 0.88;
-    transform: translateZ(0px) rotateY(-4deg) rotateX(2deg) scale(0.96);
-  }
+
   .vx5-sheen {
     position: absolute;
     inset: -32%;
@@ -2160,38 +2023,6 @@ body:has(.filter-panel[open]) {overflow:hidden}
   }
 
   /* Polished Brushed Titanium faces (strict translateZ(1px) + backface-visibility) */
-  .hero-pass-face.vx5-metal {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    transition: none;
-    will-change: auto;
-    -webkit-backface-visibility: hidden;
-    backface-visibility: hidden;
-    background:
-      radial-gradient(ellipse at 28% 12%, rgba(255, 255, 255, 0.14) 0%, transparent 58%),
-      repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.026) 0 1px, transparent 1px 3px),
-      linear-gradient(135deg, #262B36 0%, #171A22 50%, #232834 100%);
-    border: 1px solid rgba(255, 255, 255, 0.26);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.36),
-      inset 0 -1px 0 rgba(0, 0, 0, 0.55),
-      0 26px 56px -18px rgba(15, 18, 28, 0.42),
-      0 6px 18px -6px rgba(15, 18, 28, 0.22);
-  }
-  .vx5-scene:has(.vx5-glass:hover) .hero-pass-face.vx5-metal {
-    opacity: 1;
-  }
-  .hero-pass-face-front.vx5-metal {
-    transform: translateZ(1px);
-  }
-  .hero-pass-face-back.vx5-metal {
-    transform: rotateY(180deg) translateZ(1px);
-    padding: 0;
-    justify-content: flex-start;
-  }
 
   /* Pure alpha-composited sheen & foil (zero mix-blend-mode -> zero 3D flip stutter) */
   .hero-pass-face .vx5-foil {
@@ -2242,19 +2073,7 @@ body:has(.filter-panel[open]) {overflow:hidden}
 
 /* XORUS Centurion Black — Botanical Art Edition */
 @media (min-width: 1100px) {
-  .cnt-card.vx5-metal {
-    background: #040507;
-    padding: 0;
-    border: 1px solid rgba(224, 218, 203, 0.34);
-    box-shadow:
-      inset 0 1px 0 rgba(250, 246, 236, 0.32),
-      inset 0 -1px 0 rgba(0, 0, 0, 0.92),
-      0 28px 60px -18px rgba(4, 5, 8, 0.65),
-      0 8px 20px -6px rgba(4, 5, 8, 0.38);
-  }
-  .cnt-card-back.vx5-metal {
-    background: linear-gradient(145deg, #090A0E 0%, #040507 52%, #0A0B10 100%);
-  }
+
   .cnt-botanical {
     position: absolute;
     inset: 0;
@@ -2454,7 +2273,6 @@ body:has(.filter-panel[open]) {overflow:hidden}
     transform: translateY(-0.5px);
   }
 }
-
 
 /* ==========================================================================
    Tactile Liquid Pill (60fps rAF Spring + Stretch-and-Settle) &

@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { AuthImg, dateTime, rub, Sheet } from "./ui";
 import { ResultDownloads, useDeliveryFiles, type Deal, type DeliveryFile } from "./offer";
 import { deliveryHelp, resultTypes } from "../../shared/delivery";
-import "./chat-deal.css";
 
 const paths = {
   clock: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2",

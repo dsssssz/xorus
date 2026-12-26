@@ -17,20 +17,48 @@ const localOCR: Bun.BunPlugin = {
     }));
   }
 };
-const out = await Bun.build({
-  plugins: [localOCR],
+const browser = {
   external: ["../fonts/*"],
   entrypoints: [root + "/web/src/main.tsx"],
-  outdir: root + "/docs/assets",
   format: "esm",
-  splitting: true,
   minify: true,
   naming: { entry: "[name]-[hash].[ext]", chunk: "chunk-[name]-[hash].[ext]", asset: "[name]-[hash].[ext]" },
   define: { BUILD: JSON.stringify(BUILD), "process.env.NODE_ENV": '"production"' },
   target: "browser",
-});
-if (!out.success) { console.error(out.logs); process.exit(1); }
+} satisfies Bun.BuildConfig;
+
+// Bun also includes dynamic imports' CSS in main.css. Emit the entry stylesheet
+// from the static graph and keep the split build's JS and per-screen styles.
+const staticOnly: Bun.BunPlugin = {
+  name: "static-imports-only",
+  setup(build) {
+    build.onResolve({ filter: /.*/ }, args => {
+      if (args.kind === "dynamic-import") return { path: args.path, external: true };
+    });
+  }
+};
+const [out, entry] = await Promise.all([
+  Bun.build({ ...browser, plugins: [localOCR], splitting: true }),
+  Bun.build({ ...browser, plugins: [staticOnly] }),
+]);
+if (!out.success || !entry.success) {
+  console.error(...out.logs, ...entry.logs);
+  process.exit(1);
+}
+const isEntryCss = (file: Bun.BuildArtifact) => /^\.\/main-[^/]+\.css$/.test(file.path);
+const entryCss = entry.outputs.find(isEntryCss);
+if (!entryCss) throw new Error("Missing static entry stylesheet");
+for (const file of out.outputs) {
+  const asset = isEntryCss(file) ? entryCss : file;
+  await Bun.write(root + "/docs/assets/" + asset.path, asset);
+}
 const files = readdirSync(root + "/docs/assets");
+const chunkCss: Record<string, string> = {};
+for (const file of files) {
+  const match = /^chunk-(.+)-[^-]+\.css$/.exec(file);
+  if (match) chunkCss[match[1]] = "assets/" + file;
+}
+const cssContent = JSON.stringify(chunkCss).replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 const js = files.find((f) => f.startsWith("main-") && f.endsWith(".js"));
 const css = files.find((f) => f.startsWith("main-") && f.endsWith(".css"));
 if (!js || !css) { console.error("нет js/css", files); process.exit(1); }
@@ -44,6 +72,9 @@ const html = `<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <meta name="build" content="${BUILD}">
+<meta name="xorus-css" content="${cssContent}">
+<link rel="preload" as="font" type="font/woff2" href="fonts/onest-cyrillic-wght-normal.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="fonts/onest-latin-wght-normal.woff2" crossorigin>
 <meta name="robots" content="index, follow">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://xorus-api.pitlane-taksimaga.workers.dev; font-src 'self'; connect-src 'self' https://xorus-api.pitlane-taksimaga.workers.dev wss://xorus-api.pitlane-taksimaga.workers.dev${process.env.DEV_CSP === "1" ? " http://127.0.0.1:3497 ws://127.0.0.1:3497" : ""}; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
@@ -98,16 +129,28 @@ for (const [slug,label,description] of publicCategories) {
   const url=origin+"categories/"+slug+"/";
   mkdirSync(folder,{recursive:true});
   writeFileSync(folder+"/index.html",`<!doctype html><html lang="ru"><head><meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1"><title>${label} · XORUS</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover"><title>${label} · XORUS</title>
   <meta name="description" content="${description} Безопасные сделки под защитой Купол.">
   <meta property="og:type" content="website"><meta property="og:site_name" content="XORUS"><meta property="og:locale" content="ru_RU">
   <meta property="og:url" content="${url}"><meta property="og:title" content="${label} · XORUS"><meta property="og:description" content="${description}">
   <meta property="og:image" content="${ogImage}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${label} · XORUS"><meta name="twitter:description" content="${description}"><meta name="twitter:image" content="${ogImage}">
   <link rel="canonical" href="${url}">
-  <style>body{font:16px/1.5 system-ui;max-width:36rem;margin:10vh auto;padding:0 20px;color:#15161a}a{color:inherit}</style></head>
-  <body><main><p><a href="../../">XORUS</a></p><h1>${label}</h1><p>${description}</p>
-  <p>Безопасные сделки под защитой Купол</p><a href="../../?category=${encodeURIComponent(label)}#/">Открыть ленту этой категории</a></main></body></html>`);
+  <style>
+    @font-face{font-family:Onest;src:url("../../fonts/onest-latin-wght-normal.woff2") format("woff2");font-weight:100 900;font-display:swap}
+    @font-face{font-family:Onest;src:url("../../fonts/onest-cyrillic-wght-normal.woff2") format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+    body{margin:0;background:#f6f7f9;color:#0e1014;font:16px/1.5 Onest,system-ui,sans-serif;padding:max(24px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(32px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+    main{max-width:40rem;margin:6vh auto;background:#ffffff;border-radius:28px;padding:clamp(24px,6vw,64px)}
+    a{display:inline-flex;align-items:center;gap:10px;color:inherit;text-decoration:none;font-weight:700}
+    h1{font-size:clamp(32px,6vw,58px);letter-spacing:-.045em;line-height:1.08;margin:1.25em 0 .4em;overflow-wrap:anywhere}
+    p{color:#525866;margin:12px 0}
+    h1+p{font-size:1.2rem}
+    .cta{margin-top:20px;padding:14px 22px;background:#0e1014;color:#ffffff;border-radius:999px;font-weight:600;text-align:center}
+    .cta:hover{background:#525866}
+  </style></head>
+  <body><main><a href="../../"><svg aria-hidden="true" width="32" height="24" viewBox="57 179 862 625" fill="currentColor"><polygon points="57,804 265,804 890,179 682,179"/><polygon points="57,179 265,179 427,340 322,444"/><polygon points="531,624 635,521 919,804 711,804"/></svg>XORUS</a>
+  <h1>${label}</h1><p>${description}</p>
+  <p>Безопасные сделки под защитой Купол</p><a class="cta" href="../../?category=${encodeURIComponent(label)}#/">Открыть ленту этой категории</a></main></body></html>`);
 }
 const pages=[origin,...publicCategories.map(([slug])=>origin+"categories/"+slug+"/")];
 writeFileSync(root+"/docs/sitemap.xml",`<?xml version="1.0" encoding="UTF-8"?>
@@ -136,7 +179,7 @@ writeFileSync(root + "/docs/manifest.webmanifest", JSON.stringify({
     { src: "icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" }
   ]
 }));
-writeFileSync(root + "/docs/404.html", '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff"><script src="assets/theme-init.js"></script><meta http-equiv="refresh" content="0;url=./"><title>XORUS</title></head><body style="font-family:-apple-system,system-ui,sans-serif;padding:32px"><p>Такой страницы нет. <a href="./">Открыть XORUS</a></p></body></html>');
+writeFileSync(root + "/docs/404.html", '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff"><script src="assets/theme-init.js"></script><meta http-equiv="refresh" content="0;url=/xorus/"><title>XORUS</title></head><body style="font-family:-apple-system,system-ui,sans-serif;padding:32px"><p>Такой страницы нет. <a href="/xorus/">Открыть XORUS</a></p></body></html>');
 const chunks = files.filter((f) => f.startsWith("chunk-") && f.endsWith(".js"));
 console.log("build", BUILD, js, css, "chunks:", chunks.length);
 

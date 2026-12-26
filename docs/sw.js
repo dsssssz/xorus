@@ -1,7 +1,7 @@
 // Service worker XORUS. Версия подставляется при сборке.
-const BUILD = "202612261403";
+const BUILD = "202612261421";
 const CACHE = "xorus-" + BUILD;
-const PRECACHE = ["./", "./index.html", "./assets/main-awn0nq05.js", "./assets/main-8betxn3s.css", "./assets/theme-init.js"];
+const PRECACHE = ["./", "./index.html", "./assets/main-nn1nv86w.js", "./assets/main-e1d2a1b1.css", "./assets/theme-init.js"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith("xorus-") && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
@@ -13,7 +13,7 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(fetch(req, { cache: "no-store" }).then((r) => { if (r.ok) { const cp = r.clone(); caches.open(CACHE).then((c) => c.put(req, cp)); } return r; }).catch(() => caches.match(req).then((r) => r || caches.match("./index.html"))));
     return;
   }
-  if (url.pathname.includes("/assets/")) {
+  if (["/assets/", "/fonts/", "/icons/"].some(path => url.pathname.includes(path)) || url.pathname.endsWith("/manifest.webmanifest")) {
     e.respondWith(caches.match(req).then((r) => r || fetch(req).then((n) => { if (n.ok) { const cp = n.clone(); caches.open(CACHE).then((c) => c.put(req, cp)); } return n; })));
   }
 });

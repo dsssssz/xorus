@@ -1,7 +1,10 @@
-import {useState,type FormEvent} from "react";
+import { withChunkCss } from "./lazyCss";
+import {lazy, Suspense, useState,type FormEvent} from "react";
 import {call} from "./api";
-import {EmailCode,type CodeResult,type EmailChallenge} from "./EmailCode";
+import type { CodeResult, EmailChallenge } from "./EmailCode";
 import {Sheet,Icon} from "./ui";
+
+const EmailCode = lazy(() => withChunkCss("EmailCode", import("./EmailCode")).then(m => ({ default: m.EmailCode })));
 
 export type Eligibility = {
   pilot:boolean; underage:boolean; ageVerified:boolean; emailVerified:boolean;
@@ -41,11 +44,11 @@ export function PilotReadiness({status,refresh}:{status:Eligibility;refresh:()=>
     <Sheet open={open} onClose={close} label="Подтверждение почты">
       <div className="pilot-mail">
         <button className="iconbtn pilot-mail-close" aria-label="Закрыть" onClick={close}><Icon n="x"/></button>
-        {challenge ? <EmailCode key={challenge.id} challenge={challenge} changeEmail={()=>setChallenge(undefined)}
+        {challenge ? <Suspense fallback={null}><EmailCode key={challenge.id} challenge={challenge} changeEmail={()=>setChallenge(undefined)}
           resend={send} complete={()=>{close();refresh();}} verify={async (id,code)=>{
             const {result}=await call<{result:CodeResult}>("/profile/email/verify",{id,code});
             return result;
-          }}/>
+          }}/></Suspense>
           : <form onSubmit={submit}>
             <h2>Подтверждение почты</h2>
             <label className="field"><span>Почта</span><input className="input" type="email" autoComplete="email" maxLength={254} required value={email} onChange={event=>edit(event.target.value)}/></label>

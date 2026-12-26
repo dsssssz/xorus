@@ -13,7 +13,7 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(fetch(req, { cache: "no-store" }).then((r) => { if (r.ok) { const cp = r.clone(); caches.open(CACHE).then((c) => c.put(req, cp)); } return r; }).catch(() => caches.match(req).then((r) => r || caches.match("./index.html"))));
     return;
   }
-  if (url.pathname.includes("/assets/")) {
+  if (["/assets/", "/fonts/", "/icons/"].some(path => url.pathname.includes(path)) || url.pathname.endsWith("/manifest.webmanifest")) {
     e.respondWith(caches.match(req).then((r) => r || fetch(req).then((n) => { if (n.ok) { const cp = n.clone(); caches.open(CACHE).then((c) => c.put(req, cp)); } return n; })));
   }
 });

@@ -1,10 +1,11 @@
-import {ReleasePanel} from "./SecurityCenter";
+import { withChunkCss } from "./lazyCss";
 import { SilverBubble } from "./SilverBubble";
-import React,{useEffect,useRef,useState} from "react";
+import React,{lazy, Suspense, useEffect,useRef,useState} from "react";
 import {API,auth,call} from "./api";
 import {Icon,Sheet,toast,usePoll,dateTime} from "./ui";
-import "./platform.css";
-import { pushUserSync, pullUserSync } from "./Stage3";
+import { pushUserSync, pullUserSync } from "./userSync";
+
+const ReleasePanel = lazy(() => withChunkCss("SecurityCenter", import("./SecurityCenter")).then(m => ({ default: m.ReleasePanel })));
 
 export type Platform={cats:string[];fee:number;withdraw:number;notice:string;revision:number};
 export function useLive(uid?:number){
@@ -185,7 +186,7 @@ export function Dashboard(){
       <div className="ops-state"><span>{error?"Нет связи":"API · "+ms+" мс"}</span><span>{d.rules?(d.fresh?"Правила загружены":"Правила из памяти"):"Нет правил!"}</span>
         <span>Ошибки API за сутки · {d.errors}</span><span>{d.ws?"WebSocket доступен":"Опрос сервера"}</span><button onClick={load}>Обновить</button></div>
       <p className="mut">Данные на {dateTime(d.now)} · обновление каждые 15 секунд</p>
-      {d.owner && <ReleasePanel/>}
+      {d.owner && <Suspense fallback={null}><ReleasePanel/></Suspense>}
       <div className="ops-stats">{[["Активны за 2 мин",d.online],["За сутки¹",d.daily],["Аккаунты",d.users],["Открытые задачи",d.tasks],["Сообщения за сутки",d.messages],["Выплаты за сутки",d.deals],["Критические дела",d.critical],["Карантин",d.quarantine]].map(([label,n])=>
         <div className="card" key={label}><strong className="num">{n}</strong>{label}</div>)}</div>
       <p className="mut">¹ Аккаунты с действующими сессиями. Включает тестовые профили.</p>

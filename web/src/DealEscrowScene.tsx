@@ -5,7 +5,6 @@ import { CARD_SKINS, useCardSkin } from "./cardSkins";
 import { Lock, type Deal } from "./offer";
 import { rub } from "./ui";
 import { XorusCardVisual } from "./XorusWalletCard";
-import "./wallet-cards.css";
 import "./deal-escrow.css";
 
 const reviewMs = 72 * 3600_000;

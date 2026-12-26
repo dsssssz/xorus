@@ -1,13 +1,13 @@
+import { withChunkCss } from "./lazyCss";
 import {useReconnect} from "./useReconnect";
 import { SilverBubble } from "./SilverBubble";
 import { CardGrid } from "./motion";
 import {searchItems} from "./taskSearch";
-import React,{useEffect,useState} from "react";
+import React,{lazy, Suspense, useEffect,useState} from "react";
 import {call} from "./api";
 import {XWatermark,XLoader,CategoryIcon,Icon,Sheet,toast,rub,plural} from "./ui";
 import {History} from "./reputation";
 import {listingWarning} from "../../shared/listing";
-import { RepeatOrderSheet } from "./Stage3";
 
 export const daysText=(d:number)=>d+" "+plural(d,"день","дня","дней");
 export function Terms({price,days,change}:{price:string;days:string;change:(p:string,d:string)=>void}){
@@ -28,6 +28,8 @@ export function FavoritePerson({chatId,serviceId,favoriteId,saved,refresh}:{favo
 
 const orderState:Record<string,string>={pending:"Ожидает ответа",accepted:"Запрос принят",declined:"Отклонён",cancelled:"Отменён"};
 import { deliveryHelp, unsupportedResult } from "../../shared/delivery";
+
+const RepeatOrderSheet = lazy(() => withChunkCss("Stage3", import("./Stage3")).then(m => ({ default: m.RepeatOrderSheet })));
 
 export const SEED_SERVICES = [
   {
@@ -245,7 +247,7 @@ export function Services({role,consent,cats,q,cat,budget,days,sort,login,onCatal
       {order?.demo ? <p>Так выглядит запрос на услугу. В демонстрации заказ и чат не создаются.</p> : <p>Если исполнитель согласится, откроется чат. Оплата и условия сделки подтверждаются отдельно.</p>}
       <div className="market-row"><button className="btn ghost sm" onClick={()=>confirm(null)}>Отмена</button><button className="btn black sm" disabled={busy} onClick={()=>{if(order?.demo){confirm(null);}else if(!role){confirm(null);login();}else{act("/service-orders",order?.chatId?{chatId:order.chatId}:{serviceId:order?.id},"Запрос отправлен");}}}>{order?.demo ? "Понятно" : !role?"Войти для заказа":"Отправить запрос"}</button></div>
     </Sheet>
-    <RepeatOrderSheet open={!!repeatOrder} initial={repeatOrder} onClose={()=>setRepeatOrder(null)} onSent={reload} />
+    {repeatOrder && <Suspense fallback={null}><RepeatOrderSheet open={!!repeatOrder} initial={repeatOrder} onClose={()=>setRepeatOrder(null)} onSent={reload} /></Suspense>}
   </section>;
 }
 

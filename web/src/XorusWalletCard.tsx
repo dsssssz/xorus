@@ -10,7 +10,6 @@ if (typeof window !== "undefined" && typeof Image !== "undefined") {
   img.decoding = "async";
   img.src = "./img/xorus-botanical.webp";
 }
-import "./wallet-cards.css";
 
 function AmexMetalSurfaceSvg({ id }: { id: string }) {
   return (

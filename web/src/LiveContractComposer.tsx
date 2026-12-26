@@ -1,6 +1,7 @@
+import { withChunkCss } from "./lazyCss";
 import {taskTemplates} from "./taskTemplates";
 import { SilverBubble } from "./SilverBubble";
-import React, {useRef, useState} from "react";
+import React, {lazy, Suspense, useRef, useState} from "react";
 import {ApiError, call} from "./api";
 import {useDraft, type Platform} from "./Platform";
 import {beginnerPrefix} from "./discovery";
@@ -8,8 +9,9 @@ import {CategoryIcon, Icon, plural, rub, toast} from "./ui";
 import {ContractSwipeAction} from "./TaskContract";
 import {TASK_MIN, deliveryHelp, unsupportedResult, isTaskDeliveryFormat, taskDeliveryFormats, taskDeliveryLabel} from "../../shared/delivery";
 import {listingWarning} from "../../shared/listing";
-import { AiTaskDraftHelper } from "./Stage4AI";
 import "./live-contract.css";
+
+const AiTaskDraftHelper = lazy(() => withChunkCss("Stage4AI", import("./Stage4AI")).then(m => ({ default: m.AiTaskDraftHelper })));
 
 type Draft = {title:string; desc:string; beginner:boolean; cat:string; price:string; days:string; deliveryFormat?:string};
 type Props = {rates?:Platform; market?:boolean; uid:number; cats:string[]; onPublished:(id:number)=>void};
@@ -114,7 +116,7 @@ export function LiveContractComposer({market,uid,cats,rates,onPublished}:Props) 
   return <main className="page view live-composer">
     <fieldset ref={form} disabled={busy || !!published}>
       <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "14px 0" }}><button className="iconbtn" aria-label="Назад" onClick={() => history.back()}><Icon n="back" /></button><h1 className="h2">Разместить задачу</h1></div>
-      <AiTaskDraftHelper onApplyDraft={(d) => { select(undefined); forgetRequest(); mark(""); setF({ ...f, title: d.title, cat: cats.includes(d.cat) ? d.cat : f.cat, desc: d.desc, price: d.price, days: d.days, deliveryFormat: d.deliveryFormat }); verify(undefined); setE(""); }} />
+      <Suspense fallback={null}><AiTaskDraftHelper onApplyDraft={(d) => { select(undefined); forgetRequest(); mark(""); setF({ ...f, title: d.title, cat: cats.includes(d.cat) ? d.cat : f.cat, desc: d.desc, price: d.price, days: d.days, deliveryFormat: d.deliveryFormat }); verify(undefined); setE(""); }} /></Suspense>
       <section className="task-templates" aria-label="Быстрый старт · шаблон ТЗ">
         <header>Быстрый старт · шаблон ТЗ
           {selected && <button type="button" onClick={()=>applyTemplate()}>Сбросить шаблон</button>}

@@ -1,6 +1,5 @@
 import React, {useRef,useState} from "react";
 import {ago,CategoryIcon,Icon,plural,rub} from "./ui";
-import "./task-contract.css";
 import {isTaskDeliveryFormat,taskDeliveryLabel} from "../../shared/delivery";
 
 type Brief={id:number;status:string;cat:string;title:string;desc:string;days:number;price:number;createdAt:number;deliveryFormat?:string};
