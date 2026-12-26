@@ -5,3 +5,18 @@ node_modules/
 /private/
 seed.json
 kupol-rules.json
+
+# Secrets, local env, keys, DBs and source maps
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+.wrangler/
+*.pem
+*.key
+*.p12
+*.sqlite
+*.sqlite3
+*.db
+*.map

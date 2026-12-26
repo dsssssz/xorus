@@ -99,8 +99,10 @@ export function parseServices(v: unknown): RadarServiceItem[] {
   for (const item of v) {
     if (!item || typeof item !== "object") continue;
     const service = cleanText((item as any).service, 80);
-    const price = Math.round(Number((item as any).price) || 0);
-    if (service && price >= 0 && price <= 50_000_000 && out.length < 10) {
+    const rawPrice = Number((item as any).price);
+    if (!Number.isFinite(rawPrice) || rawPrice < 0 || rawPrice > 50_000_000) continue;
+    const price = Math.round(rawPrice);
+    if (service && out.length < 10) {
       out.push({ service, price });
     }
   }
