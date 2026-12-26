@@ -31,7 +31,7 @@ const html = `<!doctype html>
 <meta name="build" content="${BUILD}">
 <meta name="robots" content="index, follow">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://xorus-api.pitlane-taksimaga.workers.dev; font-src 'self'; connect-src 'self' https://xorus-api.pitlane-taksimaga.workers.dev wss://xorus-api.pitlane-taksimaga.workers.dev${process.env.DEV_CSP === "1" ? " http://127.0.0.1:3497 ws://127.0.0.1:3497" : ""}; worker-src 'self' blob:; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://xorus-api.pitlane-taksimaga.workers.dev; font-src 'self'; connect-src 'self' https://xorus-api.pitlane-taksimaga.workers.dev wss://xorus-api.pitlane-taksimaga.workers.dev${process.env.DEV_CSP === "1" ? " http://127.0.0.1:3497 ws://127.0.0.1:3497" : ""}; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="description" content="Найди онлайн-задачу или размести заказ в тестовом XORUS. Монтаж, дизайн, ТГ-боты и тексты. Реальных выплат пока нет.">
 <link rel="canonical" href="https://dsssssz.github.io/xorus/">
 <meta name="apple-mobile-web-app-capable" content="yes">

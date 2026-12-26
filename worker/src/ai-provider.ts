@@ -147,6 +147,7 @@ export async function callAiJson<T>(
   try {
     const response = await fetch(cfg.baseUrl, {
       method: "POST",
+      redirect: "error",
       signal: controller.signal,
       headers: {
         "Content-Type": "application/json",

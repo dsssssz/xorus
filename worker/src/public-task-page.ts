@@ -22,7 +22,7 @@ export function publicTaskPage(task?:{id:number;title:string;desc:string;cat:str
     status:task?200:404,headers:{
       "Content-Type":"text/html; charset=utf-8",
       "Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
-      "Cache-Control":"no-store","X-Content-Type-Options":"nosniff"
+      "Cache-Control":"no-store","X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY","Referrer-Policy":"no-referrer","Cross-Origin-Opener-Policy":"same-origin","Cross-Origin-Resource-Policy":"same-origin"
     },
   });
 }
