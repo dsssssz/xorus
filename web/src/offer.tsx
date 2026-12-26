@@ -14,7 +14,7 @@ export function dealCaption(d:Deal) {
 }
 export type Offer = { settlement?:Settlement|null; feePercent?:number; id: number; amount: number; fee: number; total: number; payout: number; days: number; doneText: string; status: string; createdAt: number; decidedAt: number | null; dealId: number | null; dealStage: string | null; dueAt: number | null; deliveryNote: string | null };
 export type DeliveryFile = {ext:string; text:string};
-export type Deal = { portfolioConsent?: boolean; supportTicketId?: number | null; deliveryFormat?:string|null; results?:{id:number;ext:string;size:number}[]; settlement?:Settlement|null; autoAcceptAt?:number|null; review?: { score: number; note: string } | null; featured?: boolean; id: number; title: string; amount: number; fee: number; total: number; payout: number; days: number; doneText: string; stage: string; chatId: number; offerId: number; role: "teen" | "customer"; other: string; dueAt: number; deliveryNote: string | null; events: { type: string; note: string; at: number }[]; frozen: boolean; createdAt: number; overdue?: boolean; otherRole?: string; hold?: { caseId: number; type: string; status: string; banned: boolean; canAdd: boolean; decisionLabel: string | null; evidence: { id: number; text: string; fileId: number | null; at: number }[] } | null; photos?: { id: number; at: number }[]; deliveredAt?: number | null; noResponseAt?: number | null; noResponse?: boolean };
+export type Deal = { terms?: import("./api").DealTerms | null; portfolioConsent?: boolean; supportTicketId?: number | null; deliveryFormat?:string|null; results?:{id:number;ext:string;size:number}[]; settlement?:Settlement|null; autoAcceptAt?:number|null; review?: { score: number; note: string } | null; featured?: boolean; id: number; title: string; amount: number; fee: number; total: number; payout: number; days: number; doneText: string; stage: string; chatId: number; offerId: number; role: "teen" | "customer"; other: string; dueAt: number; deliveryNote: string | null; events: { type: string; note: string; at: number }[]; frozen: boolean; createdAt: number; overdue?: boolean; otherRole?: string; hold?: { caseId: number; type: string; status: string; banned: boolean; canAdd: boolean; decisionLabel: string | null; evidence: { id: number; text: string; fileId: number | null; at: number }[] } | null; photos?: { id: number; at: number }[]; deliveredAt?: number | null; noResponseAt?: number | null; noResponse?: boolean };
 
 const STEPS = ["Принят", "На удержании", "Сдано", "Принято", "Выплачено"];
 function stepOf(stage: string | null) {
@@ -203,25 +203,25 @@ export function OfferCard(p: { offer: Offer; deal?: Deal | null; role: "teen" | 
 }
 
 /** Окно заказчика: собрать оффер с живым расчётом комиссии */
-export function OfferComposer(p: { feePercent?:number; price: number; days: number; title: string; onSend: (a: { amount: number; days: number; doneText: string }) => void; onClose: () => void; busy?: boolean }) {
-  const [amount, setAmount] = useState(String(p.price));
-  const [days, setDays] = useState(String(p.days || 3));
-  const [done, setDone] = useState("");
+export function OfferComposer(p: { terms?: import("./api").DealTerms; feePercent?:number; price: number; days: number; title: string; onSend: (a: { amount: number; days: number; doneText: string }) => void; onClose: () => void; busy?: boolean }) {
+  const [amount, setAmount] = useState(String(p.terms?.price ?? p.price));
+  const [days, setDays] = useState(String(p.terms?.days ?? p.days ?? 3));
+  const [done, setDone] = useState(p.terms?.scope ?? "");
   const a = Math.max(0, +amount || 0); const fee = Math.round(a * (p.feePercent??5)/100);
-  const ok = !unsupportedResult(done) && a >= TASK_MIN && a <= 50000 && +days >= 1 && +days <= 30 && done.trim().length >= 5;
+  const ok = !unsupportedResult(done) && a >= TASK_MIN && a <= 50000 && +days >= 1 && (p.terms ? +days===p.terms.days && a===p.terms.price : +days <= 30) && done.trim().length >= 5;
   return (
     <div>
       <div className="eyebrow">Новый оффер</div>
       <div className="h2" style={{ margin: "4px 0 2px" }}>{p.title}</div>
       <div className="mut">Исполнитель увидит карточку в чате и сможет принять, обсудить или отклонить.</div>
       <div style={{ display: "grid", gridTemplateColumns: "1.4fr 1fr", gap: 10 }}>
-        <label className="field"><span>Сумма, ₽</span><input className="input num" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, "").slice(0, 5))} /></label>
-        <label className="field"><span>Срок, дней</span><input className="input num" inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value.replace(/\D/g, "").slice(0, 2))} /></label>
+        <label className="field"><span>Сумма, ₽</span><input className="input num" inputMode="numeric" readOnly={!!p.terms} value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, "").slice(0, 5))} /></label>
+        <label className="field"><span>Срок, дней</span><input className="input num" inputMode="numeric" readOnly={!!p.terms} value={days} onChange={(e) => setDays(e.target.value.replace(/\D/g, "").slice(0, 2))} /></label>
       </div>
       {a<TASK_MIN && <p role="alert">Минимум {rub(TASK_MIN)}</p>}
       <p className="mut">{deliveryHelp}</p>
       {unsupportedResult(done) && <p role="alert">Выбери доступный формат результата.</p>}
-      <label className="field"><span>Результат и формат файла</span><textarea className="input" rows={3} maxLength={300} value={done} onChange={(e) => setDone(e.target.value)} placeholder="Например, три файла SRT с таймкодами" /></label>
+      <label className="field"><span>Результат и формат файла</span><textarea className="input" rows={3} maxLength={p.terms ? 600 : 300} value={done} onChange={(e) => setDone(e.target.value)} placeholder="Например, три файла SRT с таймкодами" /></label>
       <div className="ledger note" style={{ background: "var(--card)" }}>
         <div className="lr"><span>Цена работы</span><span className="dots" /><b className="num">{rub(a)}</b></div>
         <div className="lr"><span>Комиссия сервиса {p.feePercent??5}%</span><span className="dots" /><b className="num">+{rub(fee)}</b></div>

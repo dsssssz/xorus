@@ -113,3 +113,31 @@
 .chat-task > * { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 .chat-safety .chat-terms { flex:none; padding:0; border:0 }
 .chat-safety .person-star { color:#171717 }
+
+.task-signals, .trust-actions-row {
+  display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center;
+  font-size:13px; line-height:1.4; color:#525252; font-variant-numeric:tabular-nums;
+}
+.task-signals { margin:8px 0 }
+.task-signals > span:last-child { flex-basis:100% }
+.trust-pill, .trust-actions-row button {
+  display:inline-flex; align-items:center; max-width:100%; overflow-wrap:anywhere;
+  padding:4px 10px; border-radius:16px; background:#f5f5f5; color:#171717;
+  font-size:12px; line-height:1.4; font-weight:600; white-space:normal;
+}
+.trust-actions-row button { min-height:44px; cursor:pointer; font-size:14px; border:1px solid #e5e5e5; background:#fff }
+.trust-actions-row button[aria-pressed=true] { background:#0a0a0a; color:#fff; border-color:#0a0a0a }
+.chat-agreements { flex:none; max-height:34dvh; overflow:auto; background:#fff; color:#171717; overflow-wrap:anywhere }
+.chat-agreements:has(form) { max-height:54dvh }
+.chat-agreements .trust-actions-row:not(:empty), .agreement-card { margin:6px 12px }
+.agreement-card { display:grid; gap:8px; padding:12px; font-size:14px; background:#fafafa; border:1px solid #e5e5e5; border-radius:14px }
+.agreement-card p, .deal-terms p { margin:0; white-space:pre-wrap }
+.agreement-numbers { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; align-items:end }
+.agreement-card label { display:grid; gap:5px; min-width:0 }
+.agreement-card :is(input,textarea) { width:100%; min-width:0; padding:9px; border-radius:10px; border:1px solid #e5e5e5; background:#fff; color:#171717; font-size:16px; min-height:44px }
+.deal-terms { width:100%; max-height:22dvh; overflow:auto }
+.deal-terms summary { min-height:44px; padding:12px 0; cursor:pointer; font-weight:600 }
+:is(.agreement-card,.repeat-order,.brief-contract,.chead) button, .brief-contract .simple-check, .respond-quick { min-height:44px !important }
+@media (max-width:768px), (pointer:coarse) {
+  :is(.brief-contract,.repeat-order,.convo,.agreement-card) :is(input,textarea,select) { font-size:16px !important }
+}

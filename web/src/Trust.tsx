@@ -24,6 +24,17 @@ export function HowItWorks({create,switchMode}: {create: () => void; switchMode:
     <section><h2>Защита Купол</h2>
       <div>{protection.map(([title,text]) => <article key={title}><strong>{title}</strong><p>{text}</p></article>)}</div>
     </section>
+    <section className="arbitration">
+      <header><h2>Правила арбитража Купол</h2>
+        <p>До оплаты зафиксируй результат, цену, срок и число правок. Если возникнет спор, укажи, какой пункт нарушен.</p>
+      </header>
+      <div>
+        <article><strong>Только по зафиксированным условиям</strong><p>Арбитр принимает решение строго по зафиксированным условиям сделки и переписке в чате XORUS.</p></article>
+        <article><strong>Без субъективных возвратов</strong><p>«Просто не нравится» без нарушения зафиксированного пункта условий не даёт оснований для возврата.</p></article>
+        <article><strong>4 исхода спора</strong><p>Арбитр может назначить выплату исполнителю, возврат заказчику, разделение бюджета 50/50 (split) или доработку по зафиксированным условиям.</p></article>
+        <article><strong>Сроки и независимая апелляция</strong><p>Разбор обычно занимает 1–2 дня. Апелляцию по финансовому спору всегда пересматривает другой арбитр.</p></article>
+      </div>
+    </section>
     {switchMode && <p>При создании задачи включится режим заказчика.</p>}
     <div className="trust-actions"><a href="#/">Перейти к задачам</a><button onClick={create}>Создать задачу</button></div>
   </main>;
@@ -58,7 +69,7 @@ export function PublicProfile({id}: {id:number}) {
       <h1>{user.name}</h1>
       <div className="trust-badges">{[user.cardTier, ...user.badges, ...(user.verified ? ["Профиль подтверждён"] : [])].map(label => <span key={label}>{label}</span>)}</div>
       {user.bio && <p className="trust-lead">{user.bio}</p>}
-      <p>Рейтинг {user.rating ?? "—"} · Завершённых сделок — {user.completedDeals}</p>
+      <p>Рейтинг {user.rating ?? "—"} · Завершённых сделок — {user.completedDeals}{user.repeatDealsCount>0 && " · Повторных сделок — "+user.repeatDealsCount}</p>
       <section><h2>Портфолио</h2><div>{user.portfolio.length ? user.portfolio.map((item,i) =>
         <article key={i}><strong>{item.title}</strong><p>{item.description}</p></article>) : "Работ пока нет"}</div></section>
       <section><h2>Отзывы ({user.reviewsCount})</h2><div>{user.reviews.length ? user.reviews.map((review,i) =>

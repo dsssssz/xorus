@@ -1,6 +1,7 @@
 import { initTelegramWebApp, syncTelegramBackButton } from "./telegramWebApp";
 import { LoadError } from "./LoadError";
-import {chatFileExtensions} from "../../shared/delivery";
+import type { Chat, Task } from "./api";
+import {TASK_MIN,chatFileExtensions} from "../../shared/delivery";
 import { withChunkCss } from "./lazyCss";
 import {useReconnect, NetworkStatus} from "./useReconnect";
 import type { Eligibility } from "./PilotReadiness";
@@ -429,6 +430,20 @@ function CustomerPresence({ value }: { value?: Presence | null }) {
 }
 
 let quickReplyId=0;
+function fmtReplyMin(m: number) {
+  if (m < 60) return "~" + Math.max(1, m) + " мин";
+  if (m < 1440) return "~" + Math.round(m / 60) + " ч";
+  return "~" + Math.round(m / 1440) + " дн.";
+}
+function TaskSignals({task:t}:{task:Task}) {
+  return <div className="task-signals">
+    <span>Отклики: {t.responsesCount} из {t.responsesLimit}</span>
+    {t.responsesFull && <span className="trust-pill">Отклики набраны</span>}
+    <span>{t.customerPaidDeals > 0 ? "Оплачено сделок: "+t.customerPaidDeals : "Новый заказчик"}
+      {t.customerAvgReplyMin != null && " · ответ "+fmtReplyMin(t.customerAvgReplyMin)}</span>
+  </div>;
+}
+
 function TaskCard({ t, saved, toggle, skill, fresh, canReply, reasons, interestMatch }: {interestMatch:boolean;reasons?:string[];fresh:boolean;canReply:boolean; skill?: string; t: any; saved: boolean; toggle: () => void }) {
 
   return <article className="card tcard" onClick={(e) => {
@@ -463,14 +478,15 @@ function TaskCard({ t, saved, toggle, skill, fresh, canReply, reasons, interestM
         </details>}
         {(skill || t.responded) && <span className="tcard-pill ok">{t.responded ? "Отклик отправлен" : skill}</span>}
       </div>
+      <TaskSignals task={t}/>
       <div className="tfoot">
         <div className="who"><Avatar name={t.customer} size={32} img={t.customerAvatar} />
           <div style={{ minWidth: 0 }}><b>{t.customer}{t.verified && <span title="Профиль проверен модератором"> ✓</span>}</b>
             {t.customerPresence?.online && <i className="online-dot" title="Онлайн" />}
-            <span>{t.rating && "★ " + t.rating + " · "}{t.responses > 0 && t.responses + " " + plural(t.responses, "отклик", "отклика", "откликов") + " · "}{ago(t.createdAt)}{ago(t.createdAt) !== "только что" && " назад"}</span>
+            <span>{t.rating && "★ " + t.rating + " · "}{ago(t.createdAt)}{ago(t.createdAt) !== "только что" && " назад"}</span>
           </div>
         </div>
-        {canReply && !t.responded && <button className="btn line sm respond-quick" onClick={e=>{
+        {canReply && !t.responsesFull && !t.responded && <button className="btn line sm respond-quick" onClick={e=>{
           quickReplyId=t.id;rememberCard(t.id,e.currentTarget.closest("article")!);go("/task/"+t.id);
         }}>Откликнуться</button>}
         <Bookmark active={saved} toggle={toggle} />
@@ -1041,6 +1057,17 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
   const [replyStarted,beginReply]=useState(false);
   const restoreReply=useRef(false);
   const [bid,setBid]=useState<{amount:string;days:string}|null>(null);
+  const [sample,setSample]=useState("");
+  const [clarification,setClarification]=useState("");
+  const [titles,setTitles]=useState<string[]>([]);
+  useEffect(()=>{
+    let current=true;
+    setTitles([]);
+    if(isTeen) call<{items:{title:string}[]}>("/users/"+uid+"/portfolio")
+      .then(({items})=>{if(current)setTitles(items.map(item=>item.title));}).catch(()=>{});
+    return ()=>{current=false};
+  },[uid,isTeen]);
+  const portfolio=[...new Set([...titles,...(p.me?.reputation?.portfolio ?? []).map(item=>item.title)])];
   const [inquiryText, setInquiryText] = useState("");
   const text = question ? inquiryText : reply;
   const setText = (value:string) => {
@@ -1051,7 +1078,7 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
   };
   const [saved, toggle] = useFavorites(uid);
   useEffect(() => {
-    setBid(null); setD(null); setE(""); beginReply(false);
+    setSample(""); setClarification(""); setBid(null); setD(null); setE(""); beginReply(false);
     const draft=readReplyDraft(uid,p.id);
     setReply(draft.reply); setInquiryText(draft.inquiry); setQuestion(false);
   }, [p.id, uid]);
@@ -1100,6 +1127,7 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
     if(submitted.id!==p.id || submitted.uid!==uid){setSubmitted(null);return;}
     const timer=setTimeout(()=>{
       setD((current:any)=>current && {...current,chatId:submitted.chatId,inquiry:false});
+      call("/tasks/"+p.id).then(result=>setD((current:any)=>current?.task.id===result.task.id ? result : current)).catch(()=>{});
       setSubmitted(null);
     },700);
     return ()=>clearTimeout(timer);
@@ -1109,7 +1137,7 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
     setBusy(true); setE("");
     try {
       const message=text.trim() || (question ? "" : "Могу выполнить задачу в срок. Обсудим детали в чате.");
-      const r:any=await call("/tasks/"+p.id+"/respond",{text:message,question,...(!question && bid ? bid : {})});
+      const r:any=await call("/tasks/"+p.id+"/respond",{text:message,...(question ? {question:true} : {...bid,sample:sample.trim() || undefined,question:clarification.trim() || undefined})});
       if(r.kupol==="help"){showHelp(r);setText("");return false;}
       try {sessionStorage.removeItem(replyDraftKey(uid,p.id));} catch {}
       if(question)go("/chats/"+r.chatId);
@@ -1138,7 +1166,7 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
     field.current?.focus({preventScroll:true});
     field.current?.scrollIntoView({block:"center"});
   }
-  const eligible = !!t && (!p.me || isTeen) && !d.chatId && (!t.status || t.status === "open");
+  const eligible = !!t && !t.responsesFull && (!p.me || isTeen) && !d.chatId && (!t.status || t.status === "open");
   const body = !t ? <div className="empty">{detailError ? <><p role="status">{detailError}</p><a className="btn line sm" href="#/">К ленте задач</a></> : <><XLoader />Загружаем…</>}</div> : (
     <div className="view brief-contract">
       <div className="task-tools">
@@ -1148,7 +1176,7 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
         {!p.me || p.me.user.role !== "customer" || t.customerId !== p.me.user.id ? <button className="btn text sm" onClick={() => p.me ? p.onReport({ taskId: t.id }) : askAuth({ kind: "report", route: "/task/" + t.id })}><Icon n="flag" s={16} /> Пожаловаться</button> : t.status === "open" ? <button className="btn text sm" onClick={async () => { if (!confirm("Снять задачу с публикации? Исполнители больше не смогут откликнуться.")) return; try { await call("/tasks/" + t.id + "/close", {}); toast("Задача снята"); go("/profile"); } catch (x) { toast(err(x)); } }}>Снять задачу</button> : null}
       </div>
       <TaskContract t={t} rates={d.rates} beginner={beginner(t)}/>
-      <div className="card fill task-author" style={{ display: "flex", alignItems: "center", gap: 12, margin: "16px 0" }}><Avatar name={t.customer} size={44} img={t.customerAvatar}/><div><b>{t.customer}{t.verified ? " ✓" : ""}</b><CustomerPresence value={t.customerPresence}/><History info={t.reputation}/><div className="mut">Заказчик · {t.responses} {plural(t.responses, "отклик", "отклика", "откликов")}{t.customerDeals > 0 ? " · " + t.customerDeals + " " + plural(t.customerDeals, "завершённая сделка", "завершённые сделки", "завершённых сделок") : ""}</div></div></div>
+      <div className="card fill task-author" style={{ display: "flex", alignItems: "center", gap: 12, margin: "16px 0" }}><Avatar name={t.customer} size={44} img={t.customerAvatar}/><div><b>{t.customer}{t.verified ? " ✓" : ""}</b><CustomerPresence value={t.customerPresence}/><History info={t.reputation}/><TaskSignals task={t}/></div></div>
 
       {p.me && t.customerId === uid && !t.privateOrder && (
         <TaskManagePanel
@@ -1164,7 +1192,7 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
         {d.chatId && !d.inquiry && <div className="brief-confirmed">Отклик отправлен · ждём ответа заказчика</div>}
         {d.chatId && <button className="btn line wide" style={{marginTop:16}} onClick={() => go("/chats/" + d.chatId)}>Открыть чат</button>}
         {unsupportedResult(t.desc) && <p className="note">Уточни формат у заказчика. {deliveryHelp}</p>}
-        {(!d.chatId || d.inquiry) && <>
+        {!t.responsesFull && (!d.chatId || d.inquiry) && <>
           <div className="field" style={{ marginTop: 16 }}>
             <label htmlFor="task-reply">{question ? "Вопрос заказчику" : "Сообщение заказчику"}</label>
             {!question && <div className="quick-reply-templates">
@@ -1188,6 +1216,16 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
             <button className="btn ghost wide" style={{ marginTop: 8 }} onClick={() => askAuth({ kind: "write", route: "/task/" + p.id, taskId: p.id, text: text === defaultReply ? "" : text })}>Задать вопрос</button>
             <p className="mut">Войди, чтобы отправить сообщение. Текст сохранится.</p>
           </> : <>
+            {!question && <>
+              <label className="field"><span>Пример похожей работы (по желанию)</span>
+                <textarea className="input" rows={2} maxLength={300} value={sample} onChange={e=>setSample(e.target.value)}/>
+              </label>
+              {!!portfolio.length && <div className="trust-actions-row">{portfolio.map(title=>
+                <button key={title} type="button" aria-pressed={sample===title} onClick={()=>setSample(title.slice(0,300))}>{title}</button>)}</div>}
+              <label className="field"><span>Уточняющий вопрос заказчику (по желанию)</span>
+                <textarea className="input" rows={2} maxLength={300} value={clarification} onChange={e=>setClarification(e.target.value)}/>
+              </label>
+            </>}
             {p.me.market && !question && <>
               <label className="simple-check"><input type="checkbox" checked={!!bid} onChange={()=>setBid(bid?null:{amount:String(t.price),days:String(t.days)})}/>Предложить свою цену и срок</label>
               {bid && <Terms price={bid.amount} days={bid.days} change={(amount,days)=>setBid({amount,days})}/>}
@@ -1223,6 +1261,52 @@ function HelpScreen(p: { help: any; onQuestions?: () => void; hasQuestions?: boo
     </div>
   );
 }
+function ResponsePill({status}:{status:Chat["responseStatus"]}) {
+  const labels={new:"Новый отклик",viewed:"Просмотрен",shortlisted:"В шорт-листе",declined:"Отклонён",closed:"Задача закрыта"};
+  return status ? <span className="trust-pill">{labels[status]}</span> : null;
+}
+
+function ChatAgreement({chat:c,uid,active,busy,act}:{chat:Chat & {
+  role:string; negotiable:boolean; task:{price:number;days:number}; bid?:{amount:number;days:number}
+};uid:number;active:boolean;busy:boolean;act:(path:string,body?:object)=>Promise<unknown>}) {
+  const [editing,edit]=useState(false);
+  const t=c.terms;
+  const accepted=c.deal?.stage==="accepted" ? c.deal : null;
+  const available=active && !c.withdrawn && (c.negotiable || !!accepted);
+  const path="/chats/"+c.id;
+  if(!available && (!t || c.deal?.terms)) return null;
+  return <section className="agreement">
+    {t && !c.deal?.terms && <div className="agreement-card">
+      <strong>{t.confirmedBy ? "Условия зафиксированы · база для Купола" : "Предложены условия сделки"}</strong>
+      <p>{t.scope}</p>
+      <b>{t.price} ₽ · {t.days} дн. · Правок: {t.revisions}</b>
+      {available && !t.confirmedBy && t.proposedBy===uid && <div className="mut">Ждём подтверждения собеседника</div>}
+    </div>}
+    <div className="trust-actions-row">
+      {available && c.negotiable && c.role==="customer" && c.responseStatus && c.responseStatus!=="closed" &&
+        (["shortlisted","declined"] as const).map(status=><button key={status} disabled={busy} aria-pressed={c.responseStatus===status}
+          onClick={()=>act(path+"/response-status",{status})}>{status==="shortlisted"?"В шорт-лист":"Отклонить"}</button>)}
+      {available && !t?.confirmedBy && <>
+        {t && t.proposedBy!==uid && !editing && <button disabled={busy} onClick={()=>act(path+"/terms/confirm",{proposedAt:t.proposedAt})}>Подтвердить условия</button>}
+        <button aria-expanded={editing} onClick={()=>edit(!editing)}>{editing?"Свернуть":t?"Изменить":"Зафиксировать условия"}</button>
+      </>}
+    </div>
+    {available && editing && !t?.confirmedBy && <form className="agreement-card" onSubmit={async e=>{
+      e.preventDefault();
+      const f=new FormData(e.currentTarget);
+      if(await act(path+"/terms",{scope:f.get("scope"),price:Number(f.get("price")),days:Number(f.get("days")),revisions:Number(f.get("revisions"))})) edit(false);
+    }}>
+      <label>Что входит в результат<textarea name="scope" rows={3} required minLength={5} maxLength={600} defaultValue={t?.scope}/></label>
+      <div className="agreement-numbers">
+        <label>Цена, ₽<input name="price" type="number" required min={TASK_MIN} max={50000} readOnly={!!accepted} defaultValue={accepted?.amount ?? t?.price ?? c.bid?.amount ?? c.task.price}/></label>
+        <label>Срок, дн.<input name="days" type="number" required min={1} max={90} readOnly={!!accepted} defaultValue={accepted?.days ?? t?.days ?? c.bid?.days ?? c.task.days}/></label>
+        <label>Правок включено<input name="revisions" type="number" required min={0} max={20} defaultValue={t?.revisions ?? 2}/></label>
+      </div>
+      <button className="btn black" disabled={busy}>Предложить условия</button>
+    </form>}
+  </section>;
+}
+
 function ChatList(p: { chats: any[]; active?: number }) {
   if (!p.chats.length) return <div className="empty"><XWatermark />Чатов пока нет. Откликнись на задачу в ленте — чат появится здесь.</div>;
   return (
@@ -1233,6 +1317,7 @@ function ChatList(p: { chats: any[]; active?: number }) {
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}><span className="t"><Nick name={c.other} role={c.otherRole} /></span><span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>{c.unreadCount > 0 && <span className="xunread-badge" aria-label={"Непрочитанных: " + c.unreadCount}>{c.unreadCount}</span>}<span className="mut" style={{ fontSize: 12 }}>{ago(c.lastAt)}</span></span></div>
             <div className="l" style={{ fontWeight: 600, color: "var(--text)", fontSize: 12.5 }}>{c.title}</div>
+            <ResponsePill status={c.responseStatus}/>
             <div className="l">{c.blocked ? "Общение ограничено" : c.frozen ? <><Lock s={12} /> На проверке</> : c.last}</div>
           </div>
         </a>
@@ -1240,8 +1325,13 @@ function ChatList(p: { chats: any[]; active?: number }) {
     </div>
   );
 }
+function repeatDescription(d:Deal) {
+  return d.terms ? d.terms.scope+"\nПравок включено: "+d.terms.revisions : d.doneText;
+}
+
 function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onReport: (x: { chatId: number; messageId?:number }) => void; onQuestions: () => void; refreshMe: () => void }) {
   const [c, setC] = useState<any>(null); const [text, setText] = useDraft<string>(p.me.user.id,"chat:"+p.id,""); const [busy, setBusy] = useState(false); const [compose, setCompose] = useState(false); const [e, setE] = useState("");
+  const [repeatOpen,setRepeatOpen]=useState(false);
   const [deliveryId, setDeliveryId] = useState<number>();
   const [vault, setVault] = useState<{ deal: Deal; feePct: number }>();
   const [payout, setPayout] = useState<Deal>();
@@ -1427,6 +1517,17 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
         {isTeen && c.view === "open" && !c.deal && !c.offers.some((o: Offer) => o.dealId) && <button className="btn line sm" disabled={busy} onClick={() => { if (confirm("Отозвать отклик на эту задачу?")) act("/tasks/" + c.task.id + "/respond/withdraw", {}, "Отклик отозван"); }}>Отозвать отклик</button>}
         {c.view === "open" && <button className="iconbtn" aria-label="Пожаловаться" onClick={() => p.onReport({ chatId: c.id })}><Icon n="flag" s={19} /></button>}
       </div>
+      <div className="chat-agreements">
+        <div className="trust-actions-row">
+          <ResponsePill status={c.responseStatus}/>
+          {c.isRepeatPair && <span className="trust-pill">Постоянный клиент · сделок: {c.pairCompletedDeals}</span>}
+          {active && !isTeen && c.isRepeatPair && deal && ["paid","split"].includes(deal.stage) &&
+            <button onClick={()=>setRepeatOpen(true)}>Повторить заказ</button>}
+        </div>
+        <ChatAgreement chat={c} uid={p.me.user.id} active={active} busy={busy} act={act}/>
+      </div>
+      {repeatOpen && deal && <Suspense fallback={<InlineFallback/>}><RepeatOrderSheet open onClose={()=>setRepeatOpen(false)}
+        initial={{dealId:deal.id,title:deal.title,desc:repeatDescription(deal),price:deal.amount,days:deal.days,pairCompletedDeals:c.pairCompletedDeals}}/></Suspense>}
       <DealSignal deal={deal}/>
       {deal && <ChatDealBar deal={deal} active={active} busy={busy} onDeliver={() => setDeliveryId(deal.id)} />}
       <div className="chat-safety">
@@ -1492,7 +1593,7 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
           <button className="send" aria-label="Отправить" disabled={!text.trim() || busy || !!warning} onClick={send}><Icon n="send" s={20} sw={2.2} /></button>
         </div>
       ) : <div className="composer mut" style={{ justifyContent: "center", padding: "14px" }}><Lock s={14} /> {c.blocked?"Общение ограничено":"Чат на проверке · писать нельзя"}</div>}
-      <Sheet open={compose} onClose={() => setCompose(false)} label="Новый оффер"><OfferComposer feePercent={c.feePercent} price={c.negotiable && c.bid ? c.bid.amount:c.task.price} days={c.negotiable && c.bid ? c.bid.days:c.task.days} title={c.task.title} busy={busy} onClose={() => setCompose(false)} onSend={async (a) => { setCompose(false); await act("/chats/" + c.id + "/offers", {...a,feePercent:c.feePercent}, "Оффер отправлен"); }} /></Sheet>
+      <Sheet open={compose} onClose={() => setCompose(false)} label="Новый оффер"><OfferComposer terms={c.terms?.confirmedBy ? c.terms : undefined} feePercent={c.feePercent} price={c.negotiable && c.bid ? c.bid.amount:c.task.price} days={c.negotiable && c.bid ? c.bid.days:c.task.days} title={c.task.title} busy={busy} onClose={() => setCompose(false)} onSend={async (a) => { setCompose(false); await act("/chats/" + c.id + "/offers", {...a,feePercent:c.feePercent}, "Оффер отправлен"); }} /></Sheet>
     </div>
   );
   return (<>
@@ -1785,7 +1886,7 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
           <RepeatOrderSheet
             open={repeatOpen}
             onClose={() => setRepeatOpen(false)}
-            initial={{ dealId: d.id, chatId: d.chatId, title: d.title, desc: d.doneText, price: d.amount, days: d.days }}
+            initial={{ dealId: d.id, chatId: d.chatId, title: d.title, desc: repeatDescription(d), price: d.amount, days: d.days }}
           />
           <div className="note"><b style={{ color: "var(--text)" }}>Тестовые деньги.</b> Платёжный сервис (ЮKassa или Т-Банк «Безопасная сделка») подключим к пилоту. Сейчас удержание и выплата только записываются в журнал.</div>
         </div>

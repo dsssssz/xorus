@@ -212,9 +212,39 @@ export async function uploadChatAttachment(f: File, refId: number) {
 
 export type PublicUser = {
   id: number; name: string; bio: string; verified: boolean; badges: string[]; cardTier: string;
-  rating: number | null; reviewsCount: number; completedDeals: number;
+  rating: number | null; reviewsCount: number; completedDeals: number; repeatDealsCount: number; repeatDeals?: number;
   portfolio: {title: string; description: string}[];
   reviews: {name: string; rating: number; comment: string; date: number}[];
 };
 export const publicUser = (id: number) => call<PublicUser>("/public/users/" + id);
 export const profileUrl = (id: number) => API.replace(/\/api$/, "") + "/u/" + id;
+
+export type Task = {
+  id: number; title: string; desc: string; price: number; days: number;
+  responsesCount: number; responsesLimit: number; responsesFull: boolean;
+  customerPaidDeals: number; customerAvgReplyMin: number | null;
+};
+export type ResponseStatus = "new" | "viewed" | "shortlisted" | "declined";
+export type TermsInput = { scope: string; price: number; days: number; revisions: number };
+export type DealTerms = TermsInput & {
+  proposedBy: number; proposedAt: number; confirmedBy: number | null; confirmedAt: number | null;
+};
+export type Deal = { id: number; stage: string; amount: number; days: number; terms: DealTerms | null };
+export type Chat = {
+  id: number; responseStatus: ResponseStatus | "closed" | null;
+  pairCompletedDeals: number; isRepeatPair: boolean; withdrawn: boolean;
+  responseSample: string | null; responseQuestion: string | null;
+  responsePlan: string | null; responseExperience: string | null;
+  terms: DealTerms | null; deal: Deal | null; previousDeals: number; repeatClient: boolean;
+};
+export type TaskResponse = {
+  text?: string; amount?: number; days?: number; question?: boolean | string; sample?: string; clarifyingQuestion?: string; plan?: string; experience?: string;
+};
+export const respondToTask = (id: number, body: TaskResponse) =>
+  call<{chatId: number}>(`/tasks/${id}/respond`, body);
+export const setResponseStatus = (id: number, status: ResponseStatus) =>
+  call<{ok: true; responseStatus: ResponseStatus}>(`/chats/${id}/response-status`, {status});
+export const proposeTerms = (id: number, body: TermsInput | {result:string; amount:number; days:number; revisions:number}) =>
+  call<{ok: true; terms: DealTerms}>(`/chats/${id}/terms`, body);
+export const confirmTerms = (id: number) =>
+  call<{ok: true; terms: DealTerms}>(`/chats/${id}/terms/confirm`, {});

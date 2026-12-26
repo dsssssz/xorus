@@ -408,7 +408,7 @@ export function PortfolioShowcase3D(p: { userId: number; editable?: boolean; dea
 export function RepeatOrderSheet(p: {
   open: boolean;
   onClose: () => void;
-  initial: { dealId?: number; chatId?: number; title: string; desc?: string; price: number; days: number } | null;
+  initial: { pairCompletedDeals?: number; dealId?: number; chatId?: number; title: string; desc?: string; price: number; days: number } | null;
   onSent?: () => void;
 }) {
   const [title, setTitle] = useState("");
@@ -425,7 +425,7 @@ export function RepeatOrderSheet(p: {
     setPrice(String(p.initial.price || 1000));
     setDays(String(p.initial.days || 3));
     setErr("");
-  }, [p.initial]);
+  }, [p.open,p.initial?.dealId,p.initial?.chatId]);
 
   const send = async () => {
     if (!p.initial) return;
@@ -449,18 +449,22 @@ export function RepeatOrderSheet(p: {
 
   return (
     <Sheet open={p.open} onClose={p.onClose} label="Повторный заказ">
+      <div className="repeat-order">
       <h2 className="h2">Повторный заказ</h2>
+      <span className="trust-pill">Постоянный клиент · повторная сделка{p.initial?.pairCompletedDeals ? " · сделок: "+p.initial.pairCompletedDeals : ""}</span>
+      <p>Повторные сделки через эскроу под защитой Купола повышают репутацию на XORUS.</p>
       <p className="mut" style={{ marginTop: 0 }}>Измени ТЗ, срок или сумму под новую задачу — исполнитель получит запрос и сможет подтвердить условия.</p>
       <label className="field"><span>Название задачи</span><input className="input" maxLength={90} value={title} onChange={e => setTitle(e.target.value)} /></label>
       <label className="field"><span>Техническое задание</span><textarea className="input" rows={3} maxLength={1200} value={desc} onChange={e => setDesc(e.target.value)} /></label>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
         <label className="field"><span>Сумма (₽)</span><input className="input" type="number" min={500} max={50000} value={price} onChange={e => setPrice(e.target.value)} /></label>
-        <label className="field"><span>Срок (дней)</span><input className="input" type="number" min={1} max={30} value={days} onChange={e => setDays(e.target.value)} /></label>
+        <label className="field"><span>Срок (дней)</span><input className="input" type="number" min={1} max={Math.max(30,p.initial?.days ?? 0)} value={days} onChange={e => setDays(e.target.value)} /></label>
       </div>
       {err && <div className="err" style={{ marginBottom: 8 }}>{err}</div>}
       <div className="xpanel-actions">
-        <button type="button" className="xbtn xbtn-ok wide" disabled={busy || title.trim().length < 5 || desc.trim().length < 10} onClick={send}>Отправить повторный заказ</button>
+        <button type="button" className="btn black wide" disabled={busy || title.trim().length < 5 || desc.trim().length < 10} onClick={send}>Отправить повторный заказ</button>
         <button type="button" className="xbtn xbtn-silver wide" onClick={p.onClose}>Отмена</button>
+      </div>
       </div>
     </Sheet>
   );

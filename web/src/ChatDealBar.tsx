@@ -61,6 +61,11 @@ export function ChatDealBar({ deal: d, active, busy, onDeliver }: Controls & { o
         <button className="cd-primary deal-positive" disabled={busy} onClick={onDeliver}>Сдать работу</button>}
       <DealLink id={d.id} short />
     </div>
+    {d.terms && <details className="deal-terms">
+      <summary>Зафиксированные условия (база для Купола)</summary>
+      <p>{d.terms.scope}</p>
+      <b>{d.terms.price} ₽ · {d.terms.days} дн. · Правок: {d.terms.revisions}</b>
+    </details>}
     <div className="cd-track" role="progressbar" aria-label="Этап сделки" aria-valuenow={step} aria-valuemax={4} aria-valuetext={label}>
       {["Оплата", "В работе", "Проверка", "Выплата"].map((stage, i) =>
         <i key={stage} title={stage} className={i < step ? "filled" : ""} />)}

@@ -79,7 +79,7 @@ if (import.meta.main) {
   const preview = () => api.fetch(new Request("http://localhost/u/"+publicId));
   assert.deepEqual(await route(publicPath), {
     id:publicId, name:"<Test>", bio:'"><script>', verified:false, badges:[], cardTier:"Obsidian",
-    rating:5, completedDeals:0, reviewsCount:1,
+    rating:5, completedDeals:0, repeatDealsCount:0, reviewsCount:1,
     portfolio:[{title:"Public work",description:""}],
     reviews:[{name:"Даша",rating:5,comment:feedback[0],date:123}]
   });

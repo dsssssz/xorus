@@ -8,6 +8,7 @@ export const feedback = [
   "Условия менялись",
 ] as const;
 export type Reputation = {
+  repeatDeals?: number;
   layout?: "list"|"tiles";
   badge?: string;
   cover?: string;

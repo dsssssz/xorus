@@ -33,3 +33,7 @@ body:has(.trust) { background:#fff; color-scheme:light }
   .trust-actions > * { width:100% }
   .profile-page .profile-identity-bar { flex-wrap:wrap }
 }
+
+.trust .arbitration article { padding:18px; border:1px solid #e5e5e5; border-radius:16px; background:#fafafa; color:#171717 }
+.trust .arbitration article + article { margin-top:10px }
+.trust .arbitration p { margin-bottom:0 }
