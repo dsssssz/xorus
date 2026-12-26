@@ -518,7 +518,7 @@ export function WalletHistorySection(p: { role: string; refreshKey?: number }) {
       "КВИТАНЦИЯ XORUS",
       "Номер: " + r.receiptNo,
       "Дата и время: " + dateTime(r.at),
-      "Статус: " + r.status + (r.test ? " (тестовый режим)" : ""),
+      "Статус: " + r.status,
       "Тип операции: " + r.typeLabel,
       "Сумма: " + (r.amount > 0 ? "+" : "") + r.amount + " ₽",
       "Комиссия: " + (r.fee || 0) + " ₽",
@@ -573,7 +573,7 @@ export function WalletHistorySection(p: { role: string; refreshKey?: number }) {
                 <span style={{ minWidth: 0 }}>
                   <b>{l.typeLabel}</b>{l.title ? " · " + l.title : ""}
                   <br />
-                  <span className="mut">{l.receiptNo} · {dateTime(l.at)}{l.test && " · тест"}</span>
+                  <span className="mut">{l.receiptNo} · {dateTime(l.at)}</span>
                 </span>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
                   <b className="num" style={{ whiteSpace: "nowrap" }}>{l.amount > 0 ? "+" : "−"}{rub(Math.abs(l.amount))}</b>
@@ -609,7 +609,7 @@ export function WalletHistorySection(p: { role: string; refreshKey?: number }) {
             <div className="s2-receipt-row"><span className="mut">Сумма</span><b className="num">{receipt.amount > 0 ? "+" : "−"}{rub(Math.abs(receipt.amount))}</b></div>
             <div className="s2-receipt-row"><span className="mut">Комиссия</span><b className="num">{rub(receipt.fee || 0)}</b></div>
             <div className="s2-receipt-row"><span className="mut">Итог</span><b className="num">{receipt.net > 0 ? "+" : ""}{rub(receipt.net)}</b></div>
-            <div className="s2-receipt-row"><span className="mut">Статус</span><b>{receipt.status}{receipt.test ? " (тест)" : ""}</b></div>
+            <div className="s2-receipt-row"><span className="mut">Статус</span><b>{receipt.status}</b></div>
             {receipt.dealId && <div className="s2-receipt-row"><span className="mut">Сделка</span><b>№{receipt.dealId}{receipt.title ? " · " + receipt.title : ""}</b></div>}
             <div className="s2-receipt-row"><span className="mut">Комментарий</span><span>{receipt.note}</span></div>
             <div style={{ display: "flex", gap: 8, marginTop: 14 }}>

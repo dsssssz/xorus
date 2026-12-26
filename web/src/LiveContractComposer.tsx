@@ -33,10 +33,10 @@ function Preview({f,rates}:{f:Draft;rates?:Platform}) {
     <dl>
       <dt>Бюджет задачи</dt><dd>{rub(price)}</dd>
       <dt>Исполнителю на руки <small>Комиссия площадки 0%</small></dt><dd>{rub(price)}</dd>
-      <dt>Вывод на СБП (−{payoutFee}%)</dt><dd>{rub(price-Math.round(price*payoutFee/100))}</dd>
+      <dt>Вывод через СБП (−{payoutFee}%)</dt><dd>{rub(price-Math.round(price*payoutFee/100))}</dd>
       <dt>К оплате заказчику (+{fee}%)</dt><dd>{rub(price+Math.round(price*fee/100))}</dd>
     </dl>
-    <small>Автоприёмка через 72 ч после сдачи без спора. Тестовый режим, реальных выплат нет.</small>
+    <small>Автоприёмка через 72 ч после сдачи без спора. Выплаты через СБП скоро будут доступны.</small>
   </aside>;
 }
 

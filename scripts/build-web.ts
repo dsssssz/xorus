@@ -90,14 +90,14 @@ const html = `<!doctype html>
 <meta property="og:site_name" content="XORUS">
 <meta property="og:url" content="${origin}">
 <meta property="og:title" content="XORUS — Безопасные сделки, задачи и услуги">
-<meta property="og:description" content="Безопасные сделки · Задачи и услуги · Защита Купол. Онлайн-задачи, исполнители и эскроу.">
+<meta property="og:description" content="Безопасные сделки · Задачи и услуги · Защита Купол. Онлайн-задачи, исполнители и защита оплаты.">
 <meta property="og:image" content="${ogImage}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="XORUS — Безопасные сделки, задачи и услуги, защита Купол">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="XORUS — Безопасные сделки, задачи и услуги">
-<meta name="twitter:description" content="Безопасные сделки · Задачи и услуги · Защита Купол. Онлайн-задачи, исполнители и эскроу.">
+<meta name="twitter:description" content="Безопасные сделки · Задачи и услуги · Защита Купол. Онлайн-задачи, исполнители и защита оплаты.">
 <meta name="twitter:image" content="${ogImage}">
 <script src="assets/theme-init.js"></script>
 <link rel="manifest" href="manifest.webmanifest">

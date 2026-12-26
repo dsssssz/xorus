@@ -189,7 +189,7 @@ export function Dashboard(){
       {d.owner && <Suspense fallback={null}><ReleasePanel/></Suspense>}
       <div className="ops-stats">{[["Активны за 2 мин",d.online],["За сутки¹",d.daily],["Аккаунты",d.users],["Открытые задачи",d.tasks],["Сообщения за сутки",d.messages],["Выплаты за сутки",d.deals],["Критические дела",d.critical],["Карантин",d.quarantine]].map(([label,n])=>
         <div className="card" key={label}><strong className="num">{n}</strong>{label}</div>)}</div>
-      <p className="mut">¹ Аккаунты с действующими сессиями. Включает тестовые профили.</p>
+      <p className="mut">¹ Аккаунты с действующими сессиями.</p>
       <div className="ops-cols"><div className="card">
         <h2 className="h2">Купол · 7 дней</h2>
         <p>Сигналы · {d.signals}　Задержано сообщений · {d.held}</p>

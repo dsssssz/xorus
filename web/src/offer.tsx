@@ -53,14 +53,14 @@ export function Tracker(p: { stage: string }) {
 }
 
 const NOW_TEXT: Record<string, { teen: [string, string]; customer: [string, string] }> = {
-  accepted: { teen: ["Ждём оплату", "Заказчик вносит тестовые деньги на удержание. Работу начинай после этого."], customer: ["Внеси оплату", "Цена + комиссия из оффера. Деньги будут на удержании XORUS, пока ты не примешь работу."] },
+  accepted: { teen: ["Ждём оплату", "Заказчик вносит сумму на удержание. Работу начинай после этого."], customer: ["Внеси оплату", "Цена + комиссия из оффера. Деньги будут на удержании XORUS, пока ты не примешь работу."] },
   held: { teen: ["Можно работать", "Деньги уже на удержании. Сдай работу, когда всё будет по условию «готово»."], customer: ["Исполнитель работает", "Деньги на удержании. Ты примешь работу, когда она будет сдана."] },
   delivered: { teen: ["Работа сдана", "Заказчик проверяет по условию «готово»."], customer: ["Проверь работу", "Если всё по условию «готово» — прими. Если нет — открой спор."] },
   dispute: { teen: ["Идёт спор", "Деньги на удержании. Ответь на вопросы модератора — их задают обеим сторонам."], customer: ["Идёт спор", "Деньги на удержании. Ответь на вопросы модератора — их задают обеим сторонам."] },
   cancelled: { teen: ["Сделка отменена", "Отменена до оплаты, деньги не списывались."], customer: ["Сделка отменена", "Отменена до оплаты, деньги не списывались."] },
-  paid: { teen: ["Выплачено", "Цена пришла в тестовый кошелёк целиком: комиссию сервиса оплатил заказчик."], customer: ["Сделка закрыта", "Спасибо! Деньги ушли исполнителю."] },
+  paid: { teen: ["Выплачено", "Цена пришла в кошелёк XORUS целиком: комиссию сервиса оплатил заказчик."], customer: ["Сделка закрыта", "Спасибо! Деньги ушли исполнителю."] },
   split: { teen: ["Решение по спору", "Сумма разделена по решению модератора."], customer: ["Решение по спору", "Сумма разделена по решению модератора."] },
-  refunded: { teen: ["Решение по спору", "Деньги вернулись заказчику."], customer: ["Решение по спору", "Деньги вернулись на твой тестовый кошелёк."] },
+  refunded: { teen: ["Решение по спору", "Деньги вернулись заказчику."], customer: ["Решение по спору", "Деньги вернулись на твой кошелёк XORUS."] },
 };
 
 export type OfferHandlers = {
@@ -118,7 +118,7 @@ export function OfferCard(p: { offer: Offer; deal?: Deal | null; role: "teen" | 
       {o.status === "withdrawn" && <div className="stamp">ОТОЗВАН</div>}
       {signed && stage === "cancelled" && <div className="stamp" style={{ top: 160 }}>ОТМЕНЁН</div>}
       <div className="o-sec">
-        <div className="o-top"><span className="o-no">{signed ? "Условия сделки" : "Предложение"} № {String(o.id).padStart(4, "0")}</span><span className="tag test">Тестовые деньги</span></div>
+        <div className="o-top"><span className="o-no">{signed ? "Условия сделки" : "Предложение"} № {String(o.id).padStart(4, "0")}</span><span className="tag">Защищённая сделка</span></div>
         {isTaskDeliveryFormat(format) && <p className="mut o-delivery-format">Формат результата · {taskDeliveryLabel(format)}</p>}
         <p className="mut">{p.customer} → {p.teen}</p>
         {!p.compact && <div className="o-title">{p.title}</div>}
@@ -227,7 +227,7 @@ export function OfferComposer(p: { terms?: import("./api").DealTerms; feePercent
         <div className="lr"><span>Комиссия сервиса {p.feePercent??5}%</span><span className="dots" /><b className="num">+{rub(fee)}</b></div>
         <div className="lr total"><span>Итого ты внесёшь</span><span className="dots" /><b className="num">{rub(a + fee)}</b></div>
         <div className="lr"><span>Исполнитель получит</span><span className="dots" /><b className="num">{rub(a)}</b></div>
-        <div style={{ marginTop: 6 }}><span className="tag test">ТЕСТОВЫЕ ДЕНЬГИ</span></div>
+        <div style={{ marginTop: 6 }}><span className="tag">Защищённая сделка</span></div>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 14 }}>
         <button className="btn ghost" onClick={p.onClose}>Отмена</button>

@@ -712,8 +712,8 @@ export function XorusWalletCard({
                 variant="wallet"
                 primaryValue={balanceText}
                 isLongValue={(balance ?? 0) >= 1000000}
-                secondaryLine={`${displayName} · СБП 0%`}
-                ribbonTop={hasHeld ? "В ЭСКРОУ" : "SAFE DEAL"}
+                secondaryLine={`${displayName}`}
+                ribbonTop={hasHeld ? "В РЕЗЕРВЕ" : "SAFE DEAL"}
                 ribbonBottom={hasHeld ? heldText : "72H"}
                 progress={progress}
                 backAction={{
@@ -785,7 +785,7 @@ export function XorusWalletCard({
             <span>· {skin.subtitle}</span>
           </span>
           <span className="xwallet-escrow-line">
-            На удержании <b>{heldText}</b> · СБП 0%
+            В резерве <b>{heldText}</b>
           </span>
         </div>
         <div className="xwallet-action-slot">

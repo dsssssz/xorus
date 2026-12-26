@@ -29,7 +29,7 @@ const meta: any = {
     { type: "durable_object_namespace", name: "DB", class_name: "XorusDB" },
     { type: "plain_text", name: "ALLOWED_ORIGINS", text: "https://dsssssz.github.io,https://xoruswork.ru,https://www.xoruswork.ru" },
     { type: "plain_text", name: "TG_ALERTS_ENABLED", text: "1" },
-    { type: "plain_text", name: "DEMO_LOGIN", text: "1" },
+    { type: "plain_text", name: "DEMO_LOGIN", text: "0" },
     { type: "kv_namespace", name: "PRIV", namespace_id: "87aebfc0c8c34af1bdd7bbf7deb09ed5" },
   ],
   keep_bindings: ["secret_text"],
@@ -47,9 +47,10 @@ if (updateOnly) {
       !existing.some(b => b.type === "durable_object_namespace" && b.name === "DB" && b.class_name === "XorusDB" && (!b.script_name || b.script_name === NAME))) {
     throw new Error("Привязки DB или PRIV отличаются от ожидаемых. Публикация остановлена.");
   }
-  const plain = existing.filter(b => b.type === "plain_text" && b.name !== "ALLOWED_ORIGINS");
+  const fixed = ["ALLOWED_ORIGINS", "DEMO_LOGIN"];
+  const plain = existing.filter(b => b.type === "plain_text" && !fixed.includes(b.name) && !["XORUS_TEST_STAND", "XORUS_TEST_MAIL", "ISOLATED_TEST"].includes(b.name));
   if (plain.some(b => typeof b.text !== "string")) throw new Error("Не удалось прочитать все текстовые привязки.");
-  meta.bindings = meta.bindings.filter((b:any) => b.type !== "plain_text" || b.name === "ALLOWED_ORIGINS").concat(plain);
+  meta.bindings = meta.bindings.filter((b:any) => b.type !== "plain_text" || fixed.includes(b.name)).concat(plain);
   meta.keep_bindings = [...new Set(["secret_text", ...existing.filter(b => b.type !== "plain_text" && b.name !== "DB" && b.name !== "PRIV").map(b => b.type)])];
   if (settings.result.compatibility_date) meta.compatibility_date = settings.result.compatibility_date;
   if (settings.result.compatibility_flags) meta.compatibility_flags = settings.result.compatibility_flags;

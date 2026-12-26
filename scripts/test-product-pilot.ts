@@ -29,6 +29,8 @@ await request("/task/"+old,"",undefined,404);
 
 const signup=(login:string,role:string,ageBand="18+")=>request("/api/auth/register","",{login,role,ageBand,name:"Участник "+login,password:"local-test-strong",terms:true});
 const customer=await signup("pilot-customer","customer");
+assert.equal(db.balance(customer.user.id),0);
+db.ledgerAdd(customer.user.id,null,"topup",1000,"Оплата брифа");
 const teen=await signup("pilot-teen","teen","under18");
 const staff=moderatorSession(db);
 const payload={requestId:crypto.randomUUID(),title:"Тестовый бриф",desc:"Подготовить текст для карточки товара",cat:"Тексты",price:600,days:2};

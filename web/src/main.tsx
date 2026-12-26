@@ -118,7 +118,7 @@ function InlineFallback() {
   return <div style={{ padding: "14px 0", display: "flex", justifyContent: "center" }}><XLoader h={18} /></div>;
 }
 
-type Me = { hasActivity:boolean; hasBio:boolean; eligibility?:Eligibility; canSwitchMode?: boolean; dualReputation?: { teen?: Reputation; customer?: Reputation }; securityCenter?:boolean; card?: CardProgress; live?:boolean;platform?:Platform;cover?:string;until?:number;limits?:{no_orders:number;no_photos:number}; market?:boolean; reputation?: Reputation; user: { id: number; login: string; name: string; role: "teen" | "customer" | "moderator" | "parent"; ageBand: string | null; consent: boolean; status: string; avatar?: number | null }; balance: number; unread: number; unreadChats?: number; unreadMessages?: number; questions: number; openCases: number; testMoney: boolean; parent?: { linked: boolean; consent: boolean; blockedUntil: number | null } | null; mfa?: { required: boolean; tgLinked: boolean; canLink: boolean; bot: string | null } | null };
+type Me = { telegramOnly?:boolean; hasActivity:boolean; hasBio:boolean; eligibility?:Eligibility; canSwitchMode?: boolean; dualReputation?: { teen?: Reputation; customer?: Reputation }; securityCenter?:boolean; card?: CardProgress; live?:boolean;platform?:Platform;cover?:string;until?:number;limits?:{no_orders:number;no_photos:number}; market?:boolean; reputation?: Reputation; user: { id: number; login: string; name: string; role: "teen" | "customer" | "moderator" | "parent"; ageBand: string | null; consent: boolean; status: string; avatar?: number | null }; balance: number; unread: number; unreadChats?: number; unreadMessages?: number; questions: number; openCases: number; testMoney: boolean; parent?: { linked: boolean; consent: boolean; blockedUntil: number | null } | null; mfa?: { required: boolean; tgLinked: boolean; canLink: boolean; bot: string | null } | null };
 
 const go = (p: string) => { if (location.hash !== "#" + p) location.hash = p; };
 function useRoute() {
@@ -133,24 +133,18 @@ const AGE: Record<string, string> = { under18: "14–17 лет", "18+": "18 и �
 const STAGE: Record<string, string> = { accepted: "Ждёт оплаты", held: "На удержании", delivered: "Сдано, на проверке", dispute: "Спор", paid: "Выплачено", split: "Решено 50/50", refunded: "Возврат", cancelled: "Отменена" };
 const REPORT_REASONS = ["Просят фото или встречу", "Просят личные данные", "Зовут в другой мессенджер", "Просят платить вне XORUS", "Угрозы или шантаж", "Оскорбления или давление", "Неподходящий контент (18+)", "Обман или подозрительная задача", "Другое"];
 
-type Intent = { kind: "respond" | "write" | "chats" | "deals" | "profile" | "post" | "report" | "generic"; signup?: boolean; route?: string; taskId?: number; text?: string };
+type Intent = { kind: "respond" | "write" | "chats" | "deals" | "profile" | "post" | "report" | "generic"; route?: string; taskId?: number; text?: string };
 let pendingIntent: Intent | null = null; // что человек хотел сделать до входа (в памяти: страница при входе не перезагружается)
 const askAuth = (i: Intent) => {
   productEvent("auth_started",i.kind);
   window.dispatchEvent(new CustomEvent("xorus-auth", { detail: i }));
 };
-const INTENT_TEXT: Record<Intent["kind"], [string, string]> = {
-  respond: ["Продолжить отклик", "После входа вернёшься к задаче и сможешь проверить отклик перед отправкой."],
-  write: ["Войди, чтобы написать", "Переписка идёт только внутри XORUS: так тебя защищает безопасная сделка."],
-  chats: ["Войди, чтобы открыть чаты", "Здесь будут твои переписки с заказчиками."],
-  deals: ["Войди, чтобы открыть сделки", "Здесь будут твои сделки и оплата."],
-  profile: ["Войди, чтобы открыть профиль", "Профиль, баланс и настройки — после входа."],
-  post: ["Войди, чтобы создать задачу", "Задачи публикуют заказчики."],
-  report: ["Войди, чтобы пожаловаться", "Жалобу видит только модератор. Другая сторона не узнает, кто пожаловался."],
-  generic: ["Войти в XORUS", "Смотреть задачи можно и без входа."],
-};
-function AuthForm(p: { signup?: boolean; customer?: boolean; onIn: (role?: string) => void; title?: string; lead?: string }) {
-  const [mode, setMode] = useState<"in" | "up">(p.signup ? "up" : "in");
+function AuthForm(p: { customer?: boolean; onIn: (role?: string) => void }) {
+  const [step, setStep] = useState<"start"|"code"|"cloud"|"join"|"login">("start");
+  const [challenge, setChallenge] = useState<any>({});
+  const [code,setCode]=useState("");
+  const [support,setSupport]=useState("");
+  const [forgot,setForgot]=useState(false);
   const [inMethod, setInMethod] = useState<"password" | "email">("password");
   const [emailInput, setEmailInput] = useState("");
   const [emailChallenge, setEmailChallenge] = useState<EmailChallenge | null>(null);
@@ -158,12 +152,14 @@ function AuthForm(p: { signup?: boolean; customer?: boolean; onIn: (role?: strin
   const [emailLoginEnabled, setEmailLoginEnabled] = useState(false);
   const [f, setF] = useState<any>({ login: "", password: "", name: "", role: p.customer ? "customer" : "teen", ageBand: "", terms: false });
   const [e, setE] = useState(""); const [busy, setBusy] = useState(false); const [resetMode, setResetMode] = useState(false);
-  const [demo, setDemo] = useState(false);
-  const [legacy, setLegacy] = useState(false);
   const [browserCheck,enableBrowserCheck]=useState(false);
   useEffect(() => {
-    call("/health").then(h => { setDemo(!!h.demoLogin); setLegacy(!h.registrationOpen); setEmailLoginEnabled(!!h.emailLoginEnabled); enableBrowserCheck(h.kupolVersion>=3); }).catch(() => {});
-  }, [mode]);
+    call("/health").then(h => {
+      setSupport(h.supportEmail||"");
+      setEmailLoginEnabled(!!h.emailLoginEnabled);
+      enableBrowserCheck(h.kupolVersion>=3);
+    }).catch(() => {});
+  }, []);
   const startEmailLogin = async () => {
     if (busy || !emailInput.trim()) return;
     setBusy(true); setE("");
@@ -173,43 +169,79 @@ function AuthForm(p: { signup?: boolean; customer?: boolean; onIn: (role?: strin
       setPendingLogin(null);
     } catch (x) { setE(err(x)); } finally { setBusy(false); }
   };
-  const switchMode = (next: "in" | "up") => { setMode(next); setE(""); };
-  const demoIn = async (role: string) => {
-    setBusy(true); setE("");
-    try { const r: any = await call("/auth/demo", { role }); auth.set(r.token); p.onIn(r.user?.role); }
-    catch (x) { setE(err(x)); } finally { setBusy(false); }
-  };
   const set = (k: string, v: any) => setF((x: any) => ({ ...x, [k]: v }));
-  const submit = async () => {
-    if (busy || (mode === "up" && (!f.terms || !f.ageBand || legacy))) return;
+  const submit = async (action: typeof step) => {
+    if (busy) return;
     setBusy(true); setE("");
+    let popup:Window|null=null;
     try {
-      const credentials = {login: f.login, password: f.password,browserKey:browserCheck?browserKey():undefined};
-      const r = mode === "in" ? await call("/auth/login", credentials) : await call("/auth/register", {
-        ...credentials, role: f.role, name: f.name, terms: f.terms, ageBand: f.ageBand,
-      });
-      auth.set(r.token); p.onIn(r.user?.role);
-    } catch (x) {
-      setE(mode === "up" && /приглашени/i.test(err(x)) ? "Сервер ещё не обновлён. Попробуй зарегистрироваться позже." : err(x));
-    } finally { setBusy(false); }
+      if (action==="start") {
+        try {
+          popup=window.open("about:blank","_blank");
+          if (popup) popup.opener=null;
+        } catch { popup=null; }
+        const ch=await call("/auth/tg/start",{});
+        setChallenge(ch); setStep("code"); setCode("");
+        popup?.location.replace(ch.url);
+        return;
+      }
+      const device=browserCheck && (action==="login" || action==="join") ? browserKey() : undefined;
+      const result=action==="login" ? await call("/auth/login",{login:f.login,password:f.password,browserKey:device})
+        : action==="code" ? await call("/auth/tg/verify",{token:challenge.token,code})
+        : action==="cloud" ? await call("/auth/tg/cloud-password",{challengeId:challenge.challengeId,password:f.password})
+        : await call("/auth/tg/complete",{onboardingToken:challenge.onboardingToken,name:f.name,role:f.role,ageBand:f.ageBand,terms:f.terms,browserKey:device});
+      if (result.needOnboarding || result.needCloudPassword) {
+        setChallenge(result); setStep(result.needOnboarding?"join":"cloud");
+        set("name",result.suggestedName||""); set("password","");
+      } else {
+        auth.set(result.token); p.onIn(result.user?.role);
+      }
+    } catch (x) { popup?.close(); setE(err(x)); } finally { setBusy(false); }
   };
-  if (resetMode) return <div><ResetPassword initialLogin={f.login} onBack={() => setResetMode(false)} /></div>;
-  return (
-    <div>
-      <div>
-        <h1 className="h1" style={{ marginTop: 6, fontSize: 26, paddingRight: 52 }}>{mode === "in" ? p.title || "Вход" : "Регистрация"}</h1>
-        <div className="sub" style={{ marginBottom: 16 }}>{mode === "in" ? p.lead : "Используй вымышленные данные и отдельный пароль."} Деньги в XORUS тестовые.</div>
-        <div className="seg"><SilverBubble />
-          <button disabled={busy} className={mode === "in" ? "on" : ""} onClick={() => switchMode("in")}>Уже есть аккаунт</button>
-          <button disabled={busy} className={mode === "up" ? "on" : ""} onClick={() => switchMode("up")}>Создать аккаунт</button>
-        </div>
-        {mode === "in" && emailLoginEnabled && (
+  if (resetMode) return <ResetPassword initialLogin={f.login} onBack={() => setResetMode(false)} />;
+  return <div className="tg-auth">
+    <h1 className="h1">{step==="join"?"Как тебя зовут?":step==="cloud"?"Облачный пароль":step==="code"?"Код из Telegram":"Вход в XORUS"}</h1>
+    {step==="start" && <>
+      <p className="sub">Получи одноразовый код в Telegram — без пароля.</p>
+      <button className="btn black wide" disabled={busy} onClick={()=>submit("start")}>Получить код в Telegram</button>
+      <button className="btn text wide sm" disabled={busy} onClick={()=>{setE("");setStep("login");}}>Войти по логину и паролю</button>
+    </>}
+    {step==="code" && <>
+      <p className="sub">Нажми «Старт» в чате с ботом и введи код здесь. Ссылка действует 10 минут.</p>
+      <a className="btn line wide" target="_blank" rel="noopener noreferrer" href={challenge.url}>Открыть Telegram</a>
+      <input className="input tg-code" aria-label="Код из Telegram" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*" maxLength={6} placeholder="000000" value={code}
+        onChange={x=>setCode(x.target.value.replace(/\D/g,""))} onKeyDown={x=>{if(x.key==="Enter" && code.length===6) submit("code");}}/>
+      <button className="btn black wide" disabled={busy||code.length!==6} onClick={()=>submit("code")}>Войти</button>
+      <button className="btn text wide sm" disabled={busy} onClick={()=>submit("start")}>Получить новый код</button>
+    </>}
+    {step==="cloud" && <>
+      {challenge.hint && <p className="sub">Подсказка: {challenge.hint}</p>}
+      <label className="field"><span>Пароль</span><input type="password" className="input" autoComplete="current-password" maxLength={128} value={f.password} onChange={x=>set("password",x.target.value)} onKeyDown={x=>{if(x.key==="Enter") submit("cloud");}}/></label>
+      <button className="btn black wide" disabled={busy||!f.password} onClick={()=>submit("cloud")}>Продолжить</button>
+      <button className="btn text wide sm" onClick={()=>setForgot(true)}>Забыли пароль?</button>
+      {forgot && <p className="note">Обратись в поддержку XORUS{support && <> · <a href={"mailto:"+support}>{support}</a></>}</p>}
+    </>}
+    {step==="join" && <>
+      <label className="field"><span>Имя или псевдоним</span><input className="input" value={f.name} onChange={(x) => set("name", x.target.value)} maxLength={40} /></label>
+      <div className="field"><span>Роль</span><div className="seg"><SilverBubble />
+        <button type="button" className={f.role === "teen" ? "on" : ""} onClick={() => {set("role", "teen"); setE("");}}>Исполнитель</button>
+        <button type="button" className={f.role === "customer" ? "on" : ""} onClick={() => {set("role", "customer"); setE("");}}>Заказчик</button>
+      </div></div>
+      <div className="field"><span>Возраст</span><div className="seg"><SilverBubble />
+        <button type="button" className={f.ageBand === "under18" ? "on" : ""} onClick={() => set("ageBand", "under18")}>14–17 лет</button>
+        <button type="button" className={f.ageBand === "18+" ? "on" : ""} onClick={() => set("ageBand", "18+")}>18+</button>
+      </div></div>
+      <TermsCheck checked={f.terms} onChange={v=>set("terms",v)}/>
+      <button className="btn black wide" disabled={busy||!f.terms||!f.ageBand||f.name.trim().length<2} onClick={()=>submit("join")}>Создать аккаунт</button>
+    </>}
+    {step==="login" && <>
+        {emailLoginEnabled && (
           <div className="seg" style={{ marginTop: 10 }}><SilverBubble />
             <button type="button" disabled={busy} className={inMethod === "password" ? "on" : ""} onClick={() => { setInMethod("password"); setEmailChallenge(null); setE(""); }}>По паролю</button>
             <button type="button" disabled={busy} className={inMethod === "email" ? "on" : ""} onClick={() => { setInMethod("email"); setE(""); }}>По коду из почты</button>
           </div>
         )}
-        {mode === "in" && inMethod === "email" ? (
+        {inMethod === "email" ? (
           emailChallenge ? (
             <div style={{ marginTop: 12 }}>
               <EmailCode
@@ -241,58 +273,31 @@ function AuthForm(p: { signup?: boolean; customer?: boolean; onIn: (role?: strin
           ) : (
             <div style={{ marginTop: 12 }}>
               <label className="field"><span>Подтверждённая почта</span><input className="input" type="email" autoComplete="email" placeholder="name@example.com" value={emailInput} onChange={(x) => setEmailInput(x.target.value)} onKeyDown={(x) => { if (x.key === "Enter") startEmailLogin(); }} /></label>
-              {e && <div className="err">{e}</div>}
+
               <button type="button" className="btn black wide" style={{ marginTop: 8 }} disabled={busy || !emailInput.includes("@")} onClick={startEmailLogin}>Получить 6-значный код</button>
             </div>
           )
         ) : (<>
-          {mode === "up" && (<>
-            {legacy && <p className="note" role="status">Регистрация временно закрыта до запуска пилота. Доступен гостевой просмотр.</p>}
-            <div className="field"><span>Стартовый режим (можно переключать в профиле)</span><div className="seg"><SilverBubble />
-              <button type="button" className={f.role === "teen" ? "on" : ""} onClick={() => {set("role", "teen"); setE("");}}>Исполнитель</button>
-              <button type="button" className={f.role === "customer" ? "on" : ""} onClick={() => {set("role", "customer"); setE("");}}>Заказчик</button>
-            </div></div>
-            <div className="field"><span>Возраст</span><div className="seg"><SilverBubble />
-              <button type="button" className={f.ageBand === "under18" ? "on" : ""} onClick={() => set("ageBand", "under18")}>14–17 лет</button>
-              <button type="button" className={f.ageBand === "18+" ? "on" : ""} onClick={() => set("ageBand", "18+")}>18 и старше</button>
-            </div></div>
-            <label className="field"><span>Имя или псевдоним</span><input className="input" value={f.name} onChange={(x) => set("name", x.target.value)} maxLength={40} /></label>
-          </>)}
-          <label className="field"><span>Логин</span><input className="input" autoComplete="username" placeholder={mode === "up" ? "3–24 символа латиницей или цифрами" : ""} value={f.login} autoCapitalize="none" autoCorrect="off" onChange={(x) => set("login", x.target.value)} /></label>
-          <label className="field"><span>Пароль</span><input className="input" type="password" autoComplete={mode === "up" ? "new-password" : "current-password"} placeholder={mode === "up" ? "Минимум 8 символов" : ""} value={f.password} onChange={(x) => set("password", x.target.value)} onKeyDown={(x) => { if (x.key === "Enter") submit(); }} /></label>
-          {mode === "up" && <TermsCheck checked={f.terms} onChange={(v) => set("terms", v)} />}
-          {e && <div className="err">{e}</div>}
-          <button className="btn black wide" style={{ marginTop: 8 }} disabled={busy || (mode === "up" && (!f.terms || !f.ageBand || legacy))} onClick={submit}>{mode === "in" ? "Войти" : "Создать аккаунт"}</button>
-          {mode === "in" && <button type="button" className="btn text wide" style={{ marginTop: 6 }} onClick={() => setResetMode(true)}>Не помнишь пароль?</button>}
+          <label className="field"><span>Логин</span><input className="input" autoComplete="username" value={f.login} autoCapitalize="none" autoCorrect="off" onChange={(x) => set("login", x.target.value)} /></label>
+          <label className="field"><span>Пароль</span><input className="input" type="password" autoComplete="current-password" value={f.password} onChange={(x) => set("password", x.target.value)} onKeyDown={(x) => { if (x.key === "Enter") submit("login"); }} /></label>
+          <button className="btn black wide" disabled={busy} onClick={()=>submit("login")}>Войти</button>
+          <button className="btn text wide" onClick={()=>setResetMode(true)}>Не помнишь пароль?</button>
         </>)}
-        {mode === "up" && <div className="note" style={{ marginTop: 12 }}>Не указывай настоящие фамилию, телефон, школу и адрес. Это тест: настоящих личных данных здесь быть не должно.</div>}
-        {mode === "in" && demo && (
-          <section className="demo" aria-label="Тестовый вход">
-            <div className="demo-head"><span className="eyebrow" style={{ color: "var(--text)" }}>Тестовый вход</span><span className="tag test">ТЕСТ</span></div>
-            <div className="mut" style={{ margin: "2px 0 10px" }}>Войти одной кнопкой, без логина и пароля. Аккаунты выдуманные.</div>
-            <div className="demo-grid">
-              {([["teen14", "Подросток 14–15", "Даша"], ["teen16", "Подросток 16–17", "Кирилл"], ["customer", "Заказчик", "Школа №14"], ["parent", "Родитель", "Ирина · мама Даши"]] as const).map(([r, a, b]) => (
-                <button key={r} className="demo-btn" disabled={busy} onClick={() => demoIn(r)} data-demo={r}><b>{a}</b><span>{b}</span></button>
-              ))}
-            </div>
-          </section>
-        )}
-        <DocLinks />
-      </div>
-    </div>
-  );
+    </>}
+    {e && <div role="alert" className="err">{e}</div>}
+    {step!=="start" && <button className="btn text wide sm" disabled={busy} onClick={()=>{setStep("start");setForgot(false);setE("");set("password","");setEmailChallenge(null);setInMethod("password");}}>Назад</button>}
+    <DocLinks />
+  </div>;
 }
 
 function AuthSheet(p: { intent: Intent | null; onClose: () => void; onIn: (role?: string) => void }) {
   const [last, setLast] = useState<Intent | null>(null);
   useEffect(() => { if (p.intent) setLast(p.intent); }, [p.intent]);
   const i = p.intent || last;
-  const startSignup = i?.signup || i?.kind === "respond" || i?.kind === "write" || i?.kind === "post";
-  const [title, lead] = INTENT_TEXT[i?.kind || "generic"];
   return (
-    <Sheet open={!!p.intent} onClose={p.onClose} label="Вход или регистрация">
+    <Sheet open={!!p.intent} onClose={p.onClose} label="Вход в XORUS">
       <button className="iconbtn" aria-label="Закрыть" onClick={p.onClose} style={{ position: "absolute", top: 12, right: 14 }}><Icon n="x" /></button>
-      <AuthForm key={i?.signup ? "signup" : i?.kind} signup={startSignup} customer={i?.kind === "post"} onIn={p.onIn} title={title} lead={lead} />
+      <AuthForm key={i?.kind} customer={i?.kind === "post"} onIn={p.onIn} />
     </Sheet>
   );
 }
@@ -308,8 +313,7 @@ function DownNote(p: { message: string; onRetry: () => void; big?: boolean; netw
 }
 function GuestActions() {
   return <div className="guest-actions">
-    <button className="btn line sm" onClick={() => askAuth({ kind: "generic" })}>Войти</button>
-    <MagneticButton className="btn black sm" onClick={() => askAuth({ kind: "generic", signup: true })}>Регистрация</MagneticButton>
+    <MagneticButton className="btn black sm" onClick={() => askAuth({ kind: "generic" })}>Войти</MagneticButton>
   </div>;
 }
 function MobileSectionBar({ route }: { route: string }) {
@@ -902,10 +906,10 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
         <div className="feed-hero-copy">
           {featuredAboveFilters ? <>
             <h1>Лента задач</h1>
-            <p className="test-status">Тестовый режим · реальных выплат нет</p>
+            <p className="test-status">Защищённая сделка</p>
             {feedStats && <div className="feed-stats num">
               <span><FeedNumber value={feedStats.open} /> {plural(feedStats.open, "задача", "задачи", "задач")}</span>
-              {feedStats.paid > 0 && <span>Выплачено в тесте <FeedNumber money value={feedStats.paid} /></span>}
+              {feedStats.paid > 0 && <span>Выплачено <FeedNumber money value={feedStats.paid} /></span>}
               {feedStats.open > 0 && <span>Средний бюджет <FeedNumber money value={feedStats.avg} /></span>}
             </div>}
           </> : <h2>{services ? "Подборка услуг" : "Подборка задач"}</h2>}
@@ -957,7 +961,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
     {!featuredAboveFilters && <header className="feed-entry">
       <div>
         <h1>{services ? "Услуги" : "Лента задач"}</h1>
-        <p>Тестовый режим · реальных выплат нет</p>
+        <p>Защищённая сделка</p>
       </div>
       {(!u || u.role === "customer") && <button className="btn line sm" type="button"
         onClick={() => u ? go("/new") : askAuth({kind:"post", route:"/new"})}>
@@ -1073,7 +1077,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
       <div className="feed-swap" key={"svc|"+uid}><Services createService={p.createService} serviceOpened={p.serviceOpened} pickId={pickServiceId} onPickHandled={() => setPickServiceId(null)} onMode={setSvcMode} onCount={setServiceCount} onCatalog={setCatalog} role={u?.role} consent={u?.consent && (p.me?.eligibility?.orderAllowed ?? true)} cats={data?.platform?.cats || CATS} {...{ q, cat, budget, days, sort }} login={() => askAuth({ kind: "post", route: "/services" })} /></div>
       : grid}
     {!featuredAboveFilters && p.wide && featured}
-    <footer className="feed-footer">Тестовый режим · автоприёмка через 72 ч после сдачи без спора<br/><a href="#/how-it-works">Как это работает</a></footer>
+    <footer className="feed-footer">Автоприёмка через 72 ч после сдачи без спора<br/><a href="#/how-it-works">Как это работает</a></footer>
   </main>;
 }
 
@@ -1678,7 +1682,6 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
         <div className="eyebrow" style={{ marginBottom: 10 }}>Сделка по задаче</div>
         {latest ? card(latest) : <div className="note">{isTeen ? "Когда заказчик пришлёт оффер, здесь появится карточка сделки." : "Обсуди условия в чате и отправь оффер: сумма, срок и что считается «готово»."}</div>}
         {canOffer && <button className="btn black wide" style={{ marginTop: 12 }} onClick={() => setCompose(true)}>Предложить сделку</button>}
-        <div className="note" style={{ marginTop: 12, fontSize: 12.5 }}><b style={{ color: "var(--text)" }}>Тестовый режим.</b> Деньги в сделках выдуманные: удержание, выплата и комиссия {c.feePercent??5}% записываются в журнал, но никуда не уходят.</div>
       </aside>
     )}
   </>);
@@ -1745,7 +1748,7 @@ function Deals(p: { me: Me }) {
             <a key={d.id} className="deal-summary-row" href={"#/deal/" + d.id}>
               <div><b>{d.title}</b><strong className="num">{rub(d.amount)}</strong></div>
               <div>
-                <span>{STAGE[d.stage] || d.stage} · ТЕСТ</span>
+                <span>{STAGE[d.stage] || d.stage}</span>
                 {d.frozen && <span><Lock s={11}/> На проверке</span>}
                 <Nick name={d.other} role={d.otherRole}/>
               </div>
@@ -1753,7 +1756,7 @@ function Deals(p: { me: Me }) {
           ) : (
             <a key={d.id} className="card tcard" href={"#/deal/" + d.id} style={{ textDecoration: "none" }}>
               <div className="trow"><div className="ttitle">{d.title}</div><div className="tprice num">{rub(d.amount)}<small>{dealCaption(d)}</small></div></div>
-              <div className="tmeta"><span className={"tag" + (["held", "delivered", "dispute"].includes(d.stage) ? " ink" : "")}>{STAGE[d.stage] || d.stage}</span><span className="tag test">ТЕСТ</span>{d.frozen && <span className="tag out"><Lock s={11} /> на проверке</span>}</div>
+              <div className="tmeta"><span className={"tag" + (["held", "delivered", "dispute"].includes(d.stage) ? " ink" : "")}>{STAGE[d.stage] || d.stage}</span>{d.frozen && <span className="tag out"><Lock s={11} /> на проверке</span>}</div>
               <Tracker stage={d.stage} />
               <div className="tfoot" style={{ marginTop: 12 }}><div className="who"><Avatar name={d.other} size={30} /><div><b><Nick name={d.other} role={d.otherRole} /></b><span>{d.role === "teen" ? "заказчик" : "исполнитель"}</span></div></div><span className="mut">до {dateShort(d.dueAt)}</span></div>
             </a>
@@ -1961,7 +1964,7 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
             onClose={() => setRepeatOpen(false)}
             initial={{ dealId: d.id, chatId: d.chatId, title: d.title, desc: repeatDescription(d), price: d.amount, days: d.days }}
           />
-          <div className="note"><b style={{ color: "var(--text)" }}>Тестовые деньги.</b> Платёжный сервис (ЮKassa или Т-Банк «Безопасная сделка») подключим к пилоту. Сейчас удержание и выплата только записываются в журнал.</div>
+          <div className="note">Пополнение баланса и выплаты через СБП скоро будут доступны.</div>
         </div>
       </div>
       <DealVaultLockOverlay open={vaultOpen && d.stage==="held"} onClose={() => setVaultOpen(false)}
@@ -2026,6 +2029,48 @@ function HoldPanel(p: { d: Deal; onChanged: () => void }) {
   );
 }
 
+function CloudPassword() {
+  const [status,setStatus]=useState<{enabled:boolean;hint:string}>();
+  const [action,choose]=useState<"set"|"disable">();
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  useEffect(()=>{call("/profile/cloud-password").then(setStatus).catch(x=>setError(err(x)));},[]);
+  const submit=async(e:React.FormEvent<HTMLFormElement>)=>{
+    e.preventDefault();
+    const data=new FormData(e.currentTarget);
+    const password=data.get("password");
+    if (password!==data.get("repeat")) return setError("Пароли не совпадают");
+    setBusy(true);setError("");
+    try {
+      setStatus(await call("/profile/cloud-password/"+action,{password,currentPassword:data.get("current"),hint:data.get("hint")}));
+      choose(undefined);
+    } catch(x){setError(err(x));} finally {setBusy(false);}
+  };
+  return <>
+    <div className="sect"><span className="h2">Облачный пароль</span></div>
+    <div className="card tgbox">
+      {status && <b>{status.enabled?"Включён":"Выключен"}</b>}
+      <p>Дополнительная защита: после кода из Telegram сайт попросит этот пароль.</p>
+      {status && (!action ? <div className="tgrow">
+        <button className="btn black sm" onClick={()=>choose("set")}>{status.enabled?"Сменить":"Включить"}</button>
+        {status.enabled && <button className="btn line sm" onClick={()=>choose("disable")}>Отключить</button>}
+      </div> : <form onSubmit={submit}>
+        {status.enabled && <label className="field"><span>Текущий облачный пароль</span><input className="input" type="password" name="current" autoComplete="current-password" required maxLength={128}/></label>}
+        {action==="set" && <>
+          <label className="field"><span>Новый пароль · от 6 символов</span><input className="input" type="password" name="password" autoComplete="new-password" required minLength={6} maxLength={128}/></label>
+          <label className="field"><span>Повтори пароль</span><input className="input" type="password" name="repeat" autoComplete="new-password" required maxLength={128}/></label>
+          <label className="field"><span>Подсказка (по желанию)</span><input className="input" name="hint" defaultValue={status.hint} maxLength={100}/></label>
+        </>}
+        <div className="tgrow">
+          <button type="button" className="btn line sm" disabled={busy} onClick={()=>{choose(undefined);setError("");}}>Отмена</button>
+          <button className="btn black sm" disabled={busy}>{action==="set"?"Сохранить":"Отключить"}</button>
+        </div>
+      </form>)}
+      {error && <div role="alert" className="err">{error}</div>}
+    </div>
+  </>;
+}
+
 function TgBlock() {
   const [st, setSt] = useState<any>(null); const [url, setUrl] = useState(""); const [busy, setBusy] = useState(false);
   const load = useCallback(() => { call("/tg/status").then(setSt).catch(() => setSt({ enabled: false, linked: false })); }, []);
@@ -2034,12 +2079,12 @@ function TgBlock() {
   useEffect(() => { if (st?.linked && url) { setUrl(""); toast("Telegram подключён"); } }, [st?.linked]);
   const [password,setPassword]=useState("");
   const [action,choose]=useState<"link"|"unlink">();
-  const submit=async()=>{
+  const submit=async(next=action)=>{
     setBusy(true);
     try {
-      const result=await call("/tg/"+action,{password});
+      const result=await call("/tg/"+next,{password});
       setUrl(result.url||"");
-      if(action==="unlink"){toast("Telegram отключён");load();}
+      if(next==="unlink"){toast("Уведомления отключены");load();}
       choose(undefined);
       setPassword("");
     } catch(e){toast(err(e));}
@@ -2050,6 +2095,7 @@ function TgBlock() {
       <div className="sect"><span className="h2">Уведомления в Telegram</span></div>
       <div className="card tgbox">
         <p style={{ margin: 0 }}>Бот напишет о новых сообщениях, предложениях, оплате, выплате и проверках. Сами переписки в Telegram не отправляются.</p>
+        {st?.identity && <p className="mut">Для входа останется тот же Telegram, даже если отключить уведомления.</p>}
         {!st ? <div className="mut" style={{ marginTop: 8 }}>Проверяем…</div> : !st.enabled ? (
           <div className="tgrow"><button className="btn line" disabled>Скоро</button></div>
         ) : action ? (
@@ -2063,14 +2109,14 @@ function TgBlock() {
             </div>
           </form>
         ) : st.linked ? (
-          <div className="tgrow"><span className="tag ink" style={{ alignSelf: "center" }}>Подключено</span><button className="btn line" disabled={busy} onClick={()=>choose("unlink")}>Отключить Telegram</button></div>
+          <div className="tgrow"><span className="tag ink" style={{ alignSelf: "center" }}>Подключено</span><button className="btn line" disabled={busy} onClick={()=>st.identity?submit("unlink"):choose("unlink")}>{st.identity?"Отключить уведомления":"Отключить Telegram"}</button></div>
         ) : url ? (
           <div>
             <div className="tgrow"><a className="btn black" href={url} target="_blank" rel="noopener noreferrer">Открыть Telegram</a></div>
             <div className="mut" style={{ marginTop: 8 }}>В боте нажми «Запустить» (Start). Ссылка работает 15 минут и один раз. Эта страница сама увидит подключение.</div>
           </div>
         ) : (
-          <div className="tgrow"><button className="btn black" disabled={busy} onClick={()=>choose("link")}>Подключить Telegram</button></div>
+          <div className="tgrow"><button className="btn black" disabled={busy} onClick={()=>st.identity?submit("link"):choose("link")}>Подключить Telegram</button></div>
         )}
       </div>
     </>
@@ -2103,12 +2149,8 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
   useEffect(load, [load]);
   useReconnect(load,walletError || mineError);
   const earned = w?.items.reduce((sum:number,entry:{type:string;amount:number}) => entry.type==="release" ? sum+entry.amount : sum,0);
-  const topup = async () => { try { await call("/wallet/topup", { amount: 5000 }); toast("+5 000 тестовых ₽"); load(); p.refreshMe(); } catch (x) { toast(err(x)); } };
-  const [wOpen, setWOpen] = useState(false); const [wAmt, setWAmt] = useState("");
-  const wa = Math.round(+wAmt || 0); const wRate = w?.withdraw?.rate ?? 0; const wMin = w?.withdraw?.min ?? 500;
-  const wFee = wRate ? Math.round(wa * Math.round(100*wRate)/100) : 0;
-  const wOk = w && wa >= wMin && wa <= w.balance;
-  const withdraw = async () => { try { const r: any = await call("/wallet/withdraw", { amount: wa, rate:wRate, walletVersion: w.items[0].id }); toast("Вывод записан: к получению " + rub(r.net) + " (тест)"); setWOpen(false); setWAmt(""); load(); p.refreshMe(); } catch (x) { load(); toast(err(x)); } };
+  const wMin = w?.withdraw?.min ?? 500;
+  const [walletAction,setWalletAction]=useState("");
   const hasCover = !!p.me.cover && p.me.cover !== "none";
   const vault = useState<number | null>(null);
   const hasWallet = u.role !== "moderator";
@@ -2196,11 +2238,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
                 progress={p.me.card ?? cardProgress(0, undefined)}
               >
                 {walletError ? <button className="btn line sm" onClick={load}>Повторить загрузку</button>
-                  : u.role === "customer" ? <button className="btn black sm btn-action" onClick={topup}><span className="xwallet-arrow" aria-hidden="true">↑</span><span className="xwallet-label">Пополнить<span className="xwallet-detail"> +5 000</span></span></button>
-                  : <button className="btn black sm btn-action" disabled={!w} onClick={() => {
-                      if (w.balance < wMin) return toast("Минимальная сумма вывода — " + rub(wMin));
-                      setWAmt(String(w.balance)); setWOpen(true);
-                    }}><span className="xwallet-arrow" aria-hidden="true">↑</span><span className="xwallet-label">Вывести<span className="xwallet-detail"> (тест)</span></span></button>}
+                  : <button className="btn black sm btn-action" onClick={()=>setWalletAction(u.role==="customer"?"Пополнение баланса":"Вывод через СБП")}><span className="xwallet-arrow" aria-hidden="true">↑</span><span className="xwallet-label">{u.role==="customer"?"Пополнить":"Вывести"}</span></button>}
               </XorusWalletCard>
             </div>
           )}
@@ -2226,29 +2264,21 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
             <div className="profile-phones">Помощь <a href="tel:112">112</a> · <a href="tel:124">124</a> · <a href="tel:88002000122">8 800 2000 122</a></div>
           </div>
           <section className="card bento-card profile-settings">
-            <AccountBlock role={u.role} balance={w?.balance} minWithdraw={wMin} onLogout={p.onLogout} />
+            <AccountBlock telegramOnly={p.me.telegramOnly} role={u.role} balance={w?.balance} minWithdraw={wMin} onLogout={p.onLogout} />
             {p.me.eligibility && (p.me.eligibility.pilot || p.me.eligibility.mailEnabled) &&
               <PilotReadiness status={p.me.eligibility} refresh={p.refreshMe}/>}
+            <CloudPassword />
             {p.me.securityCenter && <SecurityCenter onLogout={p.onLogout}/>}
             <TgBlock />
             <button className="profile-logout" onClick={p.onLogout}>Выйти</button>
           </section>
         </div>
       </div>
-      <Sheet open={wOpen} onClose={() => setWOpen(false)} label="Вывод">
-        <h2 className="h2">Вывод денег</h2>
-        <label className="field"><span>Сколько вывести, ₽ (доступно {w ? rub(w.balance) : "—"})</span><input className="input num" inputMode="numeric" value={wAmt} onChange={(e) => { const d = e.target.value.replace(/\D/g, "").slice(0, 7); const n = Math.round(+d || 0); setWAmt(w && n > w.balance ? String(w.balance) : d.replace(/^0+(?=\d)/, "")); }} onBlur={(e) => { const v = e.currentTarget.value.replace(/\D/g, ""); if (v !== "" && Math.round(+v) < wMin) setWAmt(String(wMin)); }} aria-describedby="wnote" />
-          <div style={{ display: "flex", gap: 8, marginTop: 8 }}><button type="button" className="btn line sm" disabled={!w} onClick={() => w && setWAmt(String(w.balance))}>Весь баланс</button><button type="button" className="btn line sm" disabled={!w || w.balance < wMin} onClick={() => setWAmt(String(wMin))}>Минимум {rub(wMin)}</button></div>
-        </label>
-        <div className="ledger note" style={{ background: "var(--card)", marginTop: 10 }}>
-          <div className="lr"><span>Выводишь</span><span className="dots" /><b className="num">{wOk ? rub(wa) : "—"}</b></div>
-          {wRate > 0 && <div className="lr"><span>Комиссия за вывод {Math.round(wRate*100)}%</span><span className="dots" /><b className="num">{wOk ? "−" + rub(wFee) : "—"}</b></div>}
-          <div className="lr total"><span>Придёт тебе</span><span className="dots" /><b className="num">{wOk ? rub(wa - wFee) : "—"}</b></div>
-        </div>
-        <div id="wnote" className="mut" style={{ margin: "8px 0 12px" }}>{w && wAmt !== "" && wa < wMin ? "Минимум " + rub(wMin) + ". " : w && wa > w.balance ? "Больше баланса вывести нельзя. " : ""}Вывод через СБП от {rub(wMin)} до {w ? rub(w.balance) : "—"} (комиссия {Math.round(wRate*100)}%). В тестовом режиме вывод только записывается.</div>
-        <button className="btn black wide" disabled={!wOk} onClick={withdraw}>Вывести {wOk ? rub(wa - wFee) : ""}</button>
+      <Sheet open={!!walletAction} onClose={()=>setWalletAction("")} label={walletAction}>
+        <h2 className="h2">{walletAction}</h2>
+        <p className="sub">{u.role==="customer"?"Пополнение баланса скоро будет доступно.":"Выплаты через СБП подключаются и скоро будут доступны."}</p>
       </Sheet>
-      <div className="mut" style={{ textAlign: "center", margin: "18px 0" }}>XORUS · тестовый режим · версия {BUILD}</div>
+      <div className="mut" style={{ textAlign: "center", margin: "18px 0" }}>XORUS · версия {BUILD}</div>
     </div>
   );
 }
@@ -2490,7 +2520,7 @@ function ConsentBar(p: { linked: boolean }) {
     try {
       const r: any = await call("/parent/my-invite", {});
       if (r.linked) { toast("Родитель уже подключён — ждём согласия"); return; }
-      const text = "Подтверди, пожалуйста, мой аккаунт в XORUS (тестовый режим): " + r.url;
+      const text = "Подтверди, пожалуйста, мой аккаунт в XORUS: " + r.url;
       if ((navigator as any).share) { try { await (navigator as any).share({ title: "XORUS", text }); return; } catch {} }
       await navigator.clipboard.writeText(r.url); toast("Ссылка скопирована — отправь её родителю");
     } catch (x) { toast(err(x)); } finally { setBusy(false); }
@@ -2514,7 +2544,7 @@ function ParentJoin(p: { token: string; me: Me | null; onIn: () => void }) {
         <Wordmark size={30} />
         <h1 className="h1" style={{ marginTop: 20 }}>Кабинет родителя</h1>
         {!info ? <div className="sub">{e || "Проверяем ссылку…"}</div> : (<>
-          <div className="sub" style={{ marginBottom: 14 }}>Тебя приглашает <b style={{ color: "var(--text)" }}>{info.teen}</b>. XORUS — площадка, где подростки 14–17 берут небольшие оплачиваемые задачи. Сейчас тестовый режим, деньги ненастоящие.</div>
+          <div className="sub" style={{ marginBottom: 14 }}>Тебя приглашает <b style={{ color: "var(--text)" }}>{info.teen}</b>. XORUS — площадка, где подростки 14–17 берут небольшие оплачиваемые задачи.</div>
           <div className="note" style={{ marginBottom: 12 }}>Ты увидишь сделки (задача, ник заказчика, сумма, статус), выплаты и идущие проверки. Тексты переписки не показываются — только если модератор решит, что это нужно. Можно временно приостановить аккаунт или отозвать согласие.</div>
           {!p.me && (<>
             <label className="field"><span>Как к тебе обращаться</span><input className="input" value={f.name} onChange={(x) => set("name", x.target.value)} maxLength={40} /></label>
@@ -2610,7 +2640,7 @@ function MfaScreen(p: { me: Me; onLogout: () => void; onDone: () => void }) {
             <div className="mut" style={{ fontSize: 14.5, lineHeight: 1.5 }}>Откроется бот @{f.bot || "xoruswork_bot"}. Нажми «Старт» и вернись сюда — экран обновится сам. Привязать Telegram без кода можно только один раз, при первом входе.</div>
             <button className="btn black wide" style={{ marginTop: 12 }} disabled={busy} onClick={link}>Подключить Telegram</button>
           </div>
-        ) : <div className="holdbox">Telegram этого модератора отвязан. Без него войти нельзя — обратись к администратору теста.</div>) : (
+        ) : <div className="holdbox">Telegram этого модератора отвязан. Без него войти нельзя — обратись в поддержку.</div>) : (
           <div className="card">
             <div className="eyebrow">{sent ? "Код отправлен" : "Telegram подключён"}</div>
             {!sent ? <button className="btn black wide" style={{ marginTop: 10 }} disabled={busy} onClick={send}>Получить код в Telegram</button> : (<>
@@ -2773,7 +2803,7 @@ function ModUsers() {
                 try{await call("/mod/users/"+u.id+"/review-guardian",{approved:!u.guardianVerified});load();}catch(e){toast(err(e));}
               }}>{u.guardianVerified?"Снять проверку родителя":"Подтвердить родителя"}</button>}
             </div>}
-          {u.role === "teen" && !u.consent && <button className="btn sm black" onClick={async () => { try { await call("/mod/users/" + u.id + "/consent", {}); toast("Согласие отмечено (тест)"); load(); } catch (x) { toast(err(x)); } }}>Отметить согласие</button>}
+          {u.role === "teen" && !u.consent && <button className="btn sm black" onClick={async () => { try { await call("/mod/users/" + u.id + "/consent", {}); toast("Согласие отмечено"); load(); } catch (x) { toast(err(x)); } }}>Отметить согласие</button>}
           {(u.role === "teen" || u.role === "customer") && <button className="btn sm line" onClick={async () => { const reason = window.prompt("Что насторожило? Это попадёт в журнал дела"); if (!reason) return; try { const r: any = await call("/mod/users/" + u.id + "/case", { reason }); go("/mod/case/" + r.id); } catch (x) { toast(err(x)); } }}>Открыть дело</button>}
         </div>
       ))}</div>

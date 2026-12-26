@@ -1,4 +1,4 @@
-// Платёжный провайдер за интерфейсом. Сейчас - только тестовые деньги.
+// Платёжный провайдер ведёт внутренний журнал операций.
 // Настоящий провайдер (ЮKassa «Безопасная сделка» или Т-Банк) подключается позже
 // реализацией этого же интерфейса, без изменения логики сделок.
 //
@@ -79,7 +79,7 @@ export class TestMoneyProvider implements PaymentProvider {
   constructor(private ledger: LedgerWriter, private balanceOf: (userId: number) => number) {}
   hold(deal: D) {
     const total = deal.amount + deal.fee;
-    if (this.balanceOf(deal.customer_id) < total) return { ok: false, error: "Не хватает тестовых денег. Пополни тестовый кошелёк." };
+    if (this.balanceOf(deal.customer_id) < total) return { ok: false, error: "Недостаточно средств на балансе XORUS." };
     this.ledger.add(deal.customer_id, deal.id, "hold", -total, "Оплата на удержание: цена " + deal.amount + " ₽ + комиссия сервиса " + deal.fee + " ₽");
     this.ledger.add(0, deal.id, "escrow_in", total, "Деньги на удержании");
     return { ok: true };

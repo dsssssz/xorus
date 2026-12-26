@@ -1,4 +1,4 @@
-const APP="https://dsssssz.github.io/xorus/";
+const APP="https://xoruswork.ru/";
 const OG_IMAGE=APP+"og-image.png";
 const SHARE="https://xorus-api.pitlane-taksimaga.workers.dev/task/";
 const escape=(value:string)=>value.replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]!));

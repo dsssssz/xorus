@@ -43,6 +43,6 @@ export function DealSignal({deal}:{deal:Deal|null}) {
   return <div className="deal-signal" role="status" key={stage}>
     <SilverSeal dome={stage==="held"}/>
     <div><b>{stage==="accepted"?"Сделка заключена":"Деньги на удержании"}</b>
-      <small>{stage==="accepted"?"Ждём оплаты заказчика":"Тестовый режим · можно начинать"}</small></div>
+      <small>{stage==="accepted"?"Ждём оплаты заказчика":"Можно начинать"}</small></div>
   </div>;
 }

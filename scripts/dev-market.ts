@@ -128,7 +128,16 @@ for (const token of [teen, other, customer]) await account("/auth/logout", {}, t
 }
 console.log("Isolated test stand ready · Demo task:", task.id, "· Synthetic dispute case:", dCase, "· Owner admin id:", ownerId);
 const root = join(import.meta.dir, "../docs");
+api.env.XORUS_TG_TOKEN = "local-only";
+api.env.XORUS_TG_SECRET = crypto.randomUUID();
+const messages = new Map<string,string>();
+api.tgRaw = async (chat:string, text:string) => {
+  const code=text.match(/<code>([0-9]{6})<\/code>/)?.[1];
+  if (code) messages.set(chat,code);
+  return 200;
+};
 const allowedAuth = [
+  ...["start","status","verify","complete","cloud-password"].map(route=>"/api/auth/tg/"+route),
   "/api/auth/logout", "/api/auth/logout-all", "/api/auth/demo", "/api/auth/login", "/api/auth/register",
   "/api/auth/email/start", "/api/auth/email/verify", "/api/auth/reset/start", "/api/auth/reset/verify", "/api/auth/reset/finish",
 ];
@@ -142,6 +151,27 @@ Bun.serve({
     if (path.startsWith("/api/")) {
       if (path.startsWith("/api/auth/") && !allowedAuth.includes(path)) {
         return Response.json({ error: "Для предпросмотра используй доступный способ входа" }, { status: 403 });
+      }
+      if (path==="/api/auth/tg/start" || path==="/api/tg/link") {
+        const res=await api.fetch(req);
+        if (!res.ok) return res;
+        const data=await res.json();
+        const payload=new URL(data.url).searchParams.get("start");
+        return Response.json({...data,url:"/api/dev/tg-login?token="+payload});
+      }
+      if (path==="/api/dev/tg-login") {
+        const token=new URL(req.url).searchParams.get("token");
+        if (!token || !/^(?:login_[a-f0-9]{48}|[a-f0-9]{32})$/.test(token)) return new Response("Invalid token",{status:400});
+        const headers={"Content-Type":"text/html;charset=utf-8","Cache-Control":"no-store"};
+        if (req.method==="GET") return new Response('<form method="post"><button name="user" value="1">Алиса</button> <button name="user" value="2">Борис</button></form>',{headers});
+        const second=(await req.formData()).get("user")==="2";
+        const id=second?800002:800001;
+        messages.delete(String(id));
+        await api.tgUpdate({message:{chat:{type:"private",id},from:{id,first_name:second?"Борис":"Алиса"},text:"/start "+token}});
+        if (!token.startsWith("login_")) return new Response("Проверь статус подключения в профиле XORUS");
+        const code=messages.get(String(id));
+        messages.delete(String(id));
+        return new Response(code?"<h1>"+code+"</h1>":"Запроси новую ссылку",{headers});
       }
       return api.fetch(req);
     }

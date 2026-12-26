@@ -8,7 +8,7 @@ import { XorusCardVisual } from "./XorusWalletCard";
 import "./deal-escrow.css";
 
 const reviewMs = 72 * 3600_000;
-const steps = ["Сейф (эскроу)", "В работе", "Проверка (72ч)", "На карту XORUS"];
+const steps = ["Безопасная сделка", "В работе", "Проверка (72ч)", "На карту XORUS"];
 const stages: Record<string, [number, string]> = {
   accepted: [0, "Ожидаем внесения"],
   held: [1, "Деньги в сейфе"],
@@ -236,7 +236,7 @@ function VaultScene({ onClose, lockedAmount, dealAmount, feeAmount, feePct, deal
         <div className="lock-funds">
           <div className="lock-state-pill"><Lock s={15}/> Сейф закрыт</div>
           <strong className="num">{rub(lockedAmount)}</strong>
-          {testMode && <small>Тестовые деньги</small>}
+          <small>На удержании</small>
         </div>
         <dl className="lock-breakdown">
           <div><dt>Сумма сделки</dt><dd>{rub(dealAmount ?? lockedAmount - feeAmount)}</dd></div>

@@ -78,6 +78,9 @@ env.DEMO_LOGIN = "1";
 const custA = await req("/auth/register", "", {
   login: "sec_cust_a", password: "StrongPassword123", name: "Заказчик Альфа", role: "customer", ageBand: "18+", terms: true,
 });
+assert.equal(db.balance(custA.user.id),0);
+db.ledgerAdd(custA.user.id,null,"topup",10000,"Оплата заказа");
+env.ISOLATED_TEST = "1";
 const teenA = await req("/auth/register", "", {
   login: "sec_teen_a", password: "StrongPassword123", name: "Исполнитель Альфа", role: "teen", ageBand: "18+", terms: true,
 });

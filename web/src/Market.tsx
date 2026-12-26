@@ -221,9 +221,9 @@ export function Services({createService,serviceOpened,role,consent,cats,q,cat,bu
   const warning=listingWarning(form.title+" "+form.desc) || (unsupportedResult(form.desc)?deliveryHelp:"");
   return <section className="market">
     {!role && <div className="market-row market-demo">
-      {examples && <span>Примеры услуг · тестовые профили и цены</span>}
+      {examples && <span>Примеры услуг и цен</span>}
       <button className="btn line sm" aria-pressed={examples} onClick={()=>showExamples(!examples)}>
-        {examples ? "К каталогу" : "Посмотреть демо"}
+        {examples ? "К каталогу" : "Посмотреть примеры"}
       </button>
     </div>}
     {error && !examples && <div className="note" role="status">{error}. <button className="btn line sm" onClick={reload}>Повторить</button></div>}
@@ -327,7 +327,7 @@ export function Services({createService,serviceOpened,role,consent,cats,q,cat,bu
           {order.reputation && <small>Сделок: {order.reputation.completed}</small>}
         </div> : <p>Исполнитель · {order.name}</p>)}
       </> : order?.price && <p>{rub(order.price)} · {daysText(order.days)}</p>}
-      {order?.demo ? <p>Так выглядит запрос на услугу. В демонстрации заказ и чат не создаются.</p> : <p>Если исполнитель согласится, откроется чат. Оплата и условия сделки подтверждаются отдельно.</p>}
+      {order?.demo ? <p>Так выглядит запрос на услугу. В этом примере заказ и чат не создаются.</p> : <p>Если исполнитель согласится, откроется чат. Оплата и условия сделки подтверждаются отдельно.</p>}
       <div className="market-row"><button className="btn ghost sm" onClick={()=>confirm(null)}>Отмена</button><button className="btn black sm" disabled={busy} onClick={()=>{if(order?.demo){confirm(null);}else if(!role){confirm(null);login();}else{act("/service-orders",order?.chatId?{chatId:order.chatId}:{serviceId:order?.id},"Запрос отправлен");}}}>{order?.demo ? "Понятно" : !role?"Войти для заказа":"Отправить запрос"}</button></div>
     </Sheet>
     {repeatOrder && <Suspense fallback={null}><RepeatOrderSheet open={!!repeatOrder} initial={repeatOrder} onClose={()=>setRepeatOrder(null)} onSent={reload} /></Suspense>}

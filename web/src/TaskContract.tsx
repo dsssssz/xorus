@@ -21,17 +21,17 @@ export function TaskContract({t,rates,beginner,compact}:{compact?:boolean;t:Brie
     </div>
     <section className="brief-spec"><h2>Что нужно сделать</h2><p>{t.desc}</p>{isTaskDeliveryFormat(t.deliveryFormat) && <p><b>Формат результата</b> · {taskDeliveryLabel(t.deliveryFormat)}</p>}</section>
     <details className="brief-cost num">
-      <summary>Условия тестовой сделки</summary>
+      <summary>Условия сделки</summary>
       <dl>
         <dt>Чистыми на баланс исполнителя <small>0% при получении</small></dt><dd>{rub(t.price)}</dd>
         {rates && <>
-          <dt>Вывод на СБП (−{rates.withdraw}%)</dt><dd>{rub(t.price-Math.round(t.price*rates.withdraw/100))}</dd>
+          <dt>Вывод через СБП (−{rates.withdraw}%)</dt><dd>{rub(t.price-Math.round(t.price*rates.withdraw/100))}</dd>
           <dt>К оплате заказчику (+{rates.fee}%)</dt><dd>{rub(t.price+Math.round(t.price*rates.fee/100))}</dd>
         </>}
         <dt>Автоприёмка</dt><dd>Через 72 часа после сдачи без спора</dd>
-        <dt>Защита</dt><dd>Эскроу-сейф XORUS</dd>
+        <dt>Защита</dt><dd>Безопасная сделка</dd>
       </dl>
-      <small>Тестовый режим · реальных выплат нет</small>
+      <small>Выплаты через СБП скоро будут доступны.</small>
     </details>
   </>;
 }

@@ -6,7 +6,7 @@ import "./income-chart.css";
 
 type Operation = { id?: number; at: number; amount: number; type: string; title?: string | null; note?: string | null };
 const statuses: Record<string, string> = {
-  release: "Зачислено", hold: "В эскроу", withdraw: "Вывод",
+  release: "Зачислено", hold: "В резерве", withdraw: "Вывод",
   topup: "Пополнение", refund: "Возврат", withdraw_fee: "Комиссия"
 };
 const date = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short", timeZone: "Europe/Moscow" });
@@ -106,7 +106,7 @@ function MobileIncome({ items, held }: IncomeProps) {
     </div>
     <div className="kpi-chips">
       <span>Последняя<b>{latest ? "+" + rub(latest.amount) : "—"}</b></span>
-      <span>В эскроу<b>{held == null ? "—" : rub(held)}</b></span>
+      <span>В резерве<b>{held == null ? "—" : rub(held)}</b></span>
       <span>Выведено<b>{rub(withdrawn)}</b></span>
     </div>
   </section>;

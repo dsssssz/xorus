@@ -42,7 +42,7 @@
     position: relative; top: auto; height: 44px; min-height: 0;
     padding: 6px 16px; background: white; border: none; box-shadow: none;
   }
-  .mhead .guest-actions > :last-child, .xm-secbar-wrap, .feed .feed-entry,
+  .xm-secbar-wrap, .feed .feed-entry,
   .feed-controls .discovery-tabs, .feed .filters-label,
   .feed .results-bar .xref-sort > :not(.xref-sort-reset) { display: none !important }
 

@@ -20,11 +20,11 @@ function Glyph({ name }: { name: keyof typeof paths }) {
 
 const stages: Record<string, [string, keyof typeof paths, number, string]> = {
   accepted: ["Ожидает оплаты", "clock", 1, "К оплате"],
-  held: ["В работе", "work", 2, "Эскроу"],
-  delivered: ["На проверке", "doc", 3, "Эскроу"],
+  held: ["В работе", "work", 2, "В резерве"],
+  delivered: ["На проверке", "doc", 3, "В резерве"],
   paid: ["Завершена", "check", 4, "Выплата"],
   split: ["Завершена", "check", 4, "Сумма"],
-  dispute: ["Спор", "shield", 3, "Эскроу"],
+  dispute: ["Спор", "shield", 3, "В резерве"],
   refunded: ["Возврат", "back", 3, "Сумма"],
   cancelled: ["Отменена", "cancel", 0, "Сумма"],
 };
@@ -94,7 +94,7 @@ export function ChatDeliveryCard({ deal: d, active, busy, at, onAccept, onDisput
     {!!d.photos?.length && <div className="pgrid">{d.photos.map(photo =>
       <AuthImg key={photo.id} id={photo.id} alt="Фото результата" className="pimg" zoom />)}</div>}
     {review && d.autoAcceptAt != null && <div className="cd-info"><Glyph name="shield" />
-      <span>Эскроу-сейф · автоприёмка через <Countdown until={d.autoAcceptAt} compact /></span></div>}
+      <span>Защита сделки · автоприёмка через <Countdown until={d.autoAcceptAt} compact /></span></div>}
     {d.stage === "paid" && <div className="cd-info"><Glyph name="check" />Выплата зачислена на карту XORUS</div>}
     {d.stage === "dispute" && <div className="cd-info"><Glyph name="shield" />Спор на рассмотрении модератора</div>}
     {active && review && d.role === "customer" ?

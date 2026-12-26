@@ -418,13 +418,13 @@ export function HeroPassCarousel({ tasks, count, maxPrice, services, tone, onOpe
               skin={skin}
               variant="hero"
               primaryValue={hovered ? hovered.price.toLocaleString("ru-RU") + " ₽" : "ДО " + maxPrice.toLocaleString("ru-RU") + " ₽"}
-              secondaryLine={hovered ? hovered.cat.toUpperCase() : count + " " + plural(count, "ЗАДАЧА", "ЗАДАЧИ", "ЗАДАЧ") + " · СБП 0%"}
+              secondaryLine={hovered ? hovered.cat.toUpperCase() : count + " " + plural(count, "ЗАДАЧА", "ЗАДАЧИ", "ЗАДАЧ")}
               ribbonTop="SAFE DEAL"
               ribbonBottom="72H"
               backStats={[
                 { strong: "0%", label: "исполнителю" },
-                { strong: "72ч", label: "эскроу" },
-                { strong: "500 ₽", label: "вывод СБП" },
+                { strong: "72ч", label: "на проверку" },
+                { strong: "500 ₽", label: "мин. бюджет" },
               ]}
               backAction={{
                 label: <>ЛУЧШАЯ ЗАДАЧА <Icon n="arrow" s={12} sw={2}/></>,

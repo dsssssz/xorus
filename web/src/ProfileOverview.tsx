@@ -52,7 +52,7 @@ export function WalletCard({balance,held,children}:{balance?:number; held?:numbe
         <canvas width={480} height={394} hidden ref={mark}/>
         <XEmblem h={110}/>
       </div>
-      <div className="wallet-top"><b><XEmblem h={13}/>ORUS</b><span>Тестовые деньги</span></div>
+      <div className="wallet-top"><b><XEmblem h={13}/>ORUS</b><span>Баланс XORUS</span></div>
       <div className="wallet-funds">
         <span>Баланс</span>
         <strong className="num" data-long={(balance??0)>=1000000} aria-live="polite">{balance==null ? "—" : rub(balance)}</strong>

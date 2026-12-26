@@ -173,14 +173,14 @@ export function ReleasePanel() {
       </div>
       {!!data.metrics?.length && <details><summary>Действия за последние 7 дней</summary>
         <dl>{data.metrics.map(({event,n})=><React.Fragment key={event}>
-          <dt>{{feed_opened:"Открытия ленты",task_opened:"Открытия задач",auth_started:"Начатый вход",account_created:"Новые аккаунты",task_published:"Опубликованные задачи",response_sent:"Отправленные отклики",deal_held:"Удержания в тесте",deal_finished:"Завершённые тестовые сделки"}[event] ?? event}</dt><dd>{n}</dd>
+          <dt>{{feed_opened:"Открытия ленты",task_opened:"Открытия задач",auth_started:"Начатый вход",account_created:"Новые аккаунты",task_published:"Опубликованные задачи",response_sent:"Отправленные отклики",deal_held:"Удержания",deal_finished:"Завершённые сделки"}[event] ?? event}</dt><dd>{n}</dd>
         </React.Fragment>)}</dl>
-        <small>Количество действий. Счётчики включают тестовый трафик.</small>
+        <small>Количество действий.</small>
       </details>}
       {checks ? <details><summary>Пройдены проверки · {checks.suites.length} · {checks.revision}</summary>
-        <p className="mut">Тестовая база · {dateTime(checks.at)}</p>
+        <p className="mut">Проверка · {dateTime(checks.at)}</p>
         {checks.suites.map(s=><div key={s}>✓ {s}</div>)}
-      </details> : <p>Для этой сборки нет отчёта автотестов.</p>}
+      </details> : <p>Для этой сборки нет отчёта о проверках.</p>}
       {ops && <div className="ops-health-block" data-testid="ops-health-block">
         <div className="ops-health-head">
           <h3>Мониторинг и чанковые бэкапы</h3>

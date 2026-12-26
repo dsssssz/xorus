@@ -25,7 +25,7 @@ export function validEndpoint(input:unknown):input is string{
 
 // No message body or user identifiers are sent to a push provider.
 export async function pushHeaders(keys:Keys,endpoint:string){
-  const payload=part({typ:"JWT",alg:"ES256"})+"."+part({aud:new URL(endpoint).origin,exp:Math.floor(Date.now()/1000)+3600,sub:"https://dsssssz.github.io/xorus/"});
+  const payload=part({typ:"JWT",alg:"ES256"})+"."+part({aud:new URL(endpoint).origin,exp:Math.floor(Date.now()/1000)+3600,sub:"https://xoruswork.ru/"});
   const key=await crypto.subtle.importKey("jwk",keys.privateKey,curve,false,["sign"]);
   const sig=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},key,new TextEncoder().encode(payload));
   return {Authorization:"vapid t="+payload+"."+encode(sig)+", k="+keys.pub,TTL:"900",Topic:"xorus"};

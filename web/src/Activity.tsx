@@ -46,7 +46,7 @@ export function Activity({items,data,market,deals}:{items:Item[];data?:Insights;
   const amount=b?b.value:bars.reduce((sum,x)=>sum+x.value,0);
   const events=b?b.count:bars.reduce((sum,x)=>sum+x.count,0);
   return <section className="card activity-plot">
-    <div className="market-row"><b>Доход · тест</b><div className="market-tabs has-bubble">
+    <div className="market-row"><b>Доход</b><div className="market-tabs has-bubble">
       <SilverBubble />
       {["Неделя","Месяц","Год"].map((x,i)=><button key={x} aria-pressed={i===range} onClick={()=>{choose(i);select(undefined);}}>{x}</button>)}
     </div></div>
