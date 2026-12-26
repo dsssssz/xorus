@@ -8,7 +8,7 @@ const go = (route: string) => { location.hash = "#" + route; };
 export function AiSmartSearchBar(p: {
   onApplyFilters?: (f: { category: string | null; maxBudget: number | null; maxDays: number | null; query: string }) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<any>(null);
@@ -21,7 +21,6 @@ export function AiSmartSearchBar(p: {
     try {
       const r: any = await call("/ai/search", { query: q });
       setRes(r);
-      setOpen(true);
     } catch (x) {
       toast(errText(x));
     } finally {
@@ -29,11 +28,20 @@ export function AiSmartSearchBar(p: {
     }
   };
 
+  if (!expanded && !query.trim() && !res) {
+    return <button type="button" className="btn line ai-bar ai-bar--collapsed" aria-expanded={false}
+      onClick={() => setExpanded(true)}>
+      <span><span aria-hidden="true">✦ </span>ИИ-поиск по описанию</span>
+      <span aria-hidden="true">＋</span>
+    </button>;
+  }
+
   return (
     <section className="ai-bar" aria-label="Умный ИИ-поиск задач">
       <form className="ai-bar-row" onSubmit={runSearch}>
         <span className="ai-badge">ИИ-поиск</span>
         <input
+          autoFocus
           className="ai-bar-input"
           type="search"
           value={query}
@@ -44,19 +52,13 @@ export function AiSmartSearchBar(p: {
         <button type="submit" className="xbtn xbtn-silver sm" disabled={busy || query.trim().length < 2}>
           {busy ? "Ищем…" : "Подобрать"}
         </button>
-        {res && (
-          <button
-            type="button"
-            className="btn ghost sm"
-            style={{ minHeight: 44 }}
-            onClick={() => { setRes(null); setQuery(""); setOpen(false); }}
-          >
-            Сбросить
-          </button>
-        )}
+        <button type="button" className="btn ghost sm" disabled={busy}
+          onClick={() => { setRes(null); setQuery(""); setExpanded(false); }}>
+          {res ? "Сбросить" : "Свернуть"}
+        </button>
       </form>
 
-      {open && res && (
+      {res && (
         <div>
           <div className="ai-chips">
             <span className="ai-chip">
@@ -69,8 +71,8 @@ export function AiSmartSearchBar(p: {
             {p.onApplyFilters && res.filters && (
               <button
                 type="button"
-                className="xbtn xbtn-ok sm"
-                style={{ minHeight: 34, padding: "0 12px", fontSize: 12.5 }}
+                className="btn black sm"
+                style={{ minHeight: 44, padding: "0 12px", fontSize: 12.5 }}
                 onClick={() => p.onApplyFilters!(res.filters)}
               >
                 Применить к ленте
