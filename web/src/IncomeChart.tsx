@@ -1,3 +1,4 @@
+import {useMoney,Digits} from "./Money";
 import { useCompactLayout } from "./useCompactLayout";
 import { SilverBubble } from "./SilverBubble";
 import React, { useId, useMemo, useState } from "react";
@@ -40,15 +41,16 @@ function monotone(p: { x: number; y: number }[]) {
 }
 
 const TOP = 10, BOTTOM = 92;
-type IncomeProps = { items: Operation[]; held?: number };
+type IncomeProps = { compact?:boolean; items: Operation[]; held?: number };
 
 export function IncomeChart(props: IncomeProps) {
-  return useCompactLayout() ? <MobileIncome {...props}/> : <DesktopIncome {...props}/>;
+  return useCompactLayout() || props.compact ? <MobileIncome {...props}/> : <DesktopIncome {...props}/>;
 }
 
 const moscowDay = (at: number) => Math.floor((at + 3 * 3600000) / 86400000);
 
 function MobileIncome({ items, held }: IncomeProps) {
+  const money=useMoney(rub);
   const [days, setDays] = useState(30);
   const gradient = useId();
   const today = moscowDay(Date.now());
@@ -84,9 +86,9 @@ function MobileIncome({ items, held }: IncomeProps) {
     <div className="kpi-head"><h2>Доход</h2>За {days ? days + " дней" : "всё время"}</div>
     <div className="kpi-summary" aria-live="polite">
       <div>
-        <strong>{rub(total)}</strong>
+        <strong><Digits key={days} value={money(total)}/></strong>
         <b>{count} {plural(count, "сделка", "сделки", "сделок")}</b>
-        {count > 0 && <> · ср. чек {rub(Math.round(total / count))}</>}
+        {count > 0 && <> · ср. чек {money(Math.round(total / count))}</>}
       </div>
       <svg width="104" height="48" viewBox="0 0 104 48" aria-hidden="true">
         {count > 0 && <>
@@ -105,9 +107,9 @@ function MobileIncome({ items, held }: IncomeProps) {
         onClick={() => setDays(n)}>{n ? n + " дней" : "Всё время"}</button>)}
     </div>
     <div className="kpi-chips">
-      <span>Последняя<b>{latest ? "+" + rub(latest.amount) : "—"}</b></span>
-      <span>В резерве<b>{held == null ? "—" : rub(held)}</b></span>
-      <span>Выведено<b>{rub(withdrawn)}</b></span>
+      <span>Последняя<b>{latest ? "+" + money(latest.amount) : "—"}</b></span>
+      <span>В резерве<b>{held == null ? "—" : money(held)}</b></span>
+      <span>Выведено<b>{money(withdrawn)}</b></span>
     </div>
   </section>;
 }

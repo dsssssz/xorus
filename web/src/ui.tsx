@@ -173,20 +173,40 @@ export function Sheet(p: { open: boolean; onClose: () => void; children: React.R
     if (p.open) { setMounted(true); const t = setTimeout(() => setOn(true), 20); return () => clearTimeout(t); } // таймер, а не кадры анимации: в фоновой вкладке кадры не идут, и шторка не открывалась
     else { setOn(false); const t = setTimeout(() => setMounted(false), 380); return () => clearTimeout(t); }
   }, [p.open]);
-  useEffect(() => { if (!p.open) return; const k = (e: KeyboardEvent) => { if (e.key === "Escape") p.onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [p.open]);
+  useEffect(() => { if (!p.open) return; const k = (e: KeyboardEvent) => { if (e.key === "Escape" && Array.from(document.querySelectorAll(".sheet.on")).at(-1)===ref.current) p.onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [p.open,p.onClose]);
+  const ref=useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    const panel=ref.current;
+    if(!on||!panel)return;
+    const finance=document.querySelector<HTMLElement>(".finance");
+    const prev=document.activeElement;
+    if(finance)finance.inert=true;
+    if(!panel.contains(prev))panel.focus({preventScroll:true});
+    let height=panel.offsetHeight;
+    const observer=new ResizeObserver(()=>{
+      const next=panel.offsetHeight;
+      if(Math.abs(height-next)>12&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
+        panel.animate([{scale:"1 "+height/next},{scale:"1 1"}],{duration:340,easing:"cubic-bezier(.2,.94,.28,1.1)"});
+        for(const child of panel.children)child.animate([{opacity:.28},{opacity:1}],220);
+      }
+      height=next;
+    });
+    observer.observe(panel);
+    return ()=>{observer.disconnect();if(finance)finance.inert=false;if(prev instanceof HTMLElement)prev.focus({preventScroll:true})};
+  },[on]);
   if (!mounted) return null;
   // в body: анимация .view оставляет transform-матрицу, из-за неё position:fixed считался от страницы, и шторка уезжала вниз за экран
   return createPortal(<>
     <div className={"scrim" + (on ? " on" : "")} onClick={p.onClose} />
-    <div className={"sheet" + (on ? " on" : "")} role="dialog" aria-modal="true" aria-label={p.label}><div className="grab" />{p.children}</div>
+    <div ref={ref} tabIndex={-1} className={"sheet" + (on ? " on" : "")} role="dialog" aria-modal="true" aria-label={p.label}><div className="grab" />{p.children}</div>
   </>, document.body);
 }
 let toastFn: (t: string) => void = () => {};
 export function toast(t: string) { toastFn(t); }
 export function Toaster() {
   const [t, setT] = useState(""); const [on, setOn] = useState(false); const tm = useRef<any>(0);
-  useEffect(() => { toastFn = (x) => { setT(x); setOn(true); clearTimeout(tm.current); tm.current = setTimeout(() => setOn(false), 2600); }; }, []);
-  return <div className={"toast" + (on ? " on" : "")} role="status" aria-live="polite">{t}</div>;
+  useEffect(() => { toastFn = (x) => { setT(x); setOn(true); clearTimeout(tm.current); if(x!=="Выполняется…")tm.current = setTimeout(() => setOn(false), 2600); }; }, []);
+  return createPortal(<div className={"toast" + (on ? " on" : "")} role="status" aria-live="polite">{t==="Выполняется…"&&<i/>}{t}</div>,document.body);
 }
 export function useWide() {
   const get = () => (typeof window !== "undefined" ? window.innerWidth : 390);

@@ -1,3 +1,4 @@
+import {PriceInput} from "./Money";
 import { useCompactLayout } from "./useCompactLayout";
 import { withChunkCss } from "./lazyCss";
 import {useReconnect} from "./useReconnect";
@@ -13,7 +14,7 @@ import {listingWarning} from "../../shared/listing";
 export const daysText=(d:number)=>d+" "+plural(d,"день","дня","дней");
 export function Terms({price,days,change}:{price:string;days:string;change:(p:string,d:string)=>void}){
   return <div className="terms-row">
-    <label className="field"><span>Цена, ₽</span><input className="input" inputMode="numeric" value={price} onChange={e=>change(e.target.value.replace(/\D/g,"").slice(0,5),days)}/></label>
+    <label className="field"><span>Цена, ₽</span><PriceInput className="input" inputMode="numeric" value={price} onChange={e=>change(e.target.value.replace(/\D/g,"").slice(0,5),days)}/></label>
     <label className="field"><span>Срок, дней</span><input className="input" inputMode="numeric" value={days} onChange={e=>change(price,e.target.value.replace(/\D/g,"").slice(0,2))}/></label>
   </div>;
 }

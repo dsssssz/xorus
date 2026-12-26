@@ -1,7 +1,9 @@
 import { skinThreshold, type CardProgress } from "../../shared/card-tiers";
-import React, { useCallback, useEffect, useId, useRef, useState } from "react";
-import { CARD_SKINS, CARD_SKIN_ORDER, useCardSkin, type CardSkin } from "./cardSkins";
-import { useSlidingBubble } from "./discovery";
+import React, { useEffect, useId, useRef, useState, useLayoutEffect } from "react";
+import { CARD_SKINS, useCardSkin, type CardSkin } from "./cardSkins";
+import { createPortal } from "react-dom";
+import { Privacy, Digits } from "./Money";
+import type { CardSkinId } from "../../shared/card-tiers";
 import { Icon, rub, toast } from "./ui";
 
 // Preload Centurion botanical artwork once so skin switching never flickers
@@ -144,7 +146,7 @@ export type CardStat = { strong: string; label: string };
 export type XorusCardVisualProps = {
   skin: CardSkin;
   variant: "hero" | "wallet";
-  primaryValue: string;
+  primaryValue: React.ReactNode;
   isLongValue?: boolean;
   secondaryLine: string;
   ribbonTop: string;
@@ -173,6 +175,7 @@ export function XorusCardVisual({
   valKey,
 }: XorusCardVisualProps) {
   const rawId = useId();
+  const money = React.useContext(Privacy) ? () => "•••• ₽" : rub;
   const uid = rawId.replace(/[^a-zA-Z0-9_-]/g, "");
   const vars = skinCssVars(skin);
 
@@ -314,10 +317,10 @@ export function XorusCardVisual({
           <div className="xcard-magstripe" aria-hidden="true" />
           <div className="xcard-back-body">
             <div className="xcard-sig-row">
-              <div className="xcard-sig-strip"><span>{progress ? "Уровень " + progress.level : "XORUS SAFE DEAL"}</span></div>
+              <div className="xcard-sig-strip"><span>{progress ? progress.level==="Emerald"?"Уровень 2":"Уровень " + progress.level : "XORUS SAFE DEAL"}</span></div>
             </div>
             {progress ? <div className="xcard-level-next">
-              {progress.next ? <>До {progress.next.level} осталось <b>{rub(progress.next.remaining)}</b></> : "Максимальный уровень достигнут"}
+              {progress.next ? <>До {progress.next.level==="Emerald"?"следующего уровня":progress.next.level} осталось <b>{money(progress.next.remaining)}</b></> : "Максимальный уровень достигнут"}
             </div> : backStats && <div className="xcard-guarantees">
               {backStats.map((st, idx) => (
                 <div key={idx}>
@@ -353,467 +356,200 @@ type WalletCardProps = {
   held?: number;
   holderName: string;
   progress: CardProgress;
+  action: React.ReactNode;
   children: React.ReactNode;
 };
 
-const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+const styles:CardSkinId[]=["obsidian","platinum","gold","centurion"];
+const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
+type OrientationApi=typeof DeviceOrientationEvent & {requestPermission?:()=>Promise<string>};
+const orientation=typeof window==="undefined"?undefined:window.DeviceOrientationEvent as OrientationApi|undefined;
+const privacyKey="xorus-private-money";
 
-export function XorusWalletCard({
-  balance,
-  held,
-  holderName,
-  progress,
-  children,
-}: WalletCardProps) {
-  const [skinId, setSkinId] = useCardSkin();
-  const [flipped, setFlipped] = useState(false);
-  const [sweeping, setSweeping] = useState(false);
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [savingSkin, setSavingSkin] = useState(false);
-  const stageRef = useRef<HTMLElement>(null);
-  const flipperRef = useRef<HTMLDivElement>(null);
-  const sweepTimerRef = useRef<number>(0);
-  const lastTapRef = useRef(0);
-  const swatchBubble = useSlidingBubble<HTMLDivElement>('[aria-pressed="true"]', [skinId, pickerOpen]);
-
-  useEffect(() => {
-    if (!pickerOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setPickerOpen(false);
-    };
-    const onDown = (e: PointerEvent) => {
-      if (stageRef.current && !stageRef.current.contains(e.target as Node)) {
-        setPickerOpen(false);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("pointerdown", onDown);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("pointerdown", onDown);
-    };
-  }, [pickerOpen]);
-
-  const phys = useRef({
-    rx: 0,
-    ry: 0,
-    vx: 0,
-    vy: 0,
-    targetRx: 0,
-    targetRy: 0,
-    flip: 0,
-    vFlip: 0,
-    targetFlip: 0,
-    glareX: -12,
-    glareY: -10,
-    targetGlareX: -12,
-    targetGlareY: -10,
-    scale: 1,
-    vScale: 0,
-    targetScale: 1,
-    dragging: false,
-    dragStartX: 0,
-    dragStartY: 0,
-    dragMoved: false,
-    dragDx: 0,
-    raf: 0,
-    lastT: 0,
-  });
-
-  const skin = CARD_SKINS[skinId];
-  const hasHeld = (held ?? 0) > 0;
-  const displayName = (holderName || "XORUS").trim().toUpperCase().slice(0, 18);
-  const balanceText = balance == null ? "—" : rub(balance);
-  const heldText = held == null ? "—" : rub(held);
-
-  const applyTransform = useCallback(() => {
-    const el = flipperRef.current;
-    if (!el) return;
-    const s = phys.current;
-    const totalY = s.flip + s.rx;
-    el.style.transform = `translate3d(0, 0, 0) rotateX(${s.ry.toFixed(3)}deg) rotateY(${totalY.toFixed(3)}deg) scale(${s.scale.toFixed(4)})`;
-
-    const sheens = el.querySelectorAll<HTMLElement>(".xcard-sheen");
-    const gx = s.glareX.toFixed(2);
-    const gy = s.glareY.toFixed(2);
-    for (let i = 0; i < sheens.length; i++) {
-      sheens[i].style.transform = `translate3d(${gx}%, ${gy}%, 0)`;
+function useTilt(ref:React.RefObject<HTMLDivElement|null>){
+  useEffect(()=>{
+    const el=ref.current;
+    if(!el)return;
+    const media=matchMedia("(prefers-reduced-motion: reduce)");
+    const limit=(v:number)=>Math.min(1,Math.max(-1,v));
+    function move(x:number,y:number){
+      if(!el)return;
+      el.style.transform=media.matches?"":`perspective(900px) rotateY(${limit(x)*4}deg) rotateX(${-limit(y)*3}deg)`;
+      el.style.setProperty("--light",media.matches?"0px":limit(x)*38+"px");
     }
-  }, []);
-
-  const startLoop = useCallback(() => {
-    const s = phys.current;
-    if (s.raf) return;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced) {
-      s.rx = 0;
-      s.ry = 0;
-      s.vx = 0;
-      s.vy = 0;
-      s.flip = s.targetFlip;
-      s.vFlip = 0;
-      s.scale = 1;
-      s.vScale = 0;
-      s.glareX = s.targetGlareX;
-      s.glareY = s.targetGlareY;
-      applyTransform();
-      return;
-    }
-
-    s.lastT = performance.now();
-    const tick = (now: number) => {
-      const dt = Math.min(0.032, Math.max(0.001, (now - s.lastT) / 1000));
-      s.lastT = now;
-
-      const kTilt = 185;
-      const dTilt = 22.5;
-      s.vx += ((s.targetRx - s.rx) * kTilt - s.vx * dTilt) * dt;
-      s.vy += ((s.targetRy - s.ry) * kTilt - s.vy * dTilt) * dt;
-      s.rx += s.vx * dt;
-      s.ry += s.vy * dt;
-
-      const kFlip = 128;
-      const dFlip = 19.2;
-      s.vFlip += ((s.targetFlip - s.flip) * kFlip - s.vFlip * dFlip) * dt;
-      s.flip += s.vFlip * dt;
-
-      const kScale = 320;
-      const dScale = 24;
-      s.vScale += ((s.targetScale - s.scale) * kScale - s.vScale * dScale) * dt;
-      s.scale += s.vScale * dt;
-
-      const gk = Math.min(1, dt * 11);
-      s.glareX += (s.targetGlareX - s.glareX) * gk;
-      s.glareY += (s.targetGlareY - s.glareY) * gk;
-
-      applyTransform();
-
-      const settled =
-        !s.dragging &&
-        Math.abs(s.targetRx - s.rx) < 0.02 &&
-        Math.abs(s.targetRy - s.ry) < 0.02 &&
-        Math.abs(s.vx) < 0.05 &&
-        Math.abs(s.vy) < 0.05 &&
-        Math.abs(s.targetFlip - s.flip) < 0.04 &&
-        Math.abs(s.vFlip) < 0.08 &&
-        Math.abs(s.targetScale - s.scale) < 0.0005 &&
-        Math.abs(s.vScale) < 0.002 &&
-        Math.abs(s.targetGlareX - s.glareX) < 0.08 &&
-        Math.abs(s.targetGlareY - s.glareY) < 0.08;
-
-      if (settled) {
-        s.rx = s.targetRx;
-        s.ry = s.targetRy;
-        s.vx = 0;
-        s.vy = 0;
-        s.flip = s.targetFlip;
-        s.vFlip = 0;
-        s.scale = s.targetScale;
-        s.vScale = 0;
-        s.glareX = s.targetGlareX;
-        s.glareY = s.targetGlareY;
-        applyTransform();
-        s.raf = 0;
-        return;
-      }
-      s.raf = requestAnimationFrame(tick);
+    const reset=()=>move(0,0);
+    const pointer=(e:PointerEvent)=>{
+      if(e.pointerType!=="mouse")return;
+      const r=el.getBoundingClientRect();
+      move((e.clientX-r.left)*2/r.width-1,(e.clientY-r.top)*2/r.height-1);
     };
-    s.raf = requestAnimationFrame(tick);
-  }, [applyTransform]);
-
-  useEffect(() => {
-    applyTransform();
-    return () => {
-      if (phys.current.raf) {
-        cancelAnimationFrame(phys.current.raf);
-        phys.current.raf = 0;
-      }
-      if (sweepTimerRef.current) window.clearTimeout(sweepTimerRef.current);
+    let base:number|undefined;
+    const gyro=(e:DeviceOrientationEvent)=>{
+      if(e.gamma==null||e.beta==null)return;
+      base??=e.beta;
+      move(e.gamma/25,(e.beta-base)/25);
     };
-  }, [applyTransform]);
+    window.addEventListener("deviceorientation",gyro);
+    media.addEventListener("change",reset);
+    el.addEventListener("pointermove",pointer);
+    el.addEventListener("pointerleave",reset);
+    return ()=>{
+      window.removeEventListener("deviceorientation",gyro);
+      media.removeEventListener("change",reset);
+      el.removeEventListener("pointermove",pointer);
+      el.removeEventListener("pointerleave",reset);
+    };
+  },[ref]);
+}
 
-  const toggleFlip = useCallback(() => {
-    setFlipped((prev) => {
-      const next = !prev;
-      const s = phys.current;
-      s.targetFlip = next ? 180 : 0;
-      s.targetRx = 0;
-      s.targetRy = 0;
-      s.targetGlareX = next ? 10 : -12;
-      s.targetGlareY = -10;
-      startLoop();
-      return next;
-    });
-  }, [startLoop]);
+function Tilt({children}:{children:React.ReactNode}){
+  const ref=useRef<HTMLDivElement>(null);
+  useTilt(ref);
+  return <div ref={ref} className="metal-tilt">{children}</div>;
+}
 
-  const handleSkinPick = useCallback(
-    async (nextId: (typeof CARD_SKIN_ORDER)[number]) => {
-      if (savingSkin || nextId === skinId || skinThreshold(nextId) > progress.earned) return;
-      const prevIdx = CARD_SKIN_ORDER.indexOf(skinId);
-      const nextIdx = CARD_SKIN_ORDER.indexOf(nextId);
-      const dir = nextIdx > prevIdx ? 1 : -1;
-
-      setSavingSkin(true);
-      try { await setSkinId(nextId); }
-      catch (error) {
-        toast(error instanceof Error ? error.message : "Не удалось сохранить оформление");
-        return;
-      } finally { setSavingSkin(false); }
-
-      const s = phys.current;
-      s.vx += dir * 115;
-      s.vy += -28;
-      s.vScale += 0.22;
-      s.glareX = -dir * 22;
-      s.targetGlareX = dir * 8;
-      startLoop();
-
-      if (sweepTimerRef.current) window.clearTimeout(sweepTimerRef.current);
-      setSweeping(false);
-      requestAnimationFrame(() => {
-        setSweeping(true);
-        sweepTimerRef.current = window.setTimeout(() => setSweeping(false), 620);
-      });
-    },
-    [skinId, setSkinId, startLoop, savingSkin, progress.earned]
-  );
-
-  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest(".xcard-plaque-btn")) return;
-    if (e.pointerType === "mouse" && e.button !== 0) return;
-    const s = phys.current;
-    s.dragging = true;
-    s.dragStartX = e.clientX;
-    s.dragStartY = e.clientY;
-    s.dragMoved = false;
-    s.dragDx = 0;
-    s.targetScale = 0.985;
-    startLoop();
-  };
-
-  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const s = phys.current;
-    const el = e.currentTarget;
-    const rect = el.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-
-    if (s.dragging) {
-      const dx = e.clientX - s.dragStartX;
-      const dy = e.clientY - s.dragStartY;
-      s.dragDx = dx;
-      if (!s.dragMoved && (Math.abs(dx) > 8 || Math.abs(dy) > 10)) {
-        if (Math.abs(dx) >= Math.abs(dy) * 0.85) {
-          s.dragMoved = true;
-          try {
-            el.setPointerCapture(e.pointerId);
-          } catch {}
-        } else if (e.pointerType === "touch") {
-          // Let vertical page scroll win on mobile
-          s.dragging = false;
-          s.targetScale = 1;
-          s.targetRx = 0;
-          s.targetRy = 0;
-          startLoop();
-          return;
-        }
-      }
-      if (s.dragMoved) {
-        s.targetRx = clamp(dx * 0.24, -28, 28);
-        s.targetRy = clamp(-dy * 0.12, -10, 10);
-        s.targetGlareX = clamp(dx * 0.18, -28, 28);
-        s.targetGlareY = clamp(dy * 0.12, -18, 18);
-        startLoop();
-      }
-      return;
-    }
-
-    if (e.pointerType !== "mouse") return;
-    const px = clamp(((e.clientX - rect.left) / rect.width) * 2 - 1, -1, 1);
-    const py = clamp(((e.clientY - rect.top) / rect.height) * 2 - 1, -1, 1);
-    s.targetRx = px * 9.5;
-    s.targetRy = -py * 7;
-    s.targetGlareX = px * 22;
-    s.targetGlareY = py * 16;
-    startLoop();
-  };
-
-  const onPointerUpOrCancel = (e: React.PointerEvent<HTMLDivElement>) => {
-    const s = phys.current;
-    const wasMoved = s.dragMoved;
-    const dx = s.dragDx;
-    s.dragging = false;
-    s.dragMoved = false;
-    s.targetScale = 1;
-    s.targetRx = 0;
-    s.targetRy = 0;
-    s.targetGlareX = flipped ? 10 : -12;
-    s.targetGlareY = -10;
-
-    if (wasMoved && Math.abs(dx) > 62) {
-      toggleFlip();
-      return;
-    }
-    startLoop();
-
-    if (e.type === "pointerup" && e.pointerType === "touch" && !wasMoved) {
-      if ((e.target as HTMLElement).closest(".xcard-plaque-btn")) return;
-      const now = Date.now();
-      if (now - lastTapRef.current < 320) {
-        lastTapRef.current = 0;
-        toggleFlip();
-      } else {
-        lastTapRef.current = now;
-      }
-    }
-  };
-
-  const onPointerLeave = () => {
-    const s = phys.current;
-    if (s.dragging) return;
-    s.targetRx = 0;
-    s.targetRy = 0;
-    s.targetScale = 1;
-    s.targetGlareX = flipped ? 10 : -12;
-    s.targetGlareY = -10;
-    startLoop();
-  };
-
-  return (
-    <section ref={stageRef} className="wallet-stage xwallet-stage" data-skin={skinId} aria-label="Кошелёк XORUS">
-      <div className={"xwallet-deck" + (flipped ? " is-flipped" : "") + (sweeping ? " is-sweeping" : "")}>
-        <div className="xwallet-aura" aria-hidden="true" />
-        <div className="xwallet-floor-shadow" aria-hidden="true" />
-        <div className="xwallet-float">
-          <div
-            className="xwallet-tilt"
-            role="button"
-            tabIndex={0}
-            aria-pressed={flipped}
-            aria-label={`Карта XORUS ${skin.name}. Свайп или двойной клик — перевернуть`}
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerUpOrCancel}
-            onPointerCancel={onPointerUpOrCancel}
-            onPointerLeave={onPointerLeave}
-            onDoubleClick={(e) => {
-              if ((e.target as HTMLElement).closest(".xcard-plaque-btn")) return;
-              toggleFlip();
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                toggleFlip();
-              }
-            }}
-          >
-            <div ref={flipperRef} className={"xwallet-flipper" + (flipped ? " flipped" : "")}>
-              <XorusCardVisual
-                skin={skin}
-                variant="wallet"
-                primaryValue={balanceText}
-                isLongValue={(balance ?? 0) >= 1000000}
-                secondaryLine={`${displayName}`}
-                ribbonTop={hasHeld ? "В РЕЗЕРВЕ" : "SAFE DEAL"}
-                ribbonBottom={hasHeld ? heldText : "72H"}
-                progress={progress}
-                backAction={{
-                  label: <>ЛИЦЕВАЯ <Icon n="rotate" s={12} sw={2}/></>,
-                  onClick: toggleFlip,
-                }}
-              />
-            </div>
+export function XorusWalletCard({balance,held,holderName,progress,action,children}:WalletCardProps){
+  const [active,save]=useCardSkin();
+  const [preview,setPreview]=useState<CardSkinId>(active);
+  const [open,setOpen]=useState(false);
+  const [back,flip]=useState(false);
+  const [picker,customize]=useState(false);
+  const [asked,setAsked]=useState(false);
+  const [saving,setSaving]=useState(false);
+  const [hidden,hide]=useState(()=>{try{return localStorage.getItem(privacyKey)==="1"}catch{return false}});
+  const stack=useRef<HTMLDivElement>(null),hero=useRef<HTMLDivElement>(null),sheet=useRef<HTMLDivElement>(null);
+  const start=useRef({x:0,y:0,top:false});
+  const closing=useRef(false);
+  const money=hidden?()=>"•••• ₽":rub;
+  const left=skinThreshold(preview)-progress.earned;
+  const index=Math.max(0,styles.indexOf(preview));
+  async function pick(id:CardSkinId){
+    if(saving)return;
+    flip(false);
+    setPreview(id);
+    if(id===active||skinThreshold(id)>progress.earned)return;
+    setSaving(true);
+    try{await save(id)}
+    catch{setPreview(active);toast("Не удалось сохранить оформление")}
+    finally{setSaving(false)}
+  }
+  function morph(reverse=false){
+    const target=hero.current!,panel=sheet.current!;
+    if(reverse)panel.parentElement!.scrollTop=0;
+    const a=stack.current!.getBoundingClientRect(),b=target.getBoundingClientRect();
+    const options:KeyframeAnimationOptions={duration:reduced()?0:reverse?285:430,direction:reverse?"reverse":"normal",easing:reverse?"ease-in":"cubic-bezier(.2,.88,.25,1)" ,fill:"both"};
+    const animations=[
+      target.animate([{transform:`translate(${a.left-b.left}px,${a.top-b.top}px) scale(${a.width/b.width})`},{transform:"none"}],options),
+      panel.animate([{transform:"translateY(100%)"},{transform:"none"}],options),
+      panel.parentElement!.animate([{opacity:0},{opacity:1}],options)
+    ];
+    return Promise.all(animations.map(a=>a.finished.catch(()=>{}))).then(()=>animations.forEach(a=>a.cancel()));
+  }
+  function close(){
+    if(closing.current)return;
+    closing.current=true;
+    flip(false);
+    setPreview(active);
+    void morph(true).then(()=>setOpen(false));
+  }
+  useLayoutEffect(()=>{
+    if(!open)return;
+    closing.current=false;
+    const root=document.getElementById("root")!;
+    const previous=document.body.style.overflow;
+    document.body.style.overflow="hidden";
+    root.inert=true;
+    sheet.current!.querySelector("button")!.focus({preventScroll:true});
+    void morph();
+    return ()=>{
+      document.body.style.overflow=previous;
+      root.inert=false;
+      stack.current?.focus({preventScroll:true});
+    };
+  },[open]);
+  function card(id:CardSkinId,front=true){
+    return <div className={"metal-face"+(!front?" turned":"")}>
+      <XorusCardVisual variant="wallet" skin={CARD_SKINS[id]} primaryValue={<Digits value={balance==null?"—":money(balance)}/>}
+        secondaryLine={holderName.toUpperCase().slice(0,18)} isLongValue={(balance??0)>=1000000}
+        ribbonTop="В РЕЗЕРВЕ" ribbonBottom={held==null?"—":money(held)} progress={progress}/>
+    </div>;
+  }
+  function resetDrag(){
+    hero.current?.style.removeProperty("--drag");
+    hero.current?.classList.remove("dragging");
+  }
+  function show(){setPreview(active);customize(false);setOpen(true)}
+  return <Privacy.Provider value={hidden}>
+    <div className="wallet-stack" role="button" ref={stack} tabIndex={0} aria-label="Карта и финансы"
+      onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();show()}}} onClick={show}>
+      <div className="metal-under" aria-hidden>{card(active==="platinum"?"obsidian":"platinum")}</div>
+      <Tilt>{card(active)}</Tilt>
+    </div>
+    <div className="wallet-hint">Нажми на карту · Финансы и доход</div>
+    {open&&createPortal(<div className="finance-mask" onClick={e=>{if(e.target===e.currentTarget)close()}}>
+      <div className="finance" role="dialog" aria-modal="true" aria-label="Карта и финансы"
+        onKeyDown={e=>{
+          if(!(e.currentTarget.contains(e.target as Node)))return;
+          if(e.key==="Escape"){e.stopPropagation();close()}
+          if(e.key==="Tab"){
+            const nodes=Array.from(e.currentTarget.querySelectorAll<HTMLElement>("button:not(:disabled),a[href],input:not(:disabled)")).filter(n=>n.offsetWidth);
+            if(document.activeElement===nodes[e.shiftKey?0:nodes.length-1]){
+              e.preventDefault();nodes[e.shiftKey?nodes.length-1:0]?.focus();
+            }
+          }
+        }}
+        onTouchStart={e=>{if(!e.currentTarget.contains(e.target as Node))return;start.current={x:e.touches[0].clientX,y:e.touches[0].clientY,top:e.currentTarget.scrollTop<=0}}}
+        onTouchMove={e=>{
+          const el=hero.current;
+          if(!el?.contains(e.target as Node)||e.touches.length!==1)return;
+          const dx=e.touches[0].clientX-start.current.x,dy=e.touches[0].clientY-start.current.y;
+          if(Math.abs(dx)<Math.abs(dy)*1.4||reduced())return;
+          el.classList.add("dragging");
+          el.style.setProperty("--drag",Math.max(-180,Math.min(180,dx*.8))+"px");
+        }}
+        onTouchCancel={resetDrag}
+        onTouchEnd={e=>{
+          resetDrag();
+          if(!e.currentTarget.contains(e.target as Node))return;
+          const {x,y,top}=start.current,dx=e.changedTouches[0].clientX-x,dy=e.changedTouches[0].clientY-y;
+          if(top&&dy>65&&dy>Math.abs(dx))close();
+          else if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)*1.4&&hero.current?.contains(e.target as Node))
+            void pick(styles[(index+(dx<0?1:3))%4]);
+        }}>
+        <div className="metal-hero" ref={hero}>
+          {styles.map((id,i)=>{
+            const delta=(i-index+5)%4-1;
+            return <div key={id} className="metal-slide" aria-hidden={!!delta}
+              style={{transform:`translateX(calc(${delta*104}% + var(--drag, 0px)))`,visibility:Math.abs(delta)>1?"hidden":"visible"}}
+              onClick={()=>delta?pick(id):flip(!back)}>
+              <Tilt>{card(!delta?preview:id,!!delta||!back)}</Tilt>
+            </div>;
+          })}
+        </div>
+        <div className="finance-body" ref={sheet}>
+          <div className="finance-grip" onPointerDown={e=>{
+            e.currentTarget.setPointerCapture(e.pointerId);
+            start.current.y=e.clientY;
+          }} onPointerUp={e=>{if(e.clientY-start.current.y>48)close()}}/>
+          <header><button aria-label={hidden?"Показать суммы":"Скрыть суммы"} onClick={()=>{
+            hide(!hidden);try{localStorage.setItem(privacyKey,hidden?"0":"1")}catch{}
+          }}><svg width="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>{hidden&&<path d="M3 3L21 21"/>}</svg></button>
+          <b>Карта и финансы</b><button aria-label="Закрыть" onClick={close}><Icon n="x" s={18}/></button></header>
+          <div className="metal-choice">{styles.map(id=><button key={id} aria-label={CARD_SKINS[id].name} disabled={saving} aria-pressed={id===preview} onClick={()=>pick(id)}>{picker?CARD_SKINS[id].name:""}</button>)}</div>
+          {picker&&!asked&&orientation?.requestPermission&&!reduced()&&
+            <button className="btn text sm" onClick={async()=>{
+              setAsked(true);
+              try{if(await orientation.requestPermission?.()!=="granted")toast("Датчик наклона недоступен")}
+              catch{toast("Датчик наклона недоступен")}
+            }}>Включить наклон карты</button>}
+          {left>0&&<div className="mut"><Icon n="lock" s={13}/> {CARD_SKINS[preview].name} · осталось заработать {money(left)}</div>}
+          <div className="metal-actions">{action}
+            <button onClick={()=>flip(!back)}><Icon n="rotate"/>{back?"Лицевая":"Оборот"}</button>
+            <button aria-expanded={picker} onClick={()=>customize(!picker)}><Icon n="grid"/>{picker?"Готово":"Изменить"}</button>
           </div>
-        </div>
-      </div>
-
-      {/* Collapsible Floating Glass Skin Picker (hidden by default, opens via "Изменить") */}
-      <div className={"xwallet-dock-collapse" + (pickerOpen ? " is-open" : "")} aria-hidden={!pickerOpen}>
-        <div className="xwallet-dock-inner">
-          <div className="xwallet-dock" role="group" aria-label="Выбор дизайна карты">
-            <div className="xwallet-swatches has-bubble" ref={swatchBubble.ref}>
-              <span className="sliding-bubble xwallet-swatch-bubble" aria-hidden="true" />
-              {CARD_SKIN_ORDER.map((id) => {
-                const s = CARD_SKINS[id];
-                const active = id === skinId;
-                const threshold = skinThreshold(id);
-                const locked = threshold > progress.earned;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    className="xwallet-swatch"
-                    tabIndex={pickerOpen ? 0 : -1}
-                    aria-pressed={active}
-                    disabled={locked || savingSkin}
-                    data-locked={locked || undefined}
-                    aria-label={locked ? s.name + ", открывается при " + rub(threshold) + " заработка" : s.name}
-                    data-skin-pick={id}
-                    style={{
-                      "--swatch-ring": s.swatchRing,
-                      "--swatch-bg": s.swatchBg,
-                      "--swatch-border": s.border,
-                      "--swatch-frame": s.frameStroke,
-                      "--swatch-oval-bg": s.medBg[1],
-                    } as React.CSSProperties}
-                    onClick={() => handleSkinPick(id)}
-                  >
-                    <span className="xwallet-swatch-card" aria-hidden="true">
-                      <span className="xwallet-swatch-shine" />
-                      <span className="xwallet-swatch-oval">
-                        <svg width="9" height="9" viewBox="0 0 1000 1000" fill="none">
-                          <polygon points="57,804 265,804 890,179 682,179" fill={s.medXGrad[0]} />
-                          <polygon points="57,179 265,179 427,340 322,444" fill={s.medXGrad[0]} />
-                          <polygon points="531,624 635,521 919,804 711,804" fill={s.medXGrad[0]} />
-                        </svg>
-                      </span>
-                    </span>
-                    <span className="xwallet-swatch-label">{s.name}</span>
-                    {locked && <small className="xwallet-swatch-threshold">{rub(threshold)}</small>}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Clean frameless balance meta & wallet controls */}
-      <div className="xwallet-bar">
-        <div className="xwallet-meta">
-          <span className="xwallet-skin-caption">
-            <strong>{skin.name}</strong>
-            <span>· {skin.subtitle}</span>
-          </span>
-          <span className="xwallet-escrow-line">
-            В резерве <b>{heldText}</b>
-          </span>
-        </div>
-        <div className="xwallet-action-slot">
-          <button
-            type="button"
-            className="xwallet-flip-btn"
-            onClick={toggleFlip}
-            aria-pressed={flipped}
-          >
-            <span className="xwallet-flip-icon" aria-hidden="true"><Icon n="rotate" s={14} sw={2}/></span> <span className="xwallet-label">{flipped ? "Лицевая" : "Оборот"}</span>
-          </button>
-          <button
-            type="button"
-            className="xwallet-customize-btn"
-            data-wallet-customize="true"
-            aria-expanded={pickerOpen}
-            onClick={() => setPickerOpen((v) => !v)}
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <rect x="3" y="6" width="14" height="10" rx="2.2" />
-              <path d="M7 10h2" />
-              <path d="M7 16v1.8A2.2 2.2 0 0 0 9.2 20h9.6a2.2 2.2 0 0 0 2.2-2.2v-5.6A2.2 2.2 0 0 0 18.8 10H17" />
-            </svg>
-            <span className="xwallet-label">{pickerOpen ? "Готово" : "Изменить"}</span>
-          </button>
           {children}
         </div>
       </div>
-    </section>
-  );
+    </div>,document.body)}
+  </Privacy.Provider>;
 }

@@ -62,6 +62,8 @@ import "./safety-pack.css";
 import "./product-pilot.css";
 import "./native.css";
 import "./wallet-cards.css";
+import "./platinum.css";
+import {AmountPreview} from "./Money";
 import {useTaskPage} from "./useTaskPage";
 
 
@@ -80,7 +82,7 @@ import "./mobile-controls.css";
 import "./mobile-floating.css";
 import "./auth.css";
 import { useCompactLayout } from "./useCompactLayout";
-import { HowItWorks, PublicProfile, ShareProfile } from "./Trust";
+import { HowItWorks, PublicProfile, ShareProfile, ProfileQr } from "./Trust";
 
 declare const BUILD: string;
 
@@ -152,7 +154,7 @@ function AuthForm(p: { customer?: boolean; onIn: (role?: string) => void }) {
   const [emailChallenge, setEmailChallenge] = useState<EmailChallenge | null>(null);
   const [pendingLogin, setPendingLogin] = useState<{ token: string; role?: string } | null>(null);
   const [emailLoginEnabled, setEmailLoginEnabled] = useState(false);
-  const [f, setF] = useState<any>({ login: "", password: "", name: "", role: p.customer ? "customer" : "teen", terms: false });
+  const [f, setF] = useState<any>({ login: "", password: "", name: "", role: p.customer ? "customer" : "teen", ageBand: "", terms: false });
   const [e, setE] = useState(""); const [busy, setBusy] = useState(false); const [resetMode, setResetMode] = useState(false);
   const [browserCheck,enableBrowserCheck]=useState(false);
   useEffect(() => {
@@ -191,7 +193,7 @@ function AuthForm(p: { customer?: boolean; onIn: (role?: string) => void }) {
       const result=action==="login" ? await call("/auth/login",{login:f.login,password:f.password,browserKey:device})
         : action==="code" ? await call("/auth/tg/verify",{token:challenge.token,code})
         : action==="cloud" ? await call("/auth/tg/cloud-password",{challengeId:challenge.challengeId,password:f.password})
-        : await call("/auth/tg/complete",{onboardingToken:challenge.onboardingToken,name:f.name,role:f.role,ageBand:"under18",terms:f.terms,browserKey:device});
+        : await call("/auth/tg/complete",{onboardingToken:challenge.onboardingToken,name:f.name,role:f.role,ageBand:f.ageBand,terms:f.terms,browserKey:device});
       if (result.needOnboarding || result.needCloudPassword) {
         setChallenge(result); setStep(result.needOnboarding?"join":"cloud");
         set("name",result.suggestedName||""); set("password","");
@@ -239,8 +241,12 @@ function AuthForm(p: { customer?: boolean; onIn: (role?: string) => void }) {
         <button type="button" className={f.role === "teen" ? "on" : ""} onClick={() => {set("role", "teen"); setE("");}}>Исполнитель</button>
         <button type="button" className={f.role === "customer" ? "on" : ""} onClick={() => {set("role", "customer"); setE("");}}>Заказчик</button>
       </div></div>
+      <div className="field"><span>Возраст</span><div className="seg"><SilverBubble />
+        <button type="button" className={f.ageBand === "under18" ? "on" : ""} onClick={() => set("ageBand", "under18")}>14–17 лет</button>
+        <button type="button" className={f.ageBand === "18+" ? "on" : ""} onClick={() => set("ageBand", "18+")}>18+</button>
+      </div></div>
       <TermsCheck checked={f.terms} onChange={v=>set("terms",v)}/>
-      <button className="btn black wide" disabled={busy||!f.terms||f.name.trim().length<2} onClick={()=>submit("join")}>Создать аккаунт</button>
+      <button className="btn black wide" disabled={busy||!f.terms||!f.ageBand||f.name.trim().length<2} onClick={()=>submit("join")}>Создать аккаунт</button>
     </>}
     {step==="login" && <>
         {!emailChallenge && <p className="sub">{inMethod==="email" ? "Введи почту, привязанную к аккаунту." : "Введи логин и пароль."}</p>}
@@ -484,7 +490,24 @@ function TaskSignals({task:t, compact}:{task:Task; compact?:boolean}) {
 
 function TaskCard({ mobile, t, saved, toggle, skill, fresh, canReply, reasons, interestMatch  }: {mobile?:boolean;interestMatch:boolean;reasons?:string[];fresh:boolean;canReply:boolean; skill?: string; t: any; saved: boolean; toggle: () => void  }) {
 
-  return <article className="card tcard" onClick={(e) => {
+  const gesture=useRef({x:0,y:0,time:0,skip:0});
+  return <article className="card tcard" data-task={t.id}
+    onTouchStart={e=>{
+      const point=e.touches[0];
+      gesture.current={x:point.clientX,y:point.clientY,time:performance.now(),skip:0};
+    }}
+    onTouchEnd={e=>{
+      const g=gesture.current,point=e.changedTouches[0];
+      const dx=point.clientX-g.x,dy=point.clientY-g.y;
+      if(Math.abs(dx)<55||Math.abs(dx)<2*Math.abs(dy)||performance.now()-g.time>650)return;
+      g.skip=performance.now()+400;
+      toggle();
+      toast(saved?"Убрано из избранного":"Добавлено в избранное");
+      if(!matchMedia("(prefers-reduced-motion: reduce)").matches)
+        e.currentTarget.querySelector(".bookmark")?.animate([{transform:"scale(.7)"},{transform:"scale(1.3)"},{transform:"none"}],320);
+    }}
+    onClickCapture={e=>{if(gesture.current.skip>performance.now()){e.stopPropagation();e.preventDefault()}}}
+    onClick={(e) => {
     if (e.defaultPrevented || (e.target as Element).closest("a,button,input,select,textarea,[role=button],[role=link]")) return;
     rememberCard(t.id, e.currentTarget);
     go("/task/" + t.id);
@@ -976,7 +999,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
         items={passAll}
         services={services}
         onOpen={(id) => {
-          if (!services) go("/task/" + id);
+          if (!services) {const top=document.querySelector<HTMLElement>(".mobile-top-deck");if(top)rememberCard(id,top);go("/task/" + id);}
           else setPickServiceId(id);
         }}
       />
@@ -1881,9 +1904,13 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
     const t = setInterval(() => setNowMs(Date.now()), 60000);
     return () => clearInterval(t);
   }, []);
-  const act = async (path: string, body: any, ok?: string) => { setBusy(true); try { await call(path, body); if (ok) toast(ok); await load(); setMenu(false); p.refreshMe(); return true; } catch (x) { toast(err(x)); return false; } finally { setBusy(false); } };
+  const act = async (path: string, body: any, ok?: string) => { setBusy(true); toast("Выполняется…"); try { await call(path, body); toast(ok||"Готово"); await load(); setMenu(false); p.refreshMe(); return true; } catch (x) { toast(err(x)); return false; } finally { setBusy(false); } };
   if (failed) return <LoadError message="Не удалось загрузить сделку" retry={load} />;
   if (!d || !chat || d.id!==p.id) return <div className="empty"><XLoader />Загружаем сделку…</div>;
+  const copyNumber=async()=>{
+    try{await navigator.clipboard.writeText(String(d.id));toast("Номер сделки скопирован")}
+    catch{toast("Не удалось скопировать номер")}
+  };
   const o: Offer = chat.offers.find((x: Offer) => x.id === d.offerId);
   const isTeen = d.role === "teen";
   const activeStep = dealStepIndex(d.stage);
@@ -1941,7 +1968,7 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
       <div className="deal-head">
         <button className="iconbtn" aria-label="Назад" onClick={() => go("/deals")}><Icon n="back" /></button>
         <div className="deal-head-main">
-          <div className="eyebrow">Сделка № {String(d.id).padStart(4, "0")}</div>
+          <button className="eyebrow deal-number" aria-label="Скопировать номер сделки" onClick={copyNumber}>Сделка № {String(d.id).padStart(4, "0")}</button>
           <h1 className="h2">{d.title}</h1>
         </div>
         {compact && <MoreButton label="Действия по сделке" onClick={() => setMenu(true)} />}
@@ -1981,6 +2008,7 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
             <Sheet open={menu} onClose={() => { closeDispute(); setMenu(false); }} label="Действия по сделке">
               <div className="mobile-actions">
                 <h2 className="h2">Сделка № {d.id}</h2>
+                <button onClick={copyNumber}>Скопировать номер</button>
                 {secondary}
                 {blocked}
                 {actions}
@@ -2218,8 +2246,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
   }, [u.id, u.role]);
   useEffect(load, [load]);
   useReconnect(load,walletError || mineError);
-  const earned = w?.items.reduce((sum:number,entry:{type:string;amount:number}) => entry.type==="release" ? sum+entry.amount : sum,0);
-  const wMin = w?.withdraw?.min ?? 500;
+  const [sharing,setSharing]=useState(false);
   const [walletAction,setWalletAction]=useState("");
   const hasCover = !!p.me.cover && p.me.cover !== "none";
   const vault = useState<number | null>(null);
@@ -2251,18 +2278,18 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
             </div>
           </div>
           {compact ? <>
-            <MoreButton label="Действия профиля" onClick={() => setMenu(true)} />
+            <MoreButton label="Действия профиля" onClick={() => {setSharing(false);setMenu(true)}} />
             <Sheet open={menu} onClose={() => setMenu(false)} label="Действия профиля">
-              <div className="mobile-actions">
+              {sharing?<ProfileQr id={u.id} close={()=>setSharing(false)}/>:<div className="mobile-actions">
                 <h2 className="h2">Профиль</h2>
                 <button onClick={() => { setMenu(false); setEditing(true); }}>Редактировать профиль</button>
-                <ShareProfile id={u.id} onShare={() => setMenu(false)} />
+                <ShareProfile id={u.id} onShare={()=>setSharing(true)} />
                 <button onClick={() => {
                   setMenu(false);
                   document.querySelector(".profile-settings")?.scrollIntoView({ block: "start" });
                 }}>Настройки и облачный пароль</button>
                 <button onClick={p.onLogout}>Выйти</button>
-              </div>
+              </div>}
             </Sheet>
           </> : <ShareProfile id={u.id} />}
           {p.me.reputation && <ProfileHeroMetrics info={p.me.reputation} openAwards={compact ? () => vault[1](0) : undefined} />}
@@ -2281,17 +2308,12 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
 
       <div className={"profile-workspace" + (hasWallet ? "" : " no-wallet")}>
         <div className="profile-col-main">
-          {u.role === "teen" && w && (
-            <div className="bento-slot bento-income">
-              <IncomeChart items={w.items} held={w.heldIn} />
-            </div>
-          )}
           {p.me.reputation && (
             <div className="bento-slot bento-portfolio">
               <ProfilePortfolioCard info={p.me.reputation} uid={u.id} market={p.me.market} refresh={p.refreshMe} />
             </div>
           )}
-          {hasWallet && <WalletHistorySection role={u.role} refreshKey={w?.balance} />}
+
         </div>
 
         <div className="profile-col-side">
@@ -2302,9 +2324,19 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
                 held={u.role === "teen" ? w?.heldIn : w?.heldOut}
                 holderName={u.name}
                 progress={p.me.card ?? cardProgress(0, undefined)}
+                action={walletError ? <button onClick={load}><Icon n="rotate"/>Повторить</button>
+                  : <button onClick={()=>setWalletAction(u.role==="customer"?"Пополнение баланса":"Вывод через СБП")}>
+                    <span className="xwallet-arrow" aria-hidden="true">↑</span>{u.role==="customer"?"Пополнить":"Вывести"}
+                  </button>}
               >
-                {walletError ? <button className="btn line sm" onClick={load}>Повторить загрузку</button>
-                  : <button className="btn black sm btn-action" onClick={()=>setWalletAction(u.role==="customer"?"Пополнение баланса":"Вывод через СБП")}><span className="xwallet-arrow" aria-hidden="true">↑</span><span className="xwallet-label">{u.role==="customer"?"Пополнить":"Вывести"}</span></button>}
+                <Suspense fallback={<XLoader/>}>
+                  {u.role==="teen" && w && <IncomeChart compact items={w.items} held={w.heldIn}/>}
+                  <WalletHistorySection role={u.role} refreshKey={w?.balance}/>
+                </Suspense>
+                <Sheet open={!!walletAction} onClose={()=>setWalletAction("")} label={walletAction}>
+                  <AmountPreview key={walletAction} title={walletAction} limit={u.role==="teen"?w?.balance:undefined} close={()=>setWalletAction("")}/>
+                  <p className="sub">{u.role==="customer"?"Пополнение баланса скоро будет доступно.":"Выплаты через СБП подключаются и скоро будут доступны."}</p>
+                </Sheet>
               </XorusWalletCard>
             </div>
           )}
@@ -2330,7 +2362,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
             <div className="profile-phones">Помощь <a href="tel:112">112</a> · <a href="tel:124">124</a> · <a href="tel:88002000122">8 800 2000 122</a></div>
           </div>
           <section className="card bento-card profile-settings">
-            <AccountBlock telegramOnly={p.me.telegramOnly} role={u.role} balance={w?.balance} minWithdraw={wMin} onLogout={p.onLogout} />
+            <AccountBlock telegramOnly={p.me.telegramOnly} role={u.role} balance={w?.balance} minWithdraw={w?.withdraw?.min} onLogout={p.onLogout} />
             {p.me.eligibility && (p.me.eligibility.pilot || p.me.eligibility.mailEnabled) &&
               <PilotReadiness status={p.me.eligibility} refresh={p.refreshMe}/>}
             <CloudPassword />
@@ -2340,10 +2372,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
           </section>
         </div>
       </div>
-      <Sheet open={!!walletAction} onClose={()=>setWalletAction("")} label={walletAction}>
-        <h2 className="h2">{walletAction}</h2>
-        <p className="sub">{u.role==="customer"?"Пополнение баланса скоро будет доступно.":"Выплаты через СБП подключаются и скоро будут доступны."}</p>
-      </Sheet>
+
       <div className="mut" style={{ textAlign: "center", margin: "18px 0" }}>XORUS · версия {BUILD}</div>
     </div>
   );
@@ -3032,7 +3061,7 @@ function App() {
     if (auth.token === token) setMe(current => current?.user.id === me.user.id ? { ...current, card } : current);
   };
   return (
-    <CardSelectionContext.Provider value={{ skin: me.card?.selected ?? "obsidian", select: selectSkin }}>
+    <CardSelectionContext.Provider value={{ skin: me.card?.selected==="emerald"?"obsidian":me.card?.selected ?? "obsidian", select: selectSkin }}>
     <div className="app">
       {me.user.status === "review" && <div className="statusbar">Аккаунт на проверке</div>}
       {palette}

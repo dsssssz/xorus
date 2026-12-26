@@ -1,3 +1,4 @@
+import {useMoney} from "./Money";
 import { MobileSegmentBubble } from "./SilverBubble";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { API, auth, call } from "./api";
@@ -489,6 +490,7 @@ export function DealMutualCancelPanel(p: {
 }
 
 export function WalletHistorySection(p: { role: string; refreshKey?: number }) {
+  const money=useMoney(rub);
   const [page, setPage] = useState(1);
   const [dealId, setDealId] = useState("");
   const [type, setType] = useState("");
@@ -576,7 +578,7 @@ export function WalletHistorySection(p: { role: string; refreshKey?: number }) {
                   <span className="mut">{l.receiptNo} · {dateTime(l.at)}</span>
                 </span>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-                  <b className="num" style={{ whiteSpace: "nowrap" }}>{l.amount > 0 ? "+" : "−"}{rub(Math.abs(l.amount))}</b>
+                  <b className="num" style={{ whiteSpace: "nowrap" }}>{l.amount > 0 ? "+" : "−"}{money(Math.abs(l.amount))}</b>
                   <button type="button" className="btn line sm" style={{ minHeight: 36 }} onClick={() => openReceipt(l.id)}>
                     Квитанция
                   </button>
@@ -606,9 +608,9 @@ export function WalletHistorySection(p: { role: string; refreshKey?: number }) {
             <h2 className="h2" style={{ marginTop: 4, marginBottom: 12 }}>{receipt.receiptNo}</h2>
             <div className="s2-receipt-row"><span className="mut">Дата и время</span><b>{dateTime(receipt.at)}</b></div>
             <div className="s2-receipt-row"><span className="mut">Тип операции</span><b>{receipt.typeLabel}</b></div>
-            <div className="s2-receipt-row"><span className="mut">Сумма</span><b className="num">{receipt.amount > 0 ? "+" : "−"}{rub(Math.abs(receipt.amount))}</b></div>
-            <div className="s2-receipt-row"><span className="mut">Комиссия</span><b className="num">{rub(receipt.fee || 0)}</b></div>
-            <div className="s2-receipt-row"><span className="mut">Итог</span><b className="num">{receipt.net > 0 ? "+" : ""}{rub(receipt.net)}</b></div>
+            <div className="s2-receipt-row"><span className="mut">Сумма</span><b className="num">{receipt.amount > 0 ? "+" : "−"}{money(Math.abs(receipt.amount))}</b></div>
+            <div className="s2-receipt-row"><span className="mut">Комиссия</span><b className="num">{money(receipt.fee || 0)}</b></div>
+            <div className="s2-receipt-row"><span className="mut">Итог</span><b className="num">{receipt.net > 0 ? "+" : ""}{money(receipt.net)}</b></div>
             <div className="s2-receipt-row"><span className="mut">Статус</span><b>{receipt.status}</b></div>
             {receipt.dealId && <div className="s2-receipt-row"><span className="mut">Сделка</span><b>№{receipt.dealId}{receipt.title ? " · " + receipt.title : ""}</b></div>}
             <div className="s2-receipt-row"><span className="mut">Комментарий</span><span>{receipt.note}</span></div>

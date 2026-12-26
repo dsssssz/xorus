@@ -1,3 +1,4 @@
+import {PriceInput} from "./Money";
 import React, { useEffect, useState } from "react";
 import { rub, num, dateShort, dateTime, plural } from "./ui";
 
@@ -238,7 +239,7 @@ export function OfferComposer(p: { terms?: import("./api").DealTerms; feePercent
       <div className="h2" style={{ margin: "4px 0 2px" }}>{p.title}</div>
       <div className="mut">Исполнитель увидит карточку в чате и сможет принять, обсудить или отклонить.</div>
       <div style={{ display: "grid", gridTemplateColumns: "1.4fr 1fr", gap: 10 }}>
-        <label className="field"><span>Сумма, ₽</span><input className="input num" inputMode="numeric" readOnly={!!p.terms} value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, "").slice(0, 5))} /></label>
+        <label className="field"><span>Сумма, ₽</span><PriceInput className="input num" inputMode="numeric" readOnly={!!p.terms} value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, "").slice(0, 5))} /></label>
         <label className="field"><span>Срок, дней</span><input className="input num" inputMode="numeric" readOnly={!!p.terms} value={days} onChange={(e) => setDays(e.target.value.replace(/\D/g, "").slice(0, 2))} /></label>
       </div>
       {a<TASK_MIN && <p role="alert">Минимум {rub(TASK_MIN)}</p>}

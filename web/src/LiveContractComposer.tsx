@@ -1,3 +1,4 @@
+import {PriceInput} from "./Money";
 import { withChunkCss } from "./lazyCss";
 import {taskTemplates} from "./taskTemplates";
 import { SilverBubble } from "./SilverBubble";
@@ -130,7 +131,7 @@ export function LiveContractComposer({market,uid,cats,rates,onPublished}:Props) 
       <label className="simple-check"><input type="checkbox" checked={f.beginner} onChange={e => set("beginner",e.target.checked)}/>Можно без опыта</label>
       <label className="field"><span>Подробности ТЗ <small>{f.desc.length} / {limit}</small></span><textarea className="input" rows={5} maxLength={limit} aria-invalid={invalid==="desc"} value={f.desc} onChange={(x) => set("desc", x.target.value)} placeholder="Что важно, какой результат, в каком виде сдать" /></label>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-        <label className="field"><span>Бюджет, ₽ (от {TASK_MIN})</span><input className="input num" inputMode="numeric" placeholder="1500" aria-invalid={invalid==="price"} value={f.price} onChange={(x) => set("price", x.target.value.replace(/\D/g, "").slice(0, 5))} /></label>
+        <label className="field"><span>Бюджет, ₽ (от {TASK_MIN})</span><PriceInput className="input num" inputMode="numeric" placeholder="1500" aria-invalid={invalid==="price"} value={f.price} onChange={(x) => set("price", x.target.value.replace(/\D/g, "").slice(0, 5))} /></label>
         <label className="field"><span>Срок, дней</span><input className="input num" inputMode="numeric" placeholder="2" aria-invalid={invalid==="days"} value={f.days} onChange={(x) => set("days", x.target.value.replace(/\D/g, "").slice(0, 2))} /></label>
       </div>
       <label className="field">

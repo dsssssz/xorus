@@ -1,3 +1,4 @@
+import {rememberCard} from "./motion";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { CARD_SKINS, useCardSkin } from "./cardSkins";
 import { XorusCardVisual } from "./XorusWalletCard";
@@ -364,8 +365,9 @@ export function HeroPassCarousel({ tasks, count, maxPrice, services, tone, onOpe
               startLoop();
             }
           }}
-          onClick={() => {
+          onClick={(e) => {
             if (Date.now() < phys.current.suppressUntil) return;
+            if(!services)rememberCard(task.id,e.currentTarget);
             onOpenTask(task.id);
           }}
         >
@@ -429,7 +431,9 @@ export function HeroPassCarousel({ tasks, count, maxPrice, services, tone, onOpe
               backAction={{
                 label: <>ЛУЧШАЯ ЗАДАЧА <Icon n="arrow" s={12} sw={2}/></>,
                 onClick: () => {
-                  if (tasks[0]) onOpenTask(tasks[0].id);
+                  if (!tasks[0]) return;
+                  if (!services && tiltRef.current) rememberCard(tasks[0].id,tiltRef.current);
+                  onOpenTask(tasks[0].id);
                 },
               }}
               showFilament

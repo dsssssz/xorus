@@ -36,7 +36,7 @@ export function useFeedReturn(loaded:boolean){
   useLayoutEffect(()=>()=>{restoreY=undefined;},[]);
 }
 
-// Clip the panel to the clicked card, then reveal it without stretching the text.
+// Use the same viewport rectangle on entry and when returning to the feed.
 // Direct links, history and browsers without Web Animations keep the regular transition.
 export function useTaskOpening(id:number, drawer:boolean){
   useLayoutEffect(()=>{
@@ -44,7 +44,20 @@ export function useTaskOpening(id:number, drawer:boolean){
     origin=undefined;
     if(!from || from.id!==id || performance.now()-from.time>1200) return;
     const onLeave=()=>{
-      if(!drawer && (!location.hash || location.hash==="#/")) restoreY=from.scroll;
+      if(!location.hash || location.hash==="#/"){
+        if(!drawer)restoreY=from.scroll;
+        if(!reduceMotion()&&typeof Element.prototype.animate==="function"){
+          const panel=document.querySelector<HTMLElement>(drawer?".drawer.on":".task-page");
+          if(!panel)return;
+          const copy=panel.cloneNode(true) as HTMLElement;
+          copy.inert=true;
+          const r=panel.getBoundingClientRect(),to=from.rect;
+          Object.assign(copy.style,{position:"fixed",inset:"auto",top:r.top+"px",left:r.left+"px",width:r.width+"px",height:r.height+"px",pointerEvents:"none",zIndex:50,background:"white",transformOrigin:"top left"});
+          document.body.append(copy);
+          const anim=copy.animate([{transform:"none",opacity:1},{transform:`translate(${to.x-r.x}px,${to.y-r.y}px) scale(${to.width/r.width},${to.height/r.height})`,opacity:0}],{duration:280,easing:"ease-out"});
+          anim.onfinish=anim.oncancel=()=>copy.remove();
+        }
+      }
     };
     if(reduceMotion()) return onLeave;
     const panel=document.querySelector<HTMLElement>(drawer ? ".drawer.on" : ".task-page");
@@ -55,11 +68,9 @@ export function useTaskOpening(id:number, drawer:boolean){
     const dest=panel.getBoundingClientRect(), card=from.rect;
     const dx=card.left+card.width/2-dest.left-dest.width/2;
     const dy=card.top+card.height/2-dest.top-dest.height/2;
-    const cropX=Math.max(0,(dest.width-card.width)/2);
-    const cropY=Math.max(0,(dest.height-card.height)/2);
     const reveal=panel.animate([
-      {transform:"translate("+dx+"px,"+dy+"px)",clipPath:"inset("+cropY+"px "+cropX+"px round 20px)"},
-      {transform:"translate(0,0)",clipPath:"inset(0px 0px round 0px)"}
+      {transform:`translate(${dx}px,${dy}px) scale(${card.width/dest.width},${card.height/dest.height})`,opacity:.45},
+      {transform:"none",opacity:1}
     ],{duration:drawer ? 420 : 340,easing:"cubic-bezier(.2,.82,.22,1)"});
     const clear=()=>panel.classList.remove("unfolding");
     reveal.onfinish=clear;
@@ -157,7 +168,7 @@ export function CardGrid({className, desktopKey, children}: React.PropsWithChild
         {translate: `${dx}px ${dy}px`, opacity},
         {translate: "0px 0px", opacity: 1},
       ], {
-        duration: entering ? 225 : 195, delay: entering ? Math.min(i * 12, 48) : 0,
+        duration: entering ? 225 : 195, delay: entering ? Math.min(i * 34, 136) : 0,
         easing: "cubic-bezier(.2,.8,.24,1)", fill: "backwards",
       });
       cell.animation = animation;

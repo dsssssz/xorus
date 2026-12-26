@@ -1,6 +1,7 @@
+import {profileQr} from "./profileQr";
 import React, { useEffect, useState } from "react";
 import { ApiError, profileUrl, publicUser, type PublicUser } from "./api";
-import { XEmblem, toast } from "./ui";
+import { XEmblem, toast, Sheet, Icon, XWatermark } from "./ui";
 import "./trust.css";
 
 const steps = [
@@ -40,23 +41,41 @@ export function HowItWorks({create,switchMode}: {create: () => void; switchMode:
   </main>;
 }
 
-export function ShareProfile({id, compact, onShare}: {id:number; compact?:boolean; onShare?:()=>void}) {
-  async function share() {
-    onShare?.();
-    const url = profileUrl(id);
-    if (navigator.share) {
-      try { await navigator.share({title:"Профиль XORUS",url}); return; }
-      catch (e) { if (e instanceof Error && e.name === "AbortError") return; }
-    }
-    try { await navigator.clipboard.writeText(url); toast("Ссылка на профиль скопирована"); }
-    catch { toast("Не удалось скопировать ссылку"); }
+export function ProfileQr({id,close}:{id:number;close:()=>void}){
+  const [light,setLight]=useState(false);
+  const x=React.useRef(0);
+  const url=new URL(profileUrl(id),location.origin).href;
+  const path=React.useMemo(()=>profileQr(url).map((row,y)=>row.map((v,x)=>v?`M${x} ${y}h1v1h-1z`:"").join("")).join(""),[url]);
+  async function share(native=false){
+    try{
+      if(native&&navigator.share){await navigator.share({title:"Профиль XORUS",url});return}
+      await navigator.clipboard.writeText(url);
+      toast("Ссылка на профиль скопирована");
+    }catch(e){if(!(e instanceof Error&&e.name==="AbortError"))toast("Не удалось поделиться ссылкой")}
   }
-  return <button className="trust-share" aria-label="Поделиться профилем" onClick={share}>
-    {compact ? <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 15V2m-5 5 5-5 5 5M6 10H4v11h16V10h-2" />
-    </svg> : "Поделиться профилем"}
-  </button>;
+  return <section className="qr-profile">
+    <header><h2 className="h2">Поделиться профилем</h2><button className="iconbtn" aria-label="Назад" onClick={close}><Icon n="x"/></button></header>
+    <button className={"qr-card"+(light?" silver":"")} onClick={()=>setLight(!light)}
+      onTouchStart={e=>x.current=e.touches[0].clientX} onTouchEnd={e=>{if(Math.abs(e.changedTouches[0].clientX-x.current)>40)setLight(!light)}}>
+      <b>XORUS</b>
+      <svg role="img" aria-label="QR-код профиля" viewBox="-4 -4 41 41" shapeRendering="crispEdges">
+        <path d={path} fill="#101114"/>
+      </svg>
+      <small>{light?"Platinum":"Obsidian"} · № {id}</small>
+    </button>
+    <button className="btn black wide" onClick={()=>share()}>Скопировать ссылку</button>
+    {typeof navigator.share==="function"&&<button className="btn line wide" onClick={()=>share(true)}>Поделиться</button>}
+  </section>;
 }
+export function ShareProfile({id, compact, onShare}: {id:number; compact?:boolean; onShare?:()=>void}) {
+  const [open,setOpen]=useState(false);
+  return <><button className="trust-share" aria-label="Поделиться профилем" onClick={onShare??(()=>setOpen(true))}>
+    {compact?<Icon n="share"/>:"Поделиться профилем"}
+  </button>
+  {!onShare&&<Sheet open={open} label="Поделиться профилем" onClose={()=>setOpen(false)}><ProfileQr id={id} close={()=>setOpen(false)}/></Sheet>}</>;
+}
+
+
 
 export function PublicProfile({id}: {id:number}) {
   const [user,setUser] = useState<PublicUser>();
@@ -79,7 +98,7 @@ export function PublicProfile({id}: {id:number}) {
         <article key={i}><strong>{item.title}</strong><p>{item.description}</p></article>) : "Работ пока нет"}</div></section>
       <section><h2>Отзывы ({user.reviewsCount})</h2><div>{user.reviews.length ? user.reviews.map((review,i) =>
         <article key={i}><strong>{review.name} · {review.rating}/5</strong><p>{review.comment}</p>
-          <small>{new Date(review.date).toLocaleDateString("ru-RU")}</small></article>) : "Отзывов пока нет"}</div></section>
+          <small>{new Date(review.date).toLocaleDateString("ru-RU")}</small></article>) : <div className="empty"><XWatermark/>Отзывов пока нет</div>}</div></section>
     </> : <p role="status">{error || "Загрузка профиля…"}</p>}
     <div className="trust-actions"><a href="#/">Перейти к задачам</a>{user && <ShareProfile id={id}/>}</div>
   </main>;
