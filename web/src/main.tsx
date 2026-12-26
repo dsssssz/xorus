@@ -1033,7 +1033,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
       </div>
     </div>
     {chips.length > 0 && <div className="applied-filters">
-      {chips.map(({ label, remove }, i) => <button key={i} onClick={remove} aria-label={"Убрать фильтр " + label}>
+      {chips.map(({ label, remove }, i) => <button key={i} className={!services && mode !== "Все" && label === mode ? "applied-mode" : ["Дороже","Дешевле","Сначала короткие"].includes(label || "") ? "applied-sort" : undefined} onClick={remove} aria-label={"Убрать фильтр " + label}>
         <span>{label}</span><Icon n="x" s={13} />
       </button>)}
     </div>}
@@ -1043,7 +1043,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
         {(["Все", "Для тебя", "Избранное"] as const).map(v => <button key={v} type="button" className={mode === v ? "on" : ""} aria-pressed={mode === v} onClick={() => change(v)}>{v}</button>)}
       </div>}
       <button type="button" className="xm-sort-btn" aria-haspopup="dialog" aria-expanded={sortSheet} onClick={() => setSortSheet(true)}>
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 4v16M8 4 5 7M8 4l3 3M16 20V4M16 20l-3-3M16 20l3-3"/></svg>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 4v16M8 4 5 7M8 4l3 3M16 20V4M16 20l-3-3M16 20l3-3"/></svg>
         <span>{sort === "price" ? "Дороже" : sort === "cheap" ? "Дешевле" : sort === "fast" ? "Короткие" : "Новые"}</span>
       </button>
     </div>}
