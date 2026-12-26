@@ -1,3 +1,4 @@
+import { useCompactLayout } from "./useCompactLayout";
 import { LoadError } from "./LoadError";
 import { SilverBubble } from "./SilverBubble";
 import { CardGrid } from "./motion";
@@ -204,6 +205,8 @@ function Popup({ title, close, children }: { title: string; close: () => void; c
 }
 
 export function SitesView({ me }: { me?: any }) {
+  const compact = useCompactLayout();
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [kind, setKind] = useState<"asset" | "order">("asset");
   const [mine, setMine] = useState(false);
   const [query, setQuery] = useState("");
@@ -258,7 +261,7 @@ export function SitesView({ me }: { me?: any }) {
           </button>
         ) : (
           <a className="s5-btn-pos" href="#/login">
-            Войти, чтобы разместить или забронировать
+            {compact ? "Войти" : "Войти, чтобы разместить или забронировать"}
           </a>
         )}
       </div>
@@ -288,6 +291,13 @@ export function SitesView({ me }: { me?: any }) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
+        {compact && <button className="site-filter" aria-label="Фильтры" aria-expanded={filtersOpen}
+          data-active={niche !== "Все ниши" || !!budget || sort !== "new"} onClick={() => setFiltersOpen(v => !v)}>
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+              <path d="M3 7h4m5 0h9M3 17h9m5 0h4" /><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/>
+            </svg>
+        </button>}
+        {(!compact || filtersOpen) && <>
         <select aria-label="Ниша" value={niche} onChange={(e) => setNiche(e.target.value)} className="s5-btn-silver">
           {NICHES.map((n) => (
             <option key={n} value={n}>{n}</option>
@@ -303,6 +313,7 @@ export function SitesView({ me }: { me?: any }) {
             <option key={s.id} value={s.id}>{s.label}</option>
           ))}
         </select>
+        </>}
       </div>
 
       {err ? <LoadError message={err} retry={load} /> : loading && !listings.length ? (

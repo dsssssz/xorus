@@ -1,0 +1,308 @@
+@media (max-width: 768px) {
+  /* Override the shared mobile minimums only for these compact controls. */
+  @layer actions {
+    .xr-root .xr-search input[type="search"],
+    .xr-root .xr-search .xr-toggle,
+    .xr-root .xr-base-stages button {
+      min-height: 40px !important;
+      min-width: 40px !important;
+    }
+    .profile-page .profile-header .tmeta .btn { min-height: 28px !important }
+  }
+
+  .app .xr-root { gap: 8px; padding-top: 8px }
+  .xr-root .s5-head { flex-flow: row nowrap; align-items: center; margin: 0 }
+  .xr-root .s5-head h1 { font-size: 24px; margin: 0 }
+  .xr-root .s5-sub { display: none }
+  .xr-root .s5-head .s5-btn-pos {
+    width: auto; background: #101114; color: white;
+  }
+  .xr-root .xr-search { flex-wrap: nowrap; gap: 8px }
+  .xr-root .xr-search input[type="search"] {
+    flex: 1; height: 40px; min-height: 40px; font-size: 16px; padding: 0 12px;
+  }
+  .xr-root .xr-search .xr-toggle {
+    position: relative; display: grid; place-items: center; flex: none;
+    width: 40px; min-height: 40px; padding: 0; border-radius: 12px;
+  }
+  .xr-toggle[aria-expanded="true"] { color: var(--xm-platinum); border-color: currentColor }
+  .xr-toggle span {
+    position: absolute; top: -4px; right: -4px; width: 17px; line-height: 17px;
+    background: var(--xm-platinum); color: white; font-size: 11px; border-radius: 50%;
+  }
+  .xr-panel {
+    display: grid; gap: 8px; padding: 10px; background: white;
+    border: 1px solid var(--xr-border); border-radius: 14px;
+  }
+  .xr-panel .xr-filter-scroll { overflow-x: auto; margin: 0; padding: 0 }
+  .xr-panel .xr-row { width: max-content; flex-wrap: nowrap }
+  .xr-panel > .xr-row { width: auto; flex-wrap: wrap }
+  .xr-root .xr-panel button { min-height: 40px; font-size: 12px }
+  .xr-root .xr-base-scroll { overflow-x: auto; scrollbar-width: none }
+  .xr-root .xr-base-stages { width: max-content; flex-wrap: nowrap; gap: 18px }
+  @layer actions {
+    .app .xr-root .xr-base-stages button {
+      position: relative; background: transparent !important; border: none !important;
+      box-shadow: none !important; border-radius: 0 !important; padding: 6px 2px 9px !important;
+      color: #6e7580 !important; font-size: 13.5px !important; font-weight: 500 !important;
+    }
+    .app .xr-root .xr-base-stages button:is(.on,[aria-pressed="true"]) {
+      color: #111317 !important; font-weight: 600 !important;
+    }
+    .app .xr-root .xr-base-stages button:is(.on,[aria-pressed="true"])::after {
+      content: ""; position: absolute; left: 0; right: 0; bottom: 0;
+      height: 2px; background: #5f6670; border-radius: 99px;
+    }
+    .app .xr-root .s5-head .s5-btn-pos {
+      height: 36px !important; min-height: 36px !important; padding: 0 14px !important;
+      border-radius: 10px !important; font-size: 13px !important; font-weight: 600 !important;
+    }
+  }
+  .xr-root .xr-grid { gap: 8px; padding: 0 }
+  .xr-root .xr-compact { padding: 11px 12px; border-radius: 14px; gap: 4px }
+  .xr-compact > div { display: flex; align-items: center; gap: 6px }
+  .xr-compact :is(h3,p,span), .profile-id-copy .h1 {
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .xr-root .xr-compact h3 { flex: 1; font-size: 16px; font-weight: 700; text-wrap: nowrap }
+  .xr-root .xr-compact p { font-size: 12px; color: var(--xm-platinum) }
+  .xr-compact span {
+    padding: 3px 7px; background: #f3f4f6; color: var(--xm-platinum); font-size: 11px; border-radius: 12px;
+  }
+  .xr-root .xr-compact button {
+    flex: none; margin: -5px 0 -7px auto; padding: 0 2px; min-height: 40px;
+    background: transparent; border: 0; color: var(--xm-platinum);
+  }
+  .xr-root .xr-compact button:hover { color: var(--xm-platinum-hover) }
+  .xr-root .xr-compact button:active { color: var(--xm-platinum-pressed) }
+
+  .app .profile-page { padding-top: 0; padding-bottom: calc(100px + var(--mobile-safe, 0px)) }
+  .profile-page .profile-header {
+    display: grid; grid-template-columns: minmax(0,1fr) 40px 40px;
+    align-items: center; gap: 10px 6px; padding: 8px 0 10px; margin: 0;
+  }
+  .profile-header :is(.profile-banner,.profile-identity-bar) { display: contents }
+  .profile-header .profile-id { grid-area: 1 / 1; align-items: center; gap: 10px }
+  .profile-header .profile-avatar-ring { margin: 0 }
+  .profile-header .profile-avatar-ring .avatar {
+    width: 48px !important; height: 48px !important; font-size: 18px !important; border-radius: 50%;
+  }
+  .profile-header .profile-id-copy { gap: 4px; padding: 0 }
+  .profile-header .profile-id-copy .h1 { font-size: 19px; text-wrap: nowrap }
+  .profile-header .profile-id-copy .nick { display: inline }
+  .profile-header .tmeta { gap: 4px 8px; align-items: center; flex-wrap: wrap }
+  .app .profile-header .tmeta .tag {
+    padding: 0 !important; background: transparent !important; border: none !important;
+    box-shadow: none !important; font-size: 12px !important; color: #656c76 !important;
+    line-height: 16px; height: auto; white-space: normal;
+  }
+  .app .profile-header .tmeta .btn {
+    position: relative; width: auto; height: 28px !important; padding: 0 10px !important;
+    font-size: 12px !important; font-weight: 600 !important; border-radius: 99px !important;
+  }
+  .app .profile-header :is(.profile-edit, .trust-share) {
+    position: static !important; margin: 0 !important;
+    width: 40px !important; min-width: 40px !important; max-width: 40px !important;
+    height: 40px !important; min-height: 40px !important;
+    padding: 0 !important; border-radius: 50% !important;
+    display: inline-flex !important; flex: none !important;
+    align-items: center !important; justify-content: center !important;
+    border: 1px solid #dedfe3 !important; color: #111317 !important;
+    background: linear-gradient(white,#eef0f3) !important;
+    box-shadow: inset 0 1px 1px white, 0 1px 3px #1011140d !important;
+  }
+  .app .profile-header :is(.profile-edit, .trust-share) svg {
+    flex: none !important; display: block !important;
+    width: 18px !important; height: 18px !important; stroke: #111317 !important;
+  }
+  .profile-page .income-head .sliding-bubble { display: none !important }
+  .profile-page .income-head button[aria-pressed="true"] {
+    background: #edf0f3 !important; border-radius: 99px !important;
+    color: #111317 !important; box-shadow: inset 0 0 0 1px #1113170d !important;
+  }
+  .app .brief-contract .btn.task-question {
+    height: 36px !important; min-height: 36px !important; margin: 4px 0 !important;
+    padding: 0 12px !important; background: #f3f5f7 !important; color: #505761 !important;
+    border: none !important; border-radius: 10px !important; box-shadow: none !important;
+    font-size: 13px !important; font-weight: 600 !important;
+  }
+  .profile-header .tmeta .btn::after { content: ""; position: absolute; inset: -6px 0 }
+  .profile-header .profile-edit { grid-area: 1 / 2 }
+  .profile-header .trust-share { grid-area: 1 / 3 }
+  .profile-header .profile-hero-metrics {
+    grid-column: 1 / -1; grid-template-columns: repeat(4,minmax(0,1fr)); align-items: center;
+    height: 60px; padding: 0; gap: 0; background: white; border-radius: 14px;
+  }
+  .profile-header .profile-metric-cell { padding: 0; align-items: center }
+  .profile-header .profile-metric-cell b { font-size: 17px; font-variant-numeric: tabular-nums }
+  .profile-header .profile-metric-cell span { font-size: 11px; color: var(--xm-platinum) }
+  .profile-page .profile-workspace { gap: 10px }
+  .profile-page .profile-wallet-slot { order: -1; padding: 0; margin: 0 }
+  .profile-page .profile-wallet-slot .xwallet-stage { gap: 8px }
+  .profile-page .profile-wallet-slot .xwallet-deck { padding: 2px 0 10px }
+  .profile-page .profile-showcase { order: 3 }
+  .profile-page :is(.bento-income .activity-plot,.bento-portfolio .card,.profile-settings) { padding: 12px }
+
+  /* Inbox and deals share the same two-line ledger. */
+  .app :is(.inbox-page,.deals-index,.site-hub,.xr-root,.profile-page,.brief-contract,.market),
+  .sheet[aria-label="Запрос на услугу"] {
+    --edge: 1px solid rgba(15,23,42,.07);
+    --steel: #5f6670;
+    --milled: linear-gradient(#fff,#f6f7f9);
+    font-variant-numeric: tabular-nums;
+  }
+  .app .inbox-page {
+    display:grid; grid-template-columns: minmax(0,1fr) auto; align-items:center;
+    align-content:start; gap:10px 4px; padding-top:10px;
+  }
+  .inbox-page > :not(.h1,.chat-filter) { grid-column:1/-1; min-width:0 }
+  .app :is(.inbox-page,.deals-index) > .h1, .app :is(.site-hub,.xr-root) .s5-head h1 {
+    margin:0 !important; font-size:22px; font-weight:700; letter-spacing:-.04em;
+  }
+  .app .deals-index > .h1 { margin:10px 0 12px !important }
+  .inbox-page .chat-filter { margin:0 !important; padding:5px 0 }
+  .inbox-page .xsilver-seg {
+    display:flex; gap:1px; background:#eef0f3; padding:3px; height:32px;
+    border:0; border-radius:11px; box-shadow:inset 0 1px 2px #0f172a0b;
+  }
+  @layer actions {
+    .app .inbox-page .chat-filter .xsilver-seg button { min-height:26px !important; min-width:40px !important }
+    .app .feed .market .tcard .tfoot .service-owner-actions { display:flex !important }
+    .app .site-hub .s5-sites-tools :is(input,button,select) { min-height:40px !important }
+  }
+  .inbox-page .chat-filter .xsilver-seg button {
+    position:relative; flex:auto; padding:0 9px; height:26px; font-size:12px;
+    color:var(--steel); background:none; border:none; white-space:nowrap; box-shadow:none;
+  }
+  .inbox-page .chat-filter button::after { content:""; position:absolute; inset:-8px 0 }
+  .inbox-page .chat-filter .xsilver-seg button.on {
+    background:white; color:#101114; border-radius:8px;
+    box-shadow:0 1px 3px #0f172a17,0 0 0 1px #0f172a08;
+  }
+  .app .inbox-page .chatlist, .app .deals-index .grid.tgrid {
+    display:grid; grid-template-columns:minmax(0,1fr); gap:0; padding:0; margin:0;
+    border:var(--edge); border-radius:16px; overflow:hidden; background:white;
+  }
+  .app .inbox-page .chatlist .ci, .deals-index .deal-summary-row {
+    position:relative; padding:11px 12px; gap:10px; border:0; border-radius:0;
+    color:#101114; text-decoration:none; min-width:0;
+  }
+  .inbox-page .ci + .ci::before, .deal-summary-row + .deal-summary-row::before {
+    content:""; position:absolute; inset:0 12px auto 62px; border-top:var(--edge);
+  }
+  .deals-index .deal-summary-row + .deal-summary-row::before { left:12px }
+  .inbox-page .ci .avatar { border-radius:50%; box-shadow:inset 0 0 0 1px #0f172a12; flex:none }
+  .conversation,.deals-index .deal-summary-row { display:grid; gap:3px; min-width:0; grid-template-columns:minmax(0,1fr) }
+  .conversation { flex:1 }
+  :is(.conversation,.deal-summary-row) > div {
+    display:flex; gap:6px; justify-content:space-between; align-items:center;
+    font-size:13px; line-height:18px; color:var(--steel); min-width:0;
+  }
+  :is(.conversation,.deal-summary-row) :is(b,.preview,.nick),.brief-meta span {
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;
+  }
+  :is(.conversation,.deal-summary-row) :is(b,strong) { font-size:14px; font-weight:600; color:#101114 }
+  .conversation time,.deal-summary-row strong { flex:none; white-space:nowrap }
+  .conversation time { font-size:11.5px }
+  .inbox-page .xunread-badge { background:#101114; color:white; padding:0 5px; font-size:11px; min-width:18px; height:18px; box-shadow:none; line-height:18px; border-radius:10px }
+  .conversation .trust-pill,.deal-summary-row > div + div > span:not(.nick),.brief-meta span {
+    background:#f1f3f5; color:var(--steel); font-size:11px; padding:1px 7px;
+    border-radius:12px; border:none; white-space:nowrap;
+  }
+  .conversation .trust-pill { flex:none }
+  .deal-summary-row .nick { order:-1; margin-right:auto }
+
+  /* Brief and service sheet */
+  .app .brief-contract .task-tools,.sheet .task-tools { gap:0; align-items:center; margin:0 -6px }
+  .brief-meta { flex:1; min-width:0; display:flex; gap:6px; align-items:center; white-space:nowrap; color:var(--steel); font-size:11px }
+  .brief-meta span { line-height:21px }
+  .brief-contract .brief-head > div:first-child { margin:0; justify-content:start }
+  .brief-contract .brief-head h1,.sheet[aria-label="Запрос на услугу"] .h2 {
+    margin:6px 0 10px; font-size:20px; font-weight:700; line-height:1.22; letter-spacing:-.035em; overflow-wrap:anywhere;
+  }
+  :is(.brief-contract,.sheet[aria-label="Запрос на услугу"]) .task-summary {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0; align-items:center;
+    margin:0; min-height:56px; background:var(--milled); border:var(--edge); border-radius:14px;
+  }
+  :is(.brief-contract,.sheet[aria-label="Запрос на услугу"]) .task-summary > div {
+    display:flex; flex-direction:column; gap:1px; padding:0 12px; background:none; border-radius:0;
+  }
+  .task-summary > div + div { border-left:1px solid #0f172a12 }
+  .task-summary > div small { font-size:11px; color:#5f6670 }
+  .task-summary > div strong { font-size:17px; font-variant-numeric:tabular-nums }
+  :is(.brief-contract,.sheet) .brief-spec { margin:12px 0; padding:0; border:none }
+  :is(.brief-contract,.sheet) .brief-spec h2 { font-size:14px; margin:0 0 4px }
+  :is(.brief-contract,.sheet) .brief-spec p { font-size:14px; line-height:1.45; margin:0; overflow-wrap:anywhere }
+  .brief-contract .brief-cost { margin:0; padding:0 12px; border:var(--edge); background:#f6f7f9; border-radius:12px }
+  .brief-contract .brief-cost summary { padding:12px 0; font-size:13px }
+  .brief-contract .card.task-author { margin:8px 0 0 !important; gap:8px !important; padding:10px; border:var(--edge); border-radius:14px }
+  .brief-contract .card.task-author > div:last-child { display:flex; flex-flow:row wrap; gap:2px 6px; align-items:center; font-size:13px; flex:1; min-width:0 }
+  .sheet .service-report { flex:1 0 100%; padding:6px; display:grid; gap:6px; justify-items:start }
+  .sheet .service-author { display:flex; align-items:center; gap:8px; padding:9px; border:var(--edge); border-radius:14px; font-size:13px }
+  .sheet .service-author b { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+  .sheet .service-author small { flex:none; margin-left:auto; color:var(--steel) }
+  .sheet[aria-label="Запрос на услугу"] > p { font-size:13px; line-height:1.4; color:var(--steel); margin:10px 0 }
+  .sheet[aria-label="Запрос на услугу"] .task-tools button { width:42px; height:44px; background:none; border:none; box-shadow:none; color:#101114 }
+  .task-author small { width:100%; font-size:11px; color:var(--steel) }
+  .brief-contract .task-author .show-history { font-size:11px; color:var(--steel); margin-left:auto }
+  .brief-contract > .btn.ghost.wide { width:auto; align-self:center; font-size:13px }
+  .app .brief-contract .task-sticky-action,.sheet[aria-label="Запрос на услугу"] .market-row {
+    position:sticky; bottom:0; z-index:4; margin:8px -16px 0; padding:8px 16px calc(8px + env(safe-area-inset-bottom));
+    background:rgba(255,255,255,.92); backdrop-filter:blur(16px); border-top:var(--edge);
+  }
+  .sheet[aria-label="Запрос на услугу"] { padding:8px 16px 0; overflow-wrap:anywhere }
+  .sheet[aria-label="Запрос на услугу"] .market-row .ghost { display:none }
+  .app .brief-contract .task-sticky-action .btn.black,.sheet[aria-label="Запрос на услугу"] .market-row .black {
+    width:100%; height:48px; border-radius:14px; background:#101114; color:white;
+  }
+
+  /* Catalogs */
+  .app .feed .market .grid.tgrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
+  .app .feed .market .grid.tgrid .card.tcard.service { padding:11px 12px; border-radius:14px; border:var(--edge); box-shadow:none }
+  .app .feed .market .service .tcard-body :is(.ttitle,p) {
+    display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden;
+  }
+  .app .feed .market .service .tprice { font-weight:700; font-variant-numeric:tabular-nums }
+  .app .feed .market .market-tabs-row { gap:6px; flex-wrap:nowrap }
+  .app .feed .market .market-tabs-row .market-tabs { gap:clamp(8px,3vw,16px) }
+  .app .feed .market .market-tabs-row .market-tabs button { font-size:13px }
+  .app .feed .market .market-tabs-row .market-add-btn { width:auto; flex:none; padding:0 10px; font-size:12px; border-radius:18px }
+  .app .market .service .service-owner-actions { flex-wrap:wrap; gap:4px; margin-top:6px }
+  .app .market .service .service-owner-actions button { padding:0 6px; font-size:12px }
+  .app .site-hub.s5-sites { padding:8px 14px calc(96px + env(safe-area-inset-bottom)); gap:8px; min-width:0 }
+  .app .site-hub .s5-head { display:flex; flex-flow:row nowrap; justify-content:space-between; align-items:center; margin:0 }
+  .site-hub .s5-head .s5-sub { display:none }
+  .app :is(.site-hub,.xr-root) .s5-btn-pos,.app .market .xbtn-ok {
+    background:#101114; color:white; border-color:#101114; box-shadow:none; width:auto; padding:0 13px; min-height:40px; font-size:13px;
+  }
+  .app .site-hub .s5-sites-tools { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 }
+  .app .site-hub .s5-sites-tools :is(input,select,button) {
+    min-width:0; height:40px; flex:1 1 0; padding:0 8px; font-size:16px; border:var(--edge);
+    background:white; border-radius:12px; color:#101114;
+  }
+  .app .site-hub .s5-sites-tools input { flex-basis:calc(100% - 46px); padding:0 12px }
+  .app .site-hub .s5-sites-tools .site-filter { flex:0 0 40px; display:grid; place-items:center; background:var(--milled) }
+  .app .site-hub .s5-sites-tools .site-filter[data-active=true] { background:#101114; color:white }
+  .app .site-hub .s5-sites-grid { grid-template-columns:minmax(0,1fr); gap:10px }
+  .app .site-hub .s5-site-card,.app .xr-root .xr-compact { border:var(--edge); box-shadow:none; border-radius:14px; background:white; min-width:0 }
+  .app .site-hub .s5-site-card img { height:104px; width:100%; object-fit:cover }
+  .app .site-hub .s5-site-body { padding:10px 12px; gap:5px; min-width:0; overflow-wrap:anywhere }
+  .app .site-hub .s5-site-body :is(h3,p,.s5-site-foot) { margin:0 }
+  .app .site-hub .s5-site-body h3 { font-size:16px; line-height:1.25 }
+  .app .site-hub .s5-site-desc { font-size:13px; line-height:1.4; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden }
+  .app .site-hub .s5-site-foot { flex-wrap:wrap; gap:6px }
+  .app .site-hub .s5-site-price { font-size:17px }
+  .app .site-hub .s5-site-foot button { width:auto; min-height:40px; padding:0 12px }
+  .app .profile-header .profile-hero-metrics { background:var(--milled); border:var(--edge); box-shadow:none }
+  .app .profile-header .profile-id,.app .profile-header .profile-id-copy { min-width:0 }
+  .app .xr-root .xr-compact :is(h3,p) { margin:0 }
+  .app .xr-root .xr-compact > div { min-width:0 }
+  .app :is(.site-hub,.xr-root,.profile-page,.brief-contract,.market,.inbox-page,.deals-index,.convo,.sheet),
+  .sh-popup,.sheet { --green:#5f6670; --ok:#5f6670; --success:#5f6670 }
+  .app :is(.site-hub,.xr-root,.profile-page,.brief-contract,.market,.convo,.sheet) :is(.s5-pill-open,.presence.online,.xchip.ok,.tag.green,.trust-pill) {
+    background:#f1f3f5; color:#5f6670; border-color:#e5e7eb;
+  }
+  .app .presence.online::before { background:#5f6670; box-shadow:none }
+  .app :is(.site-hub,.xr-root,.profile-page,.brief-contract,.market,.convo,.sheet) :is(input,textarea,select),
+  :is(.sh-popup,.sheet) :is(input,textarea,select) { font-size:16px !important }
+}

@@ -213,9 +213,13 @@ type ProfileEditProps = {
   refresh: () => void;
 };
 
-export function ProfileEdit({open,setOpen,...p}: ProfileEditProps & {open:boolean; setOpen:(value:boolean)=>void}) {
+export function ProfileEdit({open,setOpen,compact,...p}: ProfileEditProps & {compact?:boolean; open:boolean; setOpen:(value:boolean)=>void}) {
   return <>
-    <button className="btn line profile-edit" onClick={() => setOpen(true)}>Редактировать профиль</button>
+    <button className={compact ? "profile-edit" : "btn line profile-edit"} aria-label="Редактировать профиль" onClick={() => setOpen(true)}>
+      {compact ? <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 21l4.5-1 13-13a2.48 2.48 0 0 0-3.5-3.5l-13 13L3 21Zm11-14.5 3.5 3.5" />
+      </svg> : "Редактировать профиль"}
+    </button>
     <Sheet open={open} onClose={() => setOpen(false)} label="Редактировать профиль">
       {open && <ProfileFields {...p} close={() => setOpen(false)} />}
     </Sheet>

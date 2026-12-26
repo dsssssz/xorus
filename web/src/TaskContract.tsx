@@ -4,20 +4,20 @@ import {isTaskDeliveryFormat,taskDeliveryLabel} from "../../shared/delivery";
 
 type Brief={id:number;status:string;cat:string;title:string;desc:string;days:number;price:number;createdAt:number;deliveryFormat?:string};
 const statuses:Record<string,string>={hidden:"Скрыт",open:"Открыт",assigned:"В работе",active:"В работе",in_progress:"В работе",work:"В работе",done:"Завершён",completed:"Завершён",closed:"Закрыт",cancelled:"Отменён",dispute:"Спор",review:"На проверке"};
-export function TaskContract({t,rates,beginner}:{t:Brief;rates?:{withdraw:number;fee:number};beginner:boolean}){
+export function TaskContract({t,rates,beginner,compact}:{compact?:boolean;t:Brief;rates?:{withdraw:number;fee:number};beginner:boolean}){
   const age=ago(t.createdAt);
   return <>
     <header className="brief-head">
       <div>
-        <span><CategoryIcon name={t.cat} size={16}/>{t.cat}</span>
+        {!compact && <span><CategoryIcon name={t.cat} size={16}/>{t.cat}</span>}
         {t.status && t.status !== "open" && <b>{statuses[t.status] ?? t.status}</b>}
         {beginner && <span>Без опыта</span>}
-        {age}{age!=="только что" && " назад"}</div>
+        {!compact && <>{age}{age!=="только что" && " назад"}</>}</div>
       <h1>{t.title}</h1>
     </header>
     <div className="task-summary">
       <div><small>Бюджет</small><strong>{rub(t.price)}</strong></div>
-      <div><small>Срок после удержания</small><strong>{t.days} {plural(t.days,"день","дня","дней")}</strong></div>
+      <div><small>{compact ? "Срок" : "Срок после удержания"}</small><strong>{t.days} {plural(t.days,"день","дня","дней")}</strong></div>
     </div>
     <section className="brief-spec"><h2>Что нужно сделать</h2><p>{t.desc}</p>{isTaskDeliveryFormat(t.deliveryFormat) && <p><b>Формат результата</b> · {taskDeliveryLabel(t.deliveryFormat)}</p>}</section>
     <details className="brief-cost num">

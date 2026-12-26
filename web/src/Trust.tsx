@@ -40,7 +40,7 @@ export function HowItWorks({create,switchMode}: {create: () => void; switchMode:
   </main>;
 }
 
-export function ShareProfile({id}: {id:number}) {
+export function ShareProfile({id, compact}: {id:number; compact?:boolean}) {
   async function share() {
     const url = profileUrl(id);
     if (navigator.share) {
@@ -50,7 +50,11 @@ export function ShareProfile({id}: {id:number}) {
     try { await navigator.clipboard.writeText(url); toast("Ссылка на профиль скопирована"); }
     catch { toast("Не удалось скопировать ссылку"); }
   }
-  return <button className="trust-share" onClick={share}>Поделиться профилем</button>;
+  return <button className="trust-share" aria-label="Поделиться профилем" onClick={share}>
+    {compact ? <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 15V2m-5 5 5-5 5 5M6 10H4v11h16V10h-2" />
+    </svg> : "Поделиться профилем"}
+  </button>;
 }
 
 export function PublicProfile({id}: {id:number}) {

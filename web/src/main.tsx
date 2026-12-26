@@ -75,7 +75,9 @@ import { NotFound, TermsCheck, LegalPage, HelpPage, ResetPassword, AccountBlock,
 import "./art-direction.css";
 import "./buttons.css";
 import "./mobile-avito.css";
-import { Checklist, HowItWorks, PublicProfile, ShareProfile } from "./Trust";
+import "./mobile-compact.css";
+import { useCompactLayout } from "./useCompactLayout";
+import { HowItWorks, PublicProfile, ShareProfile } from "./Trust";
 
 declare const BUILD: string;
 
@@ -1202,6 +1204,7 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
       field.current?.scrollIntoView({block:"center"});
     }
   },[t?.id,p.id]);
+  const compact = useCompactLayout();
   const shareable=!!t && t.id===p.id && !t.privateOrder && (!p.me||t.status==="open");
   useEffect(()=>{if(shareable){recordView(uid,p.id);productEvent("task_opened",String(p.id));}},[shareable,uid,p.id]);
   function startReply() {
@@ -1211,20 +1214,22 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
   }
   const { wide } = useWide();
   const eligible = !!t && !t.responsesFull && (!p.me || isTeen) && !d.chatId && (!t.status || t.status === "open");
+  const previewReply = compact && eligible && !question && !replyStarted;
   const replyAction = (action: React.ReactNode) =>
-    !wide && (replyStarted || question || !eligible)
+    previewReply ? null : !wide && (replyStarted || question || !eligible)
       ? <div className="task-sticky-action">{action}</div>
       : action;
   const body = !t ? <div className="empty">{detailError ? <><p role="status">{detailError}</p><a className="btn line sm" href="#/">К ленте задач</a></> : <><XLoader />Загружаем…</>}</div> : (
     <div className="view brief-contract">
       <div className="task-tools">
         <button className="iconbtn" aria-label="Назад" onClick={() => history.length > 1 ? history.back() : go("/")}><Icon n={p.asDrawer ? "x" : "back"} /></button>
+        {compact && <div className="brief-meta"><span>{t.cat}</span>{ago(t.createdAt)}</div>}
         <Bookmark active={saved.includes(t.id)} toggle={() => toggle(t.id)} />
         {shareable && <ShareTask task={t}/>}
-        {!p.me || p.me.user.role !== "customer" || t.customerId !== p.me.user.id ? <button className="btn text sm" onClick={() => p.me ? p.onReport({ taskId: t.id }) : askAuth({ kind: "report", route: "/task/" + t.id })}><Icon n="flag" s={16} /> Пожаловаться</button> : t.status === "open" ? <button className="btn text sm" onClick={async () => { if (!confirm("Снять задачу с публикации? Исполнители больше не смогут откликнуться.")) return; try { await call("/tasks/" + t.id + "/close", {}); toast("Задача снята"); go("/profile"); } catch (x) { toast(err(x)); } }}>Снять задачу</button> : null}
+        {!p.me || p.me.user.role !== "customer" || t.customerId !== p.me.user.id ? <button className={compact ? "iconbtn" : "btn text sm"} aria-label="Пожаловаться" onClick={() => p.me ? p.onReport({ taskId: t.id }) : askAuth({ kind: "report", route: "/task/" + t.id })}><Icon n="flag" s={16} />{!compact && " Пожаловаться"}</button> : t.status === "open" ? <button className="btn text sm" onClick={async () => { if (!confirm("Снять задачу с публикации? Исполнители больше не смогут откликнуться.")) return; try { await call("/tasks/" + t.id + "/close", {}); toast("Задача снята"); go("/profile"); } catch (x) { toast(err(x)); } }}>Снять задачу</button> : null}
       </div>
-      <TaskContract t={t} rates={d.rates} beginner={beginner(t)}/>
-      <div className="card fill task-author" style={{ display: "flex", alignItems: "center", gap: 12, margin: "16px 0" }}><Avatar name={t.customer} size={44} img={t.customerAvatar}/><div><b>{t.customer}{t.verified ? " ✓" : ""}</b><CustomerPresence value={t.customerPresence}/><History info={t.reputation}/><TaskSignals task={t}/></div></div>
+      <TaskContract compact={compact} t={t} rates={d.rates} beginner={beginner(t)}/>
+      <div className="card fill task-author" style={{ display: "flex", alignItems: "center", gap: 12, margin: "16px 0" }}><Avatar name={t.customer} size={compact ? 36 : 44} img={t.customerAvatar}/><div><b>{t.customer}{t.verified ? " ✓" : ""}</b><CustomerPresence value={t.customerPresence}/><History info={t.reputation} compact={!wide}/>{compact ? <small>Сделок: {t.customerPaidDeals ?? 0} · Отклики: {t.responsesCount}/{t.responsesLimit ?? 15}{t.customerAvgReplyMin != null && " · Ответ " + fmtReplyMin(t.customerAvgReplyMin)}</small> : <TaskSignals task={t}/>}</div></div>
 
       {p.me && t.customerId === uid && !t.privateOrder && (
         <TaskManagePanel
@@ -1243,7 +1248,7 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
         {!t.responsesFull && (!d.chatId || d.inquiry) && <>
           <div className="field" style={{ marginTop: 16 }}>
             <label htmlFor="task-reply">{question ? "Вопрос заказчику" : "Сообщение заказчику"}</label>
-            {!question && <div className="quick-reply-templates">
+            {!compact && !question && <div className="quick-reply-templates">
               <span className="mut">Быстрый шаблон отклика</span>
               <div className="quick-reply-row">
                 {getReplyTemplates(t.cat).map(tpl => <button type="button" className="btn line sm" key={tpl.label}
@@ -1261,10 +1266,10 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
             Для новых сделок заверши проверки в <a href="#/profile">профиле</a>.
           </p> : !p.me ? <>
             {replyAction(<button className="btn black wide" disabled={unsupportedResult(t.desc)} onClick={() => askAuth({ kind: "respond", route: "/task/" + p.id, taskId: p.id, text })}>Продолжить отклик</button>)}
-            <button className="btn ghost wide" style={{ marginTop: 8 }} onClick={() => askAuth({ kind: "write", route: "/task/" + p.id, taskId: p.id, text: text === defaultReply ? "" : text })}>Задать вопрос</button>
+            <button className="btn ghost wide task-question" style={{ marginTop: 8 }} onClick={() => askAuth({ kind: "write", route: "/task/" + p.id, taskId: p.id, text: text === defaultReply ? "" : text })}>Задать вопрос</button>
             <p className="mut">Войди, чтобы отправить сообщение. Текст сохранится.</p>
           </> : <>
-            {!question && <>
+            {!previewReply && !question && <>
               <label className="field"><span>Пример похожей работы (по желанию)</span>
                 <textarea className="input" rows={2} maxLength={300} value={sample} onChange={e=>setSample(e.target.value)}/>
               </label>
@@ -1274,7 +1279,7 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
                 <textarea className="input" rows={2} maxLength={300} value={clarification} onChange={e=>setClarification(e.target.value)}/>
               </label>
             </>}
-            {p.me.market && !question && <>
+            {!previewReply && p.me.market && !question && <>
               <label className="simple-check"><input type="checkbox" checked={!!bid} onChange={()=>setBid(bid?null:{amount:String(t.price),days:String(t.days)})}/>Предложить свою цену и срок</label>
               {bid && <Terms price={bid.amount} days={bid.days} change={(amount,days)=>setBid({amount,days})}/>}
             </>}
@@ -1284,7 +1289,7 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
               : <button className="btn black wide" disabled={busy || !!warning || !p.me.user.consent || !question || !text.trim()} onClick={respond}>
                 {!p.me.user.consent ? "Нужно согласие родителя" : question ? "Отправить вопрос" : "Отклик недоступен"}
               </button>)}
-            {!d.chatId && <button className="btn ghost wide" style={{marginTop:8}} disabled={busy || !!submitted} onClick={() => setQuestion(!question)}>{question ? "Перейти к отклику" : "Задать вопрос"}</button>}
+            {!d.chatId && <button className="btn ghost wide task-question" style={{marginTop:8}} disabled={busy || !!submitted} onClick={() => setQuestion(!question)}>{question ? "Перейти к отклику" : "Задать вопрос"}</button>}
           </>}
         </>}
       </>}
@@ -1359,18 +1364,24 @@ function ChatAgreement({chat:c,uid,active,busy,act}:{chat:Chat & {
 }
 
 function ChatList(p: { chats: any[]; active?: number }) {
+  const compact = useCompactLayout();
   if (!p.chats.length) return <div className="empty"><XWatermark />Чатов пока нет. Откликнись на задачу в ленте — чат появится здесь.</div>;
   return (
     <div className="chatlist">
       {p.chats.map((c) => (
         <a key={c.id} className={"ci" + (p.active === c.id ? " on" : "")} href={"#/chats/" + c.id}>
           <Avatar name={c.other} size={40} img={c.otherAvatar} />
-          <div style={{ minWidth: 0, flex: 1 }}>
+          {compact ? <div className="conversation">
+            <div><b>{c.other || c.title}</b><time>{ago(c.lastAt)}</time></div>
+            <div><span className="preview">{c.blocked ? "Общение ограничено" : c.frozen ? "На проверке" : c.last || c.title}</span>
+              {c.unreadCount > 0 ? <span className="xunread-badge" aria-label={"Непрочитанных: " + c.unreadCount}>{c.unreadCount}</span> : <ResponsePill status={c.responseStatus}/>}
+            </div>
+          </div> : <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}><span className="t"><Nick name={c.other} role={c.otherRole} /></span><span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>{c.unreadCount > 0 && <span className="xunread-badge" aria-label={"Непрочитанных: " + c.unreadCount}>{c.unreadCount}</span>}<span className="mut" style={{ fontSize: 12 }}>{ago(c.lastAt)}</span></span></div>
             <div className="l" style={{ fontWeight: 600, color: "var(--text)", fontSize: 12.5 }}>{c.title}</div>
             <ResponsePill status={c.responseStatus}/>
             <div className="l">{c.blocked ? "Общение ограничено" : c.frozen ? <><Lock s={12} /> На проверке</> : c.last}</div>
-          </div>
+          </div>}
         </a>
       ))}
     </div>
@@ -1691,7 +1702,7 @@ function Chats(p: { id?: number; me: Me; wide: boolean; desk: boolean; onReport:
   const content = failed ? <LoadError message="Не удалось загрузить чаты" retry={load} />
     : list ? <ChatList chats={list} active={p.id} /> : <div className="empty"><XLoader />Загружаем…</div>;
   const filterBar = (
-    <div style={{ margin: "0 12px 12px" }}>
+    <div className="chat-filter" style={{ margin: "0 12px 12px" }}>
       <div className="xsilver-seg" role="tablist" aria-label="Фильтр чатов">
         <button type="button" role="tab" aria-selected={!unreadOnly} className={!unreadOnly ? "on" : ""} onClick={() => setUnreadOnly(false)}>Все</button>
         <button type="button" role="tab" aria-selected={unreadOnly} className={unreadOnly ? "on" : ""} onClick={() => setUnreadOnly(true)}>
@@ -1702,7 +1713,7 @@ function Chats(p: { id?: number; me: Me; wide: boolean; desk: boolean; onReport:
   );
   if (!p.wide) {
     if (p.id) return <ChatView key={p.id} id={p.id} me={p.me} wide={false} desk={false} onReport={p.onReport} onQuestions={p.onQuestions} refreshMe={p.refreshMe} />;
-    return <div className="page view"><h1 className="h1" style={{ margin: "6px 0 10px" }}>Чаты</h1>{filterBar}{p.me.questions > 0 && <button className="qbanner" onClick={p.onQuestions}><Icon n="shield" s={22} /><span style={{ flex: 1 }}><b>Есть вопросы по проверке</b></span><Icon n="chev" s={18} /></button>}{content}</div>;
+    return <div className="page view inbox-page"><h1 className="h1" style={{ margin: "6px 0 10px" }}>Чаты</h1>{filterBar}{p.me.questions > 0 && <button className="qbanner" onClick={p.onQuestions}><Icon n="shield" s={22} /><span style={{ flex: 1 }}><b>Есть вопросы по проверке</b></span><Icon n="chev" s={18} /></button>}{content}</div>;
   }
   return (
     <div className={"chatpane view" + (p.id ? "" : " chat-idle")}>
@@ -1714,6 +1725,7 @@ function Chats(p: { id?: number; me: Me; wide: boolean; desk: boolean; onReport:
 
 /* ---------------- deals ---------------- */
 function Deals(p: { me: Me }) {
+  const compact = useCompactLayout();
   const [list, setList] = useState<Deal[] | null>(null);
   const [failed, setFailed] = useState(false);
   const load = () => {
@@ -1724,11 +1736,20 @@ function Deals(p: { me: Me }) {
   };
   usePoll(load, 15000, []);
   return (
-    <div className="page view" style={{ maxWidth: 980 }}>
+    <div className="page view deals-index" style={{ maxWidth: 980 }}>
       <h1 className="h1" style={{ margin: "14px 0" }}>Сделки</h1>
       {failed ? <LoadError message="Не удалось загрузить сделки" retry={load} /> : !list ? <div className="empty"><XLoader />Загружаем…</div> : !list.length ? <div className="empty"><XWatermark />Сделок пока нет. Сделка появляется, когда исполнитель принимает оффер.</div> : (
         <div className="grid tgrid">
-          {list.map((d) => (
+          {list.map((d) => compact ? (
+            <a key={d.id} className="deal-summary-row" href={"#/deal/" + d.id}>
+              <div><b>{d.title}</b><strong className="num">{rub(d.amount)}</strong></div>
+              <div>
+                <span>{STAGE[d.stage] || d.stage} · ТЕСТ</span>
+                {d.frozen && <span><Lock s={11}/> На проверке</span>}
+                <Nick name={d.other} role={d.otherRole}/>
+              </div>
+            </a>
+          ) : (
             <a key={d.id} className="card tcard" href={"#/deal/" + d.id} style={{ textDecoration: "none" }}>
               <div className="trow"><div className="ttitle">{d.title}</div><div className="tprice num">{rub(d.amount)}<small>{dealCaption(d)}</small></div></div>
               <div className="tmeta"><span className={"tag" + (["held", "delivered", "dispute"].includes(d.stage) ? " ink" : "")}>{STAGE[d.stage] || d.stage}</span><span className="tag test">ТЕСТ</span>{d.frozen && <span className="tag out"><Lock s={11} /> на проверке</span>}</div>
@@ -2057,14 +2078,14 @@ function TgBlock() {
 
 /* ---------------- profile & wallet ---------------- */
 const LEDGER_LABEL: Record<string, string> = { topup: "Пополнение", hold: "На удержание", release: "Выплата", refund: "Возврат", withdraw: "Вывод", withdraw_fee: "Комиссия за вывод" };
-function Profile(p: { interests:()=>void; me: Me; refreshMe: () => void; onLogout: () => void }) {
+function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
   const [w, setW] = useState<any>(null); const [mine, setMine] = useState<any[]>([]);
   const u = p.me.user;
   const [skinId] = useCardSkin();
 
   useEffect(() => { p.refreshMe(); }, [p.refreshMe,u.id]);
   const [editing,setEditing] = useState(false);
-  const [interests] = useList<string>("xorus-interests:"+u.id,"string");
+  const compact = useCompactLayout();
   const [mineError,setMineError]=useState(false);
   const profileRequest=useRef(0);
   const [walletError, setWalletError] = useState(false);
@@ -2093,13 +2114,10 @@ function Profile(p: { interests:()=>void; me: Me; refreshMe: () => void; onLogou
 
   return (
     <div className="page view profile-page">
-      {(u.role === "teen" || u.role === "customer") && <Checklist key={u.id} id={u.id}
-        done={[!!u.name.trim() && p.me.hasBio, interests.length > 0 || readInterestMeta("xorus-interests-meta:"+u.id).saved, p.me.hasActivity]}
-        actions={[() => setEditing(true), p.interests, () => go(u.role === "customer" ? "/new" : "/")]} />}
       <header className="profile-header" data-card-skin={skinId} data-has-cover={hasCover ? "true" : "false"}>
         <div className="profile-banner">
-          <Cover name={p.me.cover} />
-          <ProfileEdit open={editing} setOpen={setEditing} user={u} cover={p.me.cover || "none"} photosAllowed={!p.me.limits?.no_photos} refresh={p.refreshMe} />
+          {!compact && <Cover name={p.me.cover} />}
+          <ProfileEdit compact={compact} open={editing} setOpen={setEditing} user={u} cover={p.me.cover || "none"} photosAllowed={!p.me.limits?.no_photos} refresh={p.refreshMe} />
         </div>
 
         <div className="profile-identity-bar">
@@ -2110,11 +2128,12 @@ function Profile(p: { interests:()=>void; me: Me; refreshMe: () => void; onLogou
             <div className="profile-id-copy">
               <h1 className="h1"><Nick name={u.name} role={u.role} /></h1>
               <div className="tmeta">
-                <span className="tag ink">{ROLE[u.role]}</span>
+                {(!compact || !p.me.canSwitchMode) && <span className="tag ink">{ROLE[u.role]}</span>}
                 {p.me.canSwitchMode && (
                   <button
                     type="button"
                     className="btn line sm"
+                    aria-label={compact ? ROLE[u.role] + ", переключить на «" + (u.role === "teen" ? "Заказчик" : "Исполнитель") + "»" : undefined}
                     style={{ minHeight: 28, padding: "2px 10px", fontSize: 12 }}
                     onClick={async () => {
                       const nextMode = u.role === "teen" ? "customer" : "teen";
@@ -2125,7 +2144,7 @@ function Profile(p: { interests:()=>void; me: Me; refreshMe: () => void; onLogou
                       } catch (x) { toast(err(x)); }
                     }}
                   >
-                    Переключить на «{u.role === "teen" ? "Заказчик" : "Исполнитель"}»
+                    {compact ? ROLE[u.role] + " ⇄" : <>Переключить на «{u.role === "teen" ? "Заказчик" : "Исполнитель"}»</>}
                   </button>
                 )}
                 {u.ageBand && u.ageBand !== "18+" && <span className="tag">{AGE[u.ageBand]}</span>}
@@ -2136,7 +2155,7 @@ function Profile(p: { interests:()=>void; me: Me; refreshMe: () => void; onLogou
               </div>
             </div>
           </div>
-          <ShareProfile id={u.id}/>
+          <ShareProfile compact={compact} id={u.id}/>
           {p.me.reputation && <ProfileHeroMetrics info={p.me.reputation} />}
         </div>
       </header>
@@ -2185,12 +2204,12 @@ function Profile(p: { interests:()=>void; me: Me; refreshMe: () => void; onLogou
             </div>
           )}
           {u.role === "teen" && (
-            <div className="bento-slot" style={{ gridColumn: "1 / -1" }}>
+            <div className="bento-slot profile-showcase" style={{ gridColumn: "1 / -1" }}>
               <PortfolioShowcase3D userId={u.id} editable />
             </div>
           )}
           {u.role === "customer" && (
-            <div className="bento-slot" style={{ gridColumn: "1 / -1" }}>
+            <div className="bento-slot profile-showcase" style={{ gridColumn: "1 / -1" }}>
               <MyTasksSection />
             </div>
           )}
@@ -2893,25 +2912,24 @@ function App() {
     toast("Жалоба"+(r.caseId?" № "+r.caseId:"")+" отправлена."+(r.frozen?" Чат на проверке.":""));
     refreshMe();
   };
-  const openInterests = () => { filters.change("Для тебя"); go("/"); };
   let screen: React.ReactNode = null; let chrome = true; let full = false;
   const tid = seg[0] === "task" ? +seg[1] : 0;
   if (seg[0] && !["services", "radar", "sites", "task", "chats", "deals", "deal", "profile", "appeal", "new", "mod", "parent"].includes(seg[0])) screen = <NotFound />;
   else if (role === "parent") {
     if (seg[0] === "parent" && seg[1]) screen = <ParentJoin token={seg[1]} me={me} onIn={refreshMe} />;
-    else if (seg[0] === "profile") screen = <Profile interests={openInterests} me={me} refreshMe={refreshMe} onLogout={logout} />;
+    else if (seg[0] === "profile") screen = <Profile me={me} refreshMe={refreshMe} onLogout={logout} />;
     else screen = <ParentHome />;
   } else if (role === "moderator") {
     if(seg[0]==="mod"&&seg[1]==="dashboard")screen=<Dashboard/>;
     else if (seg[0] === "mod" && seg[1] === "log") screen = <ModLog />;
     else if (seg[0] === "mod" && seg[1] === "appeals") screen = <ModAppeals id={seg[2] ? +seg[2] : undefined} wide={wide} />;
     else if (seg[0] === "mod" && seg[1] === "users") screen = <ModUsers />;
-    else if (seg[0] === "profile") screen = <Profile interests={openInterests} me={me} refreshMe={refreshMe} onLogout={logout} />;
+    else if (seg[0] === "profile") screen = <Profile me={me} refreshMe={refreshMe} onLogout={logout} />;
     else screen = <ModCases id={seg[0] === "mod" && seg[1] === "case" ? +seg[2] : undefined} wide={wide} refreshMe={refreshMe} />;
   } else if (seg[0] === "chats") { screen = <Chats key="chats" id={seg[1] ? +seg[1] : undefined} me={me} wide={wide} desk={desk} onReport={setReport} onQuestions={() => setQOpen(true)} refreshMe={refreshMe} setChatBadge={() => {}} />; if (!wide && seg[1]) chrome = false; if (wide) full = true; }
   else if (seg[0] === "deals") screen = <Deals me={me} />;
   else if (seg[0] === "deal") screen = <DealPage key={seg[1]} id={+seg[1]} me={me} refreshMe={refreshMe} />;
-  else if (seg[0] === "profile") screen = <Profile interests={openInterests} me={me} refreshMe={refreshMe} onLogout={logout} />;
+  else if (seg[0] === "profile") screen = <Profile me={me} refreshMe={refreshMe} onLogout={logout} />;
   else if (seg[0] === "appeal") screen = <div className="page view" style={{ maxWidth: 680 }}><div style={{ display: "flex", alignItems: "center", gap: 12, margin: "14px 0" }}><button className="iconbtn" aria-label="Назад" onClick={() => go("/profile")}><Icon n="back" /></button><h1 className="h2" style={{ margin: 0 }}>Обжаловать решение</h1></div><Appeals onChanged={refreshMe} /></div>;
   else if (seg[0] === "radar") screen = <RadarView me={me} />;
   else if (seg[0] === "sites") screen = <SitesView me={me} />;

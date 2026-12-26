@@ -1,3 +1,4 @@
+import { useCompactLayout } from "./useCompactLayout";
 import { withChunkCss } from "./lazyCss";
 import {useReconnect} from "./useReconnect";
 import { SilverBubble } from "./SilverBubble";
@@ -5,7 +6,7 @@ import { CardGrid } from "./motion";
 import {searchItems} from "./taskSearch";
 import React,{lazy, Suspense, useEffect,useState} from "react";
 import {call,fileUrl} from "./api";
-import {XWatermark,XLoader,CategoryIcon,Icon,Sheet,toast,rub,plural,useWide} from "./ui";
+import {XWatermark,XLoader,CategoryIcon,Icon,Sheet,toast,ago,Avatar,rub,plural,useWide} from "./ui";
 import {History} from "./reputation";
 import {listingWarning} from "../../shared/listing";
 
@@ -19,11 +20,13 @@ export function Terms({price,days,change}:{price:string;days:string;change:(p:st
 
 export function FavoritePerson({chatId,serviceId,favoriteId,saved,refresh}:{favoriteId?:number;chatId?:number;serviceId?:number;saved:boolean;refresh:()=>void}){
   const [busy,wait]=useState(false);
-  return <button className="person-star" aria-label={saved?"Убрать исполнителя из избранного":"Сохранить исполнителя"} aria-pressed={saved} disabled={busy} onClick={async()=>{
+  const compact = useCompactLayout();
+  const bookmark = compact && !!serviceId;
+  return <button className={bookmark ? "bookmark" : "person-star"} aria-label={saved?"Убрать исполнителя из избранного":"Сохранить исполнителя"} aria-pressed={saved} disabled={busy} onClick={async()=>{
     wait(true);
     try{await call("/favorites",{chatId,serviceId,favoriteId,save:!saved});refresh();toast(saved?"Удалено из избранного":"Исполнитель сохранён");}
     catch(e){toast((e as Error).message);}finally{wait(false);}
-  }}>{saved?"★":"☆"}</button>;
+  }}>{bookmark ? <svg viewBox="0 0 24 24" width="18" height="18" fill={saved ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M5 5Q5 3 7 3H17Q19 3 19 5V21L12 16L5 21Z"/></svg> : saved?"★":"☆"}</button>;
 }
 
 const orderState:Record<string,string>={pending:"Ожидает ответа",accepted:"Запрос принят",declined:"Отклонён",cancelled:"Отменён"};
@@ -100,6 +103,51 @@ export const SEED_SERVICES = [
   },
 ];
 
+function ServiceTools({id,title,price,days,canReport}:{
+  id:number; title:string; price:number; days:number; canReport:boolean;
+}) {
+  const [report, setReport] = useState(false);
+  const [note, setNote] = useState("");
+  const [sending, setSending] = useState(false);
+  async function share() {
+    const text = [title, rub(price), daysText(days), location.origin + location.pathname + "#/services"].join(" · ");
+    try {
+      if (navigator.share) await navigator.share({title,text});
+      else {
+        await navigator.clipboard.writeText(text);
+        toast("Описание услуги скопировано");
+      }
+    } catch (error) {
+      if ((error as Error).name !== "AbortError") toast("Не удалось поделиться услугой");
+    }
+  }
+  async function submit() {
+    if (sending || !note.trim()) return;
+    setSending(true);
+    try {
+      await call("/support", {topic:"Безопасность", text: "Жалоба на услугу №" + id + " «" + title + "». " + note.trim()});
+      setNote("");
+      setReport(false);
+      toast("Жалоба отправлена в поддержку");
+    } catch (error) { toast((error as Error).message); }
+    finally { setSending(false); }
+  }
+  return <>
+    <button className="iconbtn" aria-label="Поделиться услугой" onClick={share}>
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 15V2m-5 5 5-5 5 5M6 10H4v11h16V10h-2"/>
+      </svg>
+    </button>
+    {canReport && <button className="iconbtn" aria-label="Пожаловаться" aria-expanded={report}
+      onClick={()=>setReport(!report)}><Icon n="flag" s={16}/></button>}
+    {report && <div className="service-report">
+      <textarea className="input" rows={2} maxLength={700} aria-label="Причина жалобы" placeholder="Что не так с услугой?"
+        value={note} onChange={e=>setNote(e.target.value)}/>
+      <button className="btn line sm" disabled={sending || !note.trim()} onClick={submit}>Отправить жалобу в поддержку</button>
+    </div>}
+  </>;
+}
+
 export function Services({createService,serviceOpened,role,consent,cats,q,cat,budget,days,sort,login,onCatalog,onCount,onMode,pickId,onPickHandled}:{createService?:boolean;serviceOpened?:()=>void;pickId?:number|null;onPickHandled?:()=>void;onMode:(mode:string)=>void;onCount:(n:number)=>void;onCatalog:(list:any[])=>void;role?:string;consent?:boolean;cats:string[];q:string;cat:string;budget:string;days:number;sort:string;login:()=>void}){
   const [data,set]=useState<any>(),[error,fail]=useState(""),[busy,wait]=useState(false);
   const [mode,tab]=useState("Каталог"),[open,edit]=useState(false);
@@ -148,6 +196,7 @@ export function Services({createService,serviceOpened,role,consent,cats,q,cat,bu
       await reload();
     }catch(e){toast((e as Error).message);}finally{wait(false);}
   }
+  const compact = useCompactLayout();
   const wide = useWide().wide;
   const services:any[]=examples ? SEED_SERVICES : (data?.services ?? []);
   useEffect(()=>{
@@ -181,7 +230,7 @@ export function Services({createService,serviceOpened,role,consent,cats,q,cat,bu
 
     {role && <div className="market-tabs-row">
       <div className="market-tabs has-bubble">
-        <SilverBubble />
+        {!compact && <SilverBubble />}
         {["Каталог",...(teen?["Мои услуги"]:[]),...(customer?["Исполнители"]:[]),...(role?["Запросы"]:[])].map(v=>
           <button key={v} aria-pressed={v===mode} onClick={()=>tab(v)}>{v}{v==="Запросы"&&pending>0?" · "+pending:""}</button>)}
       </div>
@@ -259,8 +308,25 @@ export function Services({createService,serviceOpened,role,consent,cats,q,cat,bu
       <div className="market-row"><button className="xbtn xbtn-silver sm" onClick={()=>{edit(false);setEditingService(null);}}>Отмена</button><button className="xbtn xbtn-ok sm" disabled={!!missing||!!warning||busy} onClick={()=>{ const target = editingService ? "/services/"+editingService.id+"/edit" : "/services"; const msg = editingService ? "Услуга обновлена" : "Услуга опубликована"; setEditingService(null); act(target, form, msg); }}>{editingService?"Сохранить":"Опубликовать"}</button></div>
     </Sheet>
     <Sheet open={!!order} onClose={()=>confirm(null)} label="Запрос на услугу">
+      {compact && order && <div className="task-tools">
+        <button className="iconbtn" aria-label="Закрыть" onClick={()=>confirm(null)}><Icon n="x"/></button>
+        <div className="brief-meta"><span>{order.cat}</span>{order.createdAt && ago(order.createdAt)}</div>
+        {customer && !order.demo && order.id && <FavoritePerson serviceId={order.id} saved={services.find(s=>s.id===order.id)?.saved ?? order.saved} refresh={reload}/>}
+        {!order.demo && order.id && <ServiceTools key={order.id} id={order.id} title={order.title} price={order.price} days={order.days} canReport={!!role && !order.mine}/>}
+      </div>}
       <h2 className="h2">{order?.title}</h2>
-      {order?.price && <p>{rub(order.price)} · {daysText(order.days)}</p>}
+      {!wide && order?.price ? <>
+        <div className="task-summary">
+          <div><small>Бюджет</small><strong>{rub(order.price)}</strong></div>
+          <div><small>Срок</small><strong>{daysText(order.days)}</strong></div>
+        </div>
+        {order.desc && <section className="brief-spec"><h2>Что входит в услугу</h2><p>{order.desc}</p></section>}
+        {order.name && (compact ? <div className="service-author">
+          <Avatar name={order.name} size={36}/>
+          <b>{order.name}</b>
+          {order.reputation && <small>Сделок: {order.reputation.completed}</small>}
+        </div> : <p>Исполнитель · {order.name}</p>)}
+      </> : order?.price && <p>{rub(order.price)} · {daysText(order.days)}</p>}
       {order?.demo ? <p>Так выглядит запрос на услугу. В демонстрации заказ и чат не создаются.</p> : <p>Если исполнитель согласится, откроется чат. Оплата и условия сделки подтверждаются отдельно.</p>}
       <div className="market-row"><button className="btn ghost sm" onClick={()=>confirm(null)}>Отмена</button><button className="btn black sm" disabled={busy} onClick={()=>{if(order?.demo){confirm(null);}else if(!role){confirm(null);login();}else{act("/service-orders",order?.chatId?{chatId:order.chatId}:{serviceId:order?.id},"Запрос отправлен");}}}>{order?.demo ? "Понятно" : !role?"Войти для заказа":"Отправить запрос"}</button></div>
     </Sheet>

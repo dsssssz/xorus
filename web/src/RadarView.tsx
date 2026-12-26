@@ -1,3 +1,4 @@
+import { useCompactLayout } from "./useCompactLayout";
 import { LoadError } from "./LoadError";
 import { SilverBubble } from "./SilverBubble";
 import { CardGrid } from "./motion";
@@ -85,6 +86,9 @@ export function RadarView({ me }: { me?: any }) {
   const [cityFilter, setCityFilter] = useState("Все города");
   const [nicheFilter, setNicheFilter] = useState("");
   const [siteFilter, setSiteFilter] = useState("");
+  const compact = useCompactLayout();
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterCount = [siteFilter, nicheFilter, cityFilter !== "Все города"].filter(Boolean).length;
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
   const [currentId, setCurrentId] = useState<number | null>(null);
@@ -157,6 +161,77 @@ export function RadarView({ me }: { me?: any }) {
 
   const current = currentId ? companies.find((c) => c.id === currentId) || null : null;
 
+  const stages = (
+    <div className="xr-base-scroll">
+      <div className="xr-row xr-base-stages" role="group" aria-label="Статус компании">
+        {!compact && <SilverBubble />}
+        {stageCounts.map(({ id, label, count }) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={stageFilter === id}
+            onClick={() => setStageFilter(id)}
+          >
+            {compact ? (id === "demo_sent" ? "Демо" : id === "meeting" ? "Встреча" : label) : <>{label} <span>{count}</span></>}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+  const siteControls = (
+    <div className="xr-row" role="group" aria-label="Статус сайта">
+      <SilverBubble />
+      {["", "Нет сайта", "Шаблон • Tilda", "Устаревший сайт"].map((st) => (
+        <button
+          key={st || "any"}
+          type="button"
+          aria-pressed={siteFilter === st}
+          onClick={() => setSiteFilter(st)}
+        >
+          {st || "Любой сайт"}
+        </button>
+      ))}
+    </div>
+  );
+  const locationControls = (<>
+    <div className="xr-filter-scroll">
+      <div className="xr-row xr-city-controls" role="group" aria-label="Город">
+        <SilverBubble />
+        {allCities.map((city) => (
+          <button
+            key={city}
+            type="button"
+            aria-pressed={cityFilter === city}
+            onClick={() => setCityFilter(city)}
+          >
+            {city}
+          </button>
+        ))}
+      </div>
+    </div>
+
+    <div className="xr-filter-scroll">
+      <div className="xr-row xr-niche-controls" role="group" aria-label="Ниша">
+        {NICHES.map((n) => (
+          <button
+            key={n}
+            type="button"
+            aria-pressed={nicheFilter === n}
+            onClick={() => setNicheFilter(nicheFilter === n ? "" : n)}
+          >
+            {nicheFilter === n && "✓ "}
+            {n}
+          </button>
+        ))}
+        {nicheFilter && (
+          <button type="button" onClick={() => setNicheFilter("")}>
+            Сбросить
+          </button>
+        )}
+      </div>
+    </div>
+  </>);
+
   return (
     <section className="xr-root" aria-label="Радар">
       <div className="s5-head">
@@ -167,85 +242,40 @@ export function RadarView({ me }: { me?: any }) {
           </p>
         </div>
         <button type="button" className="s5-btn-pos" onClick={() => setAdding(true)}>
-          + Добавить компанию
+          {compact ? "+ Добавить" : "+ Добавить компанию"}
         </button>
       </div>
 
-      <div className="xr-base-scroll">
-        <div className="xr-row xr-base-stages" role="group" aria-label="Статус компании">
-          <SilverBubble />
-          {stageCounts.map(({ id, label, count }) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={stageFilter === id}
-              onClick={() => setStageFilter(id)}
-            >
-              {label} <span>{count}</span>
-            </button>
-          ))}
-        </div>
-      </div>
+      {!compact && stages}
 
-      <div className="xr-row">
+      <div className="xr-row xr-search">
         <input
           type="search"
           aria-label="Поиск компаний"
-          placeholder="Поиск по названию, адресу, контакту или телефону..."
+          placeholder={compact ? "Поиск компаний" : "Поиск по названию, адресу, контакту или телефону..."}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <div className="xr-row" role="group" aria-label="Статус сайта">
-          <SilverBubble />
-          {["", "Нет сайта", "Шаблон • Tilda", "Устаревший сайт"].map((st) => (
-            <button
-              key={st || "any"}
-              type="button"
-              aria-pressed={siteFilter === st}
-              onClick={() => setSiteFilter(st)}
-            >
-              {st || "Любой сайт"}
-            </button>
-          ))}
-        </div>
+        {compact ? (
+          <button type="button" className="xr-toggle" aria-expanded={filtersOpen}
+            aria-label={filterCount ? "Фильтры, выбрано " + filterCount : "Фильтры"}
+            onClick={() => setFiltersOpen(open => !open)}>
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+              <path d="M3 7h4m5 0h9M3 17h9m5 0h4" /><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/>
+            </svg>
+            {filterCount > 0 && <span>{filterCount}</span>}
+          </button>
+        ) : siteControls}
       </div>
 
-      <div className="xr-filter-scroll">
-        <div className="xr-row xr-city-controls" role="group" aria-label="Город">
-          <SilverBubble />
-          {allCities.map((city) => (
-            <button
-              key={city}
-              type="button"
-              aria-pressed={cityFilter === city}
-              onClick={() => setCityFilter(city)}
-            >
-              {city}
-            </button>
-          ))}
+      {compact ? filtersOpen && (
+        <div className="xr-panel">
+          {siteControls}
+          {locationControls}
         </div>
-      </div>
+      ) : locationControls}
 
-      <div className="xr-filter-scroll">
-        <div className="xr-row xr-niche-controls" role="group" aria-label="Ниша">
-          {NICHES.map((n) => (
-            <button
-              key={n}
-              type="button"
-              aria-pressed={nicheFilter === n}
-              onClick={() => setNicheFilter(nicheFilter === n ? "" : n)}
-            >
-              {nicheFilter === n && "✓ "}
-              {n}
-            </button>
-          ))}
-          {nicheFilter && (
-            <button type="button" onClick={() => setNicheFilter("")}>
-              Сбросить
-            </button>
-          )}
-        </div>
-      </div>
+      {compact && stages}
 
       {err ? <LoadError message={err} retry={load} /> : loading && !companies.length ? (
         <div className="s5-empty">
@@ -283,6 +313,20 @@ export function RadarView({ me }: { me?: any }) {
         <CardGrid className="xr-grid">
           {visible.map((c) => {
             const activePv = c.previews.find((p) => p.active);
+            if (compact) return (
+              <article className="xr-card xr-compact" key={c.id} onClick={() => setCurrentId(c.id)}>
+                <div>
+                  <h3>{c.name}</h3>
+                  <span>{STAGES[c.stage] || c.stage}</span>
+                </div>
+                <p>{c.city}{c.address && ", " + c.address} · {c.niche}</p>
+                <div>
+                  <span>{c.siteStatus}</span>
+                  {activePv ? <span>Превью · {activePv.views}</span> : c.issues[0] && <span>{c.issues[0]}</span>}
+                  <button type="button" aria-label={"Открыть карточку " + c.name}>Открыть →</button>
+                </div>
+              </article>
+            );
             return (
               <article className="xr-card" key={c.id} onClick={() => setCurrentId(c.id)}>
                 <div className="xr-row xr-badges">
