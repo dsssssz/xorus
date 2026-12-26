@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, useState, type PointerEvent } from "react";
-import { SilverSeal } from "./SilverSeal";
+import { useId, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { X_OUTLINES } from "./ui";
 import { Icon, plural, rub } from "./ui";
 import "./mobile-showcase.css";
 
@@ -19,7 +19,26 @@ type Props = {
   onOpen: (id: number) => void;
 };
 
-const pad = (n: number) => String(n).padStart(2, "0");
+
+// Original «Стык» geometry, viewBox 57 179 862 625 — do not distort.
+function TopMark() {
+  const id = useId();
+  return <svg className="mobile-top-mark" viewBox="57 179 862 625" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id={id} x1="8%" y1="0%" x2="92%" y2="100%">
+        <stop offset="0" stopColor="#f7f8fa" stopOpacity="0.72" />
+        <stop offset=".22" stopColor="#c5cad2" stopOpacity="0.38" />
+        <stop offset=".46" stopColor="#eef0f3" stopOpacity="0.62" />
+        <stop offset=".62" stopColor="#8d949e" stopOpacity="0.28" />
+        <stop offset=".82" stopColor="#d8dce3" stopOpacity="0.55" />
+        <stop offset="1" stopColor="#aeb4bd" stopOpacity="0.34" />
+      </linearGradient>
+    </defs>
+    <g fill={`url(#${id})`}>
+      {X_OUTLINES.map((points, i) => <polygon key={i} points={points.map(pair => pair.join(",")).join(" ")} />)}
+    </g>
+  </svg>;
+}
 
 // Feed already chooses this component below the desktop breakpoint.
 export function MobileTopShowcase(props: Props) {
@@ -183,21 +202,12 @@ function Deck({ items, services, onOpen }: Props) {
 
   const index = active % count;
 
-  const label = services ? "услуга" : "задача";
   return <section className="mobile-top" aria-label={services ? "Топ услуг" : "Топ задач"}
     onKeyDown={e => {
       if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
       e.preventDefault();
       advance(e.key === "ArrowRight" ? 1 : -1);
     }}>
-    <div className="mobile-top-head">
-      <strong>Топ сейчас</strong>
-      <span className="num" aria-live="polite" aria-atomic="true">{pad(index + 1)} / {pad(count)}</span>
-      {count > 1 && <button type="button" aria-label={"Следующая " + label}
-        onClick={() => advance(1)}>
-        {items.map((item, i) => <i key={item.id} data-current={i === index} />)}
-      </button>}
-    </div>
     <button ref={deck} type="button" className="mobile-top-deck"
       onPointerDown={start} onPointerMove={move} onPointerUp={end}
       onPointerCancel={end} onLostPointerCapture={end}
@@ -206,11 +216,13 @@ function Deck({ items, services, onOpen }: Props) {
       }}>
       {cards.map((item, i) => {
         return <span key={i} className="mobile-top-card" aria-hidden={i !== active}>
-          <SilverSeal/>
+          <TopMark/>
           <span className="mobile-top-meta">
-            <span>{item.cat}</span>
-            <span><Icon n="lock" s={12} />Сейф 72ч</span>
-            <span aria-hidden="true"><Icon n="arrow" s={14} sw={2} style={{transform:"rotate(-45deg)"}}/></span>
+            <span className="mobile-top-kicker">Топ</span>
+            <span className="mobile-top-brand">XORUS</span>
+            <span className="mobile-top-cat">{item.cat}</span>
+            <span className="mobile-top-safe"><Icon n="lock" s={12} />Сейф 72ч</span>
+            <span className="mobile-top-go" aria-hidden="true"><Icon n="arrow" s={14} sw={2} style={{transform:"rotate(-45deg)"}}/></span>
           </span>
           <span className="mobile-top-title">{item.title.replace(/(\d) (?=\d{3}\b)/g, "$1\u00a0")}</span>
           <span className="mobile-top-price num">
@@ -220,5 +232,9 @@ function Deck({ items, services, onOpen }: Props) {
         </span>;
       })}
     </button>
+    {count > 1 && <div className="mobile-top-dots" aria-hidden="true">
+      {items.map((item, i) => <i key={item.id} data-current={i === index} />)}
+    </div>}
+    <span className="mobile-top-sr" aria-live="polite" aria-atomic="true">{(services ? "Топ услуг: " : "Топ задач: ") + (index + 1) + " из " + count}</span>
   </section>;
 }

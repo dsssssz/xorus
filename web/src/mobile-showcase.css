@@ -131,7 +131,7 @@
     min-width: 0;
   }
 
-  .mobile-top-meta > span:first-child {
+  .mobile-top-meta > .mobile-top-cat {
     display: inline-flex;
     align-items: center;
     max-width: 48%;
@@ -145,7 +145,7 @@
     font-weight: 500;
   }
 
-  .mobile-top-meta > span:nth-child(2) {
+  .mobile-top-meta > .mobile-top-safe {
     display: inline-flex;
     align-items: center;
     gap: 4px;
@@ -157,7 +157,7 @@
     white-space: nowrap;
   }
 
-  .mobile-top-meta > span:last-child {
+  .mobile-top-meta > .mobile-top-go {
     margin-left: auto;
     display: inline-flex;
     align-items: center;
