@@ -1,5 +1,5 @@
 // XORUS Stage 4 — 5 AI Scenarios (Smart Search, Task Draft, Support, Kupol AI Check, Moderation Arbitration)
-import { callAiJson, getPublicAiStatus, XORUS_APPROVED_RULES, XORUS_RULES_PROMPT, type AiEnv } from "./ai-provider";
+import { callAiJson, getPublicAiStatus, PROMPT_INJECTION_GUARD, wrapUntrustedInput, sanitizeAiText, looksLikePromptLeak, XORUS_APPROVED_RULES, XORUS_RULES_PROMPT, type AiEnv } from "./ai-provider";
 import { check, checkTask } from "./kupol";
 import { listingWarning } from "../../shared/listing";
 import { TASK_MIN } from "./payments";
@@ -133,8 +133,9 @@ export async function handleAiSmartSearch(
       "Допустимые категории (выбирай ТОЛЬКО из списка или null): " + allowedCats.join(", ") + ".",
       'Верни строго JSON: {"category": string|null, "maxBudget": number|null, "minBudget": number|null, "maxDays": number|null, "query": string}.',
       "Никогда не придумывай несуществующие категории и не выдумывай задачи.",
+      PROMPT_INJECTION_GUARD,
     ].join("\n"),
-    user: "Запрос пользователя: " + q,
+    user: wrapUntrustedInput("Запрос пользователя:", q, 300),
     maxTokens: 220,
     temperature: 0.1,
   });
@@ -268,8 +269,9 @@ export async function handleAiTaskDraft(
       "Форматы результата: text, jpg, txt, srt, vtt, md, json.",
       "Никогда не добавляй внешние контакты/ссылки в ТЗ. Бюджет от " + TASK_MIN + " до 50000, срок от 1 до 30 дней.",
       'Верни строго JSON: {"questions": [string], "draft": {"title": string, "cat": string, "desc": string, "price": number, "days": number, "deliveryFormat": "text"|"jpg"|"txt"|"srt"|"vtt"|"md"|"json"}}.',
+      PROMPT_INJECTION_GUARD,
     ].join("\n"),
-    user: JSON.stringify({ idea: cleanIdea, answers: safeAnswers }),
+    user: wrapUntrustedInput("Идея задачи и ответы заказчика (JSON):", JSON.stringify({ idea: cleanIdea, answers: safeAnswers }), 2600),
     maxTokens: 550,
     temperature: 0.25,
   });
@@ -376,33 +378,35 @@ export async function handleAiSupport(env: AiEnv, rawQuestion: string) {
       "Утверждённые правила XORUS:\n" + XORUS_RULES_PROMPT,
       "Если вопроса нет в этих правилах (или нужен разбор конкретного аккаунта/платежа/бага), установи inRules: false, suggestLiveSupport: true и честно предложи создать обращение в живую поддержку.",
       'Верни строго JSON: {"inRules": boolean, "suggestLiveSupport": boolean, "matchedRules": [string], "answer": string}.',
+      PROMPT_INJECTION_GUARD,
     ].join("\n"),
-    user: "Вопрос пользователя: " + question,
+    user: wrapUntrustedInput("Вопрос пользователя:", question, 500),
     maxTokens: 450,
     temperature: 0.1,
   });
 
-  if (!aiRes.ok || typeof aiRes.data?.answer !== "string" || !aiRes.data.answer.trim()) {
+  const cleanAnswer = sanitizeAiText(aiRes.data?.answer, 1400);
+  if (!aiRes.ok || !cleanAnswer || looksLikePromptLeak(cleanAnswer)) {
     return {
       ok: true,
       mode: "fallback" as const,
-      fallbackReason: aiRes.reason,
+      fallbackReason: aiRes.ok ? "parse_error" : aiRes.reason,
       latencyMs: aiRes.latencyMs,
       ...fb,
     };
   }
 
-  const inRules = Boolean(aiRes.data.inRules);
+  const inRules = Boolean(aiRes.data?.inRules);
   return {
     ok: true,
     mode: "ai" as const,
     latencyMs: aiRes.latencyMs,
     inRules,
-    suggestLiveSupport: aiRes.data.suggestLiveSupport ?? !inRules,
-    matchedRules: Array.isArray(aiRes.data.matchedRules)
-      ? aiRes.data.matchedRules.filter((x): x is string => typeof x === "string").slice(0, 4)
+    suggestLiveSupport: aiRes.data?.suggestLiveSupport ?? !inRules,
+    matchedRules: Array.isArray(aiRes.data?.matchedRules)
+      ? aiRes.data.matchedRules.filter((x): x is string => typeof x === "string").map((x) => sanitizeAiText(x, 80)).filter(Boolean).slice(0, 4)
       : fb.matchedRules,
-    answer: aiRes.data.answer.trim().slice(0, 1400),
+    answer: cleanAnswer,
   };
 }
 
@@ -461,8 +465,9 @@ export async function handleAiKupolCheck(
       "Проверь текст объявления на скрытые риски: обход эскроу/сделки, увод в мессенджеры, мошеннические схемы, небезопасный контент для несовершеннолетних, офлайн-встречи.",
       "ВАЖНО: ты только передаёшь сигнал модератору с пояснением, НИКОГДА не рекомендуешь автоматический бан.",
       'Верни строго JSON: {"flagged": boolean, "riskLevel": "none"|"low"|"high", "reasons": [string], "explanation": string}.',
+      PROMPT_INJECTION_GUARD,
     ].join("\n"),
-    user: "Текст объявления:\n" + clean,
+    user: wrapUntrustedInput("Текст объявления:", clean, 2000),
     maxTokens: 320,
     temperature: 0.1,
   });
@@ -665,8 +670,9 @@ export async function handleAiArbitration(env: AiEnv, ctx: ArbitrationContext) {
       "Правила XORUS:\n" + XORUS_RULES_PROMPT,
       'СТРОГИЕ ОГРАНИЧЕНИЯ: никогда не выдумывай факты, ссылайся только на переданные материалы; при нехватке доказательств рекомендуй action: "request_evidence"; ты только даёшь рекомендацию, решение и деньги всегда за модератором.',
       'Верни строго JSON: {"confirmedFacts": [{"text": string, "ref": string}], "contradictions": [{"text": string, "ref": string}], "missingEvidence": [string], "recommendation": {"action": "pay_teen"|"refund"|"split_custom"|"request_evidence", "label": string, "teenPercent": number|null, "rationale": string, "refs": [string]}}.',
+      PROMPT_INJECTION_GUARD,
     ].join("\n"),
-    user: JSON.stringify(ctx).slice(0, 6000),
+    user: wrapUntrustedInput("Материалы сделки (JSON):", JSON.stringify(ctx), 6000),
     maxTokens: 700,
     temperature: 0.15,
   });
