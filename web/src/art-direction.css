@@ -155,3 +155,30 @@ h1, h2, :is(.xr-root, .xs-root) h2 { text-wrap: balance; }
   .feed .ai-bar--collapsed { margin-block: 4px 8px; }
   #task-reply, .composer input.input { font-size: 16px; }
 }
+
+/* Unified mobile search row: clean 44x44 icon-only Filters button next to Search + AI pill */
+@media (max-width: 540px) {
+  .feed .feed-tools .finder:has(.finder-ai) {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-left: 11px;
+    padding-right: 6px;
+  }
+  .feed .feed-tools .finder:has(.finder-ai) + .filters-button {
+    width: 44px !important;
+    min-width: 44px !important;
+    height: 44px;
+    padding: 0 !important;
+    gap: 0 !important;
+    font-size: 0 !important;
+    line-height: 0 !important;
+    flex: 0 0 44px;
+    justify-content: center;
+  }
+  .feed .feed-tools .finder:has(.finder-ai) + .filters-button .filters-label { display: none; }
+  .feed .feed-tools .finder:has(.finder-ai) + .filters-button svg {
+    width: 19px;
+    height: 19px;
+    flex: none;
+  }
+}

@@ -7,7 +7,7 @@ import { SilverBubble, type SilverMemory } from "./SilverBubble";
 import "./theme";
 import "./stage3.css";
 import "./stage4.css";
-import { AiSmartSearchBar, AiArbitrationPanel } from "./Stage4AI";
+import { AiSearchResultsPanel, type AiSearchResult, AiArbitrationPanel } from "./Stage4AI";
 import { TaskManagePanel, MyTasksSection, PortfolioShowcase3D, RepeatOrderSheet } from "./Stage3";
 import {LiveContractComposer} from "./LiveContractComposer";
 import { ChatDealBar, ChatDeliveryCard, ChatDeliverSheet } from "./ChatDealBar";
@@ -433,7 +433,7 @@ function TaskCard({ t, saved, toggle, skill, fresh, canReply, reasons, interestM
   </article>;
 }
 const BUDGETS = [{ k: "", l: "Любой бюджет", compact: "Любой" }, { k: "lt1", l: "Меньше 1 000 ₽", compact: "< 1 000 ₽" }, { k: "1-3", l: "1 000 – 2 999 ₽", compact: "1 000–2 999 ₽" }, { k: "gt3", l: "от 3 000 ₽" }];
-const initialFilters = { q:"",cat:"",budget:"",sort:"new" as SortKey,mode:"Все",days:0,easy:false };
+const initialFilters = { minBudget: null as number|null, maxBudget: null as number|null, q:"",cat:"",budget:"",sort:"new" as SortKey,mode:"Все",days:0,easy:false };
 type Filters = typeof initialFilters;
 function readFilters(key:string):Filters {
 
@@ -441,7 +441,7 @@ function readFilters(key:string):Filters {
     const f = JSON.parse(sessionStorage.getItem(key) || "null");
     if (f && typeof f.q==="string" && typeof f.cat==="string" && BUDGETS.some(b=>b.k===f.budget)
       && ["new","price","cheap","fast"].includes(f.sort) && ["Все","Для тебя","Избранное"].includes(f.mode)
-      && [0,1,3,7,14].includes(f.days) && typeof f.easy==="boolean") return f;
+      && Number.isInteger(f.days) && f.days>=0 && f.days<=365 && typeof f.easy==="boolean") return f;
   } catch {}
   return initialFilters;
 }
@@ -457,8 +457,11 @@ function useFeedFilters(uid:number,services:boolean) {
     set({key:target,value:next});
     try {sessionStorage.setItem(target,JSON.stringify(next))} catch {}
   }
-  return {...value,setQ:(q:string)=>patch({q}),setCat:(cat:string)=>patch({cat}),
-    setBudget:(budget:string)=>patch({budget}),setSort:(sort:SortKey)=>patch({sort}),
+  return {...value,applyAi:(f:AiSearchResult["filters"])=>patch({
+      q:f.query || "",cat:f.category || "",days:f.maxDays ?? 0,budget:"",
+      minBudget:f.minBudget ?? null,maxBudget:f.maxBudget ?? null
+    }),setQ:(q:string)=>patch({q}),setCat:(cat:string)=>patch({cat}),
+    setBudget:(budget:string)=>patch({budget,minBudget:null,maxBudget:null}),setSort:(sort:SortKey)=>patch({sort}),
     change:(mode:string)=>patch({mode}),setDays:(days:number)=>patch({days}),setEasy:(easy:boolean)=>patch({easy}),
     selectTaskCategory:(cat:string)=>patch({...initialFilters,cat},"xorus-filters:"+uid+":tasks"),
     reset:()=>patch(initialFilters)};
@@ -555,6 +558,39 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
     } catch { toast("Не удалось сохранить интересы в браузере"); }
   }
   const all: any[] = data?.tasks || [];
+  const [aiDraft,setAiDraft]=useState<string|null>(null);
+  const aiMode=aiDraft!==null;
+  const [aiBusy,setAiBusy]=useState(false);
+  const [aiRes,setAiRes]=useState<AiSearchResult|null>(null);
+  const aiRequest=useRef(0);
+  const finderQuery=services ? q : aiDraft ?? q;
+  function editAi(text:string|null){
+    ++aiRequest.current;
+    setAiBusy(false);
+    setAiRes(null);
+    setAiDraft(text);
+  }
+  function clearAi(){editAi(null);}
+  useEffect(()=>{
+    clearAi();
+    return ()=>{++aiRequest.current;};
+  },[uid,services]);
+  async function runAiSearch(text=finderQuery){
+    const query=text.trim();
+    if(query.length<2 || aiBusy)return;
+    const request=++aiRequest.current;
+    setAiDraft(text);
+    setAiBusy(true);
+    setAiRes(null);
+    try {
+      const result=await call<AiSearchResult>("/ai/search",{query});
+      if(request===aiRequest.current)setAiRes(result);
+    } catch(x){
+      if(request===aiRequest.current)toast(err(x));
+    } finally {
+      if(request===aiRequest.current)setAiBusy(false);
+    }
+  }
   const [searches,rememberSearch]=useSearchInterests(uid);
   const searchTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
   useEffect(()=>()=>clearTimeout(searchTimer.current),[uid,services]);
@@ -576,6 +612,8 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
     if(services||!all.length)return;
     try{localStorage.setItem(seenKey,String(Math.max(previous,...all.map(t=>t.createdAt))))}catch{}
   },[services,data,seenKey,previous]);
+  const {minBudget,maxBudget}=p.filters;
+  const customBudget=minBudget!=null || maxBudget!=null;
   const localList = useMemo(() => {
     let l = searchItems(cat ? all.filter(t=>t.cat===cat) : all,q);
     if (mode === "Избранное") l = l.filter(t => saved.includes(t.id));
@@ -586,6 +624,8 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
         l.sort((a,b)=>rank.get(a.id)!-rank.get(b.id)!);
       }
     }
+    if (minBudget!=null) l=l.filter(t=>t.price>=minBudget);
+    if (maxBudget!=null) l=l.filter(t=>t.price<=maxBudget);
     if (days) l = l.filter(t => t.days <= days);
     if (easy) l = l.filter(beginner);
     if (budget === "lt1") l = l.filter((t) => t.price < 1000); if (budget === "1-3") l = l.filter((t) => t.price >= 1000 && t.price < 3000); if (budget === "gt3") l = l.filter((t) => t.price >= 3000);
@@ -593,8 +633,8 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
     if (sort === "cheap") l = [...l].sort((a, b) => a.price - b.price);
     if (sort === "fast") l = [...l].sort((a, b) => a.days - b.days);
     return l;
-  }, [all, cat, q, budget, sort, days, easy, mode, saved, matches]);
-  const taskPage=useTaskPage(uid,!services && mode==="Все",{q,cat,budget,sort,days,easy});
+  }, [all, cat, q, budget, minBudget, maxBudget, sort, days, easy, mode, saved, matches]);
+  const taskPage=useTaskPage(uid,!customBudget && !services && mode==="Все",{q,cat,budget,sort,days,easy});
   const list=taskPage.data?.tasks ?? (taskPage.loading || taskPage.error ? [] : localList);
   const pageInfo=taskPage.data;
   const entries=services ? catalog:all;
@@ -609,6 +649,7 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
     {label:q.trim()?"«"+q.trim()+"»":"",remove:()=>setQ("")},
     {label:!services && easy?"Без опыта":"",remove:()=>setEasy(false)},
     {label:days?deadlineName(days):"",remove:()=>setDays(0)},
+    {label:customBudget?[minBudget!=null?"От "+rub(minBudget):"",maxBudget!=null?"До "+rub(maxBudget):""].filter(Boolean).join(" · "):"",remove:()=>setBudget("")},
     {label:budget?BUDGETS.find(b=>b.k===budget)?.l:"",remove:()=>setBudget("")},
     {label:mode!=="Все"?mode:"",remove:()=>change("Все")},
     {label:sort==="price"?"Дороже":sort==="cheap"?"Дешевле":sort==="fast"?"Сначала короткие":"",remove:()=>setSort("new")}
@@ -743,7 +784,7 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
       }}>Далее</button>
     </nav>}
   </>;
-  const count=!services && !cat && !q.trim() && !days && !budget && !easy ? pageInfo?.total ?? entries?.length ?? 0 : entries?.length ?? 0;
+  const count=!services && !cat && !q.trim() && !days && !budget && !customBudget && !easy ? pageInfo?.total ?? entries?.length ?? 0 : entries?.length ?? 0;
   const [passHover, setPassHover] = useState<any>(null);
   const passAll = useMemo(() => [...(entries ?? [])].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0)), [entries]);
   const passMax = passAll.reduce((max, task) => Math.max(max, task.price), 0);
@@ -858,21 +899,46 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
         </div>}
       </div>
       {browsing && <div className="feed-tools">
-        <Finder query={q} change={search} onSearch={cat=>{
+        <Finder query={finderQuery} change={!services && aiMode ? editAi : search} ai={services?undefined:{
+          active:aiMode || !!aiRes,busy:aiBusy,
+          onToggle:()=>{
+            if(finderQuery.trim().length>=2)void runAiSearch();
+            else if(aiMode)clearAi();
+            else setAiDraft(q);
+          },
+          onClear:()=>{clearAi();search("");},
+          onSubmit:()=>void runAiSearch()
+        }} onSearch={cat=>{
           if(!services){clearTimeout(searchTimer.current);rememberSearch([cat]);}
         }} uid={uid} route={services ? "/services" : "/"} mobile={!p.wide} hits={data ? list : undefined} onCommand={openPalette} />
         <button className="filters-button" aria-label="Фильтры" aria-expanded={options} onClick={() => showOptions(true)}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M2 7h5m5 0h10M2 17h11m5 0h4" /><circle cx="9.5" cy="7" r="2.5" /><circle cx="15.5" cy="17" r="2.5" /></svg>
-          Фильтры{chips.length > 0 && " · " + chips.length}
+          <span className="filters-label">Фильтры{chips.length > 0 && " · " + chips.length}</span>
         </button>
       </div>}
     </div>
+    {!services && (aiMode || aiBusy || aiRes) && (
+      aiBusy ? <div className="ai-hint" role="status">✦ ИИ подбирает задачи…</div> :
+      aiRes ? <AiSearchResultsPanel res={aiRes} onReset={clearAi} onApply={filters=>{
+        p.filters.applyAi(filters);
+        clearAi();
+        toast("Фильтры ИИ-поиска применены");
+      }}/> :
+      <div className="ai-hint">
+        <div className="ai-examples">
+          {["Монтаж шортсов до 2000 ₽","ТГ-бот за 3 дня","Превью для YouTube"].map(example=>
+            <button type="button" className="ai-chip" key={example} onClick={()=>runAiSearch(example)}>{example}</button>
+          )}
+        </div>
+        <button type="button" className="ai-reset" aria-label="Сбросить ИИ" onClick={clearAi}><Icon n="x" s={16}/></button>
+      </div>
+    )}
     {browsing && (!services || !!count) && <div className="category-scroll">
       <div className="category-track">
         <SilverBubble />
         {["", ...(data?.cats || data?.platform?.cats || CATS)].map(c =>
           <button key={c} data-cat={c || undefined} className={"chip" + (cat === c ? " on" : "")} aria-pressed={cat === c} onClick={() => setCat(cat === c ? "" : c)}>
-            <CategoryIcon name={c || undefined} />{c || "Все"} {(!q.trim() && !days && !budget && !easy) && <span>{c ? counts[c] || 0 : count}</span>}
+            <CategoryIcon name={c || undefined} />{c || "Все"} {(!q.trim() && !days && !budget && !customBudget && !easy) && <span>{c ? counts[c] || 0 : count}</span>}
           </button>)}
       </div>
     </div>}
@@ -898,11 +964,6 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
       </button>)}
     </div>}
     </>}
-    {!services && <AiSmartSearchBar onApplyFilters={(f) => {
-      if (f.category) p.filters.setCat(f.category);
-      if (f.query) search(f.query);
-      toast("Фильтры ИИ-поиска применены");
-    }} />}
     {services ?
       <div className="feed-swap" key={"svc|"+uid}><Services pickId={pickServiceId} onPickHandled={() => setPickServiceId(null)} onMode={setSvcMode} onCount={setServiceCount} onCatalog={setCatalog} role={u?.role} consent={u?.consent && (p.me?.eligibility?.orderAllowed ?? true)} cats={data?.platform?.cats || CATS} {...{ q, cat, budget, days, sort }} login={() => askAuth({ kind: "post", route: "/services" })} /></div>
       : grid}

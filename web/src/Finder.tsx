@@ -15,7 +15,15 @@ export function recordView(uid:number,id:number){
   try{sessionStorage.setItem("xorus-recent:"+uid,JSON.stringify([id,...recent(uid).filter(x=>x!==id)].slice(0,5)));}catch{}
 }
 
-export function Finder({uid=0,route,mobile,hits,onCommand,query,change,onSearch}:{onSearch?:(category:string)=>void;query:string;change:(q:string)=>void;uid?:number;route:string;mobile?:boolean;hits?:TaskHit[];onCommand?:()=>void}){
+type FinderAI = {
+  active:boolean;
+  busy:boolean;
+  onToggle:()=>void;
+  onSubmit:()=>void;
+  onClear:()=>void;
+};
+
+export function Finder({ai,uid=0,route,mobile,hits,onCommand,query,change,onSearch}:{ai?:FinderAI;onSearch?:(category:string)=>void;query:string;change:(q:string)=>void;uid?:number;route:string;mobile?:boolean;hits?:TaskHit[];onCommand?:()=>void}){
 
   const [focus,setFocus]=useState(false),[selected,select]=useState(-1);
   const input=useRef<HTMLInputElement>(null);
@@ -24,9 +32,11 @@ export function Finder({uid=0,route,mobile,hits,onCommand,query,change,onSearch}
   const typed=!!query.trim();
   const results=typed ? (hits?.slice(0,5)||[]) :
     recentIds.map(n=>hits?.find(t=>t.id===n)).filter((t):t is TaskHit=>!!t);
-  const show=!!(focus && route==="/" && hits && results.length);
+  const show=!!(!ai?.active && focus && route==="/" && hits && results.length);
   const active=show?results[selected]:undefined;
   const services=route==="/services";
+  const placeholder=services?"Найти услугу":ai?.active?"Опиши задачу для ИИ…":
+    mobile || !ai?"Найти задачу":"Найти задачу или описать для ИИ";
   const label=services?"Поиск услуг":"Поиск задач";
   function open(){setRecent(recent(uid));select(-1);setFocus(true);}
   function close(){select(-1);setFocus(false);}
@@ -49,19 +59,34 @@ export function Finder({uid=0,route,mobile,hits,onCommand,query,change,onSearch}
     <Icon n="search" s={mobile?20:18}/>
     <input ref={input} role="combobox" aria-label={label} aria-autocomplete="list" aria-expanded={show}
       aria-controls={show?id:undefined} aria-activedescendant={active?id+"-"+active.id:undefined}
-      placeholder={services?"Найти услугу":"Найти задачу"} value={query} maxLength={100} autoComplete="off" enterKeyHint="search"
+      placeholder={placeholder} value={query} maxLength={100} autoComplete="off" enterKeyHint="search"
       onFocus={open} onClick={()=>{if(!focus)open();}}
       onChange={e=>{change(e.target.value);select(-1);setFocus(true);}}
       onKeyDown={e=>{
         if(e.nativeEvent.isComposing)return;
         if(e.key==="Escape"){e.stopPropagation();e.preventDefault();e.currentTarget.blur();close();}
-        if(e.key==="Enter"){e.preventDefault();active?choose(active):submit();}
+        if(e.key==="Enter"){
+          e.preventDefault();
+          if(ai?.active){
+            if(!ai.busy && query.trim().length>=2){
+              e.currentTarget.blur();
+              ai.onSubmit();
+            }
+          }else if(active)choose(active);
+          else submit();
+        }
         if((e.key==="ArrowDown"||e.key==="ArrowUp")&&show&&results.length){
           e.preventDefault();
           select(e.key==="ArrowDown"?(selected+1)%results.length:selected<=0?results.length-1:selected-1);
         }
       }}/>
-    {query?<button type="button" className="clear-query" aria-label="Очистить поиск" onMouseDown={e=>e.preventDefault()} onClick={()=>{change("");input.current?.focus();open();}}><Icon n="x" s={15}/></button>:!mobile&&<button type="button" className="kbd kbd-btn" aria-label="Быстрый поиск и команды" title={shortcut} onMouseDown={e=>e.preventDefault()} onClick={()=>{close();onCommand?.();}}>{shortcut}</button>}
+    {query?<button type="button" className="clear-query" aria-label="Очистить поиск" onMouseDown={e=>e.preventDefault()} onClick={()=>{if(ai?.active)ai.onClear();else change("");input.current?.focus();open();}}><Icon n="x" s={15}/></button>:!mobile&&<button type="button" className="kbd kbd-btn" aria-label="Быстрый поиск и команды" title={shortcut} onMouseDown={e=>e.preventDefault()} onClick={()=>{close();onCommand?.();}}>{shortcut}</button>}
+    {ai && <button type="button" className="finder-ai" aria-label="ИИ-поиск"
+      aria-pressed={ai.active} disabled={ai.busy} onClick={()=>{
+        close();
+        ai.onToggle();
+        if(!ai.active && query.trim().length<2)input.current?.focus();
+      }}>{ai.busy?"…":"✦ ИИ"}</button>}
     {show && <div className="suggest" onMouseDown={e=>e.preventDefault()}>
       <div className="suggest-title">{typed?"Найдено · "+hits!.length:"Недавно открывали"}
         {typed?<span>Бюджет</span>:<button onClick={()=>{try{sessionStorage.removeItem("xorus-recent:"+uid);}catch{}setRecent([]);close();}}>Очистить</button>}
