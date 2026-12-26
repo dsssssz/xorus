@@ -12,89 +12,363 @@ if (typeof window !== "undefined" && typeof Image !== "undefined") {
 }
 import "./wallet-cards.css";
 
+// Precomputed deterministic horological guilloché & bezel geometry for Obsidian
+const OBSIDIAN_GEO = (() => {
+  const f = (n: number) => n.toFixed(2);
+
+  // Engine-turned sinusoidal guilloché wave ring around (cx, cy)
+  const makeWaveRing = (
+    cx: number,
+    cy: number,
+    rx: number,
+    ry: number,
+    lobes: number,
+    amp: number,
+    phase: number,
+    steps = 180
+  ) => {
+    const pts: string[] = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = (i / steps) * Math.PI * 2;
+      const mod = 1 + (amp / rx) * Math.sin(lobes * t + phase);
+      const x = cx + Math.cos(t) * rx * mod;
+      const y = cy + Math.sin(t) * ry * mod;
+      pts.push((i === 0 ? "M" : "L") + f(x) + " " + f(y));
+    }
+    return pts.join("") + "Z";
+  };
+
+  // Front rosette centered on medallion (159, 100)
+  const cx = 159;
+  const cy = 100;
+  const frontWaves = [
+    makeWaveRing(cx, cy, 46, 42, 24, 2.3, 0),
+    makeWaveRing(cx, cy, 46, 42, 24, 2.3, Math.PI),
+    makeWaveRing(cx, cy, 58, 51, 30, 2.7, 0),
+    makeWaveRing(cx, cy, 58, 51, 30, 2.7, Math.PI),
+    makeWaveRing(cx, cy, 72, 62, 36, 3.1, 0),
+    makeWaveRing(cx, cy, 72, 62, 36, 3.1, Math.PI),
+    makeWaveRing(cx, cy, 88, 74, 42, 3.4, 0),
+    makeWaveRing(cx, cy, 88, 74, 42, 3.4, Math.PI),
+    makeWaveRing(cx, cy, 106, 87, 48, 3.2, 0),
+    makeWaveRing(cx, cy, 124, 100, 54, 2.8, Math.PI / 2),
+  ];
+
+  // 72 fine radial sunburst engraving rays
+  const frontRays: string[] = [];
+  for (let i = 0; i < 72; i++) {
+    const t = (i / 72) * Math.PI * 2;
+    const x1 = cx + Math.cos(t) * 39;
+    const y1 = cy + Math.sin(t) * 37;
+    const x2 = cx + Math.cos(t) * 144;
+    const y2 = cy + Math.sin(t) * 116;
+    frontRays.push("M" + f(x1) + " " + f(y1) + "L" + f(x2) + " " + f(y2));
+  }
+
+  // Back rosette centered on (159, 104)
+  const backWaves = [
+    makeWaveRing(159, 104, 34, 30, 20, 2.0, 0),
+    makeWaveRing(159, 104, 34, 30, 20, 2.0, Math.PI),
+    makeWaveRing(159, 104, 52, 44, 28, 2.6, 0),
+    makeWaveRing(159, 104, 52, 44, 28, 2.6, Math.PI),
+    makeWaveRing(159, 104, 72, 60, 36, 3.0, 0),
+    makeWaveRing(159, 104, 94, 76, 44, 3.2, Math.PI),
+  ];
+  const backRays: string[] = [];
+  for (let i = 0; i < 48; i++) {
+    const t = (i / 48) * Math.PI * 2;
+    const x1 = 159 + Math.cos(t) * 16;
+    const y1 = 104 + Math.sin(t) * 14;
+    const x2 = 159 + Math.cos(t) * 134;
+    const y2 = 104 + Math.sin(t) * 104;
+    backRays.push("M" + f(x1) + " " + f(y1) + "L" + f(x2) + " " + f(y2));
+  }
+
+  // Medallion 60 precision bezel notches + 12 accentuated hour indices
+  const bezelMinor: string[] = [];
+  const bezelMajor: string[] = [];
+  for (let i = 0; i < 60; i++) {
+    const t = (i / 60) * Math.PI * 2 - Math.PI / 2;
+    const isMajor = i % 5 === 0;
+    const rxO = 37.9;
+    const ryO = 46.9;
+    const rxI = isMajor ? 34.4 : 35.8;
+    const ryI = isMajor ? 43.4 : 44.8;
+    const d = "M" + f(40 + Math.cos(t) * rxO) + " " + f(49 + Math.sin(t) * ryO) + "L" + f(40 + Math.cos(t) * rxI) + " " + f(49 + Math.sin(t) * ryI);
+    if (isMajor) bezelMajor.push(d);
+    else bezelMinor.push(d);
+  }
+
+  // Medallion internal 36-ray sunburst dial engraving
+  const dialRays: string[] = [];
+  for (let i = 0; i < 36; i++) {
+    const t = (i / 36) * Math.PI * 2;
+    const x1 = 40 + Math.cos(t) * 7.5;
+    const y1 = 49 + Math.sin(t) * 9.5;
+    const x2 = 40 + Math.cos(t) * 31.2;
+    const y2 = 49 + Math.sin(t) * 40.2;
+    dialRays.push("M" + f(x1) + " " + f(y1) + "L" + f(x2) + " " + f(y2));
+  }
+
+  // Frame vernier tick tracks
+  const makeTicks = (xStart: number, xEnd: number, yBase: number, dir: 1 | -1) => {
+    const minor: string[] = [];
+    const major: string[] = [];
+    let idx = 0;
+    for (let x = xStart; x <= xEnd + 0.01; x += 3.6) {
+      const isMaj = idx % 5 === 0;
+      const len = isMaj ? 2.5 : 1.45;
+      const d = "M" + f(x) + " " + f(yBase) + "V" + f(yBase + dir * len);
+      if (isMaj) major.push(d);
+      else minor.push(d);
+      idx++;
+    }
+    return { minor: minor.join(""), major: major.join("") };
+  };
+
+  return {
+    frontWaves,
+    frontRaysPath: frontRays.join(""),
+    backWaves,
+    backRaysPath: backRays.join(""),
+    bezelMinorPath: bezelMinor.join(""),
+    bezelMajorPath: bezelMajor.join(""),
+    dialRaysPath: dialRays.join(""),
+    topL: makeTicks(26, 108.8, 6.2, 1),
+    topR: makeTicks(209.2, 292, 6.2, 1),
+    topFull: makeTicks(26, 292, 6.2, 1),
+    botFull: makeTicks(26, 292, 181.8, -1),
+  };
+})();
+
 function ObsidianSurfaceSvg({ id, back }: { id: string; back?: boolean }) {
   return (
     <svg className="xcard-obsidian-surface" viewBox="0 0 318 188" fill="none" preserveAspectRatio="none" aria-hidden="true">
       <defs>
-        <linearGradient id={id + "f1"} x1="0" y1="0" x2="318" y2="188" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.038" />
-          <stop offset="46%" stopColor="#CBD4E6" stopOpacity="0.015" />
-          <stop offset="100%" stopColor="#000000" stopOpacity="0" />
+        {/* Directional studio key-light gradients for cleaved volcanic glass facets */}
+        <linearGradient id={id + "fl1"} x1="0" y1="0" x2="138" y2="100" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#202634" stopOpacity="0.62" />
+          <stop offset="55%" stopColor="#0D1018" stopOpacity="0.48" />
+          <stop offset="100%" stopColor="#040508" stopOpacity="0.24" />
         </linearGradient>
-        <linearGradient id={id + "f2"} x1="318" y1="0" x2="90" y2="188" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.042" />
-          <stop offset="55%" stopColor="#000000" stopOpacity="0" />
-          <stop offset="100%" stopColor="#000000" stopOpacity="0.44" />
+        <linearGradient id={id + "fl2"} x1="64" y1="0" x2="210" y2="96" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#171C28" stopOpacity="0.54" />
+          <stop offset="100%" stopColor="#05060A" stopOpacity="0.18" />
         </linearGradient>
-        <linearGradient id={id + "r1"} x1="88" y1="0" x2="236" y2="188" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0" />
-          <stop offset="28%" stopColor="#E6ECF6" stopOpacity="0.24" />
-          <stop offset="68%" stopColor="#B8C2D4" stopOpacity="0.10" />
-          <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+        <linearGradient id={id + "fl3"} x1="318" y1="0" x2="180" y2="144" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#1D2330" stopOpacity="0.58" />
+          <stop offset="48%" stopColor="#0C0F16" stopOpacity="0.34" />
+          <stop offset="100%" stopColor="#020305" stopOpacity="0.48" />
         </linearGradient>
-        <linearGradient id={id + "r2"} x1="176" y1="0" x2="312" y2="148" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0" />
-          <stop offset="40%" stopColor="#DCE3F0" stopOpacity="0.18" />
-          <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+        <linearGradient id={id + "fl4"} x1="159" y1="100" x2="318" y2="188" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#141822" stopOpacity="0.46" />
+          <stop offset="100%" stopColor="#030406" stopOpacity="0.52" />
         </linearGradient>
-        <radialGradient id={id + "vig"} cx="50%" cy="46%" r="68%">
-          <stop offset="45%" stopColor="#000000" stopOpacity="0" />
-          <stop offset="100%" stopColor="#000000" stopOpacity="0.52" />
+        <linearGradient id={id + "fl5"} x1="0" y1="188" x2="159" y2="100" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#06070B" stopOpacity="0.55" />
+          <stop offset="100%" stopColor="#151924" stopOpacity="0.42" />
+        </linearGradient>
+
+        {/* Razor-sharp specular ridge gradients */}
+        <linearGradient id={id + "rk1"} x1="0" y1="0" x2="318" y2="188" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.06" />
+          <stop offset="28%" stopColor="#E6EDF8" stopOpacity="0.34" />
+          <stop offset="65%" stopColor="#B8C4D8" stopOpacity="0.14" />
+          <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.02" />
+        </linearGradient>
+        <linearGradient id={id + "rk2"} x1="318" y1="0" x2="40" y2="188" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.05" />
+          <stop offset="35%" stopColor="#DCE4F2" stopOpacity="0.28" />
+          <stop offset="72%" stopColor="#9DA8BC" stopOpacity="0.10" />
+          <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.02" />
+        </linearGradient>
+
+        {/* Guilloché radial fade mask — crisp around medallion, dissolves cleanly toward corners */}
+        <radialGradient id={id + "gmaskg"} cx="50%" cy="53%" r="54%">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.92" />
+          <stop offset="44%" stopColor="#FFFFFF" stopOpacity="0.62" />
+          <stop offset="74%" stopColor="#FFFFFF" stopOpacity="0.24" />
+          <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.04" />
         </radialGradient>
-        <pattern id={id + "grain"} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-32)">
-          <line x1="0" y1="0" x2="0" y2="6" stroke="#DCE3F0" strokeWidth="0.45" strokeOpacity="0.024" />
+        <mask id={id + "gmask"}>
+          <rect width="318" height="188" fill={"url(#" + id + "gmaskg)"} />
+        </mask>
+
+        {/* Brushed volcanic stone dual micro-grain */}
+        <pattern id={id + "grain"} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(-32)">
+          <line x1="0" y1="0" x2="0" y2="5" stroke="#E2E8F4" strokeWidth="0.4" strokeOpacity="0.036" />
+          <line x1="2.5" y1="0" x2="2.5" y2="5" stroke="#000000" strokeWidth="0.45" strokeOpacity="0.16" />
         </pattern>
+        <pattern id={id + "grain2"} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(58)">
+          <line x1="0" y1="0" x2="0" y2="8" stroke="#CBD5E6" strokeWidth="0.35" strokeOpacity="0.022" />
+        </pattern>
+
+        {/* Readability contrast pools for typography & perimeter depth */}
+        <radialGradient id={id + "vig"} cx="50%" cy="48%" r="68%">
+          <stop offset="48%" stopColor="#000000" stopOpacity="0" />
+          <stop offset="100%" stopColor="#000000" stopOpacity="0.54" />
+        </radialGradient>
+        <radialGradient id={id + "balpool"} cx="22%" cy="84%" r="34%">
+          <stop offset="0%" stopColor="#020204" stopOpacity="0.72" />
+          <stop offset="65%" stopColor="#020204" stopOpacity="0.28" />
+          <stop offset="100%" stopColor="#020204" stopOpacity="0" />
+        </radialGradient>
       </defs>
-      {/* Brushed volcanic-stone micro-grain */}
-      <rect width="318" height="188" fill={`url(#${id}grain)`} />
-      {/* Carved obsidian geometric shear facets */}
+
+      {/* 1. Watertight 18-facet cleaved volcanic obsidian crystal matrix */}
       {!back ? (
-        <>
-          <polygon points="0,0 132,0 64,188 0,188" fill={`url(#${id}f1)`} />
-          <polygon points="184,0 318,0 318,136 244,188 122,188" fill={`url(#${id}f2)`} />
-          <polygon points="132,0 184,0 244,188 64,188" fill="#000000" fillOpacity="0.24" />
-          <line x1="132" y1="0" x2="64" y2="188" stroke={`url(#${id}r1)`} strokeWidth="0.6" />
-          <line x1="184" y1="0" x2="296" y2="152" stroke={`url(#${id}r2)`} strokeWidth="0.55" />
-        </>
+        <g>
+          <polygon points="0,0 74,0 62,56 0,58" fill={"url(#" + id + "fl1)"} />
+          <polygon points="74,0 138,0 116,42 62,56" fill="#121620" fillOpacity="0.72" />
+          <polygon points="138,0 202,0 198,38 116,42" fill={"url(#" + id + "fl2)"} />
+          <polygon points="202,0 274,0 256,54 198,38" fill="#0A0C12" fillOpacity="0.76" />
+          <polygon points="274,0 318,0 318,62 256,54" fill={"url(#" + id + "fl3)"} />
+          <polygon points="0,58 62,56 56,124 0,122" fill="#080A10" fillOpacity="0.78" />
+          <polygon points="62,56 116,42 159,100 56,124" fill={"url(#" + id + "fl2)"} />
+          <polygon points="116,42 198,38 159,100" fill="#050609" fillOpacity="0.82" />
+          <polygon points="198,38 256,54 244,118 159,100" fill={"url(#" + id + "fl3)"} />
+          <polygon points="256,54 318,62 318,128 244,118" fill="#0B0E15" fillOpacity="0.74" />
+          <polygon points="0,122 56,124 34,188 0,188" fill="#040508" fillOpacity="0.85" />
+          <polygon points="56,124 114,144 98,188 34,188" fill={"url(#" + id + "fl5)"} />
+          <polygon points="56,124 159,100 114,144" fill="#131722" fillOpacity="0.58" />
+          <polygon points="114,144 159,100 198,144" fill="#06070B" fillOpacity="0.82" />
+          <polygon points="114,144 198,144 174,188 98,188" fill="#0B0D14" fillOpacity="0.74" />
+          <polygon points="159,100 244,118 198,144" fill={"url(#" + id + "fl4)"} />
+          <polygon points="198,144 244,118 248,188 174,188" fill="#07090E" fillOpacity="0.82" />
+          <polygon points="244,118 318,128 318,188 248,188" fill={"url(#" + id + "fl4)"} />
+          <path d="M74 0 L62 56 L116 42 L138 0 M62 56 L159 100 L116 42 M198 38 L159 100 L244 118 M202 0 L198 38 L256 54 L274 0 M256 54 L244 118 L318 128" stroke={"url(#" + id + "rk1)"} strokeWidth="0.52" />
+          <path d="M0 58 L62 56 L56 124 L114 144 L159 100 M114 144 L98 188 M159 100 L198 144 L248 188 M198 144 L174 188 M256 54 L318 62" stroke={"url(#" + id + "rk2)"} strokeWidth="0.45" />
+        </g>
       ) : (
-        <>
-          <polygon points="0,0 140,0 218,188 0,188" fill="#000000" fillOpacity="0.20" />
-          <polygon points="140,0 318,0 318,188 218,188" fill={`url(#${id}f1)`} />
-          <line x1="140" y1="0" x2="218" y2="188" stroke={`url(#${id}r1)`} strokeWidth="0.55" />
-        </>
+        <g>
+          <polygon points="0,0 92,0 74,66 0,58" fill={"url(#" + id + "fl1)"} />
+          <polygon points="92,0 186,0 159,104 74,66" fill="#0B0E15" fillOpacity="0.72" />
+          <polygon points="186,0 264,0 248,68 159,104" fill={"url(#" + id + "fl3)"} />
+          <polygon points="264,0 318,0 318,74 248,68" fill="#121620" fillOpacity="0.62" />
+          <polygon points="0,58 74,66 64,138 0,132" fill="#06070B" fillOpacity="0.82" />
+          <polygon points="74,66 159,104 112,150 64,138" fill={"url(#" + id + "fl2)"} />
+          <polygon points="159,104 248,68 256,136 206,152" fill="#080A10" fillOpacity="0.78" />
+          <polygon points="248,68 318,74 318,142 256,136" fill={"url(#" + id + "fl4)"} />
+          <polygon points="0,132 64,138 42,188 0,188" fill="#040508" fillOpacity="0.84" />
+          <polygon points="64,138 112,150 104,188 42,188" fill="#0D1018" fillOpacity="0.66" />
+          <polygon points="112,150 159,104 206,152 178,188 104,188" fill="#05060A" fillOpacity="0.82" />
+          <polygon points="206,152 256,136 254,188 178,188" fill={"url(#" + id + "fl4)"} />
+          <polygon points="256,136 318,142 318,188 254,188" fill="#07090F" fillOpacity="0.80" />
+          <path d="M92 0 L74 66 L159 104 L186 0 M264 0 L248 68 L159 104 M74 66 L64 138 L112 150 L159 104 L206 152 L256 136 L248 68" stroke={"url(#" + id + "rk1)"} strokeWidth="0.48" />
+        </g>
       )}
-      {/* Perimeter depth vignette */}
-      <rect width="318" height="188" fill={`url(#${id}vig)`} />
+
+      {/* 2. Brushed volcanic-stone dual micro-grain */}
+      <rect width="318" height="188" fill={"url(#" + id + "grain)"} />
+      <rect width="318" height="188" fill={"url(#" + id + "grain2)"} />
+
+      {/* 3. Engine-turned Horological Guilloché Rosette & Sunburst Micro-Engraving */}
+      <g mask={"url(#" + id + "gmask)"}>
+        {!back ? (
+          <>
+            <path d={OBSIDIAN_GEO.frontRaysPath} stroke="#DCE4F2" strokeOpacity="0.16" strokeWidth="0.34" />
+            {OBSIDIAN_GEO.frontWaves.map((d, idx) => (
+              <path key={idx} d={d} stroke="#E4ECF8" strokeOpacity={idx < 4 ? 0.24 : idx < 8 ? 0.16 : 0.11} strokeWidth={idx < 4 ? "0.46" : "0.38"} />
+            ))}
+            <ellipse cx="159" cy="100" rx="52" ry="46.5" stroke="#D2DCEA" strokeOpacity="0.16" strokeWidth="0.38" />
+            <ellipse cx="159" cy="100" rx="65" ry="56.5" stroke="#D2DCEA" strokeOpacity="0.14" strokeWidth="0.35" strokeDasharray="1.8 2.2" />
+            <ellipse cx="159" cy="100" rx="80" ry="68" stroke="#D2DCEA" strokeOpacity="0.12" strokeWidth="0.35" />
+            <ellipse cx="159" cy="100" rx="97" ry="80.5" stroke="#D2DCEA" strokeOpacity="0.09" strokeWidth="0.32" strokeDasharray="3 2.5" />
+            <path d="M98 72 A68 58 0 0 0 98 128" stroke="#E8EFFA" strokeOpacity="0.22" strokeWidth="0.55" />
+            <path d="M220 72 A68 58 0 0 1 220 128" stroke="#E8EFFA" strokeOpacity="0.22" strokeWidth="0.55" />
+          </>
+        ) : (
+          <>
+            <path d={OBSIDIAN_GEO.backRaysPath} stroke="#DCE4F2" strokeOpacity="0.11" strokeWidth="0.32" />
+            {OBSIDIAN_GEO.backWaves.map((d, idx) => (
+              <path key={idx} d={d} stroke="#E2EAF6" strokeOpacity={idx < 2 ? 0.17 : 0.11} strokeWidth="0.38" />
+            ))}
+            <ellipse cx="159" cy="104" rx="43" ry="37" stroke="#D2DCEA" strokeOpacity="0.12" strokeWidth="0.35" strokeDasharray="2 2" />
+            <ellipse cx="159" cy="104" rx="83" ry="68" stroke="#D2DCEA" strokeOpacity="0.09" strokeWidth="0.32" />
+          </>
+        )}
+      </g>
+
+      {/* 4. Subtle volcanic mineral specular flecks */}
+      <g fill="#E8EFFA" fillOpacity="0.24">
+        <circle cx="46" cy="34" r="0.55" />
+        <circle cx="88" cy="24" r="0.45" />
+        <circle cx="234" cy="36" r="0.55" />
+        <circle cx="276" cy="48" r="0.45" />
+        <circle cx="268" cy="96" r="0.5" />
+        <circle cx="218" cy="132" r="0.45" />
+        <circle cx="102" cy="128" r="0.45" />
+      </g>
+
+      {/* 5. Controlled dark contrast pool behind bottom-left balance + perimeter vignette */}
+      {!back && <rect width="318" height="188" fill={"url(#" + id + "balpool)"} />}
+      <rect width="318" height="188" fill={"url(#" + id + "vig)"} />
     </svg>
   );
 }
 
-function CardFrameSvg({ id, skin }: { id: string; skin: CardSkin }) {
+function CardFrameSvg({ id, skin, back }: { id: string; skin: CardSkin; back?: boolean }) {
   if (skin.id === "obsidian") {
+    const screws: [number, number, number][] = [
+      [13.5, 13.5, 45],
+      [304.5, 13.5, -45],
+      [13.5, 174.5, -45],
+      [304.5, 174.5, 45],
+    ];
     return (
       <svg className="xcard-frame" viewBox="0 0 318 188" fill="none" aria-hidden="true">
         <defs>
-          <linearGradient id={id + "obf"} x1="6" y1="6" x2="312" y2="182" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.44" />
-            <stop offset="32%" stopColor="#CBD4E2" stopOpacity="0.18" />
-            <stop offset="72%" stopColor="#7C8698" stopOpacity="0.08" />
-            <stop offset="100%" stopColor="#D6DEE9" stopOpacity="0.24" />
+          <linearGradient id={id + "obf"} x1="5" y1="5" x2="313" y2="183" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.56" />
+            <stop offset="28%" stopColor="#CFD8E6" stopOpacity="0.26" />
+            <stop offset="68%" stopColor="#7C879A" stopOpacity="0.14" />
+            <stop offset="100%" stopColor="#DCE4F0" stopOpacity="0.34" />
           </linearGradient>
+          <linearGradient id={id + "obfi"} x1="310" y1="10" x2="8" y2="178" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.32" />
+            <stop offset="50%" stopColor="#A8B3C6" stopOpacity="0.16" />
+            <stop offset="100%" stopColor="#DCE4F2" stopOpacity="0.28" />
+          </linearGradient>
+          <pattern id={id + "sidew"} width="3.4" height="8" patternUnits="userSpaceOnUse">
+            <path d="M1.7 0 Q3.1 2 1.7 4 T1.7 8" stroke="#D8E2F0" strokeWidth="0.45" strokeOpacity="0.46" fill="none" />
+            <path d="M1.7 0 Q0.3 2 1.7 4 T1.7 8" stroke="#9AA6B8" strokeWidth="0.4" strokeOpacity="0.34" fill="none" />
+          </pattern>
         </defs>
-        <rect
-          x="6.5"
-          y="6.5"
-          width="305"
-          height="175"
-          rx="14.5"
-          stroke={`url(#${id}obf)`}
-          strokeWidth="0.8"
-        />
-        {/* Clean watchmaker top corner micro-indices — bottom left/right kept clear for typography */}
-        <path d="M16 13.5 H25 M16 13.5 V22.5" stroke="#E8EDF5" strokeOpacity="0.46" strokeWidth="0.8" />
-        <path d="M302 13.5 H293 M302 13.5 V22.5" stroke="#E8EDF5" strokeOpacity="0.46" strokeWidth="0.8" />
-        <line x1="159" y1="6.5" x2="159" y2="9.5" stroke="#E8EDF5" strokeOpacity="0.34" strokeWidth="0.7" />
-        <line x1="159" y1="178.5" x2="159" y2="181.5" stroke="#E8EDF5" strokeOpacity="0.24" strokeWidth="0.7" />
+        <rect x="5.5" y="5.5" width="307" height="177" rx="15" stroke={"url(#" + id + "obf)"} strokeWidth="0.9" />
+        <rect x="9.8" y="9.8" width="298.4" height="168.4" rx="11.2" stroke={"url(#" + id + "obfi)"} strokeWidth="0.52" />
+        <rect x="6" y="25" width="3.4" height="138" fill={"url(#" + id + "sidew)"} />
+        <rect x="308.6" y="25" width="3.4" height="138" fill={"url(#" + id + "sidew)"} />
+        {!back ? (
+          <>
+            <path d={OBSIDIAN_GEO.topL.minor} stroke="#C8D2E2" strokeOpacity="0.24" strokeWidth="0.45" />
+            <path d={OBSIDIAN_GEO.topL.major} stroke="#EDF2FA" strokeOpacity="0.48" strokeWidth="0.55" />
+            <path d={OBSIDIAN_GEO.topR.minor} stroke="#C8D2E2" strokeOpacity="0.24" strokeWidth="0.45" />
+            <path d={OBSIDIAN_GEO.topR.major} stroke="#EDF2FA" strokeOpacity="0.48" strokeWidth="0.55" />
+            <path d="M111 7.6 H118 M200 7.6 H207" stroke="#E8EFFA" strokeOpacity="0.46" strokeWidth="0.65" />
+          </>
+        ) : (
+          <>
+            <path d={OBSIDIAN_GEO.topFull.minor} stroke="#C8D2E2" strokeOpacity="0.22" strokeWidth="0.45" />
+            <path d={OBSIDIAN_GEO.topFull.major} stroke="#EDF2FA" strokeOpacity="0.42" strokeWidth="0.55" />
+          </>
+        )}
+        <path d={OBSIDIAN_GEO.botFull.minor} stroke="#C8D2E2" strokeOpacity="0.22" strokeWidth="0.45" />
+        <path d={OBSIDIAN_GEO.botFull.major} stroke="#EDF2FA" strokeOpacity="0.42" strokeWidth="0.55" />
+        <polygon points="159,179.4 161.2,181.2 159,183 156.8,181.2" fill="#E8EFFA" fillOpacity="0.54" />
+        {screws.map(([sx, sy, rot], i) => (
+          <g key={i} transform={"translate(" + sx + " " + sy + ")"}>
+            <circle cx="0" cy="0" r="2.6" fill="#040508" stroke="#CBD5E6" strokeOpacity="0.34" strokeWidth="0.45" />
+            <circle cx="0" cy="0" r="1.75" fill="#181D27" stroke="#E8EFFA" strokeOpacity="0.55" strokeWidth="0.42" />
+            <line x1="-1.15" y1="0" x2="1.15" y2="0" stroke="#030406" strokeWidth="0.65" transform={"rotate(" + rot + ")"} />
+            <line x1="-1.05" y1="-0.3" x2="1.05" y2="-0.3" stroke="#FFFFFF" strokeOpacity="0.32" strokeWidth="0.28" transform={"rotate(" + rot + ")"} />
+          </g>
+        ))}
+        {!back && (
+          <>
+            <text x="24" y="21.5" fill="#B8C3D6" fillOpacity="0.62" fontSize="4.5" fontWeight="700" letterSpacing="1.35" fontFamily="inherit">VOLCANIC EDITION</text>
+            <text x="294" y="21.5" textAnchor="end" fill="#D8E2F0" fillOpacity="0.78" fontSize="4.5" fontWeight="700" letterSpacing="1.35" fontFamily="inherit">OBSIDIAN · 01</text>
+          </>
+        )}
       </svg>
     );
   }
@@ -249,34 +523,45 @@ export function XorusCardVisual({
           <div className="xcard-top">
             <span className="xcard-brand">XORUS</span>
           </div>
-          {skin.id === "obsidian" && (
-            <span className="xcard-obsidian-tag" aria-hidden="true">OBSIDIAN</span>
-          )}
+
 
           {/* Left EMV chip */}
           {skin.id === "obsidian" ? (
-            <svg className="xcard-emv" width="38" height="30" viewBox="0 0 38 30" fill="none" aria-hidden="true">
+            <svg className="xcard-emv xcard-emv-obsidian" width="40" height="31" viewBox="0 0 42 32" fill="none" aria-hidden="true">
               <defs>
-                <linearGradient id={uid + "chip"} x1="0" y1="0" x2="38" y2="30" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="#E6ECF5" />
-                  <stop offset="24%" stopColor="#9DA7B8" />
-                  <stop offset="50%" stopColor="#4F5765" />
-                  <stop offset="76%" stopColor="#B8C2D2" />
-                  <stop offset="100%" stopColor="#3A414E" />
+                <linearGradient id={uid + "chipwell"} x1="0" y1="0" x2="42" y2="32" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#020305" />
+                  <stop offset="60%" stopColor="#0B0E14" />
+                  <stop offset="100%" stopColor="#262C38" />
                 </linearGradient>
-                <linearGradient id={uid + "chiprim"} x1="0" y1="0" x2="38" y2="30" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.72" />
-                  <stop offset="48%" stopColor="#A6B0C0" stopOpacity="0.24" />
-                  <stop offset="100%" stopColor="#14171E" stopOpacity="0.78" />
+                <linearGradient id={uid + "chip"} x1="2" y1="2" x2="40" y2="30" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#EDF2FA" />
+                  <stop offset="20%" stopColor="#B8C3D4" />
+                  <stop offset="44%" stopColor="#5C6575" />
+                  <stop offset="66%" stopColor="#CED7E6" />
+                  <stop offset="86%" stopColor="#667082" />
+                  <stop offset="100%" stopColor="#353B47" />
                 </linearGradient>
+                <linearGradient id={uid + "chiprim"} x1="0" y1="0" x2="42" y2="32" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.68" />
+                  <stop offset="48%" stopColor="#A6B0C2" stopOpacity="0.22" />
+                  <stop offset="100%" stopColor="#E4ECF8" stopOpacity="0.42" />
+                </linearGradient>
+                <pattern id={uid + "chipbrush"} width="42" height="2" patternUnits="userSpaceOnUse">
+                  <line x1="0" y1="0.5" x2="42" y2="0.5" stroke="#FFFFFF" strokeOpacity="0.11" strokeWidth="0.45" />
+                  <line x1="0" y1="1.5" x2="42" y2="1.5" stroke="#000000" strokeOpacity="0.14" strokeWidth="0.45" />
+                </pattern>
               </defs>
-              <rect x="0.6" y="0.6" width="36.8" height="28.8" rx="6" fill={`url(#${uid}chip)`} stroke={`url(#${uid}chiprim)`} strokeWidth="0.95" />
-              <rect x="1.6" y="1.6" width="34.8" height="26.8" rx="5.1" fill="none" stroke="#FFFFFF" strokeOpacity="0.16" strokeWidth="0.5" />
-              {/* CNC micro-bevel highlight beside contact grooves */}
-              <path d="M13.6 1.2v27.6M25.6 1.2v27.6M1.2 11.1h11.8M25.6 11.1h11.2M1.2 20.1h11.8M25.6 20.1h11.2M13.6 15.6h11.4" stroke="#FFFFFF" strokeOpacity="0.26" strokeWidth="0.55" />
-              {/* Deep milled contact grooves */}
-              <path d="M13 0.9v28.2M25 0.9v28.2M0.9 10.5h12.1M25 10.5h12.1M0.9 19.5h12.1M25 19.5h12.1M13 15h12" stroke="#050608" strokeOpacity="0.88" strokeWidth="1.05" />
-              <rect x="13" y="10.5" width="12" height="9" rx="1.8" fill="none" stroke="#050608" strokeOpacity="0.88" strokeWidth="0.95" />
+              <rect x="0.6" y="0.6" width="40.8" height="30.8" rx="6.8" fill={"url(#" + uid + "chipwell)"} stroke={"url(#" + uid + "chiprim)"} strokeWidth="0.75" />
+              <rect x="2.4" y="2.4" width="37.2" height="27.2" rx="4.9" fill={"url(#" + uid + "chip)"} stroke="#FFFFFF" strokeOpacity="0.34" strokeWidth="0.55" />
+              <rect x="2.4" y="2.4" width="37.2" height="27.2" rx="4.9" fill={"url(#" + uid + "chipbrush)"} />
+              <rect x="3.2" y="3.2" width="10.8" height="7.4" rx="2.2" fill="#FFFFFF" fillOpacity="0.14" />
+              <rect x="28" y="12.2" width="10.8" height="7.6" rx="1.2" fill="#FFFFFF" fillOpacity="0.10" />
+              <rect x="15.2" y="12.2" width="11.6" height="7.6" rx="1.6" fill="#0A0D13" fillOpacity="0.16" />
+              <path d="M15.1 2.9v26.2M27.9 2.9v26.2M2.9 11.7h11.6M27.9 11.7h11.2M2.9 21.1h11.6M27.9 21.1h11.2M15.1 16.5h12.2" stroke="#FFFFFF" strokeOpacity="0.34" strokeWidth="0.5" />
+              <path d="M14.5 2.6v26.8M27.3 2.6v26.8M2.6 11.1h11.9M27.3 11.1h12.1M2.6 20.5h11.9M27.3 20.5h12.1M14.5 15.9h12.8" stroke="#050608" strokeOpacity="0.90" strokeWidth="0.95" />
+              <rect x="14.5" y="11.1" width="12.8" height="9.4" rx="2" fill="none" stroke="#050608" strokeOpacity="0.92" strokeWidth="0.95" />
+              <rect x="15.6" y="12.2" width="10.6" height="7.2" rx="1.2" fill="none" stroke="#FFFFFF" strokeOpacity="0.22" strokeWidth="0.4" />
             </svg>
           ) : (
             <svg className="xcard-emv" width="38" height="30" viewBox="0 0 38 30" fill="none" aria-hidden="true">
@@ -298,56 +583,77 @@ export function XorusCardVisual({
             {skin.id === "obsidian" ? (
               <svg className="xcard-medallion-svg" viewBox="0 0 80 98" fill="none">
                 <defs>
-                  <linearGradient id={uid + "bezel"} x1="8" y1="4" x2="72" y2="94" gradientUnits="userSpaceOnUse">
+                  <linearGradient id={uid + "bezel"} x1="6" y1="3" x2="74" y2="95" gradientUnits="userSpaceOnUse">
                     <stop offset="0%" stopColor="#FFFFFF" />
-                    <stop offset="22%" stopColor="#CDD5E2" />
-                    <stop offset="52%" stopColor="#464E5C" />
-                    <stop offset="76%" stopColor="#1A1E26" />
-                    <stop offset="100%" stopColor="#9FA9B9" />
+                    <stop offset="20%" stopColor="#D6DFEC" />
+                    <stop offset="46%" stopColor="#566072" />
+                    <stop offset="72%" stopColor="#1B202A" />
+                    <stop offset="90%" stopColor="#9DA8BA" />
+                    <stop offset="100%" stopColor="#E4ECF8" />
+                  </linearGradient>
+                  <linearGradient id={uid + "bezelring"} x1="72" y1="6" x2="8" y2="92" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#262C38" />
+                    <stop offset="35%" stopColor="#0D1016" />
+                    <stop offset="68%" stopColor="#1F2532" />
+                    <stop offset="100%" stopColor="#090B10" />
                   </linearGradient>
                   <linearGradient id={uid + "innerBevel"} x1="70" y1="92" x2="10" y2="6" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.44" />
-                    <stop offset="45%" stopColor="#8E98A8" stopOpacity="0.14" />
-                    <stop offset="100%" stopColor="#000000" stopOpacity="0.88" />
+                    <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.62" />
+                    <stop offset="42%" stopColor="#9AA6B8" stopOpacity="0.22" />
+                    <stop offset="100%" stopColor="#000000" stopOpacity="0.92" />
                   </linearGradient>
-                  <radialGradient id={uid + "medbg"} cx="38%" cy="28%" r="72%">
-                    <stop offset="0%" stopColor="#161922" />
-                    <stop offset="48%" stopColor="#07080B" />
+                  <radialGradient id={uid + "medbg"} cx="36%" cy="26%" r="74%">
+                    <stop offset="0%" stopColor="#1B202C" />
+                    <stop offset="45%" stopColor="#090B10" />
                     <stop offset="100%" stopColor="#020204" />
                   </radialGradient>
-                  <linearGradient id={uid + "xgrad"} x1="12" y1="14" x2="68" y2="84" gradientUnits="userSpaceOnUse">
+                  <linearGradient id={uid + "xgrad"} x1="12" y1="12" x2="68" y2="86" gradientUnits="userSpaceOnUse">
                     <stop offset="0%" stopColor="#FFFFFF" />
-                    <stop offset="24%" stopColor="#EEF2F8" />
-                    <stop offset="50%" stopColor="#B2BCCB" />
-                    <stop offset="74%" stopColor="#E6ECF5" />
-                    <stop offset="100%" stopColor="#7C8596" />
+                    <stop offset="22%" stopColor="#F6F9FF" />
+                    <stop offset="45%" stopColor="#CBD5E6" />
+                    <stop offset="58%" stopColor="#94A0B4" />
+                    <stop offset="78%" stopColor="#EFF4FC" />
+                    <stop offset="100%" stopColor="#A2AEC2" />
                   </linearGradient>
-                  <linearGradient id={uid + "xedge"} x1="12" y1="14" x2="68" y2="84" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.92" />
-                    <stop offset="42%" stopColor="#CFD7E5" stopOpacity="0.44" />
-                    <stop offset="100%" stopColor="#262B35" stopOpacity="0.65" />
+                  <linearGradient id={uid + "xedge"} x1="10" y1="12" x2="70" y2="86" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.96" />
+                    <stop offset="38%" stopColor="#D6DFEC" stopOpacity="0.54" />
+                    <stop offset="100%" stopColor="#1F242E" stopOpacity="0.82" />
                   </linearGradient>
+                  <clipPath id={uid + "obsdial"}>
+                    <ellipse cx="40" cy="49" rx="31.3" ry="40.3" />
+                  </clipPath>
                 </defs>
-                {/* Outer recessed black-ceramic & machined platinum bezel */}
-                <ellipse cx="40" cy="49" rx="37.5" ry="46.5" fill={`url(#${uid}medbg)`} stroke={`url(#${uid}bezel)`} strokeWidth="1.75" />
-                <ellipse cx="40" cy="49" rx="34.6" ry="43.6" fill="none" stroke="#000000" strokeOpacity="0.88" strokeWidth="1.1" />
-                <ellipse cx="40" cy="49" rx="33.3" ry="42.3" fill="none" stroke={`url(#${uid}innerBevel)`} strokeWidth="0.7" />
-                {/* Subtle precision watch-dial concentric rings */}
-                <ellipse cx="40" cy="49" rx="28.5" ry="36.8" fill="none" stroke="#DCE3F0" strokeOpacity="0.08" strokeWidth="0.55" />
-                <ellipse cx="40" cy="49" rx="23.2" ry="30.2" fill="none" stroke="#DCE3F0" strokeOpacity="0.06" strokeWidth="0.5" />
-
-                {/* Deep cast shadow under untouched "Styk" X */}
-                <g transform="translate(9.3 20.8) scale(0.063)">
+                <ellipse cx="40" cy="49" rx="38.2" ry="47.2" fill={"url(#" + uid + "bezelring)"} stroke={"url(#" + uid + "bezel)"} strokeWidth="1.65" />
+                <path d={OBSIDIAN_GEO.bezelMinorPath} stroke="#C8D2E2" strokeOpacity="0.34" strokeWidth="0.48" />
+                <path d={OBSIDIAN_GEO.bezelMajorPath} stroke="#F4F8FF" strokeOpacity="0.84" strokeWidth="0.82" />
+                <ellipse cx="40" cy="49" rx="33.8" ry="42.8" fill="none" stroke="#000000" strokeOpacity="0.94" strokeWidth="1.25" />
+                <ellipse cx="40" cy="49" rx="32.4" ry="41.4" fill={"url(#" + uid + "medbg)"} stroke={"url(#" + uid + "innerBevel)"} strokeWidth="0.72" />
+                <g clipPath={"url(#" + uid + "obsdial)"}>
+                  <path d={OBSIDIAN_GEO.dialRaysPath} stroke="#DCE5F4" strokeOpacity="0.13" strokeWidth="0.38" />
+                  <ellipse cx="40" cy="49" rx="28.8" ry="37.2" fill="none" stroke="#E2EBF8" strokeOpacity="0.18" strokeWidth="0.45" />
+                  <ellipse cx="40" cy="49" rx="24.4" ry="31.6" fill="none" stroke="#D2DCEA" strokeOpacity="0.14" strokeWidth="0.4" strokeDasharray="1.4 1.6" />
+                  <ellipse cx="40" cy="49" rx="19.6" ry="25.6" fill="none" stroke="#D2DCEA" strokeOpacity="0.12" strokeWidth="0.38" />
+                  <ellipse cx="40" cy="49" rx="14.2" ry="18.6" fill="none" stroke="#D2DCEA" strokeOpacity="0.09" strokeWidth="0.35" />
+                  <polygon points="40,10.2 41.3,12.2 40,14.2 38.7,12.2" fill="#E8EFFA" fillOpacity="0.62" />
+                  <polygon points="40,83.8 41.3,85.8 40,87.8 38.7,85.8" fill="#E8EFFA" fillOpacity="0.46" />
+                  <polygon points="10.4,49 12.2,47.8 14,49 12.2,50.2" fill="#E8EFFA" fillOpacity="0.46" />
+                  <polygon points="69.6,49 67.8,47.8 66,49 67.8,50.2" fill="#E8EFFA" fillOpacity="0.46" />
+                </g>
+                <g transform="translate(9.7 21.1) scale(0.063)">
                   <polygon points="57,804 265,804 890,179 682,179" fill="#000000" opacity="0.96" />
                   <polygon points="57,179 265,179 427,340 322,444" fill="#000000" opacity="0.96" />
                   <polygon points="531,624 635,521 919,804 711,804" fill="#000000" opacity="0.96" />
                 </g>
-
-                {/* Original untouched XORUS "Styk" X — milled dark-chrome / polished platinum */}
+                <g transform="translate(8.9 17.5) scale(0.063)">
+                  <polygon points="57,804 265,804 890,179 682,179" fill="#FFFFFF" opacity="0.46" />
+                  <polygon points="57,179 265,179 427,340 322,444" fill="#FFFFFF" opacity="0.46" />
+                  <polygon points="531,624 635,521 919,804 711,804" fill="#FFFFFF" opacity="0.46" />
+                </g>
                 <g transform="translate(9.3 18.0) scale(0.063)">
-                  <polygon points="57,804 265,804 890,179 682,179" fill={`url(#${uid}xgrad)`} stroke={`url(#${uid}xedge)`} strokeWidth="11" strokeLinejoin="miter" />
-                  <polygon points="57,179 265,179 427,340 322,444" fill={`url(#${uid}xgrad)`} stroke={`url(#${uid}xedge)`} strokeWidth="11" strokeLinejoin="miter" />
-                  <polygon points="531,624 635,521 919,804 711,804" fill={`url(#${uid}xgrad)`} stroke={`url(#${uid}xedge)`} strokeWidth="11" strokeLinejoin="miter" />
+                  <polygon points="57,804 265,804 890,179 682,179" fill={"url(#" + uid + "xgrad)"} stroke={"url(#" + uid + "xedge)"} strokeWidth="12" strokeLinejoin="miter" />
+                  <polygon points="57,179 265,179 427,340 322,444" fill={"url(#" + uid + "xgrad)"} stroke={"url(#" + uid + "xedge)"} strokeWidth="12" strokeLinejoin="miter" />
+                  <polygon points="531,624 635,521 919,804 711,804" fill={"url(#" + uid + "xgrad)"} stroke={"url(#" + uid + "xedge)"} strokeWidth="12" strokeLinejoin="miter" />
                 </g>
               </svg>
             ) : (
@@ -453,7 +759,7 @@ export function XorusCardVisual({
       >
         <div className="xcard-inner">
           {skin.id === "obsidian" && <ObsidianSurfaceSvg id={uid + "obsb"} back />}
-          <CardFrameSvg id={uid + "gb"} skin={skin} />
+          <CardFrameSvg id={uid + "gb"} skin={skin} back />
           <div className="xcard-sheen" aria-hidden="true" />
           <div className="xcard-sweep" aria-hidden="true" />
           <div className="xcard-magstripe" aria-hidden="true" />
