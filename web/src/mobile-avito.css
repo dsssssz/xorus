@@ -754,3 +754,52 @@
     padding-bottom: calc(96px + var(--mobile-safe));
   }
 }
+
+/* === Accent: Liquid Silver / Platinum (mobile only, point accents; primary CTAs stay black) === */
+@media (max-width: 768px) {
+  :root {
+    --xm-platinum: #5f6670;
+    --xm-platinum-hover: #4b515a;
+    --xm-platinum-pressed: #3a3f47;
+  }
+  /* Active collection tab underline: Все / Для тебя / Избранное */
+  .app .feed .xm-feed-modes button.on::after {
+    background: var(--xm-platinum);
+  }
+  /* Active services tab underline: Каталог / Мои услуги / Запросы */
+  .app .feed .market-tabs-row .market-tabs button[aria-pressed="true"]::after {
+    background: var(--xm-platinum);
+  }
+  /* Pager 01 / 05 active bar */
+  .app .feed .feed-featured .mobile-top-head button i[data-current="true"] {
+    background: linear-gradient(90deg, #7b828c 0%, #5f6670 55%, #4b515a 100%);
+  }
+  /* Active bottom tab */
+  .app .tabbar .tab.on,
+  .app .tabbar .tab.on .ti {
+    color: var(--xm-platinum);
+  }
+  @media (hover: hover) {
+    .app .feed .xm-feed-modes button.on:hover,
+    .app .feed .market-tabs-row .market-tabs button[aria-pressed="true"]:hover {
+      color: var(--xm-platinum-hover);
+    }
+  }
+  /* Titanium "Топ сейчас" card: mirror-chrome Сейф 72ч outline + chrome arrow */
+  .app .feed .feed-featured .mobile-top-card .mobile-top-meta > span:nth-child(2) {
+    border-color: rgba(227, 230, 234, 0.62);
+    color: #e3e6ea;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+  .app .feed .feed-featured .mobile-top-card .mobile-top-meta > span:nth-child(2) svg {
+    color: #e3e6ea;
+  }
+  .app .feed .feed-featured .mobile-top-card .mobile-top-meta > span:last-child {
+    background: linear-gradient(145deg, #ffffff 0%, #e3e6ea 38%, #c3c8d0 72%, #eef0f3 100%);
+    color: #23262b;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.95),
+      inset 0 -1px 0 rgba(95, 102, 112, 0.35),
+      0 1px 2px rgba(0, 0, 0, 0.35);
+  }
+}
