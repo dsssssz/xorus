@@ -44,7 +44,7 @@
   justify-content: space-between !important;
   flex-wrap: nowrap !important;
   gap: 12px;
-  margin: 2px 0 16px !important;
+  margin: 2px 0 8px !important;
   padding: 0 2px;
   min-height: 30px;
 }
@@ -67,7 +67,7 @@
   position: relative;
   display: inline-flex !important;
   align-items: center;
-  min-height: 32px;
+  min-height: 44px;
   min-width: auto !important;
   padding: 3px 0 !important;
   border: 0 !important;
@@ -109,7 +109,7 @@
 }
 
 .feed .xref-sort-reset {
-  min-height: 30px;
+  min-height: 44px;
   min-width: auto !important;
   padding: 0 2px !important;
   border: 0 !important;
@@ -135,6 +135,8 @@
   }
   .feed .xref-sort {
     gap: 12px;
+    min-width: 0;
+    flex-shrink: 1;
     overflow-x: auto;
     scrollbar-width: none;
   }

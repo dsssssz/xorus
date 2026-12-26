@@ -62,6 +62,7 @@ import { History, DealFeedback } from "./reputation";
 import type { Reputation } from "../../shared/reviews";
 import { FeedNumber, Bookmark, beginner, recommendations, useSearchInterests, useFavorites, useList, GuestBookmarks } from "./discovery";
 import { NotFound, TermsCheck, LegalPage, HelpPage, ResetPassword, AccountBlock, ProfileEdit, GuardedImg, installErrorReporter, DocLinks } from "./account";
+import "./art-direction.css";
 import "./buttons.css";
 
 declare const BUILD: string;
@@ -957,7 +958,7 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
         {!p.me || p.me.user.role !== "customer" || t.customerId !== p.me.user.id ? <button className="btn text sm" onClick={() => p.me ? p.onReport({ taskId: t.id }) : askAuth({ kind: "report", route: "/task/" + t.id })}><Icon n="flag" s={16} /> Пожаловаться</button> : t.status === "open" ? <button className="btn text sm" onClick={async () => { if (!confirm("Снять задачу с публикации? Исполнители больше не смогут откликнуться.")) return; try { await call("/tasks/" + t.id + "/close", {}); toast("Задача снята"); go("/profile"); } catch (x) { toast(err(x)); } }}>Снять задачу</button> : null}
       </div>
       <TaskContract t={t} rates={d.rates} beginner={beginner(t)}/>
-      <div className="card fill" style={{ display: "flex", alignItems: "center", gap: 12, margin: "16px 0" }}><Avatar name={t.customer} size={44} img={t.customerAvatar}/><div><b>{t.customer}{t.verified ? " ✓" : ""}</b><CustomerPresence value={t.customerPresence}/><History info={t.reputation}/><div className="mut">Заказчик · {t.responses} {plural(t.responses, "отклик", "отклика", "откликов")}{t.customerDeals > 0 ? " · " + t.customerDeals + " " + plural(t.customerDeals, "завершённая сделка", "завершённые сделки", "завершённых сделок") : ""}</div></div></div>
+      <div className="card fill task-author" style={{ display: "flex", alignItems: "center", gap: 12, margin: "16px 0" }}><Avatar name={t.customer} size={44} img={t.customerAvatar}/><div><b>{t.customer}{t.verified ? " ✓" : ""}</b><CustomerPresence value={t.customerPresence}/><History info={t.reputation}/><div className="mut">Заказчик · {t.responses} {plural(t.responses, "отклик", "отклика", "откликов")}{t.customerDeals > 0 ? " · " + t.customerDeals + " " + plural(t.customerDeals, "завершённая сделка", "завершённые сделки", "завершённых сделок") : ""}</div></div></div>
 
       {p.me && t.customerId === uid && !t.privateOrder && (
         <TaskManagePanel
@@ -1031,7 +1032,7 @@ function ChatList(p: { chats: any[]; active?: number }) {
     <div className="chatlist">
       {p.chats.map((c) => (
         <a key={c.id} className={"ci" + (p.active === c.id ? " on" : "")} href={"#/chats/" + c.id}>
-          <Avatar name={c.other} size={46} img={c.otherAvatar} />
+          <Avatar name={c.other} size={40} img={c.otherAvatar} />
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}><span className="t"><Nick name={c.other} role={c.otherRole} /></span><span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>{c.unreadCount > 0 && <span className="xunread-badge" aria-label={"Непрочитанных: " + c.unreadCount}>{c.unreadCount}</span>}<span className="mut" style={{ fontSize: 12 }}>{ago(c.lastAt)}</span></span></div>
             <div className="l" style={{ fontWeight: 600, color: "var(--text)", fontSize: 12.5 }}>{c.title}</div>
@@ -1311,10 +1312,9 @@ function Chats(p: { id?: number; me: Me; wide: boolean; desk: boolean; onReport:
     return <div className="page view"><h1 className="h1" style={{ margin: "6px 0 10px" }}>Чаты</h1>{filterBar}{p.me.questions > 0 && <button className="qbanner" onClick={p.onQuestions}><Icon n="shield" s={22} /><span style={{ flex: 1 }}><b>Есть вопросы по проверке</b></span><Icon n="chev" s={18} /></button>}{list ? <ChatList chats={list} /> : <div className="empty"><XLoader />Загружаем…</div>}</div>;
   }
   return (
-    <div className="chatpane view">
+    <div className={"chatpane view" + (p.id ? "" : " chat-idle")}>
       <div className="chatlist"><h2 className="h2" style={{ margin: "8px 12px 10px" }}>Чаты</h2>{filterBar}{list ? <ChatList chats={list} active={p.id} /> : null}</div>
       {p.id ? <ChatView key={p.id} id={p.id} me={p.me} wide desk={p.desk} onReport={p.onReport} onQuestions={p.onQuestions} refreshMe={p.refreshMe} /> : <div className="empty" style={{ alignSelf: "center" }}><XWatermark />Выбери чат слева</div>}
-      {!p.id && p.desk && <aside className="dealside" />}
     </div>
   );
 }

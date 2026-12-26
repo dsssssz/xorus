@@ -152,7 +152,7 @@ export function AiTaskDraftHelper(p: {
       </p>
       <textarea
         className="input"
-        rows={2}
+        rows={3}
         value={idea}
         onChange={(e) => setIdea(e.target.value)}
         placeholder="Например: нужно сделать 3 коротких ролика для YouTube Shorts с субтитрами, бюджет до 2000 ₽ за 2 дня"

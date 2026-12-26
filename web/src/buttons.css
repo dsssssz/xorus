@@ -1,7 +1,6 @@
 :root {
   --btn-r: 12px;
   --btn-h: 44px;
-  --btn-h-compact: 36px;
   --btn-primary-bg: #141414;
   --btn-primary-hover: #262626;
   --btn-primary-fg: #ffffff;
@@ -33,7 +32,6 @@
     --action-hover: var(--btn-secondary-hover);
     --action-hover-border: var(--btn-secondary-border-hover);
     --action-focus: var(--btn-primary-bg);
-    --action-height: var(--btn-h);
     --action-padding: 18px;
     --action-size: 14px;
 
@@ -59,17 +57,12 @@
       .wide, .create-task, .nav-post-btn, .topnav *, .mhead *, .guest-actions *,
       .market-tabs *, .filter-panel *, .deal-payout *, .deal-vault-lock *
     )) {
-      --action-height: var(--btn-h-compact);
       --action-padding: 14px;
       --action-size: 13px;
-      @media (max-width: 760px) {
-        --action-height: 40px;
-      }
     }
 
-    /* Main actions that carry .sm only for legacy sizing keep the full 44px height. */
+    /* Restore full padding and type for main actions carrying .sm. */
     &:where(.btn-action) {
-      --action-height: var(--btn-h);
       --action-padding: 18px;
       --action-size: 14px;
     }
@@ -119,7 +112,7 @@
       align-items: center !important;
       justify-content: center !important;
       box-sizing: border-box !important;
-      min-height: var(--action-height) !important;
+      min-height: var(--btn-h) !important;
       height: auto !important;
       padding: 0 var(--action-padding) !important;
       gap: 8px !important;

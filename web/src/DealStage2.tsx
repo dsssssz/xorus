@@ -212,9 +212,9 @@ export function DealFilesVault(p: {
       {canUpload && (
         <div style={{ marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           {isTeen && (
-            <div style={{ display: "flex", gap: 6 }}>
-              <button type="button" className={"btn sm " + (role === "source" ? "black" : "line")} style={{ minHeight: 40 }} onClick={() => setRole("source")}>Исходник</button>
-              <button type="button" className={"btn sm " + (role === "delivery" ? "black" : "line")} style={{ minHeight: 40 }} onClick={() => setRole("delivery")}>Результат (v{(d.deliveryVersion || 0) + (d.stage === "delivered" ? 0 : 1)})</button>
+            <div className="x-seg s2-role-seg" role="tablist" aria-label="Тип загружаемого файла">
+              <button type="button" role="tab" aria-selected={role === "source"} className={"x-seg-btn" + (role === "source" ? " on" : "")} onClick={() => setRole("source")}>Исходник</button>
+              <button type="button" role="tab" aria-selected={role === "delivery"} className={"x-seg-btn" + (role === "delivery" ? " on" : "")} onClick={() => setRole("delivery")}>Результат (v{(d.deliveryVersion || 0) + (d.stage === "delivered" ? 0 : 1)})</button>
             </div>
           )}
           <input
@@ -230,7 +230,7 @@ export function DealFilesVault(p: {
           />
           <button
             type="button"
-            className="btn black sm btn-action"
+            className="btn black btn-action"
             disabled={progress !== null}
             onClick={() => inputRef.current?.click()}
           >
@@ -266,7 +266,7 @@ export function DealFilesVault(p: {
         {deliveries.length ? <div className="s2-file-list">{deliveries.map(renderRow)}</div> : <div className="mut" style={{ fontSize: 13, marginTop: 4 }}>Файлы результата появятся здесь по версиям (v1, v2…).</div>}
       </div>
 
-      <div className="mut" style={{ marginTop: 10, fontSize: 12 }}>
+      <div className="mut s2-formats" style={{ marginTop: 10, fontSize: 12 }}>
         Поддерживаются: MP4, WebM, MOV (до 25 МБ), PNG, JPG, WebP, PDF, TXT, DOCX, XLSX, PPTX, безопасный ZIP (до 15 МБ). Исполнение загруженных файлов заблокировано.
       </div>
 

@@ -100,6 +100,7 @@
 
 /* Compact 4-Metric Strip aligned right on desktop */
 .profile-hero-metrics{
+  align-items: baseline;
   display:grid;
   grid-template-columns:repeat(4,minmax(0,1fr));
   background:rgba(247,248,250,.92);
@@ -534,3 +535,17 @@
   font-weight:620;
 }
 .profile-logout:hover {text-decoration:underline;text-underline-offset:3px}
+
+.profile-header[data-has-cover="false"] .profile-banner {
+  background:
+    repeating-linear-gradient(0deg, #ffffff24 0 1px, transparent 1px 3px),
+    linear-gradient(115deg, transparent 36%, #ffffff80 36.2%, transparent 58%),
+    linear-gradient(128deg, #c3cad2, #f8f9fa 32%, #d2d7dd 62%, #aeb7c1 80%, #eef0f3);
+}
+.listing-row { container-type: inline-size; }
+.listing-row .xpanel-actions { display: grid; grid-auto-flow: column; justify-content: start; gap: 8px; }
+@container (max-width: 410px) {
+  .listing-row .xpanel-actions { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .listing-row .xpanel-actions > :first-child,
+  .listing-row .xpanel-actions > :nth-child(2):last-child { grid-column: 1 / -1; }
+}
