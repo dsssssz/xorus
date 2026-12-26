@@ -857,3 +857,128 @@
   --xwallet-aura-halo:#e8c1aa2f;
   --xwallet-floor-tint:#834c3a45;
 }
+
+
+/* ==========================================================================
+   Obsidian — Carved Volcanic Glass & Precision Platinum Finish
+   ========================================================================== */
+
+.xcard-obsidian-surface {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.xcard-obsidian-tag {
+  position: absolute;
+  top: 6.3cqw;
+  right: 9.4cqw;
+  z-index: 4;
+  font-size: 2.05cqw;
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: rgba(218, 226, 238, 0.56);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95);
+  pointer-events: none;
+}
+
+/* Razor-sharp polished volcanic glass specular reflection — zero milky fog */
+.xcard-face[data-skin="obsidian"] .xcard-sheen {
+  background:
+    radial-gradient(155px circle at 50% 50%, rgba(255, 255, 255, 0.065) 0%, rgba(190, 206, 232, 0.018) 38%, transparent 66%),
+    linear-gradient(
+      122deg,
+      transparent 43%,
+      rgba(255, 255, 255, 0.025) 47%,
+      rgba(255, 255, 255, 0.13) 50%,
+      rgba(255, 255, 255, 0.025) 53%,
+      transparent 57%
+    );
+}
+
+.xcard-face[data-skin="obsidian"] .xcard-medallion {
+  filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.82)) drop-shadow(0 1px 0 rgba(255, 255, 255, 0.10));
+}
+
+.xcard-face[data-skin="obsidian"] .xcard-emv {
+  box-shadow:
+    0 4px 10px rgba(0, 0, 0, 0.72),
+    0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.xcard-face[data-skin="obsidian"] .xcard-holder {
+  left: 7.4cqw;
+  bottom: 5.8cqw;
+  gap: 0.9cqw;
+}
+
+.xcard-face[data-skin="obsidian"] .xcard-sub {
+  font-weight: 600;
+  letter-spacing: 0.11em;
+}
+
+/* Precision engraved obsidian-platinum bottom-right plaque */
+.xcard-since.xcard-since-obsidian {
+  right: 7.2cqw;
+  bottom: 5.6cqw;
+  align-items: flex-end;
+  gap: 0.7cqw;
+  padding: 1.5cqw 2.6cqw 1.6cqw;
+  border-radius: 2.2cqw;
+  background: linear-gradient(180deg, rgba(20, 23, 30, 0.82) 0%, rgba(5, 6, 9, 0.92) 100%);
+  border: 1px solid rgba(218, 226, 238, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 6px 16px -4px rgba(0, 0, 0, 0.76);
+}
+
+.xcard-obsidian-label {
+  font-size: 1.95cqw;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #9CA6B8;
+  line-height: 1;
+}
+
+.xcard-since.xcard-since-obsidian .xcard-since-num {
+  font-family: inherit;
+  font-size: 3.35cqw;
+  font-weight: 720;
+  letter-spacing: 0.04em;
+  color: #F8FAFC;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  line-height: 1.05;
+}
+
+/* Back face obsidian polish */
+.xcard-face-back[data-skin="obsidian"] .xcard-magstripe {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.95),
+    0 4px 12px rgba(0, 0, 0, 0.65);
+}
+
+.xcard-face-back[data-skin="obsidian"] .xcard-plaque-btn,
+.xcard-face-back[data-skin="obsidian"] .xcard-plaque-btn.vx5-best-btn {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 4px 12px rgba(0, 0, 0, 0.68);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xwallet-deck.is-sweeping .xcard-sweep {
+    animation: none;
+    opacity: 0;
+  }
+  .xcard-face[data-skin="obsidian"] .xcard-sheen {
+    transition: none;
+    transform: translate3d(-10%, -8%, 0) !important;
+  }
+}
