@@ -602,6 +602,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
   const [interests] = useList<string>(interestsKey, "string");
   const [interestsMeta, setInterestsMeta] = useState(() => readInterestMeta(metaKey));
   const [editingInterests, setEditingInterests] = useState(false);
+  const [setupOpen, setSetupOpen] = useState(false);
   const [draftCats, setDraftCats] = useState<string[] | null>(null);
   const [draftFocus, setDraftFocus] = useState<InterestFocus | null>(null);
   const selected = draftCats ?? interests;
@@ -623,6 +624,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
       window.dispatchEvent(new Event("xorus-list"));
       setInterestsMeta(meta);
       setEditingInterests(false);
+      setSetupOpen(false);
       setDraftCats(null);
       setDraftFocus(null);
     } catch { toast("Не удалось сохранить интересы в браузере"); }
@@ -787,7 +789,11 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
   const grid = <>
     {data?.platform?.notice&&<p className="note ops-notice">{data.platform.notice}</p>}
     {mode === "Для тебя" && (!interestsMeta.saved || editingInterests ? (
-      <section ref={setup} className="for-you-setup" aria-labelledby="interest-title">
+      <section ref={setup} className={"for-you-setup" + (!p.wide && !setupOpen ? " is-collapsed" : "")} aria-labelledby="interest-title">
+        {!p.wide && <button type="button" className="xm-foryou-toggle" aria-expanded={setupOpen} onClick={() => setSetupOpen(v => !v)}>
+          <span>Настроить ленту под себя</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={setupOpen ? "M6 15l6-6 6 6" : "M9 6l6 6-6 6"} /></svg>
+        </button>}
         <h2 id="interest-title">Настрой вкладку „Для тебя“</h2>
         <p className="mut">Выбери фокус и 2–3 любимые категории — лента подстроит порядок задач</p>
         <div className="interest-options" role="group" aria-label="Фокус">

@@ -508,3 +508,32 @@
   .app .feed .feed-tools button.filters-button { padding: 0 !important; }
   .app .feed .feed-tools button.filters-button svg { flex: none; width: 18px; height: 18px; }
 }
+
+.xm-foryou-toggle { display: none; }
+
+@media (max-width: 768px) {
+  .app .feed .for-you-setup > .xm-foryou-toggle {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    width: 100%; min-height: 44px !important; height: 44px;
+    padding: 0 14px !important; margin: 0;
+    background: transparent !important; border: 0 !important; box-shadow: none !important;
+    color: #111; font-size: 14px; font-weight: 600; text-align: left;
+  }
+  .app .feed .for-you-setup > .xm-foryou-toggle svg { flex: none; color: #8e8e93; }
+  .app .feed .for-you-setup.is-collapsed {
+    padding: 0; border-radius: 12px; gap: 0; margin: 2px 0 8px;
+    background: #fff; border: 1px solid rgba(17, 17, 17, 0.08);
+    overflow: hidden;
+  }
+  .app .feed .for-you-setup.is-collapsed > :not(.xm-foryou-toggle) { display: none !important; }
+  .app .feed .for-you-setup:not(.is-collapsed) { padding-top: 0; }
+  .app .feed .for-you-setup:not(.is-collapsed) > .xm-foryou-toggle {
+    border-bottom: 1px solid rgba(17, 17, 17, 0.08) !important;
+    margin: 0 -14px 8px; width: calc(100% + 28px); padding: 0 14px !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .app .feed .for-you-setup > .xm-foryou-toggle { min-height: 44px !important; height: 44px !important; }
+  .app .feed .for-you-setup.is-collapsed { min-height: 44px; }
+}
