@@ -1213,6 +1213,9 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
   const { wide } = useWide();
   const eligible = !!t && !t.responsesFull && (!p.me || isTeen) && !d.chatId && (!t.status || t.status === "open");
   const previewReply = compact && eligible && !question && !replyStarted;
+  const questionButton = !p.me
+    ? <button className="btn ghost wide task-question" style={{ marginTop: 8 }} onClick={() => askAuth({ kind: "write", route: "/task/" + p.id, taskId: p.id, text: text === defaultReply ? "" : text })}>Задать вопрос</button>
+    : !d?.chatId && <button className="btn ghost wide task-question" style={{marginTop:8}} disabled={busy || !!submitted} onClick={() => setQuestion(!question)}>{question ? "Перейти к отклику" : "Задать вопрос"}</button>;
   const replyAction = (action: React.ReactNode) =>
     previewReply ? null : !wide && (replyStarted || question || !eligible)
       ? <div className="task-sticky-action">{action}</div>
@@ -1264,7 +1267,7 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
             Для новых сделок заверши проверки в <a href="#/profile">профиле</a>.
           </p> : !p.me ? <>
             {replyAction(<button className="btn black wide" disabled={unsupportedResult(t.desc)} onClick={() => askAuth({ kind: "respond", route: "/task/" + p.id, taskId: p.id, text })}>Продолжить отклик</button>)}
-            <button className="btn ghost wide task-question" style={{ marginTop: 8 }} onClick={() => askAuth({ kind: "write", route: "/task/" + p.id, taskId: p.id, text: text === defaultReply ? "" : text })}>Задать вопрос</button>
+            {!previewReply && questionButton}
             <p className="mut">Войди, чтобы отправить сообщение. Текст сохранится.</p>
           </> : <>
             {!previewReply && !question && <>
@@ -1287,14 +1290,15 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
               : <button className="btn black wide" disabled={busy || !!warning || !p.me.user.consent || !question || !text.trim()} onClick={respond}>
                 {!p.me.user.consent ? "Нужно согласие родителя" : question ? "Отправить вопрос" : "Отклик недоступен"}
               </button>)}
-            {!d.chatId && <button className="btn ghost wide task-question" style={{marginTop:8}} disabled={busy || !!submitted} onClick={() => setQuestion(!question)}>{question ? "Перейти к отклику" : "Задать вопрос"}</button>}
+            {!previewReply && questionButton}
           </>}
         </>}
       </>}
       {!wide && t.responsesFull && !d.chatId && <div className="task-sticky-action">
         <button className="btn black wide" disabled>Отклики набраны</button>
       </div>}
-      {eligible && !question && !replyStarted && <div className="task-sticky-action">
+      {eligible && !question && !replyStarted && <div className="task-sticky-action task-preview-actions">
+        {previewReply && p.me?.eligibility?.orderAllowed !== false && questionButton}
         <button className="btn black wide" type="button" disabled={unsupportedResult(t.desc)} onClick={startReply}>Откликнуться</button>
       </div>}
     </div>

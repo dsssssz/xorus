@@ -303,3 +303,54 @@
   .app :is(.site-hub,.xr-root,.profile-page,.brief-contract,.market,.convo,.sheet) :is(input,textarea,select),
   :is(.sh-popup,.sheet) :is(input,textarea,select) { font-size:16px !important }
 }
+
+@media (max-width: 768px) {
+  @layer actions {
+    #root .profile-page .xwallet-action-slot > button:is(.xwallet-flip-btn, .xwallet-customize-btn, .btn.black.sm.btn-action) {
+      --btn-h: 38px;
+      gap: 5px !important;
+      min-height: var(--btn-h) !important;
+      height: var(--btn-h) !important;
+      padding: 0 10px !important;
+    }
+    .profile-page .income-head [role="group"] button {
+      min-width: 38px !important;
+      min-height: 28px !important;
+      height: 28px !important;
+      padding: 0 6px !important;
+      font-size: 12px !important;
+    }
+    .app .brief-contract .task-preview-actions > .btn {
+      height: 46px !important;
+      min-height: 46px !important;
+      margin: 0 !important;
+      padding: 0 8px !important;
+      font-size: 14px !important;
+      white-space: nowrap;
+    }
+  }
+
+  .app .brief-contract .task-preview-actions {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .app .brief-contract .task-preview-actions > .btn { width: 100%; align-self: stretch }
+  .app .sheet.task-sheet { scroll-padding-bottom: calc(64px + env(safe-area-inset-bottom)) }
+
+  .profile-page .profile-wallet-slot .xwallet-stage { gap: 6px }
+  .profile-page .profile-wallet-slot .xwallet-deck { width: 82%; padding: 0 0 6px }
+  .profile-page .xwallet-bar, .profile-page .xwallet-action-slot { gap: 5px }
+  .profile-page .xwallet-meta { row-gap: 2px }
+
+  .app .profile-page .card.income-chart { padding: 10px 12px }
+  .profile-page .income-head .h2 { font-size: 18px; line-height: 22px }
+  .profile-page .income-head [role="group"] { height: 32px; padding: 2px }
+  .profile-page .income-top { margin-top: 2px; gap: 4px }
+  .profile-page .income-value { font-size: 26px; line-height: 30px }
+  .profile-page .income-caption { line-height: 18px }
+  .profile-page .income-plot { height: 112px }
+  .profile-page .income-plot:has(.income-empty) { height: 76px; margin-top: 8px }
+  .profile-page .income-axis { margin-bottom: 4px; line-height: 14px }
+}
