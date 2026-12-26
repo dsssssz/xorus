@@ -80,3 +80,36 @@
 .btn.deal-positive:hover:not(:disabled), .cd button.cd-primary.deal-positive:hover:not(:disabled) { background: linear-gradient(180deg, #282c35 0%, #16181d 100%); }
 .btn.deal-negative, .o-act .btn.deal-negative, .cd button.deal-negative { color: #a32735; }
 .btn.deal-negative:hover:not(:disabled), .o-act .btn.deal-negative:hover:not(:disabled), .cd button.deal-negative:hover:not(:disabled) { background: #eeeef0; }
+
+.chat-file { display:flex; align-items:center; gap:10px; text-align:left; color:inherit; min-height:44px; max-width:100%; overflow-wrap:anywhere }
+.chat-file svg { flex:none }
+.chat-file small { display:block; opacity:.75; margin-top:3px }
+.bub.pic .tm { display:block }
+.convo :is(.message-meta button,.quote-bar button,.xchat-quick-bar button,.xchat-new-pill,.chead button,.chat-safety button,.chat-terms button) { min-width:44px; min-height:44px }
+.convo .composer .input { min-width:0; font-size:16px; min-height:44px }
+.convo .msgs { min-height:0; overscroll-behavior:contain }
+.convo.keyboard-open .xchat-quick-bar { display:none }
+@media (max-width:520px) {
+  .convo .chead { flex:none; gap:6px; padding:calc(3px + var(--safe-t)) 8px 3px !important; font-size:14px }
+  .chead .chat-task .mut { font-size:12px }
+  .chead .btn.sm { padding-inline:8px; font-size:12px }
+  .convo .chat-safety { flex:none; padding:0 12px; white-space:nowrap; gap:6px }
+  .chat-safety .show-history { overflow:hidden; text-overflow:ellipsis; font-size:12px }
+  .chat-safety .guard-open { font-size:13px }
+  .cd-bar { padding:4px 12px 6px; gap:4px 8px }
+  .cd-bar .cd-title { display:none }
+  .cd-bar .cd-summary { flex:0 0 auto }
+  .cd-bar .cd-amount { text-align:left }
+  .cd-bar .cd-amount b { font-size:15px; white-space:nowrap }
+  .cd-bar .cd-actions { gap:5px; font-size:12px }
+  .cd-bar :is(button,a,.cd-pill) { padding-inline:7px; gap:3px }
+  .cd-bar .cd-pill svg { display:none }
+  .cd-bar .cd-info { font-size:12px }
+  .convo .composer { flex:none; padding:6px 12px calc(6px + var(--safe-b)) !important }
+  .convo.keyboard-open .composer { padding-bottom:4px !important }
+}
+
+.chat-task { flex:1; min-width:44px; min-height:44px; display:flex; flex-direction:column; justify-content:center; text-decoration:none; color:inherit }
+.chat-task > * { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.chat-safety .chat-terms { flex:none; padding:0; border:0 }
+.chat-safety .person-star { color:#171717 }

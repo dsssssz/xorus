@@ -1,3 +1,4 @@
+import {chatFileLimit} from "../../shared/delivery";
 import {photoContact} from "../../shared/safety";
 // ?api= только для локальной разработки: иначе ссылка вида ?api=https://чужой-сервер увела бы пароль и вход
 const qsRaw = new URLSearchParams(location.search).get("api");
@@ -194,5 +195,17 @@ export async function uploadPhoto(f: File, kind: "chat" | "deal" | "evidence" | 
     }
   }
   if(auth.token!==token)throw new ApiError(400,"Аккаунт изменился. Выбери фото ещё раз.");
-  return call<any>("/files",{kind,refId,data,text});
+  return call<any>("/files",{kind,refId,data,text,...(kind==="chat" ? {filename:"photo.jpg",mime:"image/jpeg"} : {})});
+}
+
+export async function uploadChatAttachment(f: File, refId: number) {
+  if (/\.(jpe?g|png|heic|heif|webp)$/i.test(f.name) && (!f.type || /^image\/(jpeg|png|heic|heif|webp)$/i.test(f.type)))
+    return uploadPhoto(f, "chat", refId);
+  if (!f.size || f.size > chatFileLimit) throw new ApiError(400,"Выбери непустой файл до 1 МБ");
+  const token = auth.token;
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  let binary = "";
+  for (let i=0; i<bytes.length; i+=8192) binary += String.fromCharCode(...bytes.subarray(i,i+8192));
+  if (auth.token !== token) throw new ApiError(400,"Аккаунт изменился. Выбери файл ещё раз.");
+  return call("/files",{kind:"chat",refId,document:true,filename:f.name,mime:f.type,data:btoa(binary)});
 }

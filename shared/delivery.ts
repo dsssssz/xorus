@@ -16,3 +16,6 @@ export function isTaskDeliveryFormat(value: unknown): value is TaskDeliveryForma
 export function taskDeliveryLabel(format: TaskDeliveryFormat) {
   return format === "text" ? "Текст в сделке" : format.toUpperCase();
 }
+
+export const chatFileLimit = 1024 * 1024;
+export const chatFileExtensions = ["pdf", "txt", "csv", "docx", "xlsx", "zip"];

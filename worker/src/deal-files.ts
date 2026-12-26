@@ -48,7 +48,7 @@ export const DEAL_FILE_MIMES: Record<string, { mime: string; maxBytes: number; p
 function readU16LE(b: Uint8Array, off: number) { return b[off] | (b[off + 1] << 8); }
 function readU32LE(b: Uint8Array, off: number) { return (b[off] | (b[off + 1] << 8) | (b[off + 2] << 16) | (b[off + 3] << 24)) >>> 0; }
 
-export function inspectZipArchive(bytes: Uint8Array, requireOfficeContentTypes = false): { ok: true; entries: string[] } | { ok: false; reason: string; rule: string } {
+export function inspectZipArchive(bytes: Uint8Array, requireOfficeContentTypes = false, strict = false): { ok: true; entries: string[] } | { ok: false; reason: string; rule: string } {
   if (bytes.length < 22) return { ok: false, reason: "Повреждённый ZIP-архив", rule: "zip_malformed" };
   const isLocal = startsWithBytes(bytes, [0x50, 0x4b, 0x03, 0x04]);
   const isEmpty = startsWithBytes(bytes, [0x50, 0x4b, 0x05, 0x06]);
@@ -89,6 +89,17 @@ export function inspectZipArchive(bytes: Uint8Array, requireOfficeContentTypes =
     const nameEnd = nameStart + nameLen;
     if (nameEnd + extraLen + commentLen > cdOffset + cdSize) return { ok: false, reason: "Выход за границы каталога ZIP", rule: "zip_entry_oob" };
 
+    if (strict) {
+      const local = readU32LE(bytes, pos + 42);
+      const flags = readU16LE(bytes,pos+8);
+      const method = readU16LE(bytes,pos+10);
+      if (local + 30 + nameLen > cdOffset || readU32LE(bytes,local) !== 0x04034b50 ||
+          (flags & 1) || flags !== readU16LE(bytes,local+6) || ![0,8].includes(method) ||
+          method !== readU16LE(bytes,local+8) || nameLen !== readU16LE(bytes,local+26) ||
+          local + 30 + nameLen + readU16LE(bytes,local+28) + compSize > cdOffset ||
+          bytes.subarray(nameStart,nameEnd).some((value,i)=>value!==bytes[local+30+i]))
+        return {ok:false,reason:"Проверь структуру архива и убери пароль",rule:"zip_invalid_local"};
+    }
     const entryName = decoder.decode(bytes.subarray(nameStart, nameEnd));
     if (!entryName || /[\x00-\x1f]/.test(entryName) || entryName.startsWith("/") || entryName.startsWith("\\") || /^[a-zA-Z]:/.test(entryName)) {
       return { ok: false, reason: "Архив содержит недопустимый путь файла", rule: "zip_path_traversal" };

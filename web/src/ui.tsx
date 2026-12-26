@@ -122,9 +122,9 @@ export function PhotoViewer() {
   if (!src) return null;
   return <div className="photoview" role="dialog" aria-label="Фото" onClick={() => setSrc("")}><img src={src} alt="Фото" /><button className="iconbtn" aria-label="Закрыть" onClick={() => setSrc("")}><Icon n="x" /></button></div>;
 }
-export function PhotoButton(p: { onPick: (f: File) => void; disabled?: boolean; label?: string; className?: string; children?: React.ReactNode; style?: React.CSSProperties }) {
+export function PhotoButton(p: { accept?: string; onPick: (f: File) => void; disabled?: boolean; label?: string; className?: string; children?: React.ReactNode; style?: React.CSSProperties }) {
   const r = useRef<HTMLInputElement>(null);
-  return <><button type="button" className={p.className || "iconbtn"} style={p.style} aria-label={p.label || "Добавить фото"} disabled={p.disabled} onClick={() => r.current?.click()}>{p.children || <Icon n="camera" s={21} />}</button><input ref={r} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) p.onPick(f); }} /></>;
+  return <><button type="button" className={p.className || "iconbtn"} style={p.style} aria-label={p.label || "Добавить фото"} disabled={p.disabled} onClick={() => r.current?.click()}>{p.children || <Icon n="camera" s={21} />}</button><input ref={r} type="file" accept={p.accept ?? "image/*"} hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) p.onPick(f); }} /></>;
 }
 export function Sheet(p: { open: boolean; onClose: () => void; children: React.ReactNode; label?: string }) {
   const [mounted, setMounted] = useState(p.open);

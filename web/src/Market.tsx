@@ -4,7 +4,7 @@ import { SilverBubble } from "./SilverBubble";
 import { CardGrid } from "./motion";
 import {searchItems} from "./taskSearch";
 import React,{lazy, Suspense, useEffect,useState} from "react";
-import {call} from "./api";
+import {call,fileUrl} from "./api";
 import {XWatermark,XLoader,CategoryIcon,Icon,Sheet,toast,rub,plural} from "./ui";
 import {History} from "./reputation";
 import {listingWarning} from "../../shared/listing";
@@ -292,6 +292,27 @@ export function ChatTools({c,refresh}:{c:any;refresh:()=>void}){
   </div>;
 }
 
+export function MessageStamp({c,m,stamp}:{c:any;m:any;stamp:string}) {
+  const read = c.otherReadAt != null && c.otherReadAt >= m.at && (c.otherReadId == null || c.otherReadId >= m.id);
+  return <span className="tm">{stamp}{m.mine && !m.pending &&
+    <span role="img" aria-label={read?"Прочитано":"Отправлено"}>{read?" ✓✓":" ✓"}</span>}</span>;
+}
+
+function ChatFile({m}:{m:any}) {
+  async function download() {
+    try {
+      const link = document.createElement("a");
+      link.href = await fileUrl(m.fileId);
+      link.download = m.fileName;
+      link.click();
+    } catch { toast("Не удалось скачать файл"); }
+  }
+  return <button className="chat-file" onClick={download} aria-label={"Скачать "+m.fileName}>
+    <svg width="24" height="24" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.6" fill="none" aria-hidden="true"><path d="M14 2H4v20h16V8l-6-6v6h6M12 10v8m-4-4 4 4 4-4"/></svg>
+    <span>{m.fileName}<small>Скачать{m.fileSize ? " · "+Math.ceil(m.fileSize/1024)+" КБ" : ""}</small></span>
+  </button>;
+}
+
 export function Bubble({c,m,reply,refresh,stamp,report}:{c:any;m:any;report:()=>void;reply:()=>void;refresh:()=>void;stamp:string}){
   const [open,show]=useState(false);
   const original=m.replyId && c.messages.find((x:any)=>x.id===m.replyId&&x.kind==="text"&&x.interactive);
@@ -300,10 +321,10 @@ export function Bubble({c,m,reply,refresh,stamp,report}:{c:any;m:any;report:()=>
   const canReport=!m.mine && m.kind==="text" && m.interactive!==false && c.view==="open" && !c.restricted;
   return <div className={"bub "+(m.mine?"me":"them")}>
     {m.replyId && <blockquote>{original?.text || "Сообщение недоступно"}</blockquote>}
-    {m.text}
+    {m.kind==="file" && m.fileId ? <ChatFile m={m}/> : m.text}
     <div className="message-meta">
       {m.reactions?.map((x:any,i:number)=><span key={i} title={x.mine?"Твоя реакция":"Реакция собеседника"}>{x.emoji}</span>)}
-      <span className="tm">{stamp}</span>
+      <MessageStamp c={c} m={m} stamp={stamp}/>
       {enabled && <button aria-label="Действия с сообщением" onClick={()=>show(true)}>•••</button>}
       {!enabled && canReport && <button aria-label="Пожаловаться на сообщение" onClick={report}><Icon n="flag" s={15}/></button>}
     </div>

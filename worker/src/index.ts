@@ -1,3 +1,4 @@
+import {inspectChatFile} from "./chat-files";
 import {publicTaskAddress,publicTaskPage} from "./public-task-page";
 import {mailAvailable,mailChallengeAvailable,readEmail,sendMail,emailProof,type MailSettings} from "./email";
 import {inspectImageUpload,inspectDeliveryAttachment} from "./media-guard";
@@ -3210,9 +3211,9 @@ export class XorusDB {
       const parts = this.q("SELECT data FROM file_chunks WHERE file_id=? ORDER BY idx", f.id).map((x) => new Uint8Array(x.data));
       const out = new Uint8Array(parts.reduce((a, x) => a + x.length, 0)); let o = 0; for (const x of parts) { out.set(x, o); o += x.length; }
       const sandboxCsp = "sandbox; default-src 'none'";
-      if (f.kind === "deal_file") {
+      if (f.kind === "deal_file" || f.kind === "chat_file") {
         const safeAscii = String(f.orig_name || ("file-" + f.id)).replace(/[^a-zA-Z0-9._-]/g, "_");
-        const wantInline = url.searchParams.get("inline") === "1" && url.searchParams.get("download") !== "1";
+        const wantInline = f.kind === "deal_file" && url.searchParams.get("inline") === "1" && url.searchParams.get("download") !== "1";
         const previewableMime = /^(?:image\/(?:png|jpeg|webp)|video\/(?:mp4|webm|quicktime)|application\/pdf)$/.test(f.mime);
         const disp = wantInline && previewableMime ? "inline" : 'attachment; filename="' + safeAscii + '"';
         return new Response(out, {
@@ -4336,9 +4337,9 @@ export class XorusDB {
       const list=reactions.get(row.message_id)||[];
       list.push({emoji:row.emoji,mine:row.user_id===me.id});reactions.set(row.message_id,list);
     }
-    const msgs = this.q("SELECT * FROM messages WHERE chat_id=? AND id>? AND deleted=0 ORDER BY id LIMIT 300", c.id, after)
+    const msgs = this.q("SELECT m.*, f.orig_name, f.size AS file_size FROM messages m LEFT JOIN files f ON m.kind='file' AND f.id=m.body AND f.kind='chat_file' AND f.ref_id=m.chat_id WHERE m.chat_id=? AND m.id>? AND m.deleted=0 ORDER BY m.id LIMIT 300", c.id, after)
       .filter((x) => !x.held || x.sender_id === me.id)
-      .map((x) => ({ id: x.id, replyId:x.reply_id, reactions:reactions.get(x.id)||[], interactive:!x.held, pending:!!x.held, mine: x.sender_id === me.id, kind: x.kind, fileId: x.kind === "image" ? +x.body : null, pre: x.kind === "image" && /^image_(prepay|qr)$/.test(x.rules || "") && x.sender_id !== me.id, text: x.kind === "image" ? "Фото" : x.held ? "Сообщение на проверке" : x.shown, hint: !!x.hint && x.sender_id !== me.id, offerId: x.offer_id, at: x.created_at }));
+      .map((x) => ({ id: x.id, replyId:x.reply_id, reactions:reactions.get(x.id)||[], interactive:!x.held, pending:!!x.held, mine: x.sender_id === me.id, kind: x.kind, fileId: x.kind === "image" || x.orig_name ? +x.body : null, fileName:x.orig_name, fileSize:x.file_size, pre: x.kind === "image" && /^image_(prepay|qr)$/.test(x.rules || "") && x.sender_id !== me.id, text: x.kind === "image" ? "Фото" : x.held ? "Сообщение на проверке" : x.shown, hint: !!x.hint && x.sender_id !== me.id, offerId: x.offer_id, at: x.created_at }));
     const offers = this.q("SELECT * FROM offers WHERE chat_id=? ORDER BY id", c.id).map((o) => this.offerOut(o));
     const deal = this.one("SELECT d.*, t.title,t.delivery_format FROM deals d JOIN tasks t ON t.id=d.task_id WHERE d.chat_id=? ORDER BY d.id DESC LIMIT 1", c.id);
     // Подозреваемый взрослый видит только «Аккаунт на проверке»; подросток — экран помощи
@@ -4350,7 +4351,11 @@ export class XorusDB {
     const blockedByMe=!!this.one("SELECT 1 FROM blocks WHERE owner=? AND peer=?",me.id,this.peerId(me,c));
     const view = frozen ? (isTeen ? (needsHelp ? "help" : "paused") : (reporterIsCustomer ? "paused" : "review")) : blocked?"paused":me.status === "review" || this.restrictedUntil(me.id) ? "review" : "open";
     const paused=blocked&&!frozen?{title:blockedByMe?"Собеседник заблокирован":"Общение недоступно",text:"Новые сообщения и заказы между этими аккаунтами отключены. По активной сделке можно открыть спор."}:view === "paused" ? { title: "Чат на проверке", text: isTeen ? "Переписка в этом чате ненадолго приостановлена: модератор смотрит, всё ли в порядке. Сообщения никуда не пропадут. Мы напишем, когда проверка закончится." : "Жалоба принята, переписка приостановлена. Мы разберёмся и напишем тебе. Другой стороне не показывается, кто пожаловался." } : null;
+    const receipt = view === "open" && !c.restricted
+      ? this.one("SELECT updated_at,last_read_id FROM chat_reads WHERE chat_id=? AND user_id=?", c.id, other.id)
+      : null;
     return {
+      otherReadAt: receipt?.updated_at ?? null, otherReadId: receipt?.last_read_id ?? null,
       id: c.id, task: { id: t.id, title: t.title, price: t.price, days: t.days, cat: t.cat }, role: isTeen ? "teen" : "customer",
       other: { reputation: view === "open" && !c.restricted ? this.reputation(other.id, other.role) : undefined, name: other.name, role: other.role, avatar: other.avatar_id ?? null, status: view === "open" && !c.restricted ? "active" : undefined },
       market:true, kupolVersion:4,blockedByMe,blocked,feePercent:this.platform().fee, bid:c.bid_price ? {amount:c.bid_price,days:c.bid_days} : null,
@@ -4975,6 +4980,12 @@ export class XorusDB {
       return !chat.frozen && !chat.restricted && !this.block(d.customer_id,d.teen_id) && me.status==="active";
     }
     if (me.role === "moderator" || f.owner_id === me.id) return true;
+    if (f.kind === "chat_file") {
+      if (me.role === "parent") return false;
+      const chat = this.chatFor(me, f.ref_id);
+      return !chat.frozen && !chat.restricted && !this.block(chat.customer_id,chat.teen_id) && me.status==="active" &&
+        !!this.one("SELECT 1 FROM messages WHERE chat_id=? AND kind='file' AND body=? AND deleted=0 AND held=0", chat.id, String(f.id));
+    }
     if (f.kind === "chat") {
       if (me.role === "parent") return false;
       return !!this.one("SELECT 1 FROM chats c JOIN messages m ON m.chat_id=c.id WHERE c.id=? AND (c.teen_id=? OR c.customer_id=?) AND m.kind='image' AND m.body=? AND m.deleted=0 AND m.held=0", f.ref_id, me.id, me.id, String(f.id));
@@ -5016,6 +5027,30 @@ export class XorusDB {
     }
     let bytes: Uint8Array;
     try { const bin = atob(String(b.data || "").replace(/^data:[^,]*,/, "")); bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); } catch { throw bad("Файл повреждён"); }
+    if (kind === "chat" && typeof b.data === "string" && b.data.startsWith("data:") &&
+        !b.data.startsWith("data:" + (b.document === true ? b.mime : "image/jpeg") + ";base64,")) throw bad("Неверный тип файла");
+    if (kind === "chat" && b.document === true) {
+      const chat = this.chatFor(me, refId);
+      this.assertOpen(me, chat);
+      this.burst("msg:" + me.id, 30, 60000);
+      if (!this.one("SELECT 1 FROM deals WHERE chat_id=? AND stage IN ('held','delivered','dispute','paid','split')", chat.id))
+        throw bad("Документы можно отправить после оплаты сделки");
+      const file = inspectChatFile(bytes,b.filename,b.mime,this.rules);
+      if (!file.ok) throw bad(file.reason);
+      const now = Date.now();
+      const id = this.tx(() => {
+        const fid = this.run("INSERT INTO files(owner_id,kind,ref_id,mime,size,w,h,flagged,created_at,orig_name) VALUES(?,'chat_file',?,?,?,0,0,0,?,?)",me.id,chat.id,file.mime,bytes.length,now,file.name);
+        for (let i=0; i<bytes.length; i+=262144)
+          this.sql.exec("INSERT INTO file_chunks(file_id,idx,data) VALUES(?,?,?)",fid,i/262144,bytes.slice(i,i+262144).buffer);
+        this.run("INSERT INTO messages(chat_id,sender_id,kind,body,shown,rules,created_at) VALUES(?,?,'file',?,?,'',?)",chat.id,me.id,String(fid),file.name,now);
+        this.run("UPDATE chats SET last_at=? WHERE id=?",now,chat.id);
+        return fid;
+      });
+      this.tgMsg(this.peerId(me,chat),chat,this.one("SELECT title FROM tasks WHERE id=?",chat.task_id)?.title ?? "");
+      return {ok:true,id};
+    }
+    if (kind === "chat" && ((b.mime != null && b.mime !== "image/jpeg") ||
+        ((b.filename ?? b.name) != null && !/\.jpe?g$/i.test(b.filename ?? b.name)))) throw bad("Нужен файл JPEG");
     if (bytes.length < 100) throw bad("Это не картинка");
     if (bytes.length > 1200000) throw bad("Фото слишком большое: максимум 1 МБ после сжатия");
     const guard = inspectImageUpload(bytes, b.filename ?? b.name, this.rules, ["chat", "avatar", "deal"].includes(kind));

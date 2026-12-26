@@ -1,3 +1,4 @@
+import {chatFileExtensions} from "../../shared/delivery";
 import { withChunkCss } from "./lazyCss";
 import {useReconnect, NetworkStatus} from "./useReconnect";
 import type { Eligibility } from "./PilotReadiness";
@@ -30,7 +31,7 @@ import {Finder,recordView,ShareTask,LoadingCards} from "./Finder";
 import {searchItems} from "./taskSearch";
 import {Activity} from "./Activity";
 
-import {Services, Candidates, Terms, ChatTools, Bubble, PaidMark} from "./Market";
+import {Services, Candidates, Terms, ChatTools, Bubble, MessageStamp, PaidMark} from "./Market";
 import {listingWarning} from "../../shared/listing";
 
 
@@ -41,7 +42,7 @@ import { CardGrid, MagneticButton, rememberCard, useFeedReturn, useTaskOpening }
 import { Sculpture } from "./Sculpture";
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { call, auth, ApiError, uploadPhoto, readPublicFeed, API } from "./api";
+import { call, auth, ApiError, uploadPhoto, uploadChatAttachment, readPublicFeed, API } from "./api";
 import { CategoryIcon, Wordmark, XLoader, XWatermark, Icon, Avatar, AuthImg, PhotoViewer, PhotoButton, Nick, Sheet, Toaster, toast, useWide, usePoll, rub, num, ago, time, dateTime, dateShort, plural , XEmblem } from "./ui";
 import { dealCaption, OfferCard, OfferComposer, Tracker, ResultDownloads, Lock, type Offer, type Deal } from "./offer";
 import "./app.css";
@@ -1253,6 +1254,30 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
   }
   const box = useRef<HTMLDivElement>(null); const input = useRef<HTMLInputElement>(null); const lastN = useRef(0);
   const atBottomRef = useRef(true);
+  const container = useRef<HTMLDivElement>(null);
+  const loaded = !!c;
+  useEffect(() => {
+    const el = container.current;
+    const viewport = window.visualViewport;
+    if (!el || !viewport || p.wide) return;
+    function sync() {
+      if (!el || !viewport) return;
+      el.style.setProperty("--vv-height", viewport.height + "px");
+      el.style.setProperty("--vv-top", viewport.offsetTop + "px");
+      el.classList.toggle("keyboard-open", window.innerHeight - viewport.height > 120);
+      if (atBottomRef.current && box.current) box.current.scrollTop = box.current.scrollHeight;
+    }
+    sync();
+    viewport.addEventListener("resize", sync);
+    viewport.addEventListener("scroll", sync);
+    return () => {
+      viewport.removeEventListener("resize", sync);
+      viewport.removeEventListener("scroll", sync);
+      el.style.removeProperty("--vv-height");
+      el.style.removeProperty("--vv-top");
+      el.classList.remove("keyboard-open");
+    };
+  }, [loaded, p.wide]);
   const [newCount, setNewCount] = useState(0);
   const pendingClientId = useRef<string>("");
   const [sendErr, setSendErr] = useState("");
@@ -1356,7 +1381,7 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
       toast(msg);
     } finally { setBusy(false); }
   };
-  const sendPhoto = async (f: File) => { setBusy(true); try { await uploadPhoto(f, "chat", p.id); load(); } catch (x) { toast(err(x)); } finally { setBusy(false); } };
+  const sendAttachment = async (f: File) => { setBusy(true); try { await uploadChatAttachment(f, p.id); load(); } catch (x) { toast(err(x)); } finally { setBusy(false); } };
   if (!c) return <div className="empty">{e || <><XLoader />Загружаем чат…</>}</div>;
   const isTeen = c.role === "teen";
   const names = { customer: isTeen ? c.other.name : p.me.user.name, teen: isTeen ? p.me.user.name : c.other.name };
@@ -1387,11 +1412,14 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
       onAcceptWork={() => o.dealId && acceptWork(o.dealId)} onDispute={(reason) => act("/deals/" + o.dealId + "/dispute", { reason }, "Спор открыт")} onNoResponse={() => act("/deals/" + o.dealId + "/no-response", {}, "Передано модератору. Заказчик получил уведомление")} />
   );
   const convo = (
-    <div className="convo" style={p.wide ? undefined : { height: "100dvh" }}>
+    <div ref={container} className="convo" style={p.wide ? undefined : { position:"fixed", insetInline:0, top:"var(--vv-top, 0px)", height:"var(--vv-height, 100dvh)" }}>
       <div className="chead" style={p.wide ? undefined : { padding: "calc(8px + var(--safe-t)) 14px 8px" }}>
         {!p.wide && <button className="iconbtn" aria-label="Назад" onClick={() => go("/chats")}><Icon n="back" /></button>}
         <Avatar name={c.other.name} size={42} img={c.other.avatar} />
-        <div style={{ flex: 1, minWidth: 0 }}><b style={{ display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}><Nick name={c.other.name} role={c.other.role} /></b><a className="mut" href={"#/task/" + c.task.id} style={{ textDecoration: "none" }}>{c.typing?"Печатает…":c.task.title+" · "+rub(c.task.price)}</a></div>
+        <a className="chat-task" href={"#/task/" + c.task.id}>
+          <b><Nick name={c.other.name} role={c.other.role} /></b>
+          <span className="mut">{c.typing ? "Печатает…" : c.task.title + (deal ? "" : " · " + rub(c.task.price))}</span>
+        </a>
         {canOffer && <button className="btn black sm" onClick={() => setCompose(true)}>Оффер</button>}
         {isTeen && c.view === "open" && !c.deal && !c.offers.some((o: Offer) => o.dealId) && <button className="btn line sm" disabled={busy} onClick={() => { if (confirm("Отозвать отклик на эту задачу?")) act("/tasks/" + c.task.id + "/respond/withdraw", {}, "Отклик отозван"); }}>Отозвать отклик</button>}
         {c.view === "open" && <button className="iconbtn" aria-label="Пожаловаться" onClick={() => p.onReport({ chatId: c.id })}><Icon n="flag" s={19} /></button>}
@@ -1401,9 +1429,10 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
       <div className="chat-safety">
         {c.view==="open" && <History info={c.other.reputation}/>}
         <Kupol compact chat={c} onChange={load} onPause={p.refreshMe} market={p.me.market} uid={p.me.user.id} onReport={c.view==="open"||c.blocked?()=>p.onReport({chatId:c.id}):undefined}/>
+        {deal && !isTeen && !c.blocked && <ChatTools c={c} refresh={load}/>}
       </div>
       <SafetyHelp result={help} close={()=>showHelp(undefined)}/>
-      {!c.blocked&&<ChatTools c={c} refresh={load}/>}
+      {(!deal || isTeen) && !c.blocked && <ChatTools c={c} refresh={load}/>}
       {c.blocked&&c.deal&&<a className="btn line wide" href={"#/deal/"+c.deal.id}>Открыть сделку</a>}
       <div className="msgs" ref={box} style={p.wide ? undefined : { padding: "14px 14px" }} onScroll={(ev) => {
         const el = ev.currentTarget;
@@ -1418,7 +1447,7 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
         {c.messages.map((m: any) => m === lastDelivery ? deliveryCard : m.kind === "system" ? <div key={m.id} className="sysmsg">{m.text}</div>
           : m.kind === "offer" ? (offersById[m.offerId] ? card(offersById[m.offerId], "#fff") : null)
           : (<React.Fragment key={m.id}>
-              {m.kind === "image" && m.fileId ? <div className={"bub pic " + (m.mine ? "me" : "them")}><GuardedImg id={m.fileId} pre={!!m.pre} /><div className="tm">{time(m.at)}</div></div>
+              {m.kind === "image" && m.fileId ? <div className={"bub pic " + (m.mine ? "me" : "them")}><GuardedImg id={m.fileId} pre={!!m.pre} /><MessageStamp c={c} m={m} stamp={time(m.at)}/></div>
                 : <Bubble c={c} m={m} report={()=>p.onReport({chatId:c.id,messageId:m.id})} stamp={time(m.at)} refresh={load} reply={()=>{reply(m.id);requestAnimationFrame(()=>input.current?.focus());}}/>}
               {(m.hint || (!m.mine && m.kind==="text" && listingWarning(m.text||""))) &&
                 <div className="hint"><Icon n="shield" s={14}/> Не передавай контакты, коды и деньги собеседнику. Общайся в XORUS.
@@ -1452,7 +1481,10 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
       </div>}
       {c.view === "open" ? (
         <div className="composer" style={p.wide ? undefined : { padding: "10px 14px calc(10px + var(--safe-b))" }}>
-          <PhotoButton className="iconbtn attach" label="Отправить фото" disabled={busy} onPick={sendPhoto} />
+          <PhotoButton className="iconbtn attach" label="Прикрепить фото или файл" disabled={busy} onPick={sendAttachment}
+            accept={[".jpg",".jpeg",".png",".webp",".heic",".heif",...chatFileExtensions.map(ext=>"."+ext)].join(",")}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M21 11 11 21a6 6 0 0 1-8-9L14 2a4 4 0 0 1 6 6L9 18a2 2 0 0 1-3-3l10-9"/></svg>
+          </PhotoButton>
           <input ref={input} className="input" value={text} placeholder="Сообщение" disabled={busy} maxLength={2000} onChange={(x) => typing(x.target.value)} onKeyDown={(x) => { if (x.key === "Enter") send(); }} />
           <button className="send" aria-label="Отправить" disabled={!text.trim() || busy || !!warning} onClick={send}><Icon n="send" s={20} sw={2.2} /></button>
         </div>
