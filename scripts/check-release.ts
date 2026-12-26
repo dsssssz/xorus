@@ -12,6 +12,7 @@ const groups = [
   ["Центр безопасности", "security-center"],
   ["Каталог, почта и предзапуск", "product-pilot"],
   ["Аудит безопасности (13 классов)", "security-13"],
+  ["Глубокий аудит безопасности", "security-deep"],
 ];
 
 export async function checkRelease() {

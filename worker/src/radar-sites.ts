@@ -58,6 +58,8 @@ export const PREVIEW_SEC_HEADERS: Record<string, string> = {
   "X-Robots-Tag": "noindex, nofollow",
   "X-Frame-Options": "DENY",
   "Cache-Control": "no-store",
+  "Cross-Origin-Opener-Policy": "same-origin",
+  "Cross-Origin-Resource-Policy": "same-origin",
   "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
 };
 
@@ -72,7 +74,27 @@ export function randomPreviewToken(): string {
 }
 
 export function cleanText(v: unknown, max: number): string {
-  return String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max);
+  return String(v ?? "")
+    .replace(/[\u0000-\u001f\u007f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, " ")
+    .trim()
+    .slice(0, max);
+}
+
+export function sanitizeHttpUrl(v: unknown, max = 200): { ok: true; url: string } | { ok: false; error: string } {
+  const raw = cleanText(v, max);
+  if (!raw) return { ok: true, url: "" };
+  if (/^[\/\\]/.test(raw) || /\\/.test(raw)) return { ok: false, error: "Укажи корректную ссылку с http:// или https://" };
+  if (/^(?:javascript|data|vbscript|file|blob):/i.test(raw)) return { ok: false, error: "Недопустимая схема ссылки" };
+  const withScheme = /^https?:\/\//i.test(raw) ? raw : (raw.includes("://") ? raw : "https://" + raw);
+  try {
+    const u = new URL(withScheme);
+    if (u.protocol !== "https:" && u.protocol !== "http:") return { ok: false, error: "Разрешены только http:// и https:// ссылки" };
+    if (u.username || u.password) return { ok: false, error: "Ссылка не должна содержать логин и пароль" };
+    if (!u.hostname || !u.hostname.includes(".")) return { ok: false, error: "Укажи корректный домен сайта" };
+    return { ok: true, url: u.toString().slice(0, max) };
+  } catch {
+    return { ok: false, error: "Укажи корректную ссылку с http:// или https://" };
+  }
 }
 
 export function parseIssues(v: unknown): string[] {
