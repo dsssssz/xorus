@@ -238,20 +238,20 @@
 }
 
 /* Silver Segmented Switch (Chats All / Unread) */
-.xsilver-seg {
+.x-seg, .xsilver-seg {
   display: inline-flex;
   padding: 4px;
   border-radius: 14px;
-  background: linear-gradient(145deg, #e7ebf2 0%, #f3f5f9 100%);
-  border: 1px solid rgba(15, 23, 42, 0.1);
-  box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.08);
+  background: #f2f3f6;
+  border: 1px solid rgba(15, 23, 42, 0.06);
   gap: 4px;
 }
-.xsilver-seg button {
+.x-seg-btn, .xsilver-seg button {
   min-height: 44px;
   padding: 0 14px;
   border-radius: 10px;
-  border: 0;
+  border: 1px solid transparent;
+  justify-content: center;
   background: transparent;
   color: #475467;
   font-size: 13.5px;
@@ -262,8 +262,9 @@
   gap: 6px;
   transition: background 180ms ease, color 180ms ease, box-shadow 180ms ease;
 }
-.xsilver-seg button.on {
-  background: linear-gradient(145deg, #ffffff 0%, #f4f6fa 100%);
+.x-seg-btn.on, .xsilver-seg button.on {
+  background: #fff;
+  border-color: rgba(148,163,184,0.45);
   color: #0f1216;
   box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.16), inset 0 1px 0 #ffffff;
 }

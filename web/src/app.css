@@ -224,7 +224,7 @@ textarea.input{resize:none;min-height:96px}
   .page{padding:0 24px 48px}
   .tgrid{grid-template-columns:1fr 1fr}
   .chatpane{display:grid;grid-template-columns:320px 1fr;gap:0;height:calc(100dvh - 64px)}
-  .chatpane .chatlist{border-right:1px solid var(--line);overflow:auto;padding:12px}
+  .chatpane > .chatlist{border-right:1px solid var(--line);overflow:auto;padding:12px}
   .chatpane .convo{padding:0 20px;height:calc(100dvh - 64px)}
   .modpane{display:grid;grid-template-columns:340px 1fr;gap:24px}
   .modpane .modlist{position:sticky;top:80px;max-height:calc(100dvh - 96px);overflow:auto;padding-top:16px}
@@ -232,7 +232,7 @@ textarea.input{resize:none;min-height:96px}
 @media (min-width:1100px){
   .feedwrap{grid-template-columns:220px 1fr}
   .tgrid{grid-template-columns:1fr 1fr 1fr}
-  .chatpane{grid-template-columns:320px 1fr 380px}
+  .chatpane:not(.chat-idle){grid-template-columns:320px 1fr 380px}
   .chatpane .dealside{border-left:1px solid var(--line);overflow:auto;padding:16px}
   .modpane{grid-template-columns:380px 1fr}
 }

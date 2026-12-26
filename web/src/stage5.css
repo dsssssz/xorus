@@ -82,6 +82,9 @@
 .s5-btn-silver:hover:not(:disabled) { border-color: #a1a1aa; background: #f4f4f5; }
 
 .s5-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   border: 1px dashed #d4d4d8;
   border-radius: 18px;
   background: #fafafa;
@@ -90,7 +93,7 @@
   margin: 18px 0;
 }
 .s5-empty h3 { margin: 0 0 8px; font-size: 18px; color: #0a0a0c; }
-.s5-empty p { margin: 0 auto 18px; max-width: 480px; font-size: 14px; color: #52525b; line-height: 1.5; }
+.s5-empty p, .xr-root .s5-empty p { width: 100%; text-align: center; margin: 0 auto 20px; max-width: 480px; font-size: 14px; color: #52525b; line-height: 1.5; }
 
 .s5-pill-open {
   display: inline-flex;
@@ -326,14 +329,14 @@
   border-radius: 999px;
   background: #f4f4f5;
   border: 1px solid #e4e4e7;
-  margin-bottom: 14px;
+  margin-bottom: 10px;
   max-width: 100%;
   overflow-x: auto;
 }
 .s5-sites-tabs button {
   position: relative;
   z-index: 1;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 16px;
   border: 0;
   border-radius: 999px;
@@ -349,9 +352,9 @@
 }
 .s5-sites-tools {
   display: grid;
-  grid-template-columns: minmax(220px, 1.4fr) repeat(3, minmax(140px, 1fr));
+  grid-template-columns: minmax(330px, 1.8fr) repeat(3, minmax(140px, 1fr));
   gap: 10px;
-  margin-bottom: 18px;
+  margin-bottom: 12px;
 }
 .s5-sites-tools input {
   width: 100%;
@@ -451,7 +454,7 @@
   color: #52525b;
 }
 
-@media (max-width: 820px) {
+@media (max-width: 900px) {
   .s5-sites-tools { grid-template-columns: 1fr 1fr; }
   .s5-sites-tools input { grid-column: 1 / -1; font-size: 16px; }
   .s5-sites-tools select { font-size: 16px; }

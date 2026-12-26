@@ -243,7 +243,7 @@ export function MyTasksSection() {
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         {tasks.slice(0, 8).map((t) => (
-          <div key={t.id} style={{ padding: "12px 14px", borderRadius: 14, background: "#ffffff", border: "1px solid rgba(15,23,42,0.09)" }}>
+          <div className="listing-row" key={t.id} style={{ padding: "12px 14px", borderRadius: 14, background: "#ffffff", border: "1px solid rgba(15,23,42,0.09)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
               <a href={"#/task/" + t.id} style={{ fontWeight: 700, color: "#0f1216", textDecoration: "none", fontSize: 14.5 }}>{t.title}</a>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>

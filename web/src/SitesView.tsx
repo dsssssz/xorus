@@ -283,7 +283,7 @@ export function SitesView({ me }: { me?: any }) {
         <input
           type="search"
           aria-label="Поиск по сайтам"
-          placeholder="Поиск по названию, городу, нише или стеку..."
+          placeholder="Поиск по названию, городу или нише…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
