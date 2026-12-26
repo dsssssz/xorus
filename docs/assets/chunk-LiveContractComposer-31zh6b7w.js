@@ -1,4 +1,4 @@
-import{g,x,a,e,t,N,c,n,d,o,f,k,l,i,z,B,E,G,O,L,H,X,I,V}from"./main-m59spwfk.js";function C(u,h,m,y,T,v,F,S){let P=`Что сделать: ${y}
+import{g,x,a,e,t,N,c,n,d,o,f,k,l,i,z,B,E,G,O,L,H,X,I,V}from"./main-awn0nq05.js";function C(u,h,m,y,T,v,F,S){let P=`Что сделать: ${y}
 
 Формат результата: ${T}
 
