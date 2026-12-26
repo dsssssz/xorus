@@ -92,7 +92,6 @@ export function NotFound() {
   return <div className="page view" style={{ maxWidth: 520 }}><div className="empty" style={{ textAlign: "left", padding: "40px 4px" }}><h1 className="h1">Такой страницы нет</h1><p className="sub">Ссылка устарела или в ней опечатка.</p><a className="btn black wide" href="#/" style={{ textDecoration: "none" }}>На главную</a></div></div>;
 }
 
-/* ---------------- помощь и поддержка ---------------- */
 const FAQ: [string, string][] = [
   ["Кто может зарегистрироваться?", registration],
   ["Какие задачи можно разместить?", categories],
@@ -123,7 +122,6 @@ export function HelpPage(p: { loggedIn: boolean; standalone?: boolean; initialDe
   );
 }
 
-/* ---------------- согласие с документами ---------------- */
 export function TermsCheck(p: { checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <label className="field termscheck" style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
@@ -133,7 +131,6 @@ export function TermsCheck(p: { checked: boolean; onChange: (v: boolean) => void
   );
 }
 
-/* ---------------- восстановление пароля ---------------- */
 export function ResetPassword(p: { onBack: () => void; initialLogin?: string }) {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [login, setLogin] = useState(p.initialLogin || "");
@@ -205,7 +202,6 @@ export function ResetPassword(p: { onBack: () => void; initialLogin?: string }) 
   );
 }
 
-/* ---------------- настройки аккаунта в профиле ---------------- */
 type ProfileEditProps = {
   user: { name: string; role: string; avatar?: number | null };
   cover: string;
@@ -343,14 +339,12 @@ export function AccountBlock(p: { role: string; demo?: boolean; balance?: number
   </>);
 }
 
-/* ---------------- фото до оплаты: скрыто, пока не нажмёшь ---------------- */
 export function GuardedImg(p: { id: number; pre: boolean }) {
   const [show, setShow] = useState(!p.pre);
   if (show) return <AuthImg id={p.id} alt="Фото в чате" className="msgimg" zoom />;
   return <button type="button" className="preimg" onClick={() => setShow(true)}><Icon n="shield" s={20} /><b>Фото скрыто</b><span>Его прислали до оплаты сделки. Показать?</span><small>Если фото неприятное — нажми флажок в чате</small></button>;
 }
 
-/* ---------------- отчёты об ошибках сайта (без личных данных) ---------------- */
 export function installErrorReporter() {
   let n = 0; const seen = new Set<string>();
   const send = (msg: string) => { const k = msg.slice(0, 120); if (n >= 5 || seen.has(k)) return; n++; seen.add(k); call("/client-log", { msg: msg.slice(0, 800), where: location.hash.slice(0, 60) + " · " + (document.querySelector('meta[name="build"]')?.getAttribute("content") || "") }).catch(() => {}); };

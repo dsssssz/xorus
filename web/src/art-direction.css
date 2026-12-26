@@ -4,7 +4,6 @@ h1, h2, :is(.xr-root, .xs-root) h2 { text-wrap: balance; }
   font-variant-numeric: tabular-nums;
 }
 
-/* Deal and draft share a fine polished edge. */
 .deal-page .holdbox, .deal-page .offer.signed {
   border: 1px solid rgba(15,23,42,.11);
   box-shadow: 0 2px 4px #0f172a05, 0 12px 30px -14px #0f172a20;
@@ -156,7 +155,6 @@ h1, h2, :is(.xr-root, .xs-root) h2 { text-wrap: balance; }
   #task-reply, .composer input.input { font-size: 16px; }
 }
 
-/* Unified mobile search row: clean 44x44 icon-only Filters button next to Search + AI pill */
 @media (max-width: 540px) {
   .feed .feed-tools .finder:has(.finder-ai) {
     flex: 1 1 0;

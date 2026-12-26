@@ -67,7 +67,6 @@ float band(float x, float center,float w) {
 void main(){
   vec3 N=normalize(n), V=normalize(vec3(-p.xy,5.-p.z));
   vec3 R=reflect(-V,N);
-  // Long studio lights, a narrow rim and a gradual falloff below the horizon.
   float t=R.y+.48*R.x+.18*p.x-.24*p.y;
   float l=.055+.68*smoothstep(-.26,.57,t)+.3*band(t,.47,.23)
     +.74*band(t,-.31,.18)+.18*band(t,-.53,.1)+.26*band(t,-.97,.14);
@@ -76,7 +75,6 @@ void main(){
   l*=.74+.26*smoothstep(-.8,.3,p.y);
   float grazing=1.-abs(dot(N,V));
   l+=bevel*(.12*l-.10)+.43*grazing*grazing*grazing;
-  // The travelling softbox reflects off the bevels as well as the front face.
   float strip = p.x-.38*p.y+.11*R.x-sweep;
   l+=(.27*band(strip,0.,.092)+.14*band(strip,0.,.31))*(1.-.49*bevel);
   gl_FragColor=vec4(vec3(.985,.993,1.)*l,1.);

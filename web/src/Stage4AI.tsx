@@ -38,7 +38,6 @@ export function AiSearchResultsPanel({res, onApply, onReset}: {
   </section>;
 }
 
-/* ---------- Scenario 2: Client Task Draft Assistant (POST /api/ai/task-draft) ---------- */
 export function AiTaskDraftHelper(p: {
   onApplyDraft: (draft: { title: string; cat: string; desc: string; price: string; days: string; deliveryFormat: string }) => void;
 }) {
@@ -156,7 +155,6 @@ export function AiTaskDraftHelper(p: {
   );
 }
 
-/* ---------- Scenario 3: Support Assistant (POST /api/ai/support) ---------- */
 export function AiSupportHelper(p: { onOpenTicket?: () => void }) {
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
@@ -219,7 +217,6 @@ export function AiSupportHelper(p: { onOpenTicket?: () => void }) {
   );
 }
 
-/* ---------- Scenario 5: AI Arbitration Assistant for Moderator (POST /api/ai/arbitration/:dealId) ---------- */
 export function AiArbitrationPanel(p: {
   dealId: number;
   onPrefillDecision?: (rec: { action: string; teenPercent?: number; rationale: string }) => void;

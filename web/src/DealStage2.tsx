@@ -22,7 +22,6 @@ function fmtSize(bytes: number): string {
   return (bytes / (1024 * 1024)).toFixed(2) + " МБ";
 }
 
-/* ---------- 1. Прозрачный статус сделки и предрасчёт стоимости ---------- */
 export function DealStatusStrip(p: {
   deal: any;
   nowMs: number;
@@ -89,7 +88,6 @@ export function DealStatusStrip(p: {
   );
 }
 
-/* ---------- 2. Защищённая передача файлов (исходники и версии результатов) ---------- */
 export function DealFilesVault(p: {
   deal: any;
   isTeen: boolean;
@@ -285,7 +283,6 @@ export function DealFilesVault(p: {
   );
 }
 
-/* ---------- 3. Доработки (revision) и история версий ---------- */
 export function DealRevisionPanel(p: {
   deal: any;
   isTeen: boolean;
@@ -371,7 +368,6 @@ export function DealRevisionPanel(p: {
   );
 }
 
-/* ---------- 4. Взаимное расторжение + Досрочное обращение ---------- */
 export function DealMutualCancelPanel(p: {
   deal: any;
   busy: boolean;
@@ -490,7 +486,6 @@ export function DealMutualCancelPanel(p: {
   );
 }
 
-/* ---------- 5. Постраничная история кошелька, фильтры и квитанция ---------- */
 export function WalletHistorySection(p: { role: string; refreshKey?: number }) {
   const [page, setPage] = useState(1);
   const [dealId, setDealId] = useState("");
@@ -626,7 +621,6 @@ export function WalletHistorySection(p: { role: string; refreshKey?: number }) {
   );
 }
 
-/* ---------- 6. Модератор: произвольное пропорциональное разделение ---------- */
 export function ModSplitControl(p: {
   caseId: number;
   dealAmount: number;

@@ -1,4 +1,3 @@
-// Stage 6 Acceptance Test Suite (Разделы 9–10 ТЗ XORUS):
 // 1. Chunked backup (>48 MB architecture) & atomic restore into a separate clean DB (with video SHA-256 + 422 on corrupted chunk)
 // 2. Structured monitoring & log sanitizer (no secrets/PII in ops_events, 401/403 ACL)
 // 3. Full end-to-end deal lifecycle on 2 accounts (task -> search -> respond -> offer -> pay/escrow -> video v1 -> revision -> video v2 -> accept -> wallet & receipt XOR-... -> review -> repeat order)
@@ -118,9 +117,7 @@ const ok = (label: string) => {
   console.log("  [OK]", label);
 };
 
-// ============================================================================
 // Setup primary isolated DB
-// ============================================================================
 const db = await fixture();
 const { req, reqRaw } = createClient(db);
 
@@ -155,10 +152,8 @@ const T = teen.token;
 const C2 = cust2.token;
 const MOD = ownerMod.token;
 
-// ============================================================================
 // GROUP 3 (first, so rich real data exists for Group 1 backup & restore!):
 // Full end-to-end deal lifecycle on two accounts
-// ============================================================================
 let mainDealId = 0;
 let videoV2FileId = 0;
 const videoV1Bytes = makeFakeMp4(36 * 1024, 0x11); // 36 KB video v1
@@ -281,9 +276,7 @@ let siteListingId = 0;
   siteListingId = sl.id;
 }
 
-// ============================================================================
 // GROUP 1: Chunked backup (>48 MB architecture) & atomic restore into CLEAN DB
-// ============================================================================
 {
   // ACL check: guest -> 401, regular user -> 403
   await req("/mod/backups/export", "", {}, 401);
@@ -383,9 +376,7 @@ let siteListingId = 0;
   ok("1. Chunked backup (>48 MB chunked architecture) + 422 reject on corrupted chunk + clean isolated DB atomic restore with byte-for-byte video SHA-256 match");
 }
 
-// ============================================================================
 // GROUP 2: Structured monitoring & log sanitizer (no secrets/PII, 401/403 ACL)
-// ============================================================================
 {
   // ACL: guest -> 401, non-moderator -> 403
   await req("/mod/ops/health", "", undefined, 401);
@@ -437,9 +428,7 @@ let siteListingId = 0;
   ok("2. Monitoring /api/mod/ops/health (401/403 ACL) + strict sanitizer scrubs tokens, keys, passwords, codes, emails, phones");
 }
 
-// ============================================================================
 // GROUP 4: Dispute, refund, split_custom, 72h auto-accept, 48h no-response
-// ============================================================================
 async function makeHeldDeal(title: string, amount: number) {
   const t = await req("/tasks", C, {
     title,
@@ -502,9 +491,7 @@ async function makeHeldDeal(title: string, amount: number) {
   ok("4. Dispute full refund, partial split_custom (60/40), 48h no-response escalation, 72h auto-accept");
 }
 
-// ============================================================================
 // GROUP 5: Concurrency & zero double payouts (Promise.all)
-// ============================================================================
 {
   // 5a. Parallel pay on same deal -> exactly 1 success, 1 hold ledger entry
   const tPay = await req("/tasks", C, { title: "Параллельная оплата", desc: "Тест гонки оплаты", cat: "Тексты", price: 1200, days: 2, deliveryFormat: "text" });
@@ -561,9 +548,7 @@ async function makeHeldDeal(title: string, amount: number) {
   ok("5. Concurrency protection (Promise.all on pay, accept, site booking, withdraw) — zero double payouts & non-negative balance");
 }
 
-// ============================================================================
 // GROUP 6: Network retry & idempotency (clientMsgId, file re-upload, preserved state)
-// ============================================================================
 {
   const dRetry = await makeHeldDeal("Сделка для проверки повторов", 1400);
 

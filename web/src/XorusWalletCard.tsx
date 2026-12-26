@@ -465,7 +465,6 @@ export function XorusWalletCard({
       const dt = Math.min(0.032, Math.max(0.001, (now - s.lastT) / 1000));
       s.lastT = now;
 
-      // Smooth critically-damped tilt spring
       const kTilt = 185;
       const dTilt = 22.5;
       s.vx += ((s.targetRx - s.rx) * kTilt - s.vx * dTilt) * dt;
@@ -473,19 +472,16 @@ export function XorusWalletCard({
       s.rx += s.vx * dt;
       s.ry += s.vy * dt;
 
-      // Luxurious metallic 180deg flip spring (interruptible mid-flight)
       const kFlip = 128;
       const dFlip = 19.2;
       s.vFlip += ((s.targetFlip - s.flip) * kFlip - s.vFlip * dFlip) * dt;
       s.flip += s.vFlip * dt;
 
-      // Tactile press/impulse scale spring
       const kScale = 320;
       const dScale = 24;
       s.vScale += ((s.targetScale - s.scale) * kScale - s.vScale * dScale) * dt;
       s.scale += s.vScale * dt;
 
-      // Silky exponential glare follow (pure GPU translate3d)
       const gk = Math.min(1, dt * 11);
       s.glareX += (s.targetGlareX - s.glareX) * gk;
       s.glareY += (s.targetGlareY - s.glareY) * gk;
@@ -564,7 +560,6 @@ export function XorusWalletCard({
         return;
       } finally { setSavingSkin(false); }
 
-      // Tactile metallic micro-impulse + light-wave sweep
       const s = phys.current;
       s.vx += dir * 115;
       s.vy += -28;

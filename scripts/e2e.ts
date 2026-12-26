@@ -96,7 +96,7 @@ for (const u of users.users.filter((u: any) => u.login.endsWith(sfx) && u.role =
 const resp = await call(teen, "/tasks/" + t1.id + "/respond", { text: "Привет! Сделаю два варианта за 3 дня." });
 ok(resp.chatId, "подросток откликнулся, создан чат #" + resp.chatId);
 const chat = resp.chatId;
-// Купол: контакт скрывается, подсказка — только адресату
+// Купол: контакт скрывается, подсказка - только адресату
 const m1 = await call(cust, "/chats/" + chat + "/messages", { text: "мой номер +7 918 123-45-67" });
 const tv = await call(teen, "/chats/" + chat);
 const seen = tv.messages.find((m: any) => m.id === m1.id);
@@ -174,7 +174,6 @@ const ch = await call(mod, "/mod/cases/" + ds.id + "/decide", { action: "change"
 ok(ch.case?.deal?.stage === "split", "решение по спору исполнено: 50/50, комиссия только с половины исполнителя");
 const log = await call(mod, "/mod/log"); ok(log.log.length > 0, "журнал действий ведётся (" + log.log.length + " записей)");
 
-// ---- регрессии аудита ----
 const H = (tok: string) => ({ "Content-Type": "application/json", Authorization: "Bearer " + tok });
 ok((await call(teen2, "/chats/" + chat))._status === 404, "IDOR: чужой чат не открывается");
 ok((await call(teen2, "/deals/" + deal))._status === 404, "IDOR: чужая сделка не открывается");
@@ -218,7 +217,6 @@ ok(lim > 0, "подбор пароля упирается в лимит (пос�
 let ml = 0; for (let i = 0; i < 35; i++) { const x = await call(teen, "/chats/" + chat + "/messages", { text: "проверка лимита " + i }); if (x._status === 429) { ml = i; break; } }
 ok(ml > 0, "сообщения упираются в лимит (после " + ml + " в минуту)");
 
-// ---- решения Маги: ники, закрытие задачи, «Чат на проверке», деньги при бане, Telegram ----
 const mkUser = async (role: "teen" | "customer", tag: string, name: string) => (await call(null, "/auth/register", { login: "e2e" + tag + sfx, password: "test-" + sfx, name, role, ...(role === "teen" ? { ageBand: "16-17", parentContact: "+7 900 000-00-00" } : { adult: true }) })).token as string;
 const consentAll = async () => { const us = await call(mod, "/mod/users"); for (const u of us.users.filter((u: any) => u.login.endsWith(sfx) && u.role === "teen" && !u.consent)) await call(mod, "/mod/users/" + u.id + "/consent", {}); };
 const newTask = async (c: string, title: string, price = 1500) => (await call(c, "/tasks", { title, desc: "Нужно аккуратно сделать, детали обсудим в чате XORUS.", cat: "Дизайн", price, days: 2 })).id as number;
@@ -366,7 +364,6 @@ else {
   } else console.log("• TG_SECRET_FILE не задан: проверки вебхука пропущены");
 }
 
-// ---- фото: сжатие на телефоне, здесь — проверка сервера (только картинки, вырезание EXIF/GPS, доступ) ----
 const cG = await mkUser("customer", "kg", "Oak Studio"); const tG = await mkUser("teen", "tg", "Swift Lynx"); const tH = await mkUser("teen", "th", "Calm Bear"); await consentAll();
 const tkG = await newTask(cG, "Обложка для трека"); const chG = (await call(tG, "/tasks/" + tkG + "/respond", { text: "Привет!" })).chatId;
 ok((await call(tG, "/files", { kind: "chat", refId: chG, data: Buffer.from("это не картинка, а просто текст ".repeat(10)).toString("base64") }))._status === 400, "не картинка не принимается");
@@ -398,7 +395,6 @@ const questionG = (await call(tG, "/questions")).questions.find((q: any) => q.ca
 ok(questionG && (await call(tH, "/questions/" + questionG.id, { declined: true }))._status === 404, "Нельзя ответить за другого");
 ok((await getFile(cG, evp.id)).status === 404, "доказательство не видит вторая сторона");
 
-// ---- родительский кабинет ----
 ok((await call(null, "/auth/register", { login: "e2enp" + sfx, password: "test-" + sfx, name: "No Parent", role: "teen", ageBand: "14-15" }))._status === 400, "без контакта родителя подростка не зарегистрировать");
 const cP = await mkUser("customer", "kp", "Birch Club"); const tP = await mkUser("teen", "tp", "Quiet Fox");
 const meTP = await call(tP, "/me"); const tPid = meTP.user.id;
@@ -450,7 +446,6 @@ const tQ = await mkUser("teen", "tq", "Brave Owl"); ok((await call(par, "/parent
 const demoPar = (await call(null, "/auth/demo", { role: "parent" })).token; const dov = await call(demoPar, "/parent/overview");
 ok(dov.teens?.length === 1 && dov.teens[0].consent, "тестовый родитель привязан к тестовому подростку");
 
-// ---- мелочи: мягкие вопросы, лимиты в базе, бэкап ----
 const cN = await mkUser("customer", "kn", "Elm Media"); const tN = await mkUser("teen", "tn", "Kind Deer"); await consentAll();
 const tkN = await newTask(cN, "Монтаж клипа"); const chN = (await call(tN, "/tasks/" + tkN + "/respond", { text: "Привет! Могу смонтировать" })).chatId;
 await call(cN, "/reports", { chatId: chN, reason: "Грубость или давление", note: "" });
@@ -459,7 +454,6 @@ ok(qN && /ни в чём не обвиняют/.test(qN.intro) && qN.items[0].o.
 const qCN = (await call(cN, "/questions")).questions?.[0]; ok(qCN && !qCN.neutral, "заказчику — обычные вопросы");
 
 {
-// ---------- аудит 2: правила, пароль, профиль, восстановление, удаление, снятие задачи, Купол ----------
 ok((await call(null, "/auth/register", { login: "e2ent" + sfx, password: "test-" + sfx, name: "No Terms", role: "customer", adult: true, terms: false }))._status === 400, "без согласия с правилами и политикой регистрация не проходит");
 ok((await call(null, "/auth/register", { login: "e2esp" + sfx, password: "1234567", name: "Short Pw", role: "customer", adult: true }))._status === 400, "пароль короче 8 символов не принимается");
 const hh = await fetch(API + "/health"); const hj: any = await hh.json();
@@ -509,7 +503,6 @@ const demoT = (await call(null, "/auth/demo", { role: "teen16" })).token; ok((aw
 }
 
 
-// ---------- аудит 3: модерация аватаров, меры к подростку ----------
 {
   const avT = await mkUser("teen", "xa", "Teal Fox"); const avC = await mkUser("customer", "xb", "Pine Works"); await consentAll();
   const tkA = await call(avC, "/tasks", { title: "Иллюстрация для обложки", desc: "Нужна иллюстрация 2000×2000 в мягких тонах.", cat: "Дизайн", price: 1500, days: 3 });
@@ -574,7 +567,6 @@ const relogMod = async (loginName: string) => { const t = await login(loginName,
 mod = await relogMod("moder"); mod2 = await relogMod("moder2"); ok((await call(mod, "/mod/cases"))._status === 200 && (await call(mod2, "/mod/cases"))._status === 200, "после восстановления модераторы входят заново с кодом");
 
 
-// ---- «Заказчик не отвечает» ----
 const cR = await mkUser("customer", "kr", "Aspen Lab"); const tR = await mkUser("teen", "tr", "Soft Panda"); await consentAll();
 const dR = await mkDeal(cR, tR, "Баннер для стрима", 1400);
 ok((await call(tR, "/deals/" + dR.dealId + "/no-response", {}))._status === 400, "до сдачи работы кнопка «Заказчик не отвечает» недоступна");
@@ -605,7 +597,6 @@ const decR = await call(mod, "/mod/cases/" + csR2.id + "/decide", { action: "app
 ok(decR.case?.decision === "pay_teen" && (await call(tR, "/wallet")).balance - b0 === 1000 && (await call(tR, "/deals/" + dR2.dealId)).deal.stage === "paid", "модератор выплачивает исполнителю по жалобе «Заказчик не отвечает»");
 ok((await call(cR, "/deals/" + dR2.dealId + "/accept", {}))._status === 400, "после решения модератора принять работу уже нельзя");
 
-// ---- гостевой просмотр: без входа видно только безопасное, всё остальное закрыто ----
 {
   const gC = await mkUser("customer", "gc", "Guest Studio");
   const gcId = (await call(gC, "/me")).user.id;
@@ -652,7 +643,7 @@ ok((await call(cR, "/deals/" + dR2.dealId + "/accept", {}))._status === 400, "п
   ok((await post("/reports", { taskId: gTask, reason: "Другое" })) === 401, "гость не может жаловаться без входа");
   ok((await post("/wallet/withdraw", { amount: 100 })) === 401 && (await post("/files", { kind: "avatar", data: "AA" })) === 401, "деньги и загрузки гостю закрыты");
   ok((await post("/public/tasks", {})) === 404 && (await guestGet("/public/chats")).status === 404 && (await guestGet("/public/users/1")).status === 404, "гостевой раздел только для чтения: записи и чужие адреса — 404");
-  // у «вошедшего» тех же задач больше, чем у гостя, — значит гость не получает лишнего
+  // у «вошедшего» тех же задач больше, чем у гостя, - значит гость не получает лишнего
   const full = await call(gTeen, "/tasks"); const fullT = full.tasks.find((t: any) => t.id === gTask);
   ok(fullT && "customerId" in fullT && !("customerId" in mine), "вошедший видит id заказчика, гость — нет");
 
@@ -662,7 +653,6 @@ ok((await call(cR, "/deals/" + dR2.dealId + "/accept", {}))._status === 400, "п
   const spoof = await fetch(API + "/public/tasks", { headers: { "X-Test-Ip": "8.8.8.8", ...(ADMIN_KEY ? { "X-Admin-Key": ADMIN_KEY } : {}) } });
   ok(!ADMIN_KEY || spoof.status === 200, "у другого гостя свой лимит (проверка с ключом админа)");
 }
-// ---- метка «пришло ночью» только для настоящей ночи ----
 {
   const allC = [...((await call(mod, "/mod/cases?status=open")).cases || []), ...((await call(mod, "/mod/cases?status=decided")).cases || [])];
   const mskH = (t: number) => new Date(t + 3 * 3600000).getUTCHours();

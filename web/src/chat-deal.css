@@ -71,7 +71,6 @@
 @media (max-width: 767px) {
   .cd-bar { padding-inline: 14px }
 }
-/* Action color belongs to the deal action, not the surrounding card. */
 .btn.deal-positive, .cd button.cd-primary.deal-positive {
   color: #ffffff;
   border-color: #0c0d10;

@@ -1,4 +1,3 @@
-// Stage 5: Radar (business CRM + protected client demo previews) & Sites (catalog + bookings -> unified XORUS deals)
 
 export const RADAR_STAGES = ["saved", "working", "demo_sent", "meeting", "closed"] as const;
 export type RadarStage = (typeof RADAR_STAGES)[number];

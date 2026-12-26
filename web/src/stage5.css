@@ -1,4 +1,3 @@
-/* Stage 5: Radar CRM + Protected Previews & Sites Real Catalog + Separated Demo Examples */
 
 .s5-head {
   display: flex;
@@ -312,7 +311,6 @@
   background: #fee2e2 !important;
 }
 
-/* Clean block layout for Stage 5 Sites hub (overrides legacy grid/column rules in sites.css) */
 .site-hub.s5-sites {
   display: block;
   max-width: 1120px;
@@ -464,7 +462,6 @@
   .s5-sites-tools { grid-template-columns: 1fr; }
 }
 
-/* Mobile 390px: all three Sites tabs fit without clipping */
 .s5-tab-short { display: none; }
 @media (max-width: 520px) {
   .s5-sites-tabs {

@@ -1,4 +1,3 @@
-// Modular, replaceable AI provider for XORUS (default: NVIDIA NIM / Nemotron)
 // Secrets stay strictly server-side in Env and are never logged or sent to clients.
 
 export interface AiEnv {

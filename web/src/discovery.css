@@ -110,7 +110,6 @@
 .drawer.unfolding{transition:none}
 .unfolding>.view{animation-delay:85ms}
 
-/* Desktop discovery dock */
 .side{
   position:sticky;align-self:start;top:76px;max-height:calc(100dvh - 88px);
   overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--card2) transparent;

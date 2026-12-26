@@ -1,4 +1,4 @@
-// Stage 6: Структурированный кольцевой журнал мониторинга и санитайзер (без утечки секретов и ПДн).
+// Структурированный кольцевой журнал мониторинга и санитайзер (без утечки секретов и ПДн).
 
 export type OpsLevel = "info" | "warn" | "error" | "critical";
 export type OpsCategory = "api_error" | "backup" | "finance" | "ai" | "security" | "system";

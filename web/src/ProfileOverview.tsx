@@ -170,7 +170,7 @@ export function ProfilePortfolioCard({ info, uid, market, refresh }: { info: Rep
           </span>
           <div className="portfolio-empty-copy">
             <b>Оценки появятся после сделок</b>
-            <p>Завершённые заказы формируют твой рейтинг и доверие на платформе.</p>
+            <p>Здесь будут оценки из завершённых сделок.</p>
           </div>
         </div>
       )}

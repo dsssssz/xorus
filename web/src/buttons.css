@@ -61,13 +61,11 @@
       --action-size: 13px;
     }
 
-    /* Restore full padding and type for main actions carrying .sm. */
     &:where(.btn-action) {
       --action-padding: 18px;
       --action-size: 14px;
     }
 
-    /* Quiet text actions keep a transparent surface but share geometry, weight and feedback. */
     &:where(.btn.text):where(:not(.deal-negative, .deal-negative-solid, .decline)) {
       --action-bg: transparent;
       --action-border: transparent;

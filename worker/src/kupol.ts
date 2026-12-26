@@ -50,7 +50,7 @@ export function fold(s: string) {
 export function norm(s: string) {
   return fold(s).toLowerCase().replace(/ё/g, "е").replace(/\s+/g, " ").trim();
 }
-/** «т е л е г р а м», «t.e.l.e» и латиница вместо кириллицы — сжимаем для второй проверки */
+/** «т е л е г р а м», «t.e.l.e» и латиница вместо кириллицы - сжимаем для второй проверки */
 export function squash(s: string) {
   return norm(s).replace(/[a-z01346]/g, (ch) => LAT[ch] ?? ch).replace(/[^a-zа-я0-9@]/g, "");
 }

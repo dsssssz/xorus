@@ -79,7 +79,6 @@ await req("/deals/" + dealId + "/pay", C, {});
 await req("/deals/" + dealId + "/deliver", T, { note: "Загрузил 3 готовых ролика в формате MP4 с субтитрами." });
 await req("/deals/" + dealId + "/dispute", C, { reason: "В третьем ролике съехали субтитры на последних 5 секундах." });
 
-// ---------- 1. Default AI_ENABLED=0 (off by default, never leaks secrets) ----------
 {
   const status = await req("/ai/status");
   assert.equal(status.enabled, false);
@@ -107,7 +106,6 @@ await req("/deals/" + dealId + "/dispute", C, { reason: "В третьем ро�
   ok("1. AI_ENABLED=0 default, no key leak, seamless fallback search");
 }
 
-// ---------- 2. Spin up local mock NVIDIA NIM HTTP server ----------
 let mockMode: "ok" | "503" | "slow" = "ok";
 let mockCalls = 0;
 let lastAuthHeader = "";
@@ -207,7 +205,6 @@ db.env.NVIDIA_API_KEY = "nvapi-mock-secret-do-not-leak";
 db.env.AI_TIMEOUT_MS = "3000";
 
 try {
-  // ---------- 3. Scenario 1 — Smart Search via Mock NVIDIA NIM ----------
   {
     const res = await req("/ai/search", "", { query: "нужен монтажёр для шортсов до 2000 рублей за 2 дня" });
     assert.equal(res.mode, "ai");
@@ -221,7 +218,6 @@ try {
     ok("2. Scenario 1: Smart Search via HTTP NVIDIA NIM mock (only real DB tasks)");
   }
 
-  // ---------- 4. Scenario 2 — Task Draft Assistant (NEVER auto-publishes) ----------
   {
     const beforeCount = db.one("SELECT COUNT(*) AS n FROM tasks").n;
     const res = await req("/ai/task-draft", C, { idea: "нужны 5 шортсов с субтитрами за 2 дня до 2000 рублей" });
@@ -237,7 +233,6 @@ try {
     ok("3. Scenario 2: Task Draft Assistant returns editable draft, never auto-publishes");
   }
 
-  // ---------- 5. Scenario 3 — Support Assistant (rules-only + live ticket offer) ----------
   {
     const inRules = await req("/ai/support", "", { question: "Что будет через 72 часа после сдачи работы?" });
     assert.equal(inRules.mode, "ai");
@@ -252,7 +247,6 @@ try {
     ok("4. Scenario 3: Support Assistant strictly grounded in XORUS rules");
   }
 
-  // ---------- 6. Scenario 4 — Kupol AI Check (queues for mod, NO auto-ban) ----------
   {
     const res = await req("/ai/kupol-check", C, {
       title: "Быстрый монтаж без сейфа",
@@ -272,7 +266,6 @@ try {
     ok("5. Scenario 4: Kupol AI flags risk to mod queue with zero auto-ban");
   }
 
-  // ---------- 7. Scenario 5 — AI Arbitration (Moderator-only, NO auto-payout) ----------
   {
     // Guest 401, Customer 403, Teen 403
     await req("/ai/arbitration/" + dealId, "", {}, 401);
@@ -300,7 +293,6 @@ try {
     ok("6. Scenario 5: AI Arbitration mod-only (403 others), structured output, zero auto-payout");
   }
 
-  // ---------- 8. Upstream 503 Error -> Clean Fallback ----------
   {
     mockMode = "503";
     const res = await req("/ai/search", "", { query: "нужен монтажёр для шортсов до 2000 рублей за 2 дня" });
@@ -315,7 +307,6 @@ try {
     ok("7. Upstream 503 error gracefully falls back with HTTP 200");
   }
 
-  // ---------- 9. Upstream Timeout (AbortController) -> Clean Fallback ----------
   {
     mockMode = "slow";
     db.env.AI_TIMEOUT_MS = "250";
@@ -330,7 +321,6 @@ try {
     ok("8. Upstream timeout aborts cleanly via AbortController and falls back");
   }
 
-  // ---------- 10. Secret redaction check ----------
   {
     const statusJson = JSON.stringify(await req("/ai/status"));
     const healthJson = JSON.stringify(await req("/health"));

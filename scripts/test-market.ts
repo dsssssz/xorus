@@ -1,4 +1,4 @@
-// bun scripts/test-market.ts — isolated SQLite with the production request handlers.
+// bun scripts/test-market.ts - isolated SQLite with the production request handlers.
 import {fixture} from "./test-feed";
 import assert from "node:assert/strict";
 const api=await fixture();

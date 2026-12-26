@@ -1,6 +1,5 @@
 import { call } from "./api";
 
-/* ---------------- Sync helper (cross-device favorites/interests/settings/drafts) ---------------- */
 const syncTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 export function pushUserSync(uid: number, patch: { favorites?: number[]; interests?: string[]; settings?: Record<string, unknown>; drafts?: Record<string, unknown> }) {

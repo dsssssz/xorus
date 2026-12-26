@@ -192,7 +192,6 @@ export function useSlidingBubble<T extends HTMLElement>(activeSelector: string, 
         const dt = Math.min(0.032, Math.max(0.001, (now - s.lastT) / 1000));
         s.lastT = now;
 
-        // Snappy liquid ceramic spring (iOS 26 / VisionOS stretch-and-settle)
         const kPos = 390;
         const dPos = 27.5;
         const kSize = 360;

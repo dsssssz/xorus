@@ -132,7 +132,6 @@ const AGE: Record<string, string> = { under18: "14–17 лет", "18+": "18 и �
 const STAGE: Record<string, string> = { accepted: "Ждёт оплаты", held: "На удержании", delivered: "Сдано, на проверке", dispute: "Спор", paid: "Выплачено", split: "Решено 50/50", refunded: "Возврат", cancelled: "Отменена" };
 const REPORT_REASONS = ["Просят фото или встречу", "Просят личные данные", "Зовут в другой мессенджер", "Просят платить вне XORUS", "Угрозы или шантаж", "Оскорбления или давление", "Неподходящий контент (18+)", "Обман или подозрительная задача", "Другое"];
 
-/* ---------------- гость: смотрит без входа, окно входа — только после нажатия ---------------- */
 type Intent = { kind: "respond" | "write" | "chats" | "deals" | "profile" | "post" | "report" | "generic"; signup?: boolean; route?: string; taskId?: number; text?: string };
 let pendingIntent: Intent | null = null; // что человек хотел сделать до входа (в памяти: страница при входе не перезагружается)
 const askAuth = (i: Intent) => {
@@ -365,7 +364,6 @@ function GuestTabBar(p: { route: string }) {
   );
 }
 
-/* ---------------- shell ---------------- */
 function TopNav(p: { me: Me; route: string; chats: number; onBell: () => void }) {
   const role = p.me.user.role; const r = p.route;
   const L = (path: string, label: string, on: boolean, count?: number) => <a className={"navlink" + (on ? " on" : "")} href={"#" + path}>{label}{count ? <span className="navcount">{count}</span> : null}</a>;
@@ -423,7 +421,6 @@ function TabBar(p: { me: Me; route: string; chats: number; createService: () => 
   );
 }
 
-/* ---------------- feed ---------------- */
 type Presence = { online: boolean; minutes?: number | null };
 function CustomerPresence({ value }: { value?: Presence | null }) {
   if (!value) return null;
@@ -1305,7 +1302,6 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
 }
 
 const CATS = ["ТГ-боты", "Превью и дизайн", "Монтаж", "Игры и Discord", "Оформление", "Тексты"];
-/* ---------------- chats ---------------- */
 function HelpScreen(p: { help: any; onQuestions?: () => void; hasQuestions?: boolean }) {
   return (
     <div className="help" role="region" aria-label="Помощь">
@@ -1723,7 +1719,6 @@ function Chats(p: { id?: number; me: Me; wide: boolean; desk: boolean; onReport:
   );
 }
 
-/* ---------------- deals ---------------- */
 function Deals(p: { me: Me }) {
   const compact = useCompactLayout();
   const [list, setList] = useState<Deal[] | null>(null);
@@ -2076,7 +2071,6 @@ function TgBlock() {
   );
 }
 
-/* ---------------- profile & wallet ---------------- */
 const LEDGER_LABEL: Record<string, string> = { topup: "Пополнение", hold: "На удержание", release: "Выплата", refund: "Возврат", withdraw: "Вывод", withdraw_fee: "Комиссия за вывод" };
 function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
   const [w, setW] = useState<any>(null); const [mine, setMine] = useState<any[]>([]);
@@ -2252,7 +2246,6 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
   );
 }
 
-/* ---------------- sheets ---------------- */
 function Notifications(p: { open: boolean; onClose: () => void; onRead: () => void }) {
   const [items, setItems] = useState<any[]>([]);
   useEffect(() => { if (p.open) call("/notifications", {}).then((r: any) => { setItems(r.items); p.onRead(); }).catch(() => {}); }, [p.open]);
@@ -2313,7 +2306,6 @@ function Report(p: { target: any; onClose: () => void; onDone: (r: any) => void 
   );
 }
 
-/* ---------------- moderator ---------------- */
 const LVL: Record<string, string> = { critical: "КРИТИЧЕСКОЕ", high: "ВЫСОКИЙ", normal: "ОБЫЧНЫЙ" };
 const TYPE: Record<string, string> = { quiet:"Тихая проверка",intervention:"Проверка модератором",repeat:"Проверка регистрации",support:"Поддержка",report: "Жалоба в чате", task_report: "Жалоба на задачу", kupol: "Сигнал Купола", spam: "Массовая рассылка", dispute: "Спор по сделке", hold_ban: "Заказчик заблокирован · деньги", no_response: "Заказчик не отвечает", selfharm: "Подростку плохо" };
 const SLA: Record<string, number> = { critical: 15, high: 120, normal: 1440 };
@@ -2484,7 +2476,6 @@ function ModCases(p: { id?: number; wide: boolean; refreshMe: () => void }) {
   if (!p.wide) return <div className="page view">{p.id ? <CaseCard id={p.id} wide={false} onChanged={() => { load(); p.refreshMe(); }} /> : listEl}</div>;
   return <div className="page"><div className="modpane">{listEl}<div>{p.id ? <CaseCard id={p.id} wide onChanged={() => { load(); p.refreshMe(); }} /> : <div className="empty" style={{ marginTop: 80 }}>Выбери дело слева. Критические и ночные — сверху.</div>}</div></div></div>;
 }
-/* ---------------- родитель ---------------- */
 function ConsentBar(p: { linked: boolean }) {
   const [busy, setBusy] = useState(false);
   const share = async () => {
@@ -2591,7 +2582,6 @@ function ShareParent(p: { c: any; onDone: () => void }) {
     </div>
   );
 }
-/* ---------------- вход модератора: код из Telegram ---------------- */
 function MfaScreen(p: { me: Me; onLogout: () => void; onDone: () => void }) {
   const f = p.me.mfa!; const [code, setCode] = useState(""); const [sent, setSent] = useState(0); const [busy, setBusy] = useState(false); const [e, setE] = useState(""); const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
@@ -2629,7 +2619,6 @@ function MfaScreen(p: { me: Me; onLogout: () => void; onDone: () => void }) {
     </div>
   );
 }
-/* ---------------- апелляции ---------------- */
 function BannedScreen(p: { me: Me; onLogout: () => void; onChanged: () => void }) {
   return (
     <div className="view" style={{ minHeight: "100dvh", padding: "calc(20px + var(--safe-t)) 18px calc(24px + var(--safe-b))" }}>
@@ -2785,7 +2774,6 @@ function ModUsers() {
   );
 }
 
-/* ---------------- app ---------------- */
 function App() {
   const route = useRoute(); const { wide, desk } = useWide();
   useEffect(initTelegramWebApp, []);

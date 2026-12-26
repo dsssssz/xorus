@@ -1,8 +1,5 @@
 .page.profile-page{max-width:1140px;overflow-x:clip}
 
-/* ==========================================================================
-   Full-Width Studio Cover Banner + Integrated Identity & Metrics Header
-   ========================================================================== */
 .profile-header{
   position:relative;
   margin:14px 0 22px;
@@ -54,7 +51,6 @@
 }
 .profile-header[data-card-skin="rose"]{--banner-a:#fbf4ef;--banner-b:#f0dfd6;--banner-glow:#b8775c26}
 
-/* Identity + Metrics Row directly docked to the bottom edge of the cover banner */
 .profile-identity-bar{
   position:relative;
   z-index:2;
@@ -98,7 +94,6 @@
 }
 .profile-id-copy .tmeta{margin:0;display:flex;flex-wrap:wrap;gap:6px}
 
-/* Compact 4-Metric Strip aligned right on desktop */
 .profile-hero-metrics{
   align-items: baseline;
   display:grid;
@@ -143,9 +138,6 @@
 
 .profile-hero-note{margin:0 0 16px}
 
-/* ==========================================================================
-   Dense Top-Aligned 2-Column Workspace (Zero Blank Voids!)
-   ========================================================================== */
 .profile-workspace{
   display:grid;
   grid-template-columns:minmax(0,1.08fr) minmax(360px,444px);
@@ -202,7 +194,6 @@
   padding:0 2px;
 }
 
-/* Income (Activity) harmonized right at the top of the left column */
 .bento-income .activity-plot{
   margin:0;
   padding:22px 24px;
@@ -212,7 +203,6 @@
   justify-content:space-between;
 }
 
-/* Portfolio & Reviews Bento Card */
 .portfolio-empty{
   display:flex;
   align-items:flex-start;
@@ -279,7 +269,6 @@
   color:var(--mut);
 }
 
-/* Awards Bento Card */
 .profile-awards-card{padding:0;overflow:hidden}
 .awards-stage-btn{
   width:100%;
@@ -353,7 +342,6 @@
 .award-detail p,.profile-sheet p{color:var(--sub);margin:4px 0;font-size:15px;line-height:1.5}
 .award-detail small{font-weight:650}
 
-/* Kupol & Safety Bento Slot */
 .profile-safety{
   display:flex;
   flex-direction:column;
@@ -380,7 +368,6 @@
 .profile-phones{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;font-size:13px;color:var(--mut);margin-top:2px}
 .profile-phones a{font-weight:600;color:var(--text);padding:6px 2px;min-height:36px;display:inline-flex;align-items:center}
 
-/* Ledger & Tasks & Settings */
 .ledger-total-pill{
   font-size:13.5px;
   font-weight:700;
@@ -399,7 +386,6 @@
 .profile-settings>.sect:first-child{margin-top:0}
 .profile-sheet h3{margin:18px 0 4px;font-size:17px}
 
-/* Legacy WalletCard fallback styles */
 .wallet-stage{perspective:1050px;align-self:stretch;display:flex;container-type:inline-size}
 .wallet-body{position:relative;isolation:isolate;width:100%;display:flex;flex-direction:column;justify-content:space-between;gap:24px;padding:26px 28px;border-radius:26px;overflow:hidden;color:white;min-height:278px;
  background:radial-gradient(ellipse at 94% 95%,#53565d 0,transparent 58%),linear-gradient(125deg,#35383e 0%,#18191d 43%,#0d0e11 82%);
@@ -428,9 +414,6 @@
  .kupol-panel:hover{background:var(--card2)}
 }
 
-/* ==========================================================================
-   Responsive: Tablet & iPhone 390×844 Compact Apple Wallet Composition
-   ========================================================================== */
 @media(max-width:919px){
  .page.profile-page{max-width:620px}
  .profile-header{margin:8px 0 18px}
@@ -452,7 +435,6 @@
  .profile-metric-cell b{font-size:19px}
  .profile-metric-cell span{font-size:11.5px}
 
- /* Reorder blocks cleanly on mobile: Card -> Income -> Portfolio -> Awards -> Kupol -> Ledger -> Settings */
  .profile-workspace,
  .profile-workspace.no-wallet{
    display:flex;

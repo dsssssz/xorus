@@ -1,4 +1,3 @@
-// XORUS Stage 4 — 5 AI Scenarios (Smart Search, Task Draft, Support, Kupol AI Check, Moderation Arbitration)
 import { callAiJson, getPublicAiStatus, PROMPT_INJECTION_GUARD, wrapUntrustedInput, sanitizeAiText, looksLikePromptLeak, XORUS_APPROVED_RULES, XORUS_RULES_PROMPT, type AiEnv } from "./ai-provider";
 import { check, checkTask } from "./kupol";
 import { listingWarning } from "../../shared/listing";
@@ -108,7 +107,6 @@ function sanitizeFilters(raw: any, original: string, allowedCats: readonly strin
   return { category: cat, maxBudget, minBudget, maxDays, query };
 }
 
-/* ---------- Scenario 1: Smart Search (POST /api/ai/search) ---------- */
 export async function handleAiSmartSearch(
   env: AiEnv,
   rawQuery: string,
@@ -184,7 +182,6 @@ export async function handleAiSmartSearch(
   };
 }
 
-/* ---------- Scenario 2: Client Task Draft Assistant (POST /api/ai/task-draft) ---------- */
 export interface TaskDraftOut {
   title: string;
   cat: string;
@@ -330,7 +327,6 @@ export async function handleAiTaskDraft(
   };
 }
 
-/* ---------- Scenario 3: Support Assistant (POST /api/ai/support) ---------- */
 const SUPPORT_RULE_MATCHERS: { key: keyof typeof XORUS_APPROVED_RULES; title: string; re: RegExp }[] = [
   { key: "ageAndConsent", title: "Возраст и согласие родителей", re: /возраст|14|15|16|17|лет|родител|согласи|опекун|несовершеннолет/i },
   { key: "escrowAndPayment", title: "Сейф (эскроу), оплата и комиссии", re: /сейф|эскроу|оплат|комисс|деньг|удержан|24\s*час|сбп|вывод/i },
@@ -410,7 +406,6 @@ export async function handleAiSupport(env: AiEnv, rawQuestion: string) {
   };
 }
 
-/* ---------- Scenario 4: "Купол" AI Check (POST /api/ai/kupol-check) ---------- */
 const HIDDEN_RISK_PATTERNS: { re: RegExp; reason: string; level: "low" | "high" }[] = [
   { re: /на\s+карту|перевод.{0,40}напрямую|без\s+сейфа|мимо\s+площадк|оплата\s+в\s+тг|оплата\s+в\s+телеграм|крипт|usdt|предоплат.{0,40}на\s+карту/i, reason: "Признаки обхода безопасной сделки (Сейфа XORUS)", level: "high" },
   { re: /пиши\s+в\s+(?:тг|телеграм|лс\s+телеги|ватсап|whatsapp|дискорд)|@\w{4,}|t\.me\/|wa\.me\//i, reason: "Попытка увести общение во внешние контакты", level: "high" },
@@ -514,7 +509,6 @@ export async function handleAiKupolCheck(
   };
 }
 
-/* ---------- Scenario 5: AI Arbitration Assistant (POST /api/ai/arbitration/:dealId) ---------- */
 export interface ArbitrationContext {
   deal: {
     id: number;

@@ -20,7 +20,7 @@ type Props = {
 };
 
 
-// Original «Стык» geometry, viewBox 57 179 862 625 — do not distort.
+// Original «Стык» geometry, viewBox 57 179 862 625 - do not distort.
 function TopMark() {
   const id = useId();
   return <svg className="mobile-top-mark" viewBox="57 179 862 625" aria-hidden="true" focusable="false">

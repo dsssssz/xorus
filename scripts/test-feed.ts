@@ -1,4 +1,4 @@
-// bun scripts/test-feed.ts — run the real Worker routes against disposable SQLite.
+// bun scripts/test-feed.ts - run the real Worker routes against disposable SQLite.
 import { Database } from "bun:sqlite";
 import { pbkdf2Sync, randomBytes, timingSafeEqual } from "node:crypto";
 import assert from "node:assert/strict";

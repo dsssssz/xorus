@@ -257,7 +257,6 @@ dialog.deal-payout, dialog.deal-vault-lock {
 .lock-breakdown dd { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 @media (prefers-reduced-motion:no-preference) {
-  /* Closing impulse, then the calm ambient orbit resumes (additive, no jump). */
   .lock-orb-grid {
     animation: vault-stop 1050ms var(--ease-out) both, lock-orbit-after 24s linear 1100ms infinite;
     animation-composition: replace, add;

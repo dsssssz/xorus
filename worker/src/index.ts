@@ -36,9 +36,9 @@ export interface Env extends MailSettings, AiEnv {
   PRIV: any;                 // KV: фразы и пороги Купола (ключ kupol-rules), не в репозитории
   SEED_JSON?: string;        // секрет: тестовые аккаунты и инвайт-коды
   ALLOWED_ORIGINS?: string;
-  DEMO_LOGIN?: string;        // "1" — кнопки «Тестовый вход» работают
+  DEMO_LOGIN?: string;        // "1" - кнопки «Тестовый вход» работают
   ADMIN_KEY?: string;         // секрет: только для сброса тестовой базы
-  TG_ALERTS_ENABLED?: string; // "1" — Telegram-уведомления включены
+  TG_ALERTS_ENABLED?: string; // "1" - Telegram-уведомления включены
   TG_ALERT_BOT_TOKEN?: string;
   TG_ALERT_CHAT_ID?: string;
   XORUS_TG_TOKEN?: string;    // секрет: токен бота уведомлений XORUS (отдельный бот)
@@ -372,14 +372,14 @@ const hasUnsafeHtmlInName = (s: string) => /<\s*\/?\s*(?:script|iframe|svg|img|o
 /** Служебные слова в нике: любой регистр, пробелы и знаки внутри, цифры и кириллица вместо латиницы. Возвращает найденное слово или null */
 export function reservedNick(s: string): string | null {
   for (const f of nickForms(s)) { const c = collapse(f); for (const w of RESERVED) if (c.includes(w)) return w; }
-  // «mod» — отдельным словом (mod, mod_77, m0d), чтобы не ловить «model» и «Модест»
+  // «mod» - отдельным словом (mod, mod_77, m0d), чтобы не ловить «model» и «Модест»
   const toks = s.toLowerCase().split(/[^a-zа-яё0-9@$!|]+/).filter(Boolean);
   for (const t of toks) for (const f of nickForms(t)) if (f === "mod") return "mod";
   for (const t of s.toLowerCase().split(/[^a-zа-яё@$!|]+/).filter(Boolean)) for (const f of nickForms(t)) if (f === "mod") return "mod";
   return null;
 }
 function nextBackupAt() { const now = Date.now(); const d = new Date(now); d.setUTCHours(0, 0, 0, 0); let t = d.getTime(); if (t <= now + 60000) t += 86400000; return t; } // 00:00 UTC = 03:00 МСК
-const NO_RESPONSE_AFTER = NO_RESPONSE_MS; // «Заказчик не отвечает» — через 48 часов после сдачи работы
+const NO_RESPONSE_AFTER = NO_RESPONSE_MS; // «Заказчик не отвечает» - через 48 часов после сдачи работы
 const AUTO_ACCEPT_AFTER = AUTO_ACCEPT_MS; // Автоприёмка через 72 часа при молчании заказчика
 async function sha256hex(t: string) { const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t))); return Array.from(d, (x) => x.toString(16).padStart(2, "0")).join(""); }
 function code6() { const a = new Uint32Array(1); crypto.getRandomValues(a); return String(a[0] % 1000000).padStart(6, "0"); }
@@ -431,8 +431,8 @@ export function jpegClean(src: Uint8Array): { bytes: Uint8Array; w: number; h: n
 
 function mskHour(t: number) { return new Date(t + 3 * 3600000).getUTCHours(); }
 function mskDow(t: number) { return new Date(t + 3 * 3600000).getUTCDay(); }
-/** Смена модератора по умолчанию: будни 17–21, выходные 12–20 (Москва). Вне смены — «ночное» дело */
-// настоящая ночь по Москве: 22:00–06:59 (метка «пришло ночью»); остальное время вне смены — «пришло вне смены»
+/** Смена модератора по умолчанию: будни 17–21, выходные 12–20 (Москва). Вне смены - «ночное» дело */
+// настоящая ночь по Москве: 22:00–06:59 (метка «пришло ночью»); остальное время вне смены - «пришло вне смены»
 function nightHours(t: number) { const h = mskHour(t); return h >= 22 || h < 7; }
 function offShift(t: number) { const h = mskHour(t); const d = mskDow(t); const we = d === 0 || d === 6; return we ? h < 12 || h >= 20 : h < 17 || h >= 21; }
 
@@ -467,7 +467,7 @@ export class XorusDB {
   /** гостевые запросы: лимит только в памяти объекта, ничего не пишется в базу (на бесплатном тарифе записи в базу считаются) */
   guestHits = new Map<string, { n: number; start: number }>();
   ipOf(req: Request) {
-    // для автотестов: ключ админа позволяет подставить «адрес» гостя; без ключа — только настоящий адрес от Cloudflare
+    // для автотестов: ключ админа позволяет подставить «адрес» гостя; без ключа - только настоящий адрес от Cloudflare
     if (isAdmin(req, this.env) && req.headers.get("X-Test-Ip")) return String(req.headers.get("X-Test-Ip")).slice(0, 64);
     return req.headers.get("CF-Connecting-IP") || "?";
   }
@@ -827,7 +827,7 @@ export class XorusDB {
       throw e;
     }
   }
-  /** Новые колонки в уже существующих таблицах (ALTER — не UPDATE, журналы только на добавление не страдают) */
+  /** Новые колонки в уже существующих таблицах (ALTER - не UPDATE, журналы только на добавление не страдают) */
   migrate() {
     const add = (t: string, c: string, def: string) => { if (!this.one("SELECT 1 AS x FROM pragma_table_info('" + t + "') WHERE name=?", c)) { this.sql.exec("ALTER TABLE " + t + " ADD COLUMN " + c + " " + def); return true; } return false; };
     add("cases","quarantine_user","INTEGER");
@@ -1176,7 +1176,6 @@ export class XorusDB {
     this.assertCurrentPassword(me);
   }
 
-  // ---------- auth ----------
   auth(req: Request, need = true): any {
     const t = bearer(req);
     const s = t ? this.one("SELECT u.*, s.mfa AS s_mfa, s.confirmed AS staff_confirmed, s.token AS s_token, s.live_id AS s_live FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires_at>?", t, Date.now()) : null;
@@ -1215,7 +1214,6 @@ export class XorusDB {
   }
   notify(user: number, text: string, link = "") { this.run("INSERT INTO notifications(user_id,text,link,created_at) VALUES(?,?,?,?)", user, text, link, Date.now()); this.tgSend(user, text, link); this.live.emit(user,true); }
 
-  // ---------- Telegram (отдельный бот XORUS; пока нет секретов — ничего не делает) ----------
   tgOn() { return !!(this.env.XORUS_TG_TOKEN && this.env.XORUS_TG_USERNAME && this.env.XORUS_TG_SECRET); }
   tgRaw(chatId: string, text: string, button?: { text: string } & ({ url: string } | { web_app: { url: string } })): Promise<number> {
     if (!this.tgOn()) return Promise.resolve(0);
@@ -1339,7 +1337,6 @@ export class XorusDB {
         reviewsCount:rep?.count ?? 0, reviews, portfolio };
     }
 
-    // ---------- гостям: только чтение, без входа ----------
     // Видно: заголовок, описание, цена, срок, категория, ник заказчика, число его завершённых сделок, число откликов.
     // Гостям не передаём профили, аватары, идентификаторы участников и историю их общения.
     if(M==="GET" && (r=p.match(/^\/task\/(\d+)$/))) {
@@ -1348,7 +1345,6 @@ export class XorusDB {
         WHERE t.id=? AND t.private_teen IS NULL AND t.status='open' AND u.status='active' AND u.role='customer'`,+r[1]);
       return publicTaskPage(task ?? undefined);
     }
-    // ---------- Stage 5: Public Radar client demo previews (HTML + JSON) ----------
     if (M === "GET" && (r = p.match(/^\/preview\/([a-zA-Z0-9_-]{4,128})$/))) {
       this.guestLimit(req, "radar-preview", 120);
       const token = r[1];
@@ -1409,7 +1405,6 @@ export class XorusDB {
       }, { status: 200, headers: PREVIEW_SEC_HEADERS });
     }
 
-    // ---------- Stage 5: Sites catalog read (public + optional auth for owner/applicant context) ----------
     if (p === "/sites" && M === "GET") {
       this.guestLimit(req, "sites-list", 120);
       const viewer = this.auth(req, false);
@@ -1586,7 +1581,6 @@ export class XorusDB {
     }
     if (p.startsWith("/public/")) throw new HttpError(404, "Нет такого адреса");
 
-    // ---------- AI (public / guest-accessible read-only scenarios) ----------
     if (p === "/ai/status" && M === "GET") {
       return getPublicAiStatus(this.env);
     }
@@ -1828,7 +1822,7 @@ export class XorusDB {
       });
     }
     if (p === "/auth/reset/start" && M === "POST") {
-      // восстановление пароля: код приходит в Telegram или на подтверждённую почту. Ответ всегда одинаковый — нельзя узнать, есть ли такой аккаунт
+      // восстановление пароля: код приходит в Telegram или на подтверждённую почту. Ответ всегда одинаковый - нельзя узнать, есть ли такой аккаунт
       const lg = String(b.login || "").trim().toLowerCase();
       this.limit("rsip:" + (req.headers.get("CF-Connecting-IP") || "?"), 10, 3600000); this.limit("rs:" + lg, 3, 3600000);
       const u = this.one("SELECT * FROM users WHERE (login=? OR verified_email=?) AND status<>'deleted' AND role<>'moderator'", lg, lg);
@@ -2337,7 +2331,6 @@ export class XorusDB {
       this.securityEvent(me.id,"unlink",deviceName(req));
       this.run("DELETE FROM pw_resets WHERE user_id=?", me.id); this.run("DELETE FROM tg_links WHERE user_id=?", me.id); this.run("DELETE FROM tg_tokens WHERE user_id=?", me.id); return { ok: true }; }
 
-    // ---------- аккаунт: профиль, пароль, удаление ----------
     if (p === "/profile/card-skin" && M === "POST") {
       const skin: unknown = b.skin;
       if (!isCardSkinId(skin)) throw bad("Выбери оформление карты");
@@ -2506,7 +2499,6 @@ export class XorusDB {
       return { ok: true };
     }
 
-    // ---------- tasks ----------
     if (p === "/task-feed" && M === "GET") return this.taskFeed(url.searchParams,me);
     if (p === "/tasks" && M === "GET") {
       const cat = url.searchParams.get("cat"); const qq = (url.searchParams.get("q") || "").toLowerCase().trim();
@@ -2727,7 +2719,6 @@ export class XorusDB {
       return { ok: true, responses: updated?.responses ?? 0, chatId: c.id };
     }
 
-    // ---------- chats ----------
     if ((p === "/chats" || p.startsWith("/chats/") || p.startsWith("/messages/")) && me.role === "parent") {
       throw new HttpError(403, "Родительский кабинет не имеет доступа к личной переписке");
     }
@@ -2902,7 +2893,6 @@ export class XorusDB {
       return { ok: true, dealId };
     }
 
-    // ---------- deals ----------
     if ((r = m(/^\/deals\/(\d+)\/portfolio-consent$/)) && M === "POST") {
       const d = this.dealFor(me, +r[1]);
       if (me.id !== d.customer_id) throw new HttpError(403, "Разрешение на публикацию материалов даёт заказчик");
@@ -3193,7 +3183,6 @@ export class XorusDB {
       return { deal: this.dealOut(this.one("SELECT d.*, t.title,t.delivery_format FROM deals d JOIN tasks t ON t.id=d.task_id WHERE d.id=?", d.id), me) };
     }
 
-    // ---------- wallet ----------
     if (p === "/wallet") {
       const page = Math.min(10000, Math.max(1, Math.floor(Number(url.searchParams.get("page") || 1)) || 1));
       const limit = Math.min(50, Math.max(1, Math.floor(Number(url.searchParams.get("limit") || 20)) || 20));
@@ -3243,7 +3232,7 @@ export class XorusDB {
       if (a > bal) throw bad("Сумма больше баланса: доступно " + bal + " ₽");
       if (me.role === "teen" && !me.consent) throw new HttpError(403, "Вывод доступен после согласия родителя");
       if (me.status !== "active") throw new HttpError(423, "Вывод недоступен, пока аккаунт на проверке. Деньги никуда не денутся");
-      // Последняя операция — версия кошелька, которую видел клиент.
+      // Последняя операция - версия кошелька, которую видел клиент.
       // Для старых клиентов без версии отсекаем подряд идущие одинаковые списания.
       const last = this.one("SELECT id, type, amount FROM ledger WHERE user_id=? ORDER BY id DESC LIMIT 1", me.id);
       const stale = !last
@@ -3264,7 +3253,6 @@ export class XorusDB {
       return { balance: this.balance(me.id), fee: wf, net: a - wf };
     }
 
-    // ---------- reports ----------
     if (p === "/reports" && M === "POST") {
 
       const reason = String(b.reason || "Другое").slice(0, 80); const note = String(b.note || "").slice(0, 300);
@@ -3337,7 +3325,6 @@ export class XorusDB {
       this.tgMods("Дело №" + cs.id + ": " + sideLabel.toLowerCase() + " добавил доказательство", "mod:" + cs.id);
       return { ok: true, evidence: this.caseEvidenceOut(cs) };
     }
-    // ---------- фото ----------
     if (p === "/files" && M === "POST") return this.upload(me, b);
     if ((r = m(/^\/files\/(\d+)$/)) && M === "GET") {
       const f = this.one("SELECT * FROM files WHERE id=?", +r[1]);
@@ -3435,7 +3422,6 @@ export class XorusDB {
       return { items: rows.map((n) => ({ id: n.id, text: n.text, link: n.link, read: !!n.read, at: n.created_at })) };
     }
 
-    // ---------- AI (authenticated scenarios) ----------
     if (p === "/ai/task-draft" && M === "POST") {
       this.burst("ai-draft:" + me.id, 30, 3600000);
       try {
@@ -3512,7 +3498,6 @@ export class XorusDB {
       return await handleAiArbitration(this.env, ctx);
     }
 
-    // ---------- Stage 5: Radar CRM (per-user isolated DB, no auto-mailing) ----------
     if (p === "/radar/companies" && M === "GET") {
       if (me.role === "parent") throw new HttpError(403, "Радар недоступен в режиме родителя");
       const city = (url.searchParams.get("city") || "").trim().toLowerCase();
@@ -3708,7 +3693,6 @@ export class XorusDB {
       return { ok: true, revokedAt: pv.revoked_at || nowR };
     }
 
-    // ---------- Stage 5: Sites catalog write & bookings -> unified XORUS deals ----------
     if (p === "/sites" && M === "POST") {
       if (me.role === "parent") throw new HttpError(403, "Раздел «Сайты» недоступен в режиме родителя");
       if (me.status !== "active") throw new HttpError(423, "Аккаунт на проверке");
@@ -3871,7 +3855,6 @@ export class XorusDB {
       return { ok: true, status: nextStatus };
     }
 
-    // ---------- moderator ----------
     if (p.startsWith("/mod/")) {
       if (!isMod) throw new HttpError(403, "Только для модератора");
       if (p === "/mod/ops/health" && M === "GET") {
@@ -4509,7 +4492,7 @@ export class XorusDB {
       .map((x) => ({ id: x.id, replyId:x.reply_id, reactions:reactions.get(x.id)||[], interactive:!x.held, pending:!!x.held, mine: x.sender_id === me.id, kind: x.kind, fileId: x.kind === "image" || x.orig_name ? +x.body : null, fileName:x.orig_name, fileSize:x.file_size, pre: x.kind === "image" && /^image_(prepay|qr)$/.test(x.rules || "") && x.sender_id !== me.id, text: x.kind === "image" ? "Фото" : x.held ? "Сообщение на проверке" : x.shown, hint: !!x.hint && x.sender_id !== me.id, offerId: x.offer_id, at: x.created_at }));
     const offers = this.q("SELECT * FROM offers WHERE chat_id=? ORDER BY id", c.id).map((o) => this.offerOut(o));
     const deal = this.one("SELECT d.*, t.title,t.delivery_format FROM deals d JOIN tasks t ON t.id=d.task_id WHERE d.chat_id=? ORDER BY d.id DESC LIMIT 1", c.id);
-    // Подозреваемый взрослый видит только «Аккаунт на проверке»; подросток — экран помощи
+    // Подозреваемый взрослый видит только «Аккаунт на проверке»; подросток - экран помощи
     const frozen = !!c.frozen;
     // Подросток видит экран помощи, только если угроза исходит от взрослого или подросток сам пожаловался.
     // Если пожаловался заказчик, подросток видит нейтральное «Чат на проверке».
@@ -4665,7 +4648,7 @@ export class XorusDB {
       this.notify(user,hours?"Временная проверка. Новые заказы и сообщения приостановлены на срок до "+hours+" ч. Поддержка доступна.":"Ограничение по делу № "+id+" снято.","profile");
     });
   }
-  /** Открыть или дополнить дело по паре. Защита (заморозка) — сразу, до любых вопросов */
+  /** Открыть или дополнить дело по паре. Защита (заморозка) - сразу, до любых вопросов */
   openCase(o: { level: string; type: string; chat?: any; deal?: any; task?: any; reporter?: number; reason: string; freeze: boolean; triggerMsg?: number }): number {
     const now = Date.now(); const c = o.chat;
     const rank = (l: string) => (l === "critical" ? 0 : l === "high" ? 1 : 2);
@@ -4788,8 +4771,6 @@ export class XorusDB {
     this.notify(tid, decision === "ban" ? "Аккаунт заблокирован. Если это ошибка, подай апелляцию" : "Профиль скрыт после проверки. Если это ошибка, подай апелляцию в профиле", "appeal");
     this.notifyParent(tid, "К аккаунту подростка применена мера модератора. Подробности — в разделе проверок");
   }
-  // ---------- фото: хранятся в SQLite этого объекта кусками по 256 КБ (R2 на аккаунте не включён) ----------
-  // ---------- родитель ----------
   parentWhat(c: any) { return c.type === "dispute" || c.type === "no_response" ? "Спор по сделке" : c.type === "hold_ban" ? "Спор по сделке" : c.type === "selfharm" ? "Проверка безопасности" : c.type === "image" ? "Проверка фото в чате" : "Проверка переписки"; }
   notifyParent(teenId: number, text: string) { const pl = this.one("SELECT parent_id FROM parent_links WHERE teen_id=?", teenId); if (pl) this.notify(pl.parent_id, text, "parent"); }
   parentOverview(me: any) {
@@ -4807,7 +4788,6 @@ export class XorusDB {
     return { teens, privateChatsHidden: true };
   }
 
-  // ---------- апелляции ----------
   sanctionWhat(c: any) { return c.target === "teen" ? "Нарушение правил площадки: возраст или поведение аккаунта вызвали сомнения" : c.type === "spam" ? "Массовая рассылка одинаковых сообщений" : c.type === "task_report" ? "Задача нарушает правила" : c.type === "dispute" || c.type === "hold_ban" ? "Спор по сделке" : "Нарушение правил общения с исполнителями"; }
   appealOut(a: any) {
     return {
@@ -4955,11 +4935,11 @@ export class XorusDB {
         const st=effective==="active" && this.one("SELECT 1 FROM cases WHERE adult_id=? AND status='open' AND level='critical' AND reporter_id IS NOT ?",uid,uid)?"review":effective;
         if (st !== u.status) {
           this.run("UPDATE users SET status=? WHERE id=?", st, uid);
-          // задачи: с живой сделкой — «закрыта», остальные снова видны (при скрытом профиле остаются скрытыми)
+          // задачи: с живой сделкой - «закрыта», остальные снова видны (при скрытом профиле остаются скрытыми)
           this.run("UPDATE tasks SET status='closed' WHERE customer_id=? AND status='hidden' AND EXISTS(SELECT 1 FROM deals d WHERE d.task_id=tasks.id AND d.stage<>'cancelled')", uid);
           if (st === "active") {
             this.run("UPDATE tasks SET status='open' WHERE customer_id=? AND status='hidden'", uid);
-            // чаты без дел размораживаем; чаты, по которым были жалобы, остаются закрытыми — подростку так спокойнее
+            // чаты без дел размораживаем; чаты, по которым были жалобы, остаются закрытыми - подростку так спокойнее
             this.run("UPDATE chats SET frozen=0 WHERE (customer_id=? OR teen_id=?) AND frozen=1 AND NOT EXISTS(SELECT 1 FROM cases c WHERE c.chat_id=chats.id)", uid, uid);
           }
           this.caseLog(cs.id, me.id, "status_restored", "Статус аккаунта после апелляции: " + (st === "active" ? "активен" : st === "hidden" ? "профиль скрыт" : "заблокирован"));
@@ -5182,7 +5162,7 @@ export class XorusDB {
       if (this.one("SELECT 1 AS x FROM chats WHERE (teen_id=? AND customer_id=?) OR (teen_id=? AND customer_id=?)", f.owner_id, me.id, me.id, f.owner_id)) return true;
       return this.isParentOf(me.id, f.owner_id);
     }
-    return false; // evidence, appeal — только владелец и модераторы
+    return false; // evidence, appeal - только владелец и модераторы
   }
   isParentOf(parentId: number, teenId: number): boolean { return !!this.one("SELECT 1 AS x FROM parent_links WHERE parent_id=? AND teen_id=?", parentId, teenId); }
   upload(me: any, b: any) {

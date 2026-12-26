@@ -20,7 +20,7 @@
   --primary:#111111;
   --on-primary:#FFFFFF;
   --bevel:inset 0 1px 0 rgba(255,255,255,.18),0 2px 8px rgba(14,16,20,.14);
-  --ease-emil:cubic-bezier(.22,1,.36,1);
+  --ease-out-quart:cubic-bezier(.22,1,.36,1);
 }
 
 html,body {
@@ -45,7 +45,7 @@ body {
   .wm:hover .wm-mark::after {
     transform:translateX(100%);
     opacity:1;
-    transition:transform .75s var(--ease-emil),opacity .16s var(--ease-emil);
+    transition:transform .75s var(--ease-out-quart),opacity .16s var(--ease-out-quart);
   }
 }
 .x-watermark,.x-loader {display:block;pointer-events:none;color:var(--text)}
@@ -74,12 +74,11 @@ body {
 :focus-visible,.deadline input:focus-visible+span {outline-color:var(--focus)}
 .sidelink.on::before {background:var(--focus)}
 
-/* Rebuilt tactile architectural buttons (10px radius, inner highlight, Emil press physics) */
 .btn {
   border-radius:10px;
   font-weight:580;
   letter-spacing:-.01em;
-  transition:background .16s var(--ease-emil),border-color .16s var(--ease-emil),box-shadow .16s var(--ease-emil),transform .14s var(--ease-emil),color .16s ease;
+  transition:background .16s var(--ease-out-quart),border-color .16s var(--ease-out-quart),box-shadow .16s var(--ease-out-quart),transform .14s var(--ease-out-quart),color .16s ease;
 }
 .btn.sm {border-radius:10px}
 .btn.line {
@@ -171,7 +170,7 @@ body,.num,.tprice {font-family:Onest,system-ui,sans-serif}
   color:var(--text);
   border:1px solid rgba(14,16,20,.14);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 1px 2px rgba(14,16,20,.04);
-  transition:background .16s var(--ease-emil),border-color .16s var(--ease-emil),transform .14s var(--ease-emil);
+  transition:background .16s var(--ease-out-quart),border-color .16s var(--ease-out-quart),transform .14s var(--ease-out-quart);
 }
 .filters-button:hover {background:#F7F8FA;border-color:rgba(14,16,20,.24)}
 .app :is(.topnav,.mhead) :is(button,a,.btn),.feed :is(button,.task-link,[role=option]) {min-height:44px;min-width:44px}
@@ -204,7 +203,6 @@ body,.num,.tprice {font-family:Onest,system-ui,sans-serif}
 .feed-modes {gap:22px;flex-wrap:wrap}
 .feed .market-switch,.feed .discovery-tabs {margin:0}
 
-/* Ordinary clean light sliding bubble for Задачи / Услуги */
 .feed .market-switch {
   position:relative;
   padding:4px;
@@ -268,7 +266,6 @@ body,.num,.tprice {font-family:Onest,system-ui,sans-serif}
 .feed-tools .suggest {left:auto;right:0;transform:none;max-width:calc(100vw - 36px)}
 .filters-button {height:44px;gap:7px;white-space:nowrap;justify-content:center;padding:0 16px;border-radius:10px;font-size:14px;font-weight:550}
 
-/* Ordinary clean light sliding category bubble on pure #FFFFFF (no heavy outer box, NOT black) */
 .category-scroll {overflow-x:auto;scrollbar-width:none;padding:12px 12px 18px;margin:-8px -12px 0}
 .category-scroll::-webkit-scrollbar {display:none}
 .category-track {position:relative;display:inline-flex;align-items:center;gap:6px;padding:0;background:transparent;border:0;border-radius:0;flex:none}
@@ -280,7 +277,7 @@ body,.num,.tprice {font-family:Onest,system-ui,sans-serif}
   border-radius:999px;
   pointer-events:none;
   will-change:transform,width,height;
-  transition:transform .38s var(--ease-emil),width .38s var(--ease-emil),height .38s var(--ease-emil),opacity .2s ease;
+  transition:transform .38s var(--ease-out-quart),width .38s var(--ease-out-quart),height .38s var(--ease-out-quart),opacity .2s ease;
 }
 .category-track .sliding-bubble {
   background:#F1F2F5;
@@ -307,7 +304,6 @@ body,.num,.tprice {font-family:Onest,system-ui,sans-serif}
 .category-scroll .chip span {opacity:.62;font-size:13px;font-variant-numeric:tabular-nums}
 .category-scroll .chip.on span {opacity:.78;color:#4B505C}
 
-/* 3-column studio light task cards */
 .feed .tgrid {grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
 .feed .tgrid .tcard {
   border-radius:12px;
@@ -316,7 +312,7 @@ body,.num,.tprice {font-family:Onest,system-ui,sans-serif}
   background:var(--card);
   box-shadow:0 1px 2px rgba(14,16,20,.03);
   padding:0;
-  transition:border-color .18s var(--ease-emil),transform .2s var(--ease-emil),box-shadow .2s var(--ease-emil);
+  transition:border-color .18s var(--ease-out-quart),transform .2s var(--ease-out-quart),box-shadow .2s var(--ease-out-quart);
 }
 .tcard-band {
   min-height:58px;
@@ -369,7 +365,6 @@ body,.num,.tprice {font-family:Onest,system-ui,sans-serif}
 }
 .feed .tgrid .tcard:active {transform:scale(.985);transition-duration:.1s}
 
-/* Quick-View Drawer (Desktop) & iOS Bottom Sheet (Mobile) */
 .drawer {
   background:#FFFFFF;
   border-left:1px solid rgba(14,16,20,.10);
@@ -387,7 +382,7 @@ body,.num,.tprice {font-family:Onest,system-ui,sans-serif}
   padding:8px 18px calc(24px + var(--safe-b));
   box-shadow:0 -16px 48px -8px rgba(14,16,20,.22);
   transform:translateY(104%);
-  transition:transform .32s var(--ease-emil);
+  transition:transform .32s var(--ease-out-quart);
   overscroll-behavior:contain;
 }
 .sheet.task-sheet.on {transform:translateY(0)}
@@ -408,7 +403,6 @@ body,.num,.tprice {font-family:Onest,system-ui,sans-serif}
   color:var(--mut);
 }
 
-/* Filter drawer */
 body:has(.filter-panel[open]) {overflow:hidden}
 .filter-panel {
   position:fixed;
@@ -438,13 +432,12 @@ body:has(.filter-panel[open]) {overflow:hidden}
 .filter-panel .simple-check input:checked::before {transform:translateX(18px);background:var(--bg)}
 .filter-panel .ghost {margin-top:auto}
 @media(prefers-reduced-motion:no-preference) {
-  .filter-panel[open] {animation:slide-filter .25s var(--ease-emil)}
+  .filter-panel[open] {animation:slide-filter .25s var(--ease-out-quart)}
   .filter-panel[open]::backdrop {animation:fade-filter .22s}
 }
 @keyframes slide-filter {from {transform:translateX(100%)}}
 @keyframes fade-filter {from {opacity:0}}
 
-/* Quick Sort bar, Emil tactile press, Focus rings, Command Palette */
 
 .results-bar {
   display:flex;
@@ -476,7 +469,7 @@ body:has(.filter-panel[open]) {overflow:hidden}
   font-size:13px;
   font-weight:520;
   cursor:pointer;
-  transition:background .16s var(--ease-emil),color .16s ease,border-color .16s ease,transform .12s var(--ease-emil);
+  transition:background .16s var(--ease-out-quart),color .16s ease,border-color .16s ease,transform .12s var(--ease-out-quart);
 }
 .sort-pill:hover {background:#ECEEF3;color:var(--text);border-color:rgba(14,16,20,.14)}
 .sort-pill.on {background:#111111;border-color:#111111;color:#FFFFFF;font-weight:600;box-shadow:inset 0 1px 0 rgba(255,255,255,.16)}
@@ -497,15 +490,14 @@ body:has(.filter-panel[open]) {overflow:hidden}
   display:inline-flex;
   align-items:center;
   justify-content:center;
-  transition:border-color .15s,color .15s,transform .12s var(--ease-emil);
+  transition:border-color .15s,color .15s,transform .12s var(--ease-out-quart);
 }
 .kbd-btn:hover {border-color:rgba(14,16,20,.28);color:var(--text)}
 
-/* Tactile Emil press feedback & crisp keyboard focus rings */
 :is(.btn,.filters-button,.sort-pill,.sort-reset,.kbd-btn,.feed .category-scroll .chip):active {
   transform:scale(.98);
   transition-duration:.11s;
-  transition-timing-function:var(--ease-emil);
+  transition-timing-function:var(--ease-out-quart);
 }
 :focus-visible {
   outline:2px solid #0E1014!important;
@@ -561,7 +553,6 @@ body:has(.filter-panel[open]) {overflow:hidden}
   .feed *,.feed *::before {transition:none!important;animation:none!important}
 }
 
-/* Motion: route, feed, overlays (Emil easing) */
 .route-view{animation:xr-route .22s cubic-bezier(.22,1,.36,1) both}
 @keyframes xr-route{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .feed-swap{animation:xr-swap .18s cubic-bezier(.22,1,.36,1) both}
@@ -578,16 +569,12 @@ body:has(.filter-panel[open]) {overflow:hidden}
  .sliding-bubble,.drawer,.scrim,.sheet.task-sheet,.tabbar .tab .ti,.topnav .navlink::after{transition:none!important}
 }
 
-/* ==========================================================================
-   Controls Polish: Unified tactile chips/tags, Light Sliding Bubbles, Deal View
-   ========================================================================== */
 
-/* 1. Unified tactile chips, skill buttons & category tags */
 .feed .category-scroll .chip,
 .match-box .chips .chip,
 .chips .chip,
 .tcard-pill {
-  transition: background-color .18s var(--ease-emil), border-color .18s var(--ease-emil), color .18s ease, transform .18s var(--ease-emil), box-shadow .18s var(--ease-emil);
+  transition: background-color .18s var(--ease-out-quart), border-color .18s var(--ease-out-quart), color .18s ease, transform .18s var(--ease-out-quart), box-shadow .18s var(--ease-out-quart);
 }
 .match-box .chips .chip,
 .chips .chip {
@@ -633,10 +620,9 @@ body:has(.filter-panel[open]) {overflow:hidden}
 :is(.btn,.filters-button,.sort-pill,.sort-reset,.kbd-btn,.feed .category-scroll .chip,.match-box .chips .chip,.chips .chip,.filter-panel .seg button,.filter-panel .dock-budget button,.filter-panel .deadline label):active {
   transform: scale(.97) !important;
   transition-duration: .11s;
-  transition-timing-function: var(--ease-emil);
+  transition-timing-function: var(--ease-out-quart);
 }
 
-/* 2. Clean LIGHT sliding bubble for Quick Sort bar (.sort-track) */
 .sort-track.has-bubble {
   position: relative;
   display: inline-flex;
@@ -678,7 +664,6 @@ body:has(.filter-panel[open]) {overflow:hidden}
   box-shadow: none !important;
 }
 
-/* 3. Clean LIGHT sliding bubbles inside Filter Drawer (.filter-panel) */
 .filter-panel .has-bubble {
   position: relative;
   background: #F3F4F7;
@@ -704,7 +689,7 @@ body:has(.filter-panel[open]) {overflow:hidden}
   color: var(--sub);
   min-height: 40px;
   border-radius: 10px;
-  transition: color .18s ease, background-color .16s ease, transform .12s var(--ease-emil);
+  transition: color .18s ease, background-color .16s ease, transform .12s var(--ease-out-quart);
 }
 .filter-panel .seg.has-bubble button.on {
   background: transparent !important;
@@ -750,7 +735,7 @@ body:has(.filter-panel[open]) {overflow:hidden}
   color: var(--sub);
   border-radius: 10px;
   min-height: 44px;
-  transition: color .18s ease, background-color .16s ease, transform .12s var(--ease-emil);
+  transition: color .18s ease, background-color .16s ease, transform .12s var(--ease-out-quart);
 }
 .filter-panel .dock-budget > .has-bubble button[aria-pressed="true"] {
   background: transparent !important;
@@ -769,7 +754,6 @@ body:has(.filter-panel[open]) {overflow:hidden}
   }
 }
 
-/* Crisp "Без опыта" switch inside Filter Drawer */
 .filter-panel .simple-check.filter-toggle {
   justify-content: space-between;
   padding: 6px 12px;
@@ -804,7 +788,7 @@ body:has(.filter-panel[open]) {overflow:hidden}
   margin: 0;
   padding: 2px;
   cursor: pointer;
-  transition: background-color .22s var(--ease-emil), border-color .22s ease;
+  transition: background-color .22s var(--ease-out-quart), border-color .22s ease;
 }
 .filter-panel .simple-check input::before {
   content: "";
@@ -814,7 +798,7 @@ body:has(.filter-panel[open]) {overflow:hidden}
   border-radius: 50%;
   background: #FFFFFF;
   box-shadow: 0 1px 3px rgba(14,16,20,.22);
-  transition: transform .22s var(--ease-emil);
+  transition: transform .22s var(--ease-out-quart);
 }
 .filter-panel .simple-check input:checked {
   background: #0E1014;
@@ -825,7 +809,6 @@ body:has(.filter-panel[open]) {overflow:hidden}
   background: #FFFFFF;
 }
 
-/* 4. Deal View: Stepper, Escrow Summary Card, Vertical Timeline */
 .deal-head {
   display: flex;
   align-items: center;
@@ -1034,7 +1017,7 @@ body:has(.filter-panel[open]) {overflow:hidden}
   height: 100%;
   border-radius: 999px;
   background: #0E1014;
-  transition: width .35s var(--ease-emil);
+  transition: width .35s var(--ease-out-quart);
 }
 
 .deal-timeline-card {
@@ -1122,7 +1105,6 @@ body:has(.filter-panel[open]) {overflow:hidden}
   .deal-countdown-bar > span { transition: none !important; }
 }
 
-/* Fix stray native fieldset border on .filter-modes + light sliding bubble on .discovery-tabs */
 .filter-panel .filter-modes {
   border: 0;
   margin: 0;
@@ -1161,7 +1143,7 @@ body:has(.filter-panel[open]) {overflow:hidden}
   min-height: 44px;
   color: var(--sub);
   font-weight: 540;
-  transition: color .18s ease, transform .12s var(--ease-emil);
+  transition: color .18s ease, transform .12s var(--ease-out-quart);
 }
 .feed .discovery-tabs.has-bubble button::after {
   display: none !important;
@@ -1176,9 +1158,6 @@ body:has(.filter-panel[open]) {overflow:hidden}
   }
 }
 
-/* ==========================================================================
-   Desktop Wide Layout, Enlarged 3D X-Sculpture, Lowered Floating Drawers
-   ========================================================================== */
 @media (min-width: 760px) {
   .app .topnav {
     padding-inline: max(clamp(24px, 3vw, 48px), calc(50% - 832px));
@@ -1198,7 +1177,6 @@ body:has(.filter-panel[open]) {overflow:hidden}
     width: clamp(290px, 23vw, 360px);
     margin-right: clamp(0%, 2.5vw, 3.5%);
   }
-  /* Lower filter & quick-view drawers cleanly below the 64px header */
   .filter-panel {
     inset: 76px 16px 16px auto;
     height: calc(100dvh - 92px);
@@ -1229,7 +1207,6 @@ body:has(.filter-panel[open]) {overflow:hidden}
   }
 }
 
-/* Concept VX5-v2: Polished Apple Card / Revolut Metal XORUS PASS + Wide VisionOS Tickets + Hairline Ticker (desktop >= 1100px) */
 .vx5-watermark, .vx5-center, .vx5-hairline { display: none; }
 .vx5-stage { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 24px; }
 @media (min-width: 1100px) {
@@ -1579,7 +1556,6 @@ body:has(.filter-panel[open]) {overflow:hidden}
     width: clamp(200px, 15.5vw, 266px);
     margin-right: 0;
   }
-  /* Ultra-clean hairline typographic ticker (no pill capsules!) */
   .vx5-hairline {
     position: relative;
     z-index: 1;
@@ -1654,7 +1630,6 @@ body:has(.filter-panel[open]) {overflow:hidden}
   .vx5-hairline-track { animation: none; }
 }
 
-/* Concept VX5-Ultimate: 180° 3D Flip, Iridescent Titanium Foil, Back Face, Full-Scene Category Sync */
 @media (min-width: 1100px) {
   .vx5-card-tilt {
     position: relative;
@@ -1738,7 +1713,6 @@ body:has(.filter-panel[open]) {overflow:hidden}
     transition: transform 240ms ease-out;
     mix-blend-mode: screen;
   }
-  /* Back face realistic Revolut Metal / Apple Titanium details */
   .vx5-magstripe {
     width: 100%;
     height: 34px;
@@ -1847,7 +1821,6 @@ body:has(.filter-panel[open]) {overflow:hidden}
     background: #fff;
     transform: translateX(1px);
   }
-  /* Unified glass control capsule with flip button */
   .vx5-pager {
     padding: 2px 4px;
     gap: 5px;
@@ -1868,7 +1841,6 @@ body:has(.filter-panel[open]) {overflow:hidden}
     color: #0E1014;
     white-space: nowrap;
   }
-  /* Category-synced ambient halo behind 3D-X */
   .vx5-sculp::before {
     content: "";
     position: absolute;
@@ -1900,7 +1872,6 @@ body:has(.filter-panel[open]) {overflow:hidden}
   .vx5-sculp.glowing .sculpture { transform: none; }
 }
 
-/* Concept VX5-Gestures: Pure physical drag/swipe + double-click flip, zero buttons */
 @media (min-width: 1100px) {
   .vx5-scene {
     cursor: grab;
@@ -1972,9 +1943,7 @@ body:has(.filter-panel[open]) {overflow:hidden}
   }
 }
 
-/* Orbital 3D Physics Carousel + Polished Titanium + 3-Layer 60fps Flip */
 @media (min-width: 1100px) {
-  /* Layer 1: Gentle idle levitation */
   .hero-pass-float {
     position: relative;
     z-index: 10;
@@ -1994,7 +1963,6 @@ body:has(.filter-panel[open]) {overflow:hidden}
     50% { transform: translate3d(0, 3px, 0); }
   }
 
-  /* Layer 2: rAF-driven cursor tilt + live gyroscopic spin coupling */
   .hero-pass-tilt.vx5-card-tilt {
     position: relative;
     width: 100%;
@@ -2008,7 +1976,6 @@ body:has(.filter-panel[open]) {overflow:hidden}
     opacity: 0.94;
   }
 
-  /* Layer 3: Pure 60fps GPU-composited 180deg flip */
   .hero-pass-flipper.vx5-flipper {
     position: relative;
     width: 100%;
@@ -2022,9 +1989,7 @@ body:has(.filter-panel[open]) {overflow:hidden}
     transform: rotateY(180deg);
   }
 
-  /* Polished Brushed Titanium faces (strict translateZ(1px) + backface-visibility) */
 
-  /* Pure alpha-composited sheen & foil (zero mix-blend-mode -> zero 3D flip stutter) */
   .hero-pass-face .vx5-foil {
     mix-blend-mode: normal;
     opacity: 0.75;
@@ -2045,7 +2010,6 @@ body:has(.filter-panel[open]) {overflow:hidden}
       linear-gradient(118deg, transparent 30%, rgba(255, 255, 255, 0.14) 48%, rgba(255, 255, 255, 0.03) 57%, transparent 70%);
   }
 
-  /* Smooth value/category fade when hovering neighbor tickets */
   .hero-pass-val-fade {
     animation: heroPassValIn 180ms cubic-bezier(0.22, 1, 0.36, 1);
   }
@@ -2054,7 +2018,6 @@ body:has(.filter-panel[open]) {overflow:hidden}
     to { opacity: 1; transform: translateY(0); }
   }
 
-  /* Orbital glass cards */
   .vx5-orbit-card {
     transition: box-shadow 220ms ease, border-color 180ms ease, background-color 180ms ease;
     will-change: transform, opacity;
@@ -2071,7 +2034,6 @@ body:has(.filter-panel[open]) {overflow:hidden}
   .hero-pass-flipper.vx5-flipper { transition: transform 200ms ease; }
 }
 
-/* XORUS Centurion Black — Botanical Art Edition */
 @media (min-width: 1100px) {
 
   .cnt-botanical {
@@ -2211,7 +2173,6 @@ body:has(.filter-panel[open]) {overflow:hidden}
     background: rgba(4, 5, 7, 0.72);
     text-shadow: 0 1px 3px rgba(0, 0, 0, 0.98);
   }
-  /* Harmonized Centurion Black back face */
   .cnt-magstripe {
     position: relative;
     z-index: 4;
@@ -2247,7 +2208,6 @@ body:has(.filter-panel[open]) {overflow:hidden}
     color: rgba(222, 216, 200, 0.68);
     letter-spacing: 0.12em;
   }
-  /* Native engraved obsidian-platinum Centurion plaque button (NO white pill) */
   .vx5-best-btn.cnt-best-btn {
     height: 24px;
     min-height: 0;
@@ -2274,17 +2234,12 @@ body:has(.filter-panel[open]) {overflow:hidden}
   }
 }
 
-/* ==========================================================================
-   Tactile Liquid Pill (60fps rAF Spring + Stretch-and-Settle) &
-   Specular Mechanical Buttons (Studio-Light Ceramic, NEVER black pill)
-   ========================================================================== */
 
 :root {
   --ease-spring-press: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ease-tactile-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-/* Base sliding liquid pill — driven purely by 60fps rAF spring */
 .sliding-bubble {
   position: absolute;
   left: 0;
@@ -2303,7 +2258,6 @@ body:has(.filter-panel[open]) {overflow:hidden}
   opacity: 1;
 }
 
-/* Luminous studio-light ceramic pill across all segmented switches */
 .feed .market-switch .sliding-bubble,
 .feed .discovery-tabs.has-bubble .sliding-bubble,
 .sort-track.has-bubble .sliding-bubble,
@@ -2318,7 +2272,6 @@ body:has(.filter-panel[open]) {overflow:hidden}
     inset 0 -1px 0 rgba(14, 16, 20, 0.04);
 }
 
-/* Categories track on #FFFFFF: crisp studio-light frosted ceramic pill (NEVER black) */
 .category-track .sliding-bubble {
   background: linear-gradient(180deg, #FFFFFF 0%, #F1F3F7 100%);
   border: 1px solid rgba(14, 16, 20, 0.12);
@@ -2328,7 +2281,6 @@ body:has(.filter-panel[open]) {overflow:hidden}
     inset 0 1px 0 rgba(255, 255, 255, 1);
 }
 
-/* Subtle glass shimmer while the liquid pill glides between options */
 .sliding-bubble::after {
   content: "";
   position: absolute;
@@ -2351,7 +2303,6 @@ body:has(.filter-panel[open]) {overflow:hidden}
   transform: translate3d(40%, 0, 0);
 }
 
-/* Refined tracks for Задачи/Услуги, Всё/Для тебя/Избранное, Неделя/Месяц/Год */
 .feed .market-switch,
 .feed .discovery-tabs.has-bubble,
 .market-tabs.has-bubble {
@@ -2366,7 +2317,6 @@ body:has(.filter-panel[open]) {overflow:hidden}
   box-shadow: inset 0 1px 2px rgba(14, 16, 20, 0.05);
 }
 
-/* Zero width-jitter across all segmented switches (consistent font-weight + crisp contrast) */
 .feed .market-switch a,
 .feed .discovery-tabs.has-bubble button,
 .feed .category-scroll .chip,
@@ -2402,7 +2352,6 @@ body:has(.filter-panel[open]) {overflow:hidden}
   text-shadow: 0 0 0.01px rgba(14, 16, 20, 0.65);
 }
 
-/* Crisp spring press on every switch & tab item */
 .feed .market-switch a:active,
 .feed .discovery-tabs.has-bubble button:active,
 .feed .category-scroll .chip:active,
@@ -2413,7 +2362,6 @@ body:has(.filter-panel[open]) {overflow:hidden}
   transition-timing-function: ease-out !important;
 }
 
-/* Tactile mechanical buttons with specular top rim + spring rebound */
 .btn,
 .filters-button,
 .sort-reset,
@@ -2455,7 +2403,6 @@ body:has(.filter-panel[open]) {overflow:hidden}
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
-/* Tactile press detent (desktop & iPhone) */
 .btn:active,
 .filters-button:active,
 .sort-reset:active,
@@ -2478,14 +2425,12 @@ body:has(.filter-panel[open]) {overflow:hidden}
     0 1px 2px rgba(14, 16, 20, 0.04);
 }
 
-/* Micro-motion for icons inside buttons & switches */
 .btn svg,
 .filters-button svg,
 .feed .market-switch a svg {
   transition: transform 240ms var(--ease-spring-press);
 }
 
-/* Specular cursor light — desktop fine pointer only (never sticks on iOS) */
 @media (max-width:767px) {
   .card-grid {position:relative}
   @media (prefers-reduced-motion:no-preference) {

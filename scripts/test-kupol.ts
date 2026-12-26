@@ -1,4 +1,4 @@
-// bun scripts/test-kupol.ts — synthetic users, KV and SQLite only.
+// bun scripts/test-kupol.ts - synthetic users, KV and SQLite only.
 import {contextRisk,photoContact} from "../shared/safety";
 import {moderatorSession,fixture,testRules} from "./test-feed";
 import {check,validRules} from "../worker/src/kupol";

@@ -1,4 +1,3 @@
-// Specular cursor light + tactile surface tracker (desktop fine pointer only, 0% CPU at rest)
 const TACTILE_SEL = [
   ".btn",
   ".filters-button",

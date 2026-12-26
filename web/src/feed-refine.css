@@ -1,9 +1,4 @@
-/* ==========================================================================
-   XORUS Feed Refinement — Header Theme Toggle, 1-Line Sort Bar & 3-Col Grid
-   Cards remain 100% native XORUS styling.
-   ========================================================================== */
 
-/* --- Header Theme Toggle (Sun / Moon) --- */
 .xhead-theme-btn {
   width: 40px;
   height: 40px;
@@ -36,7 +31,6 @@
   transform: scale(0.94);
 }
 
-/* --- Subtle 1-Line Sort Bar (Desktop + Mobile) --- */
 .feed .results-bar.xref-bar {
   display: flex !important;
   flex-direction: row !important;
@@ -121,7 +115,6 @@
   text-underline-offset: 3px;
 }
 
-/* --- Balanced Native Grid (3 spacious columns at 1100-1759px) --- */
 @media (min-width: 1100px) and (max-width: 1759px) {
   .feed .tgrid {
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;

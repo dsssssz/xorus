@@ -140,7 +140,6 @@ export function hasTrailingJpegPayload(src: Uint8Array): boolean {
   return false;
 }
 
-// ---------- Compact pure-TS Baseline JPEG (SOF0) luminance decoder for server-side jsQR ----------
 const ZIGZAG = [
   0, 1, 8, 16, 9, 2, 3, 10,
   17, 24, 32, 25, 18, 11, 4, 5,

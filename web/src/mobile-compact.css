@@ -143,7 +143,6 @@
   .profile-page .profile-showcase { order: 3 }
   .profile-page :is(.bento-income .activity-plot,.bento-portfolio .card,.profile-settings) { padding: 12px }
 
-  /* Inbox and deals share the same two-line ledger. */
   .app :is(.inbox-page,.deals-index,.site-hub,.xr-root,.profile-page,.brief-contract,.market),
   .sheet[aria-label="Запрос на услугу"] {
     --edge: 1px solid rgba(15,23,42,.07);
@@ -212,7 +211,6 @@
   .conversation .trust-pill { flex:none }
   .deal-summary-row .nick { order:-1; margin-right:auto }
 
-  /* Brief and service sheet */
   .app .brief-contract .task-tools,.sheet .task-tools { gap:0; align-items:center; margin:0 -6px }
   .brief-meta { flex:1; min-width:0; display:flex; gap:6px; align-items:center; white-space:nowrap; color:var(--steel); font-size:11px }
   .brief-meta span { line-height:21px }
@@ -256,7 +254,6 @@
     width:100%; height:48px; border-radius:14px; background:#101114; color:white;
   }
 
-  /* Catalogs */
   .app .feed .market .grid.tgrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
   .app .feed .market .grid.tgrid .card.tcard.service { padding:11px 12px; border-radius:14px; border:var(--edge); box-shadow:none }
   .app .feed .market .service .tcard-body :is(.ttitle,p) {

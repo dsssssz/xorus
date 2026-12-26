@@ -63,7 +63,6 @@ function fmtDaysLeft(expiresAt: number | null | undefined) {
   return d === 1 ? "Остался 1 день" : d <= 4 ? "Осталось " + d + " дня" : "Осталось " + d + " дн.";
 }
 
-/* ---------------- Task Edit, Revision History & Expiry Management ---------------- */
 export function TaskManagePanel(p: {
   task: any;
   revisions: TaskRevision[];
@@ -189,7 +188,6 @@ export function TaskManagePanel(p: {
   );
 }
 
-/* ---------------- Customer's My Tasks Section in Profile ---------------- */
 export function MyTasksSection() {
   const [tasks, setTasks] = useState<any[] | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -250,7 +248,6 @@ export function MyTasksSection() {
   );
 }
 
-/* ---------------- 3D Titanium Portfolio Showcase (up to 3 photo/video examples) ---------------- */
 function PortfolioMediaPreview({ fileId, mediaType, title }: { fileId: number | null; mediaType: "image" | "video"; title: string }) {
   const [url, setUrl] = useState("");
   useEffect(() => {
@@ -404,7 +401,6 @@ export function PortfolioShowcase3D(p: { userId: number; editable?: boolean; dea
   );
 }
 
-/* ---------------- Repeat Order Sheet (Editable TZ, Days, Price) ---------------- */
 export function RepeatOrderSheet(p: {
   open: boolean;
   onClose: () => void;
@@ -452,7 +448,7 @@ export function RepeatOrderSheet(p: {
       <div className="repeat-order">
       <h2 className="h2">Повторный заказ</h2>
       <span className="trust-pill">Постоянный клиент · повторная сделка{p.initial?.pairCompletedDeals ? " · сделок: "+p.initial.pairCompletedDeals : ""}</span>
-      <p>Повторные сделки через эскроу под защитой Купола повышают репутацию на XORUS.</p>
+      <p>Повторный заказ оформляется как обычная сделка через Сейф.</p>
       <p className="mut" style={{ marginTop: 0 }}>Измени ТЗ, срок или сумму под новую задачу — исполнитель получит запрос и сможет подтвердить условия.</p>
       <label className="field"><span>Название задачи</span><input className="input" maxLength={90} value={title} onChange={e => setTitle(e.target.value)} /></label>
       <label className="field"><span>Техническое задание</span><textarea className="input" rows={3} maxLength={1200} value={desc} onChange={e => setDesc(e.target.value)} /></label>
@@ -470,7 +466,6 @@ export function RepeatOrderSheet(p: {
   );
 }
 
-/* ---------------- Support Ticket History & Continuation ---------------- */
 const TICKET_STATUS: Record<string, { label: string; cls: string }> = {
   open: { label: "Открыто · ждёт ответа", cls: "warn" },
   answered: { label: "Есть ответ поддержки", cls: "ok" },

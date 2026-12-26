@@ -330,7 +330,6 @@
 }
 
 @media (max-width: 768px) {
-  /* Typographic collection tabs: no grey box, no white pill. */
   .app .feed .xm-feed-tops {
     display: flex; align-items: stretch; justify-content: space-between; gap: 12px;
     overflow: visible; margin: 4px 0 10px; padding: 0;
@@ -375,7 +374,6 @@
 }
 
 @media (max-width: 768px) {
-  /* Compact phone chrome */
   .app .mhead:has(.guest-actions), .app .mhead {
     height: 44px; min-height: 44px; padding: 5px 12px;
   }
@@ -538,9 +536,7 @@
   .app .feed .for-you-setup.is-collapsed { min-height: 44px; }
 }
 
-/* === Fix mobile overlaps & compact layout polish === */
 @media (max-width: 768px) {
-  /* 1. Titanium top showcase: zero overlap between arrow, X watermark, title & dots button */
   .app .feed .feed-featured .mobile-top-card .silver-seal {
     width: 48px;
     height: 48px;
@@ -558,14 +554,12 @@
       height: 28px !important;
       margin: 0 !important;
     }
-    /* 2. 2-column task cards: keep bookmark inside price row, never overlapping "4 дн." */
     .app .feed .tcard .tfoot button.bookmark {
       min-width: 30px !important;
       min-height: 30px !important;
       width: 30px !important;
       height: 30px !important;
     }
-    /* 3. Services tabs row: compact underlined tabs + compact "+ Услуга" button */
     .app .feed .market-tabs-row .market-tabs button {
       min-width: 0 !important;
       min-height: 36px !important;
@@ -576,12 +570,10 @@
       min-height: 30px !important;
       height: 30px !important;
     }
-    /* 4. Task detail sheet: reputation button never overlaps "В сети недавно" */
     .task-sheet .task-author .show-history {
       min-height: 32px !important;
       min-width: 0 !important;
     }
-    /* 5. Open chat withdraw button in trust-actions-row */
     .convo .trust-actions-row .chat-withdraw-btn {
       min-height: 32px !important;
       height: 32px !important;
@@ -603,7 +595,6 @@
     justify-content: center;
   }
 
-  /* Services tab bar: match underlined typographic style of "Все / Для тебя / Избранное" */
   .app .feed .market-tabs-row {
     display: flex;
     align-items: center;
@@ -675,7 +666,6 @@
     border-bottom: 0;
   }
 
-  /* Open chat header: prevent title/subtitle from ever overflowing sibling buttons */
   .convo .chead {
     display: flex;
     align-items: center;
@@ -713,7 +703,6 @@
     white-space: nowrap;
   }
 
-  /* Task detail sheet: clean vertical rhythm in customer card */
   .task-sheet .task-author {
     gap: 12px;
     align-items: flex-start;
@@ -736,7 +725,6 @@
     line-height: 1.3;
   }
 
-  /* Filter sheet: compact spacing so all controls stay clear of sticky actions on 375x812 */
   dialog.filter-panel {
     max-height: 92dvh;
   }
@@ -749,32 +737,26 @@
     padding: 10px 16px calc(12px + var(--mobile-safe));
   }
 
-  /* Profile bottom breathing room above fixed tabbar */
   body .profile-page {
     padding-bottom: calc(96px + var(--mobile-safe));
   }
 }
 
-/* === Accent: Liquid Silver / Platinum (mobile only, point accents; primary CTAs stay black) === */
 @media (max-width: 768px) {
   :root {
     --xm-platinum: #5f6670;
     --xm-platinum-hover: #4b515a;
     --xm-platinum-pressed: #3a3f47;
   }
-  /* Active collection tab underline: Все / Для тебя / Избранное */
   .app .feed .xm-feed-modes button.on::after {
     background: var(--xm-platinum);
   }
-  /* Active services tab underline: Каталог / Мои услуги / Запросы */
   .app .feed .market-tabs-row .market-tabs button[aria-pressed="true"]::after {
     background: var(--xm-platinum);
   }
-  /* Pager 01 / 05 active bar */
   .app .feed .feed-featured .mobile-top-head button i[data-current="true"] {
     background: linear-gradient(90deg, #7b828c 0%, #5f6670 55%, #4b515a 100%);
   }
-  /* Active bottom tab */
   .app .tabbar .tab.on,
   .app .tabbar .tab.on .ti {
     color: var(--xm-platinum);
@@ -785,7 +767,6 @@
       color: var(--xm-platinum-hover);
     }
   }
-  /* Titanium "Топ сейчас" card: mirror-chrome Сейф 72ч outline + chrome arrow */
   .app .feed .feed-featured .mobile-top-card .mobile-top-meta > .mobile-top-safe {
     border-color: rgba(227, 230, 234, 0.62);
     color: #e3e6ea;
@@ -804,7 +785,6 @@
   }
 }
 
-/* === Mobile top branding + category strip on page background === */
 @media (max-width: 768px) {
   .app .feed .category-scroll {
     background: transparent !important;
@@ -1001,7 +981,6 @@
   .mobile-top { position: relative; }
 }
 
-/* === Milled Задачи / Услуги switch + quieter category chips (mobile) === */
 @media (max-width: 768px) {
   .app .feed .xm-market-switch.market-switch {
     height: 38px;
