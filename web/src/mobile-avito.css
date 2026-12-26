@@ -373,3 +373,138 @@
   .app .feed .applied-filters button.applied-mode, .app .feed .applied-filters button.applied-sort { display: none !important; }
   .app .feed .applied-filters:not(:has(button:not(.applied-mode, .applied-sort))) { display: none !important; }
 }
+
+@media (max-width: 768px) {
+  /* Compact phone chrome */
+  .app .mhead:has(.guest-actions), .app .mhead {
+    height: 44px; min-height: 44px; padding: 5px 12px;
+  }
+  .app .mhead .guest-actions { gap: 6px; }
+  .app .mhead .guest-actions :is(a, button) {
+    height: 34px !important; min-height: 34px !important;
+    padding: 0 12px !important; font-size: 13px !important; border-radius: 10px;
+  }
+  .app .feed .feed-controls { padding: 6px 12px 6px; gap: 0; }
+  .app .feed .feed-tools .search.finder, .app .feed .feed-tools button.filters-button {
+    height: 38px; border-radius: 12px;
+  }
+  .app .feed .feed-tools button.filters-button { flex: 0 0 38px; width: 38px; }
+  .feed-tools .finder input { font-size: 16px; }
+
+  .app .feed .feed-featured { margin: 8px 0 2px; }
+  .app .feed .feed-featured .mobile-top { margin: 0 0 4px; }
+  .app .feed .feed-featured .mobile-top-head { min-height: 18px; margin-bottom: 4px; }
+  .app .feed .feed-featured .mobile-top-head button { min-height: 28px; margin: -4px 0; }
+  .app .feed .feed-featured .mobile-top-deck { height: 88px; }
+  .app .feed .feed-featured .mobile-top-card {
+    padding: 10px 12px; border-radius: 14px; inset: 0 0 4px 0;
+  }
+  .app .feed .feed-featured .mobile-top-title { font-size: 14px; -webkit-line-clamp: 1; }
+  .app .feed .feed-featured .mobile-top-price strong { font-size: 16px; }
+  .app .feed .feed-featured .silver-seal { width: 56px; height: 56px; }
+
+  .app .feed .xm-market-switch.market-switch {
+    width: 100%; display: flex; align-items: center; height: 34px;
+    padding: 2px; margin: 6px 0 2px; border: none; border-radius: 10px;
+    background: #f2f2f7; box-shadow: none;
+  }
+  .app .feed .xm-market-switch a {
+    flex: 1; height: 30px; min-height: 30px !important; padding: 0 6px;
+    font-size: 13px; font-weight: 600;
+  }
+  .app .feed .xm-market-switch a[aria-current]::before { inset: 0; border-radius: 8px; }
+
+  .app .feed .category-scroll { padding: 2px 12px; }
+  .app .feed .category-track { gap: 6px; }
+  .app .feed .category-track .chip {
+    height: 32px; min-height: 32px !important; padding: 0 10px; font-size: 12.5px;
+  }
+
+  .app .feed .xm-feed-tops { margin: 2px 0 8px; gap: 12px; }
+  .app .feed .xm-feed-modes { gap: 16px; }
+  .app .feed .xm-feed-modes button,
+  .app .feed .xm-feed-modes button.on {
+    min-height: 36px !important; height: 36px; padding: 6px 0 !important; font-size: 13px;
+  }
+  .app .feed .xm-sort-btn {
+    min-height: 36px !important; height: 36px; padding: 6px 0 6px 12px !important; font-size: 13px;
+  }
+
+  .app .tabbar { padding: 4px 8px calc(4px + var(--mobile-safe)); }
+  .app .tabbar .plus { width: 40px; height: 40px; border-radius: 12px; }
+  .tabbar .tab .ti { height: 22px; }
+
+  .app .feed .for-you-setup {
+    padding: 12px 14px; border-radius: 14px; gap: 6px; margin-bottom: 8px;
+  }
+  .app .feed .for-you-setup h2 {
+    font-size: 15px; font-weight: 600; margin: 0 0 4px; letter-spacing: -0.01em;
+  }
+  .app .feed .for-you-setup p.mut {
+    font-size: 12px; line-height: 1.35; margin: 0 0 4px;
+  }
+  .app .feed .for-you-setup .interest-options { gap: 6px; }
+  .app .feed .for-you-setup .interest-options button,
+  .app .feed .for-you-setup details button {
+    min-height: 34px !important; height: 34px;
+    padding: 6px 10px !important; font-size: 12.5px !important;
+    border-radius: 10px !important;
+  }
+  .app .feed .for-you-setup summary { line-height: 32px; font-size: 12.5px; min-height: 32px; }
+  .app .feed .for-you-setup details { margin: 0; }
+}
+
+@media (max-width: 768px) {
+  @layer actions {
+    .app .mhead .guest-actions :is(a, button) {
+      height: 34px !important; min-height: 34px !important; min-width: 0 !important;
+      padding: 0 12px !important; font-size: 13px !important;
+    }
+    .app .feed .feed-tools button.filters-button {
+      height: 38px !important; min-height: 38px !important; min-width: 38px !important;
+      width: 38px !important;
+    }
+    .app .feed .category-track .chip,
+    .app .feed .category-track button.chip {
+      height: 32px !important; min-height: 32px !important; min-width: 0 !important;
+      padding: 0 10px !important; font-size: 12.5px !important;
+    }
+    .app .feed .xm-feed-modes button,
+    .app .feed .xm-feed-modes button.on,
+    .app .feed .xm-sort-btn {
+      min-height: 36px !important; height: 36px !important; min-width: 0 !important;
+    }
+    .app .feed .xm-market-switch a {
+      min-height: 30px !important; height: 30px !important;
+    }
+    .app .feed .for-you-setup :is(button, summary) {
+      min-height: 34px !important; height: 34px !important; min-width: 0 !important;
+      padding: 6px 10px !important; font-size: 12.5px !important; border-radius: 10px !important;
+    }
+    .app .feed .for-you-setup summary { height: auto !important; padding: 0 !important; }
+  }
+}
+
+@media (max-width: 768px) {
+  .app .mhead .guest-actions :is(a, button).btn {
+    --btn-h: 34px; --action-padding: 12px; --action-size: 13px;
+  }
+  .app .feed .feed-tools button.filters-button {
+    --btn-h: 38px;
+  }
+  .app .feed .category-track button.chip {
+    --btn-h: 32px;
+  }
+  .app .feed .for-you-setup button.btn {
+    --btn-h: 34px; --action-padding: 10px; --action-size: 12.5px; --btn-r: 10px;
+  }
+  @layer actions {
+    .app .feed .category-track button.chip { min-height: 32px !important; height: 32px !important; }
+    .app .feed .for-you-setup button.btn.sm { min-height: 34px !important; height: 34px !important; }
+  }
+}
+
+@media (max-width: 768px) {
+  .app .feed .feed-tools button.filters-button { padding: 0 !important; }
+  .app .feed .feed-tools button.filters-button svg { flex: none; width: 18px; height: 18px; }
+}

@@ -961,7 +961,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
     {featuredAboveFilters && featured}
     <div className="feed-controls">
       <div className="feed-modes">
-        {market && <nav className="market-switch has-bubble" aria-label="Раздел ленты">
+        {market && p.wide && <nav className="market-switch has-bubble" aria-label="Раздел ленты">
           <SilverBubble memory={p.marketMotion} />
           <a href="#/" aria-current={!services ? "page" : undefined}><Icon n="case" s={16} />Задачи</a>
           <a href="#/services" aria-current={services ? "page" : undefined}><Icon n="grid" s={16} />Услуги</a>
@@ -991,6 +991,12 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
         </button>
       </div>}
     </div>
+    {!p.wide && featured}
+    {!p.wide && market && <nav className="market-switch has-bubble xm-market-switch" aria-label="Раздел ленты">
+      <SilverBubble memory={p.marketMotion} />
+      <a href="#/" aria-current={!services ? "page" : undefined}><Icon n="case" s={15} />Задачи</a>
+      <a href="#/services" aria-current={services ? "page" : undefined}><Icon n="grid" s={15} />Услуги</a>
+    </nav>}
     {!services && (aiMode || aiBusy || aiRes) && (
       aiBusy ? <div className="ai-hint" role="status">✦ ИИ подбирает задачи…</div> :
       aiRes ? <Suspense fallback={<InlineFallback />}><AiSearchResultsPanel res={aiRes} onReset={clearAi} onApply={filters=>{
@@ -1057,7 +1063,6 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
           </button>)}
       </div>
     </Sheet>}
-    {!p.wide && featured}
     {services ?
       <div className="feed-swap" key={"svc|"+uid}><Services createService={p.createService} serviceOpened={p.serviceOpened} pickId={pickServiceId} onPickHandled={() => setPickServiceId(null)} onMode={setSvcMode} onCount={setServiceCount} onCatalog={setCatalog} role={u?.role} consent={u?.consent && (p.me?.eligibility?.orderAllowed ?? true)} cats={data?.platform?.cats || CATS} {...{ q, cat, budget, days, sort }} login={() => askAuth({ kind: "post", route: "/services" })} /></div>
       : grid}
