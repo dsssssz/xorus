@@ -468,14 +468,19 @@ dialog.deal-payout :is(button, a):focus-visible {
   font-size: 11.5px;
 }
 
-.ai-bar--collapsed {
-  width: 100%;
-  min-height: 44px;
-  --btn-secondary-border: #b7bdc5;
-}
-.ai-bar--collapsed > :first-child { margin-right: auto; }
-.ai-bar--collapsed > :last-child { color: #555e68; font-size: 18px; }
-@media (max-width: 760px) {
-  .ai-bar .ai-bar-input { flex-basis: 100%; min-width: 0; font-size: 16px; }
-  .ai-bar .ai-badge { display: none; }
+.ai-hint,.ai-reset,.ai-examples {display:flex;align-items:center;gap:6px}
+.ai-hint,.feed .ai-bar {min-width:0;margin:8px 0;font-size:13px;color:#141414}
+.ai-hint {min-height:36px}
+.ai-examples {overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+.ai-examples .ai-chip,.ai-reset {flex:none;min-height:36px}
+.ai-reset {justify-content:center;min-width:36px;border-radius:10px;background:transparent;color:inherit}
+.ai-hint .ai-reset {margin-left:auto}
+.ai-examples .ai-chip:hover,.ai-reset:hover {background:#e5e8ed}
+.ai-bar .ai-chips {margin:0;align-items:center}
+.ai-bar .btn.black {background:#141414;color:white;margin-left:auto}
+.ai-bar .ai-result-item {min-width:0;overflow-wrap:anywhere;padding:7px 10px}
+.ai-result-item strong {white-space:nowrap}
+.ai-bar .ai-results-list {gap:4px}
+@media (prefers-reduced-motion:reduce) {
+  .ai-hint button,.ai-bar button,.ai-result-item {transition:none;animation:none}
 }

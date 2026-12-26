@@ -858,161 +858,6 @@
   --xwallet-floor-tint:#834c3a45;
 }
 
-
-/* ==========================================================================
-   Obsidian — High-Detail Volcanic Glass, Horological Guilloché & Platinum
-   ========================================================================== */
-
-.xcard-obsidian-surface {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 1;
-}
-
-/* Razor-sharp polished volcanic glass specular reflection — zero milky fog */
-.xcard-face[data-skin="obsidian"] .xcard-sheen {
-  background:
-    radial-gradient(160px circle at 50% 50%, rgba(255, 255, 255, 0.068) 0%, rgba(196, 212, 238, 0.02) 38%, transparent 66%),
-    linear-gradient(
-      122deg,
-      transparent 43%,
-      rgba(255, 255, 255, 0.024) 47%,
-      rgba(255, 255, 255, 0.13) 50%,
-      rgba(255, 255, 255, 0.024) 53%,
-      transparent 57%
-    );
-}
-
-.xcard-face[data-skin="obsidian"] .xcard-medallion {
-  filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.88)) drop-shadow(0 1px 0 rgba(255, 255, 255, 0.14));
-}
-
-.xcard-face[data-skin="obsidian"] .xcard-emv-obsidian {
-  width: 12.6cqw;
-  height: auto;
-  border-radius: 2.1cqw;
-  box-shadow:
-    0 5px 12px rgba(0, 0, 0, 0.82),
-    0 1px 0 rgba(255, 255, 255, 0.16);
-}
-
-.xcard-face[data-skin="obsidian"] .xcard-holder {
-  left: 7.6cqw;
-  bottom: 6.2cqw;
-  gap: 0.9cqw;
-}
-
-.xcard-face[data-skin="obsidian"] .xcard-sub {
-  font-weight: 600;
-  letter-spacing: 0.11em;
-}
-
-/* Precision engraved obsidian-platinum bottom-right plaque */
-.xcard-since.xcard-since-obsidian {
-  right: 7.4cqw;
-  bottom: 6.0cqw;
-  align-items: flex-end;
-  gap: 0.7cqw;
-  padding: 1.5cqw 2.7cqw 1.65cqw;
-  border-radius: 2.1cqw;
-  background:
-    repeating-linear-gradient(-45deg, rgba(220, 228, 242, 0.03) 0 1px, transparent 1px 4px),
-    linear-gradient(180deg, rgba(22, 26, 36, 0.88) 0%, rgba(5, 6, 9, 0.95) 100%);
-  border: 1px solid rgba(218, 226, 240, 0.28);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.86),
-    0 6px 16px -4px rgba(0, 0, 0, 0.82);
-}
-
-.xcard-obsidian-label {
-  font-size: 1.9cqw;
-  font-weight: 700;
-  letter-spacing: 0.19em;
-  text-transform: uppercase;
-  color: #A6B1C4;
-  line-height: 1;
-}
-
-.xcard-since.xcard-since-obsidian .xcard-since-num {
-  font-family: inherit;
-  font-size: 3.35cqw;
-  font-weight: 720;
-  letter-spacing: 0.04em;
-  color: #F8FAFC;
-  padding: 0;
-  border-radius: 0;
-  background: transparent;
-  line-height: 1.05;
-}
-
-/* Back face obsidian high-detail finish */
-.xcard-face-back[data-skin="obsidian"] .xcard-magstripe {
-  background:
-    repeating-linear-gradient(
-      0deg,
-      rgba(255, 255, 255, 0.025) 0 1px,
-      rgba(0, 0, 0, 0.4) 1px 2px
-    ),
-    linear-gradient(90deg, #050609 0%, #141822 32%, #07090D 68%, #10141D 100%);
-  border-top: 1px solid rgba(220, 228, 242, 0.26);
-  border-bottom: 1px solid rgba(212, 220, 236, 0.18);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    0 5px 14px rgba(0, 0, 0, 0.72);
-}
-
-.xcard-face-back[data-skin="obsidian"] .xcard-sig-strip {
-  background:
-    repeating-linear-gradient(
-      -52deg,
-      rgba(218, 226, 240, 0.055) 0 1px,
-      transparent 1px 4.5px
-    ),
-    repeating-linear-gradient(
-      52deg,
-      rgba(218, 226, 240, 0.04) 0 1px,
-      transparent 1px 4.5px
-    ),
-    linear-gradient(180deg, rgba(16, 20, 28, 0.86) 0%, rgba(6, 7, 11, 0.94) 100%);
-  border: 1px solid rgba(216, 224, 238, 0.26);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    0 4px 12px rgba(0, 0, 0, 0.56);
-}
-
-.xcard-face-back[data-skin="obsidian"] .xcard-plaque-btn,
-.xcard-face-back[data-skin="obsidian"] .xcard-plaque-btn.vx5-best-btn {
-  background: linear-gradient(180deg, rgba(22, 26, 36, 0.92) 0%, rgba(7, 8, 12, 0.96) 100%);
-  border-color: rgba(218, 226, 240, 0.30);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.20),
-    0 4px 12px rgba(0, 0, 0, 0.72);
-}
-
-/* Obsidian swatch preview polish in skin picker dock */
-.xwallet-swatch[data-skin-pick="obsidian"] .xwallet-swatch-card {
-  background:
-    radial-gradient(circle at 50% 50%, rgba(226, 234, 248, 0.14) 0%, transparent 52%),
-    linear-gradient(132deg, #171C28 0%, #06070B 34%, #111520 50%, #030406 66%, #141822 100%);
-  border-color: rgba(218, 226, 240, 0.34);
-}
-
-.xwallet-swatch[data-skin-pick="obsidian"] .xwallet-swatch-shine {
-  inset: 3px;
-  border: 0.75px solid rgba(226, 234, 248, 0.42);
-  box-shadow: inset 0 0 0 1.5px rgba(218, 226, 240, 0.10);
-}
-
-.xwallet-swatch[data-skin-pick="obsidian"] .xwallet-swatch-oval {
-  border-color: rgba(236, 242, 252, 0.68);
-  box-shadow: 0 0 0 1.5px rgba(220, 228, 242, 0.14), inset 0 0 4px rgba(255, 255, 255, 0.12);
-}
-
-/* Narrow mobile: 2-row action grid below card so "Пополнить +5 000" never clips */
 @media (max-width: 480px) {
   .xwallet-action-slot {
     display: grid;
@@ -1040,91 +885,91 @@
     animation: none;
     opacity: 0;
   }
-  .xcard-face[data-skin="obsidian"] .xcard-sheen {
+}
+
+/* Brushed collection */
+.xcard-metal {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 19px;
+  box-shadow: inset 0 1px #fff5, inset 0 -1px #0008, inset 0 0 0 1px #ffffff28;
+  pointer-events: none;
+}
+
+.xcard-face:not([data-skin="centurion"]) .xcard-top { top: 5.6cqw; }
+.xcard-face:not([data-skin="centurion"]) .xcard-medallion {
+  top: 46%;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 1px 1px #0007);
+}
+
+.xcard-face:not([data-skin="centurion"]) .xcard-emv {
+  box-shadow: 0 -1px 2px #0008, 0 1px 1px #fff6;
+}
+
+.xcard-face:not([data-skin="centurion"]) .xcard-holder {
+  left: 8.6cqw;
+  bottom: 6.4cqw;
+}
+
+.xcard-since.xcard-plaque {
+  right: 8.6cqw;
+  bottom: 6.4cqw;
+  min-width: 20cqw;
+  padding: 1cqw 1.4cqw;
+  border-radius: 1.3cqw;
+  background: linear-gradient(110deg, #0001, #ffffff12, #0001);
+  border: 1px solid var(--xc-sig-border);
+  box-shadow: inset 0 1px 2px #0004, 0 1px #fff4;
+  text-shadow: var(--xc-text-shadow);
+}
+
+.xcard-plaque-label {
+  color: var(--xc-sub);
+  font-size: 2.2cqw;
+  font-weight: 700;
+  letter-spacing: .14em;
+}
+
+.xcard-plaque .xcard-since-num {
+  padding: 0;
+  font-size: 3.4cqw;
+  line-height: 1.1;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .04em;
+}
+
+.xcard-face-back:not([data-skin="centurion"]) .xcard-magstripe {
+  background: repeating-linear-gradient(0deg,#fff1 0 .4px,transparent .4px 2px), var(--xc-mag-bg);
+  box-shadow: inset 0 1px 2px #000a, 0 1px #fff3;
+}
+
+.xcard-face-back:not([data-skin="centurion"]) .xcard-sig-strip {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='6'%3E%3Cpath d='M0 3Q4.5 -2 9 3T18 3M0 3Q4.5 8 9 3T18 3' fill='none' stroke='%23777777' stroke-opacity='.35' stroke-width='.7'/%3E%3C/svg%3E");
+  text-shadow: var(--xc-text-shadow);
+}
+
+.xcard-face-back:not([data-skin="centurion"]) .xcard-plaque-btn.vx5-best-btn {
+  box-shadow: inset 0 1px #fff3, 0 1px 2px #0006;
+  text-shadow: 0 1px #000;
+}
+
+.xwallet-swatch[data-skin-pick]:not([data-skin-pick="centurion"]) .xwallet-swatch-card {
+  background: repeating-linear-gradient(0deg,#ffffff18 0 .5px,#0001 .5px 1px,transparent 1px 2px),
+    linear-gradient(112deg,transparent 15%,#fff3 40%,transparent 65%), var(--swatch-bg);
+}
+
+.xwallet-swatch[data-skin-pick]:not([data-skin-pick="centurion"]) .xwallet-swatch-oval {
+  border-color: #fff9;
+  box-shadow: 0 1px 2px #0006;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xcard-face:not([data-skin="centurion"]) .xcard-sheen {
     transition: none;
     transform: translate3d(-10%, -8%, 0) !important;
   }
-}
-
-/* Material finishes over the shared v2 machining and plaque dimensions. */
-.xcard-face:not([data-skin="obsidian"]) .xcard-sheen {
-  background: linear-gradient(122deg, transparent 39%, #ffffff06 46%, #ffffff1a 50%, transparent 57%);
-}
-
-.xcard-face:not([data-skin="obsidian"]) .xcard-emv {
-  width: 12.6cqw;
-  height: auto;
-  border-radius: 2.1cqw;
-  box-shadow: 0 3px 8px #0006, 0 1px 0 #fff5;
-}
-
-.xcard-face:not([data-skin="obsidian"]) .xcard-holder {
-  left: 7.6cqw;
-  bottom: 6.2cqw;
-  gap: .9cqw;
-}
-
-.xcard-face:not([data-skin="obsidian"]) .xcard-sub {
-  font-weight: 600;
-}
-
-.xcard-face:not([data-skin="obsidian"]) .xcard-since,
-.xcard-face:not([data-skin="obsidian"]) .xcard-sig-strip {
-  background:
-    repeating-linear-gradient(52deg, #ffffff12 0 .6px, transparent .6px 4px),
-    repeating-linear-gradient(-52deg, #0000000c 0 .6px, transparent .6px 4px),
-    linear-gradient(var(--xc-satin), var(--xc-plate));
-  border-color: color-mix(in srgb, var(--xc-ink) 46%, transparent);
-  color: var(--xc-val);
-  box-shadow: inset 0 1px #fff4, inset 0 -1px #0005, 0 3px 9px #0004;
-}
-
-.xcard-face:not([data-skin="obsidian"]) .xcard-obsidian-label {
-  color: var(--xc-sub);
-  font-size: 2.15cqw;
-}
-
-.xcard-face:not([data-skin="obsidian"]) .xcard-since .xcard-since-num {
-  color: var(--xc-val);
-}
-
-.xcard-face-back:not([data-skin="obsidian"]) .xcard-magstripe {
-  background:
-    repeating-linear-gradient(0deg, #ffffff09 0 1px, #0005 1px 2px),
-    linear-gradient(100deg, #050507, var(--xc-oxide) 32%, #070709 69%, var(--xc-depth));
-  border-block: 1px solid var(--xc-metal);
-  box-shadow: inset 0 1px #fff3, 0 4px 10px #0005;
-}
-
-.xcard-face-back:not([data-skin="obsidian"]) .xcard-plaque-btn.vx5-best-btn {
-  background: linear-gradient(var(--xc-oxide), #0c0c10);
-  color: var(--xc-flash);
-  border-color: var(--xc-metal);
-  box-shadow: inset 0 1px #fff3, 0 3px 8px #0006;
-}
-
-.xcard-face-back:not([data-skin="obsidian"]) .xcard-plaque-btn.vx5-best-btn:hover {
-  background: #141318;
-}
-
-.xwallet-swatch[data-skin-pick="emerald"] { --rim: #e6dec7; }
-.xwallet-swatch[data-skin-pick="gold"] { --rim: #fff0b6; }
-.xwallet-swatch[data-skin-pick="rose"] { --rim: #ffe4d5; }
-.xwallet-swatch[data-skin-pick="platinum"] { --rim: #f7fbff; }
-.xwallet-swatch[data-skin-pick="centurion"] { --rim: #ddd6c5; }
-
-.xwallet-swatch:not([data-skin-pick="obsidian"]) .xwallet-swatch-card {
-  background: repeating-linear-gradient(125deg, #fff1 0 .5px, transparent .5px 2px), var(--swatch-bg);
-  border-color: var(--swatch-frame);
-}
-
-.xwallet-swatch:not([data-skin-pick="obsidian"]) .xwallet-swatch-shine {
-  inset: 3px;
-  border-color: color-mix(in srgb, var(--swatch-frame) 55%, transparent);
-  box-shadow: inset 0 0 0 1px #ffffff38;
-}
-
-.xwallet-swatch:not([data-skin-pick="obsidian"]) .xwallet-swatch-oval {
-  border-color: var(--rim);
-  box-shadow: 0 0 0 1px #0007, 0 2px 3px #0005, inset 0 1px 3px #fff3;
 }

@@ -2,107 +2,40 @@ import React, { useState } from "react";
 import { call } from "./api";
 import { Icon, plural, rub, toast } from "./ui";
 const errText = (x: any) => (x && typeof x.message === "string" ? x.message : "Не удалось выполнить запрос");
-const go = (route: string) => { location.hash = "#" + route; };
 
-/* ---------- Scenario 1: Smart Search (POST /api/ai/search) ---------- */
-export function AiSmartSearchBar(p: {
-  onApplyFilters?: (f: { category: string | null; maxBudget: number | null; maxDays: number | null; query: string }) => void;
+export type AiSearchResult = {
+  mode: string;
+  filters: { category: string | null; minBudget?: number | null; maxBudget: number | null; maxDays: number | null; query: string };
+  items: { id: number; title: string; cat: string; price: number; days: number }[];
+  total: number;
+};
+
+export function AiSearchResultsPanel({res, onApply, onReset}: {
+  res: AiSearchResult;
+  onApply: (filters: AiSearchResult["filters"]) => void;
+  onReset: () => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
-  const [query, setQuery] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [res, setRes] = useState<any>(null);
-
-  const runSearch = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    const q = query.trim();
-    if (!q || busy) return;
-    setBusy(true);
-    try {
-      const r: any = await call("/ai/search", { query: q });
-      setRes(r);
-    } catch (x) {
-      toast(errText(x));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  if (!expanded && !query.trim() && !res) {
-    return <button type="button" className="btn line ai-bar ai-bar--collapsed" aria-expanded={false}
-      onClick={() => setExpanded(true)}>
-      <span><span aria-hidden="true">✦ </span>ИИ-поиск по описанию</span>
-      <span aria-hidden="true">＋</span>
-    </button>;
-  }
-
-  return (
-    <section className="ai-bar" aria-label="Умный ИИ-поиск задач">
-      <form className="ai-bar-row" onSubmit={runSearch}>
-        <span className="ai-badge">ИИ-поиск</span>
-        <input
-          autoFocus
-          className="ai-bar-input"
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Например: нужен монтажёр для шортсов до 2000 рублей за 2 дня"
-          aria-label="Умный поиск задач на русском языке"
-        />
-        <button type="submit" className="xbtn xbtn-silver sm" disabled={busy || query.trim().length < 2}>
-          {busy ? "Ищем…" : "Подобрать"}
-        </button>
-        <button type="button" className="btn ghost sm" disabled={busy}
-          onClick={() => { setRes(null); setQuery(""); setExpanded(false); }}>
-          {res ? "Сбросить" : "Свернуть"}
-        </button>
-      </form>
-
-      {res && (
-        <div>
-          <div className="ai-chips">
-            <span className="ai-chip">
-              Режим: {res.mode === "ai" ? "NVIDIA ИИ" : "Умный фильтр XORUS"}
-            </span>
-            {res.filters?.category && <span className="ai-chip">Категория: {res.filters.category}</span>}
-            {res.filters?.maxBudget != null && <span className="ai-chip">До {rub(res.filters.maxBudget)}</span>}
-            {res.filters?.maxDays != null && <span className="ai-chip">До {res.filters.maxDays} {plural(res.filters.maxDays, "дня", "дней", "дней")}</span>}
-            <span className="ai-chip">Найдено реальных задач: {res.total ?? res.items?.length ?? 0}</span>
-            {p.onApplyFilters && res.filters && (
-              <button
-                type="button"
-                className="btn black sm"
-                style={{ minHeight: 44, padding: "0 12px", fontSize: 12.5 }}
-                onClick={() => p.onApplyFilters!(res.filters)}
-              >
-                Применить к ленте
-              </button>
-            )}
-          </div>
-
-          {res.items?.length > 0 ? (
-            <div className="ai-results-list">
-              {res.items.slice(0, 4).map((t: any) => (
-                <a key={t.id} className="ai-result-item" href={"#/task/" + t.id} onClick={() => go("/task/" + t.id)}>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 650, color: "#111419" }}>{t.title}</div>
-                    <div className="mut" style={{ fontSize: 12.5 }}>
-                      {t.cat} · {t.days} {plural(t.days, "день", "дня", "дней")}
-                    </div>
-                  </div>
-                  <strong className="num" style={{ whiteSpace: "nowrap" }}>{rub(t.price)}</strong>
-                </a>
-              ))}
-            </div>
-          ) : (
-            <p className="mut" style={{ margin: "10px 0 0", fontSize: 13.5 }}>
-              Подходящих открытых задач сейчас нет — попробуй расширить бюджет или срок.
-            </p>
-          )}
-        </div>
+  const f = res.filters;
+  return <section className="ai-bar" aria-label="Результаты ИИ-поиска">
+    <div className="ai-chips">
+      <span className="ai-chip">{res.mode === "ai" ? "✦ ИИ" : "Умный фильтр XORUS"}</span>
+      {f?.category && <span className="ai-chip">{f.category}</span>}
+      {f?.minBudget != null && <span className="ai-chip">От {rub(f.minBudget)}</span>}
+      {f?.maxBudget != null && <span className="ai-chip">До {rub(f.maxBudget)}</span>}
+      {f?.maxDays != null && <span className="ai-chip">До {f.maxDays} {plural(f.maxDays,"дня","дней","дней")}</span>}
+      <span role="status">Найдено {res.total ?? res.items.length}</span>
+      {f && <button type="button" className="btn black sm" onClick={()=>onApply(f)}>Применить к ленте</button>}
+      <button type="button" className="ai-reset" onClick={onReset}>Сбросить ИИ <Icon n="x" s={14}/></button>
+    </div>
+    {res.items.length ? <div className="ai-results-list">
+      {res.items.slice(0,4).map(t=>
+        <a key={t.id} className="ai-result-item" href={"#/task/"+t.id}>
+          <div><b>{t.title}</b><div className="mut">{t.cat} · {t.days} {plural(t.days,"день","дня","дней")}</div></div>
+          <strong className="num">{rub(t.price)}</strong>
+        </a>
       )}
-    </section>
-  );
+    </div> : <p className="mut">Задач пока нет. Попробуй изменить запрос.</p>}
+  </section>;
 }
 
 /* ---------- Scenario 2: Client Task Draft Assistant (POST /api/ai/task-draft) ---------- */
