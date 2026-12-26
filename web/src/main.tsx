@@ -8,7 +8,7 @@ import type { Eligibility } from "./PilotReadiness";
 import type { CodeResult, EmailChallenge } from "./EmailCode";
 import {productEvent} from "./productMetrics";
 import { cardProgress, type CardProgress, type CardSkinId } from "../../shared/card-tiers";
-import { SilverBubble, type SilverMemory } from "./SilverBubble";
+import { MobileSegmentBubble, SilverBubble, type SilverMemory } from "./SilverBubble";
 import "./theme";
 import "./stage3.css";
 import "./stage4.css";
@@ -76,6 +76,7 @@ import "./art-direction.css";
 import "./buttons.css";
 import "./mobile-avito.css";
 import "./mobile-compact.css";
+import "./mobile-controls.css";
 import { useCompactLayout } from "./useCompactLayout";
 import { HowItWorks, PublicProfile, ShareProfile } from "./Trust";
 
@@ -1700,6 +1701,7 @@ function Chats(p: { id?: number; me: Me; wide: boolean; desk: boolean; onReport:
   const filterBar = (
     <div className="chat-filter" style={{ margin: "0 12px 12px" }}>
       <div className="xsilver-seg" role="tablist" aria-label="Фильтр чатов">
+        <MobileSegmentBubble />
         <button type="button" role="tab" aria-selected={!unreadOnly} className={!unreadOnly ? "on" : ""} onClick={() => setUnreadOnly(false)}>Все</button>
         <button type="button" role="tab" aria-selected={unreadOnly} className={unreadOnly ? "on" : ""} onClick={() => setUnreadOnly(true)}>
           Непрочитанные {totalUnread > 0 && <span className="xunread-badge">{totalUnread}</span>}

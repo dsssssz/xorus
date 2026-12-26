@@ -1,3 +1,4 @@
+import { MobileSegmentBubble } from "./SilverBubble";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { API, auth, call } from "./api";
 const errText = (x: any) => String(x?.message || x || "Ошибка");
@@ -211,6 +212,7 @@ export function DealFilesVault(p: {
         <div style={{ marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           {isTeen && (
             <div className="x-seg s2-role-seg" role="tablist" aria-label="Тип загружаемого файла">
+              <MobileSegmentBubble />
               <button type="button" role="tab" aria-selected={role === "source"} className={"x-seg-btn" + (role === "source" ? " on" : "")} onClick={() => setRole("source")}>Исходник</button>
               <button type="button" role="tab" aria-selected={role === "delivery"} className={"x-seg-btn" + (role === "delivery" ? " on" : "")} onClick={() => setRole("delivery")}>Результат (v{(d.deliveryVersion || 0) + (d.stage === "delivered" ? 0 : 1)})</button>
             </div>

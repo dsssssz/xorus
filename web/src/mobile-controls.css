@@ -1,0 +1,86 @@
+@media (max-width: 768px) {
+  @keyframes platinum-edge {
+    from { transform: translateX(-61%) }
+    to { transform: translateX(-6%) }
+  }
+
+  @layer actions {
+    :is(#root, body) :is(button, a):is(
+      .brief-contract .btn.black.wide, .brief-swipe, .btn.black.create-task,
+      .profile-wallet-slot .btn.black.btn-action,
+      .btn.black.market-add-btn, .btn.black.market-request-primary,
+      .sheet:is([aria-label="Вывод"], [aria-label="Новый оффер"],
+        [aria-label="Условия"], [aria-label="Повторный заказ"]) .btn.black,
+      .sheet[aria-label="Запрос на услугу"] .market-row .btn.black,
+      .sheet:is([aria-label="Новая услуга"], [aria-label="Редактировать услугу"]) .market-row .xbtn-ok,
+      form .btn.black, .o-act .btn.black, .convo .btn.black.wide,
+      .s5-head .s5-btn-pos, .xr-root .s5-btn-pos, .s5-btn-pos[type="submit"],
+      .xbtn-ok.wide, .s2-action-positive, .deal-positive
+    ):not(.sm:not(.btn-action, .create-task, .market-add-btn, .market-row *), .text, .iconbtn,
+      .deal-payout *, .deal-vault-lock *, .vault-receipt *, [aria-pressed]) {
+      position: relative;
+      overflow: hidden;
+      isolation: isolate;
+
+      &::before, &::after {
+        content: "" !important;
+        position: absolute;
+        inset: 0 auto auto 0 !important;
+        width: 300%;
+        height: 1px;
+        z-index: -1;
+        pointer-events: none;
+        background: radial-gradient(ellipse 9% 100% at center, #fff, #e3e6ea 20%, transparent) !important;
+        animation: platinum-edge 6s linear infinite alternate;
+      }
+
+      &::after {
+        inset: auto auto 0 0 !important;
+        animation-direction: alternate-reverse;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        &::before, &::after {
+          animation: none;
+          transform: translateX(-33.333%);
+          background: #e3e6ea55 !important;
+        }
+      }
+    }
+  }
+
+  :is(#root, body) :is(
+    .xm-market-switch, .seg, .x-seg, .xsilver-seg, .xr-segment, .xr-device-switch,
+    .income-head [role="group"], .market-tabs:not(.market-tabs-row *), .s5-sites-tabs
+  )[data-silver-track] {
+    --raised-pill: 1;
+    background: #f1f2f4 !important;
+    border-color: #dadee4;
+    box-shadow: inset 0 0 0 1px #1018220c, inset 0 1px 3px #1018220b;
+
+    & > .sliding-bubble[data-silver] {
+      display: block !important;
+      border-radius: var(--pill-radius, 999px);
+      background: linear-gradient(#fff, #fcfcfd);
+      box-shadow: inset 0 0 0 1px #1018220c, 0 1px 3px #10182222, 0 3px 7px #10182209;
+      filter: none;
+
+      &::before, &::after { content: none }
+    }
+
+    & > :is(button, a) {
+      background: transparent !important;
+      box-shadow: none !important;
+      color: #616975 !important;
+
+      &:is(.on, [aria-current="page"], [aria-pressed="true"]) {
+        color: #0e1014 !important;
+      }
+    }
+  }
+
+  :is(#root, body) .income-head [role="group"] { border-radius: 999px }
+  :is(#root, body) :is(.xm-market-switch, .x-seg) { --pill-radius: 10px }
+  :is(#root, body) .xsilver-seg { --pill-radius: 8px }
+  :is(#root, body) .xm-market-switch a[aria-current]::before { content: none }
+}

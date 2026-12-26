@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
+import { useCompactLayout } from "./useCompactLayout";
 
 type Pose = { x: number; y: number; width: number; height: number; stretch: number; pinch: number };
 export type SilverMemory = { pose: Pose; target: Pose; time: number } | null;
@@ -85,10 +86,22 @@ function silverTrack(track: HTMLElement, memory?: RefObject<SilverMemory>) {
 
     // Every interruption starts at the last painted shape, including its waist.
     const start = performance.now();
+    const raised = getComputedStyle(track).getPropertyValue("--raised-pill").trim() === "1";
     const stretch = Math.min(42, Math.abs(dest.x - from.x) * .28);
     const tick = (now: number) => {
       const t = Math.max(0, (now - start) / duration);
       if (t >= 1) return draw(dest);
+      if (raised) {
+        const u = t - 1;
+        const k = 1 + u * u * (1.7 * u + .7);
+        draw({
+          x: mix(from.x, dest.x, k), y: mix(from.y, dest.y, k),
+          width: mix(from.width, dest.width, k), height: mix(from.height, dest.height, k),
+          stretch: 0, pinch: 0,
+        });
+        frame = requestAnimationFrame(tick);
+        return;
+      }
       const progress = t * t * (3 - 2 * t);
       const wave = Math.sin(Math.PI * t) ** 2;
       draw({
@@ -141,4 +154,8 @@ export function SilverBubble({memory}: {memory?: RefObject<SilverMemory>}) {
   }, [memory]);
   useLayoutEffect(() => { controller.current?.measure(); });
   return <span ref={node} className="sliding-bubble" aria-hidden="true" />;
+}
+
+export function MobileSegmentBubble() {
+  return useCompactLayout() ? <SilverBubble /> : null;
 }
