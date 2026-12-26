@@ -77,6 +77,7 @@ import "./buttons.css";
 import "./mobile-avito.css";
 import "./mobile-compact.css";
 import "./mobile-controls.css";
+import "./mobile-floating.css";
 import { useCompactLayout } from "./useCompactLayout";
 import { HowItWorks, PublicProfile, ShareProfile } from "./Trust";
 
@@ -360,11 +361,13 @@ function GuestTabBar(p: { route: string }) {
   const B = (kind: Intent["kind"], ic: string, label: string, route: string) => <button className="tab" aria-label={label} onClick={() => askAuth({ kind, route })}><span className="ti"><Icon n={ic} s={21} /></span>{label}</button>;
   return (
     <nav className="tabbar">
-      <a className={"tab" + (r === "/" || r === "/services" || r.startsWith("/task") ? " on" : "")} href="#/" aria-label="Лента"><span className="ti"><Icon n="grid" s={21} /></span>Лента</a>
-      <a className={"tab" + (r === "/radar" || r === "/sites" ? " on" : "")} href="#/radar"><span className="ti"><Icon n="radar" s={21} /></span>Радар</a>
+      <div className="tabbar-capsule">
+        <a className={"tab" + (r === "/" || r === "/services" || r.startsWith("/task") ? " on" : "")} href="#/" aria-label="Лента"><span className="ti"><Icon n="grid" s={21} /></span>Лента</a>
+        <a className={"tab" + (r === "/radar" || r === "/sites" ? " on" : "")} href="#/radar"><span className="ti"><Icon n="radar" s={21} /></span>Радар</a>
+        {B("chats", "chat", "Чаты", "/chats")}
+        {B("profile", "user", "Профиль", "/profile")}
+      </div>
       <button className="plus" aria-label="Создать задачу" onClick={() => askAuth({ kind: "post", route: "/new" })}><Icon n="plus" s={24} sw={2.4} /></button>
-      {B("chats", "chat", "Чаты", "/chats")}
-      {B("profile", "user", "Профиль", "/profile")}
     </nav>
   );
 }
@@ -404,7 +407,6 @@ function MobileHead(p: { me: Me; onBell: () => void }) {
       <Wordmark size={24} /><div style={{flex:1}}/>
       <div style={{ display: "flex", gap: 10 }}>
         <button className="iconbtn" aria-label="Уведомления" onClick={p.onBell}><Icon n="bell" s={20} />{p.me.unread ? <span className="badge">{p.me.unread}</span> : null}</button>
-        <a href="#/profile" aria-label="Профиль"><Avatar name={p.me.user.name} size={44} img={p.me.user.avatar} /></a>
       </div>
     </header>
   );
@@ -412,16 +414,26 @@ function MobileHead(p: { me: Me; onBell: () => void }) {
 function TabBar(p: { me: Me; route: string; chats: number; createService: () => void }) {
   const r = p.route; const role = p.me.user.role;
   const T = (path: string, ic: string, label: string, on: boolean, count?: number) => <a className={"tab" + (on ? " on" : "")} href={"#" + path} aria-label={label}><span className="ti"><Icon n={ic} s={21} /></span>{label}{count ? <span className="badge">{count}</span> : null}</a>;
-  if (role === "parent") return <nav className="tabbar">{T("/", "people", "Ребёнок", r === "/")}{T("/profile", "user", "Профиль", r === "/profile")}</nav>;
-  if (role === "moderator") return <nav className="tabbar">{T("/mod", "case", "Дела", r === "/" || r.startsWith("/mod/case") || r === "/mod", p.me.openCases)}{T("/mod/appeals", "shield", "Апелляции", r.startsWith("/mod/appeals"))}{T("/mod/log", "log", "Журнал", r === "/mod/log")}{T("/mod/users", "people", "Аккаунты", r === "/mod/users")}{T("/profile", "user", "Профиль", r === "/profile")}</nav>;
+  if (role === "parent") return <nav className="tabbar">
+      <div className="tabbar-capsule">
+        {T("/", "people", "Ребёнок", r === "/")}{T("/profile", "user", "Профиль", r === "/profile")}
+      </div>
+    </nav>;
+  if (role === "moderator") return <nav className="tabbar">
+      <div className="tabbar-capsule">
+        {T("/mod", "case", "Дела", r === "/" || r.startsWith("/mod/case") || r === "/mod", p.me.openCases)}{T("/mod/appeals", "shield", "Апелляции", r.startsWith("/mod/appeals"))}{T("/mod/log", "log", "Журнал", r === "/mod/log")}{T("/mod/users", "people", "Аккаунты", r === "/mod/users")}{T("/profile", "user", "Профиль", r === "/profile")}
+      </div>
+    </nav>;
   return (
     <nav className="tabbar">
-      {T("/", "grid", "Лента", r === "/" || r === "/services" || r.startsWith("/task"))}
-      {T("/radar", "radar", "Радар", r === "/radar" || r === "/sites")}
+      <div className="tabbar-capsule">
+        {T("/", "grid", "Лента", r === "/" || r === "/services" || r.startsWith("/task"))}
+        {T("/radar", "radar", "Радар", r === "/radar" || r === "/sites")}
+        {T("/chats", "chat", "Чаты", r.startsWith("/chats"), p.chats)}
+        {T("/profile", "user", "Профиль", r === "/profile")}
+      </div>
       {role === "teen" && <button className="plus" aria-label="Создать услугу" onClick={p.createService}><Icon n="plus" s={24} sw={2.4} /></button>}
       {role === "customer" && <a className="plus" href="#/new" aria-label="Создать задачу"><Icon n="plus" s={24} sw={2.4} /></a>}
-      {T("/chats", "chat", "Чаты", r.startsWith("/chats"), p.chats)}
-      {T("/profile", "user", "Профиль", r === "/profile")}
     </nav>
   );
 }
@@ -1812,10 +1824,21 @@ function formatAutoAccept(deliveredAt: number | null | undefined, nowMs: number)
   return { text: `Автоприёмка через ${h} ч ${m} мин`, pct };
 }
 
+function MoreButton(p: { label: string; onClick: () => void }) {
+  return <button type="button" className="mobile-more" aria-label={p.label} aria-haspopup="dialog" onClick={p.onClick}>
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+      {[5, 12, 19].map(x => <circle key={x} cx={x} cy="12" r="2" />)}
+    </svg>
+  </button>;
+}
+
 function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
   const [d, setD] = useState<Deal | null>(null); const [chat, setChat] = useState<any>(null); const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const compact = useCompactLayout();
+  const [menu, setMenu] = useState(false);
+  useEffect(() => { if (!compact) setMenu(false); }, [compact]);
   const [vaultOpen, setVaultOpen] = useState(false);
   const [repeatOpen, setRepeatOpen] = useState(false);
   const [payoutOpen, setPayoutOpen] = useState(false);
@@ -1843,7 +1866,7 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
     const t = setInterval(() => setNowMs(Date.now()), 60000);
     return () => clearInterval(t);
   }, []);
-  const act = async (path: string, body: any, ok?: string) => { setBusy(true); try { await call(path, body); if (ok) toast(ok); await load(); p.refreshMe(); return true; } catch (x) { toast(err(x)); return false; } finally { setBusy(false); } };
+  const act = async (path: string, body: any, ok?: string) => { setBusy(true); try { await call(path, body); if (ok) toast(ok); await load(); setMenu(false); p.refreshMe(); return true; } catch (x) { toast(err(x)); return false; } finally { setBusy(false); } };
   if (failed) return <LoadError message="Не удалось загрузить сделку" retry={load} />;
   if (!d || !chat || d.id!==p.id) return <div className="empty"><XLoader />Загружаем сделку…</div>;
   const o: Offer = chat.offers.find((x: Offer) => x.id === d.offerId);
@@ -1858,6 +1881,46 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
   const dealPayout = o?.payout ?? d.payout;
   const dealFee = o?.fee ?? d.fee;
   const feePct = o?.feePercent ?? 5;
+  const files = <DealFilesVault deal={d} isTeen={isTeen} onReload={load} />;
+  const pending = d.mutualCancel?.status === "pending";
+  const moveRevision = compact && !isTeen && d.stage === "delivered";
+  const actions = (
+    <div className="deal-actions" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <a className="xbtn xbtn-silver wide" href={"#/chats/" + d.chatId}><Icon n="chat" s={18} /> Открыть чат сделки</a>
+      <a className="xbtn xbtn-silver wide" href={d.supportTicketId ? "#/support/" + d.supportTicketId : "#/help?deal=" + d.id}>
+        <Icon n="shield" s={18} /> {d.supportTicketId ? "Открыть обращение в поддержку №" + d.supportTicketId : "Поддержка по сделке"}
+      </a>
+      {!isTeen && ["paid", "split"].includes(d.stage) && (
+        <>
+          <button type="button" className="xbtn xbtn-ok wide" onClick={() => { setMenu(false); setRepeatOpen(true); }}>
+            Повторить заказ с новым ТЗ
+          </button>
+          <button
+            type="button"
+            className={"xbtn wide " + (d.portfolioConsent ? "xbtn-danger" : "xbtn-silver")}
+            disabled={busy}
+            onClick={() => act("/deals/" + d.id + "/portfolio-consent", { consent: !d.portfolioConsent }, d.portfolioConsent ? "Разрешение на публикацию отозвано" : "Исполнитель может добавить работу в портфолио")}
+          >
+            {d.portfolioConsent ? "Отозвать разрешение на портфолио" : "Разрешить публикацию в портфолио исполнителя"}
+          </button>
+        </>
+      )}
+    </div>
+  );
+  const mutual = (
+    <DealMutualCancelPanel
+      deal={d}
+      busy={busy}
+      onAction={(body, okMsg) => act("/deals/" + d.id + "/mutual-cancel", body, okMsg)}
+      onEarlyDispute={(reason) => act("/deals/" + d.id + "/dispute", { reason, urgent: true }, "Досрочное обращение в арбитраж открыто")}
+    />
+  );
+  const revisionPanel = (
+    <DealRevisionPanel deal={d} isTeen={isTeen} busy={busy} onRevision={(note) => act("/deals/" + d.id + "/revision", { note }, "Работа отправлена на доработку")} />
+  );
+  const blocked = (
+    chat.blocked&&["held","delivered","accepted"].includes(d.stage)&&<div className="card ops-hold">Общение ограничено. {d.stage==="accepted"?<button className="btn line deal-negative" disabled={busy} onClick={()=>act("/deals/"+d.id+"/cancel",{},"Сделка отменена")}>Отменить сделку</button>:<button className="btn line deal-negative" disabled={busy} onClick={()=>{if(confirm("Передать сделку модератору? Деньги останутся на удержании."))act("/deals/"+d.id+"/dispute",{reason:"Общение между участниками сделки ограничено"},"Спор открыт");}}>Открыть спор</button>}</div>
+  );
   return (
     <div className="page view deal-page" style={{ maxWidth: 980 }}>
       <div className="deal-head">
@@ -1866,6 +1929,7 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
           <div className="eyebrow">Сделка № {String(d.id).padStart(4, "0")}</div>
           <h1 className="h2">{d.title}</h1>
         </div>
+        {compact && <MoreButton label="Действия по сделке" onClick={() => setMenu(true)} />}
         <span className={"deal-status-pill " + badge.tone}>{badge.label}</span>
       </div>
 
@@ -1873,7 +1937,7 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
         deal={d}
         nowMs={nowMs}
         busy={busy}
-        onPrimary={async (actId) => {
+        onPrimary={compact ? undefined : async (actId) => {
           if (actId === "pay") { if (await act("/deals/" + d.id + "/pay", {})) setVaultOpen(true); }
           else if (actId === "accept") { if (await act("/deals/" + d.id + "/accept", {}, "Работа принята")) setPayoutOpen(true); }
         }}
@@ -1887,28 +1951,39 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
         feePct={feePct}
         deliveredAt={deliveredAt}
         nowMs={nowMs}
-        onReplayVault={() => setVaultOpen(true)}
-        onReplayPayout={() => setPayoutOpen(true)}
+        onReplayVault={compact ? undefined : () => setVaultOpen(true)}
+        onReplayPayout={compact ? undefined : () => setPayoutOpen(true)}
       />
 
       <DealSafety chat={chat}/>
-      {chat.blocked&&["held","delivered","accepted"].includes(d.stage)&&<div className="card ops-hold">Общение ограничено. {d.stage==="accepted"?<button className="btn line deal-negative" disabled={busy} onClick={()=>act("/deals/"+d.id+"/cancel",{},"Сделка отменена")}>Отменить сделку</button>:<button className="btn line deal-negative" disabled={busy} onClick={()=>{if(confirm("Передать сделку модератору? Деньги останутся на удержании."))act("/deals/"+d.id+"/dispute",{reason:"Общение между участниками сделки ограничено"},"Спор открыт");}}>Открыть спор</button>}</div>}
+      {!compact && blocked}
       {d.stage==="paid" && <PaidMark/>}
       <DealFeedback key={d.id} deal={d} reload={async () => { await load(); p.refreshMe(); }}/>
       {d.hold && d.hold.status === "open" && <HoldPanel d={d} onChanged={load} />}
       <div className="deal-layout">
         <div className="deal-col-main">
-          <OfferCard compact key={d.id} offer={o} deal={d} role={d.role} title={d.title} customer={isTeen ? d.other : p.me.user.name} teen={isTeen ? p.me.user.name : d.other} frozen={d.frozen||chat.blocked} busy={busy}
+          <OfferCard compact renderMenu={compact ? (secondary, closeDispute) => (
+            <Sheet open={menu} onClose={() => { closeDispute(); setMenu(false); }} label="Действия по сделке">
+              <div className="mobile-actions">
+                <h2 className="h2">Сделка № {d.id}</h2>
+                {secondary}
+                {blocked}
+                {actions}
+                {d.stage === "held" && <button onClick={() => { setMenu(false); setVaultOpen(true); }}>Показать сейф</button>}
+                {isCompleted && <button onClick={() => { setMenu(false); setPayoutOpen(true); }}>Показать на карте</button>}
+                {moveRevision && revisionPanel}
+                {!pending && mutual}
+              </div>
+            </Sheet>
+          ) : undefined} key={d.id} offer={o} deal={d} role={d.role} title={d.title} customer={isTeen ? d.other : p.me.user.name} teen={isTeen ? p.me.user.name : d.other} frozen={d.frozen||chat.blocked} busy={busy}
             onPay={async () => { if (await act("/deals/" + d.id + "/pay", {})) setVaultOpen(true); }} onCancel={() => act("/deals/" + d.id + "/cancel", {}, "Сделка отменена")} onDeliver={(note,files) => act("/deals/" + d.id + "/deliver", { note,files }, "Работа сдана")}
             onAcceptWork={async () => { if (await act("/deals/" + d.id + "/accept", {}, "Работа принята")) setPayoutOpen(true); }} onDispute={(reason) => act("/deals/" + d.id + "/dispute", { reason }, "Спор открыт")} onNoResponse={() => act("/deals/" + d.id + "/no-response", {}, "Передано модератору. Уведомление отправлено заказчику")} />
-          <DealFilesVault deal={d} isTeen={isTeen} onReload={load} />
-          <DealRevisionPanel deal={d} isTeen={isTeen} busy={busy} onRevision={(note) => act("/deals/" + d.id + "/revision", { note }, "Работа отправлена на доработку")} />
-          <DealMutualCancelPanel
-            deal={d}
-            busy={busy}
-            onAction={(body, okMsg) => act("/deals/" + d.id + "/mutual-cancel", body, okMsg)}
-            onEarlyDispute={(reason) => act("/deals/" + d.id + "/dispute", { reason, urgent: true }, "Досрочное обращение в арбитраж открыто")}
-          />
+          {compact ? <details className="deal-attachments">
+            <summary>Файлы сделки</summary>
+            {files}
+          </details> : files}
+          {!moveRevision && revisionPanel}
+          {!compact || pending && mutual}
         </div>
         <div className="deal-col-side">
           {d.hold && d.hold.status !== "open" && <HoldPanel d={d} onChanged={load} />}
@@ -1938,27 +2013,7 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
             </ol> : <div className="mut" style={{ fontSize: 13.5 }}>События по сделке появятся здесь по мере выполнения этапов.</div>}
           </section>
 
-          <div className="deal-actions" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <a className="xbtn xbtn-silver wide" href={"#/chats/" + d.chatId}><Icon n="chat" s={18} /> Открыть чат сделки</a>
-            <a className="xbtn xbtn-silver wide" href={d.supportTicketId ? "#/support/" + d.supportTicketId : "#/help?deal=" + d.id}>
-              <Icon n="shield" s={18} /> {d.supportTicketId ? "Открыть обращение в поддержку №" + d.supportTicketId : "Поддержка по сделке"}
-            </a>
-            {!isTeen && ["paid", "split"].includes(d.stage) && (
-              <>
-                <button type="button" className="xbtn xbtn-ok wide" onClick={() => setRepeatOpen(true)}>
-                  Повторить заказ с новым ТЗ
-                </button>
-                <button
-                  type="button"
-                  className={"xbtn wide " + (d.portfolioConsent ? "xbtn-danger" : "xbtn-silver")}
-                  disabled={busy}
-                  onClick={() => act("/deals/" + d.id + "/portfolio-consent", { consent: !d.portfolioConsent }, d.portfolioConsent ? "Разрешение на публикацию отозвано" : "Исполнитель может добавить работу в портфолио")}
-                >
-                  {d.portfolioConsent ? "Отозвать разрешение на портфолио" : "Разрешить публикацию в портфолио исполнителя"}
-                </button>
-              </>
-            )}
-          </div>
+          {!compact && actions}
           <RepeatOrderSheet
             open={repeatOpen}
             onClose={() => setRepeatOpen(false)}
@@ -2153,6 +2208,8 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
   const [walletAction,setWalletAction]=useState("");
   const hasCover = !!p.me.cover && p.me.cover !== "none";
   const vault = useState<number | null>(null);
+  const [menu, setMenu] = useState(false);
+  useEffect(() => { if (!compact) setMenu(false); }, [compact]);
   const hasWallet = u.role !== "moderator";
 
   return (
@@ -2198,7 +2255,21 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
               </div>
             </div>
           </div>
-          <ShareProfile compact={compact} id={u.id}/>
+          {compact ? <>
+            <MoreButton label="Действия профиля" onClick={() => setMenu(true)} />
+            <Sheet open={menu} onClose={() => setMenu(false)} label="Действия профиля">
+              <div className="mobile-actions">
+                <h2 className="h2">Профиль</h2>
+                <button onClick={() => { setMenu(false); setEditing(true); }}>Редактировать профиль</button>
+                <ShareProfile id={u.id} onShare={() => setMenu(false)} />
+                <button onClick={() => {
+                  setMenu(false);
+                  document.querySelector(".profile-settings")?.scrollIntoView({ block: "start" });
+                }}>Настройки и облачный пароль</button>
+                <button onClick={p.onLogout}>Выйти</button>
+              </div>
+            </Sheet>
+          </> : <ShareProfile id={u.id} />}
           {p.me.reputation && <ProfileHeroMetrics info={p.me.reputation} openAwards={compact ? () => vault[1](0) : undefined} />}
         </div>
       </header>
@@ -2270,7 +2341,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
             <CloudPassword />
             {p.me.securityCenter && <SecurityCenter onLogout={p.onLogout}/>}
             <TgBlock />
-            <button className="profile-logout" onClick={p.onLogout}>Выйти</button>
+            {!compact && <button className="profile-logout" onClick={p.onLogout}>Выйти</button>}
           </section>
         </div>
       </div>

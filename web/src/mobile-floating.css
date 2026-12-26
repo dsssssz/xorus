@@ -1,0 +1,138 @@
+@media (max-width: 768px) {
+  .app .tabbar {
+    position: fixed;
+    inset: auto 14px calc(12px + env(safe-area-inset-bottom));
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    pointer-events: none;
+  }
+
+  .tabbar-capsule {
+    flex: 1;
+    min-width: 0;
+    height: 64px;
+    display: flex;
+    align-items: center;
+    padding: 4px;
+    pointer-events: auto;
+    border-radius: 999px;
+    border: 1px solid rgb(255 255 255 / 85%);
+    background: rgb(255 255 255 / 66%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    backdrop-filter: blur(20px) saturate(160%);
+    box-shadow: 0 0 0 .5px #14181e12, 0 14px 34px -10px #14181e38,
+      0 3px 8px #14181e0f, inset 0 1px 0 #fffffff2;
+  }
+
+  .app .tabbar .tab {
+    min-width: 0;
+    height: 54px;
+    border-radius: 999px;
+    color: #6b717a;
+    font-size: clamp(9px, 2.85vw, 10.5px);
+    font-weight: 520;
+  }
+
+  .app .tabbar .tab.on {
+    background: linear-gradient(#edeff2, #e1e4e9);
+    color: #0b0c0e;
+    font-weight: 640;
+    box-shadow: inset 0 1px 0 white, 0 0 0 .5px #14181e0f, 0 1px 2px #14181e0f;
+  }
+
+  .app .tabbar .tab.on .ti { color: inherit; background: transparent }
+  .app .tabbar .tab .badge {
+    top: 3px;
+    right: calc(50% - 25px);
+    height: 17px;
+    min-width: 17px;
+    padding: 0 4px;
+    background: #0b0c0e;
+    color: white;
+    box-shadow: 0 0 0 2px white;
+  }
+
+  .app .tabbar .plus {
+    pointer-events: auto;
+    flex: none;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: #0b0c0e;
+    color: white;
+    box-shadow: 0 8px 18px -5px #10111466, inset 0 0 0 .6px #e3e6ea99;
+  }
+
+  .app:has(.tabbar):not(:has(.convo)) .page:is(.view, .feed) {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+
+  .app .profile-header { grid-template-columns: minmax(0, 1fr) 40px }
+  .app .profile-page .profile-header .profile-edit { display: none !important }
+  .profile-settings { scroll-margin-top: 84px }
+  .app .mobile-more {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 1px solid #dedfe3;
+    border-radius: 50%;
+    background: linear-gradient(white, #eef0f3);
+    color: #111317;
+    box-shadow: inset 0 1px 1px white, 0 1px 3px #1011140d;
+  }
+
+  .deal-page .deal-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 6px 10px;
+  }
+  .deal-page .deal-head-main { min-width: 0; overflow-wrap: anywhere }
+  .deal-page .deal-status-pill { grid-column: 2 / -1; justify-self: start }
+  .deal-attachments { padding: 14px 0; font-weight: 600 }
+  .deal-attachments > section { font-weight: 400 }
+  .sheet:has(> .mobile-actions) {
+    inset: auto 0 0;
+    width: auto;
+    border-radius: 24px 24px 0 0;
+    transform: translateY(105%);
+    overflow-wrap: anywhere;
+  }
+  .sheet.on:has(> .mobile-actions) { transform: none }
+  .sheet:has(> .mobile-actions) .grab { display: block }
+  .mobile-actions {
+    --btn-danger-bg: white;
+    --btn-danger-fg: #26282c;
+    --btn-danger-border: #bfc3ca;
+    --btn-danger-hover: #edeff2;
+  }
+  .mobile-actions > details > summary::after { content: "+"; margin-left: auto }
+  .mobile-actions > details[open] > summary::after { content: "−" }
+  .mobile-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px }
+  .mobile-actions > button, .mobile-actions > details > summary {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    width: 100%;
+    min-height: 48px;
+    height: auto;
+    padding: 12px 16px;
+    border: 1px solid #e3e5e9;
+    border-radius: 16px;
+    background: linear-gradient(white, #f3f4f6);
+    color: #111317;
+    font-size: 15px;
+    font-weight: 550;
+    text-align: left;
+    white-space: normal;
+  }
+  .mobile-actions .deal-actions .xbtn { white-space: normal; height: auto; min-height: 46px }
+}

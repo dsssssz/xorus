@@ -40,8 +40,9 @@ export function HowItWorks({create,switchMode}: {create: () => void; switchMode:
   </main>;
 }
 
-export function ShareProfile({id, compact}: {id:number; compact?:boolean}) {
+export function ShareProfile({id, compact, onShare}: {id:number; compact?:boolean; onShare?:()=>void}) {
   async function share() {
+    onShare?.();
     const url = profileUrl(id);
     if (navigator.share) {
       try { await navigator.share({title:"Профиль XORUS",url}); return; }
