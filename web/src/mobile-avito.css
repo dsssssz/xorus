@@ -537,3 +537,220 @@
   .app .feed .for-you-setup > .xm-foryou-toggle { min-height: 44px !important; height: 44px !important; }
   .app .feed .for-you-setup.is-collapsed { min-height: 44px; }
 }
+
+/* === Fix mobile overlaps & compact layout polish === */
+@media (max-width: 768px) {
+  /* 1. Titanium top showcase: zero overlap between arrow, X watermark, title & dots button */
+  .app .feed .feed-featured .mobile-top-card .silver-seal {
+    width: 48px;
+    height: 48px;
+    top: 50%;
+    right: 54px;
+    transform: translateY(-50%);
+    opacity: 0.22;
+  }
+  .app .feed .feed-featured .mobile-top-title {
+    max-width: calc(100% - 96px);
+  }
+  @layer actions {
+    .app .feed .feed-featured .mobile-top-head button {
+      min-height: 28px !important;
+      height: 28px !important;
+      margin: 0 !important;
+    }
+    /* 2. 2-column task cards: keep bookmark inside price row, never overlapping "4 дн." */
+    .app .feed .tcard .tfoot button.bookmark {
+      min-width: 30px !important;
+      min-height: 30px !important;
+      width: 30px !important;
+      height: 30px !important;
+    }
+    /* 3. Services tabs row: compact underlined tabs + compact "+ Услуга" button */
+    .app .feed .market-tabs-row .market-tabs button {
+      min-width: 0 !important;
+      min-height: 36px !important;
+      height: 36px !important;
+    }
+    .app .feed .market-tabs-row .market-add-btn {
+      min-width: 0 !important;
+      min-height: 30px !important;
+      height: 30px !important;
+    }
+    /* 4. Task detail sheet: reputation button never overlaps "В сети недавно" */
+    .task-sheet .task-author .show-history {
+      min-height: 32px !important;
+      min-width: 0 !important;
+    }
+    /* 5. Open chat withdraw button in trust-actions-row */
+    .convo .trust-actions-row .chat-withdraw-btn {
+      min-height: 32px !important;
+      height: 32px !important;
+      min-width: 0 !important;
+    }
+  }
+
+  .app .feed .tcard .tcard-band {
+    gap: 6px;
+  }
+  .feed .tcard .tfoot button.bookmark {
+    top: 6px;
+    right: 6px;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Services tab bar: match underlined typographic style of "Все / Для тебя / Избранное" */
+  .app .feed .market-tabs-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: nowrap;
+    margin: 2px 0 8px;
+    padding: 0;
+    border-bottom: 1px solid rgba(17, 17, 17, 0.08);
+  }
+  .app .feed .market-tabs-row .market-tabs {
+    display: flex;
+    align-items: stretch;
+    flex-wrap: nowrap;
+    gap: 14px;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .app .feed .market-tabs-row .market-tabs::-webkit-scrollbar { display: none; }
+  .app .feed .market-tabs-row .market-tabs .sliding-bubble { display: none !important; }
+  .app .feed .market-tabs-row .market-tabs button {
+    position: relative;
+    flex: none;
+    padding: 6px 0 !important;
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    font-size: 13px;
+    font-weight: 500;
+    color: #8e8e93;
+    white-space: nowrap;
+  }
+  .app .feed .market-tabs-row .market-tabs button[aria-pressed="true"] {
+    color: #111111;
+    font-weight: 600;
+  }
+  .app .feed .market-tabs-row .market-tabs button[aria-pressed="true"]::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: #111111;
+    border-radius: 2px;
+  }
+  .app .feed .market-tabs-row .market-add-btn {
+    flex: none;
+    --btn-h: 30px;
+    --action-padding: 11px;
+    --action-size: 12.5px;
+    padding: 0 11px !important;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    margin-bottom: 4px;
+  }
+  .app .feed .xm-feed-tops:not(:has(.xm-feed-modes)) {
+    margin: 0 0 2px;
+    border-bottom: 0;
+  }
+
+  /* Open chat header: prevent title/subtitle from ever overflowing sibling buttons */
+  .convo .chead {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .convo .chead > a.chat-task,
+  .convo .chead > a {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .convo .chead > a b,
+  .convo .chead > a .mut {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+  }
+  .convo .chead > button {
+    flex: none;
+  }
+  .convo .trust-actions-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .convo .trust-actions-row .chat-withdraw-btn {
+    margin-left: auto;
+    padding: 0 10px !important;
+    font-size: 12.5px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  /* Task detail sheet: clean vertical rhythm in customer card */
+  .task-sheet .task-author {
+    gap: 12px;
+    align-items: flex-start;
+  }
+  .task-sheet .task-author > :first-child {
+    flex: none;
+  }
+  .task-sheet .task-author > div {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    min-width: 0;
+  }
+  .task-sheet .task-author .show-history {
+    padding: 4px 0 !important;
+    margin: 2px 0 0;
+    height: auto;
+    text-align: left;
+    line-height: 1.3;
+  }
+
+  /* Filter sheet: compact spacing so all controls stay clear of sticky actions on 375x812 */
+  dialog.filter-panel {
+    max-height: 92dvh;
+  }
+  dialog.filter-panel .refine {
+    gap: 10px;
+    padding: 0 16px 12px;
+  }
+  .filter-actions {
+    gap: 8px;
+    padding: 10px 16px calc(12px + var(--mobile-safe));
+  }
+
+  /* Profile bottom breathing room above fixed tabbar */
+  body .profile-page {
+    padding-bottom: calc(96px + var(--mobile-safe));
+  }
+}

@@ -110,11 +110,12 @@
 
   .mobile-top-card .silver-seal {
     position:absolute;
-    width:93px;
-    height:93px;
-    top:7px;
-    right:0;
-    opacity:.52;
+    width:52px;
+    height:52px;
+    top:50%;
+    right:52px;
+    transform:translateY(-50%);
+    opacity:.22;
     filter:none;
     pointer-events:none;
   }

@@ -179,11 +179,13 @@ export function Services({createService,serviceOpened,role,consent,cats,q,cat,bu
     </div>}
     {error && !examples && <div className="note" role="status">{error}. <button className="btn line sm" onClick={reload}>Повторить</button></div>}
 
-    {role && <div className="market-tabs has-bubble">
-      <SilverBubble />
-      {["Каталог",...(teen?["Мои услуги"]:[]),...(customer?["Исполнители"]:[]),...(role?["Запросы"]:[])].map(v=>
-        <button key={v} aria-pressed={v===mode} onClick={()=>tab(v)}>{v}{v==="Запросы"&&pending>0?" · "+pending:""}</button>)}
-      {teen && <button className="btn black sm" onClick={()=>consent?edit(true):toast("Для публикации нужно согласие родителя")}>+ Услуга</button>}
+    {role && <div className="market-tabs-row">
+      <div className="market-tabs has-bubble">
+        <SilverBubble />
+        {["Каталог",...(teen?["Мои услуги"]:[]),...(customer?["Исполнители"]:[]),...(role?["Запросы"]:[])].map(v=>
+          <button key={v} aria-pressed={v===mode} onClick={()=>tab(v)}>{v}{v==="Запросы"&&pending>0?" · "+pending:""}</button>)}
+      </div>
+      {teen && <button className="btn black sm market-add-btn" onClick={()=>consent?edit(true):toast("Для публикации нужно согласие родителя")}>+ Услуга</button>}
     </div>}
     {error && <button className="note" onClick={reload}>{error} · Повторить</button>}
     {!data&&!error && <p className="empty"><XLoader />Загружаем услуги…</p>}

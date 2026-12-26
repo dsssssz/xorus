@@ -1565,12 +1565,12 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
           <span className="mut">{c.typing ? "Печатает…" : c.task.title + (deal ? "" : " · " + rub(c.task.price))}</span>
         </a>
         {canOffer && <button className="btn black sm" onClick={() => setCompose(true)}>Оффер</button>}
-        {isTeen && c.view === "open" && !c.deal && !c.offers.some((o: Offer) => o.dealId) && <button className="btn line sm" disabled={busy} onClick={() => { if (confirm("Отозвать отклик на эту задачу?")) act("/tasks/" + c.task.id + "/respond/withdraw", {}, "Отклик отозван"); }}>Отозвать отклик</button>}
         {c.view === "open" && <button className="iconbtn" aria-label="Пожаловаться" onClick={() => p.onReport({ chatId: c.id })}><Icon n="flag" s={19} /></button>}
       </div>
       <div className="chat-agreements">
         <div className="trust-actions-row">
           <ResponsePill status={c.responseStatus}/>
+          {isTeen && c.view === "open" && !c.deal && !c.offers.some((o: Offer) => o.dealId) && <button className="btn line sm chat-withdraw-btn" disabled={busy} onClick={() => { if (confirm("Отозвать отклик на эту задачу?")) act("/tasks/" + c.task.id + "/respond/withdraw", {}, "Отклик отозван"); }}>Отозвать отклик</button>}
           {c.isRepeatPair && <span className="trust-pill">Постоянный клиент · сделок: {c.pairCompletedDeals}</span>}
           {active && !isTeen && c.isRepeatPair && deal && ["paid","split"].includes(deal.stage) &&
             <button onClick={()=>setRepeatOpen(true)}>Повторить заказ</button>}
