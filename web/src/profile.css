@@ -531,3 +531,33 @@
   .listing-row .xpanel-actions > :first-child,
   .listing-row .xpanel-actions > :nth-child(2):last-child { grid-column: 1 / -1; }
 }
+
+@media (max-width:768px) {
+  .profile-reputation {
+    grid-column:1/-1; display:grid; grid-template-columns:1.08fr 1fr;
+    grid-template-rows:repeat(3,1fr); gap:10px; min-height:196px;
+    font-variant-numeric:tabular-nums;
+  }
+  .reputation-card {
+    grid-row:1/4; display:flex; flex-direction:column; padding:16px;
+    border-radius:24px; border:1px solid #2E3137; color:white;
+    background:radial-gradient(120% 90% at 85% -10%,#ffffff1c,transparent 55%),
+      repeating-linear-gradient(90deg,#ffffff05 0 1px,transparent 1px 3px),
+      linear-gradient(160deg,#26282D,#16171A 45%,#0B0C0E);
+    box-shadow:0 14px 28px #0b0c0e33,inset 0 1px #ffffff1a;
+  }
+  .reputation-card span { font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.08em; color:#AEB4BD }
+  .reputation-card b { margin:10px 0; font-size:54px; letter-spacing:-.04em; line-height:1 }
+  .reputation-card div { display:flex; gap:3px }
+  .reputation-card small { margin-top:auto; font-size:12px; line-height:1.35; color:#AEB4BD }
+  .profile-reputation .reputation-row {
+    display:flex; align-items:center; gap:clamp(6px,2.5vw,10px); padding:0 clamp(6px,3vw,12px);
+    background:white; border:1px solid #E6E8EC; border-radius:18px; text-align:left;
+    box-shadow:0 1px 2px #10141c08,0 6px 16px #10141c08;
+    font:inherit; color:#5F6670;
+  }
+  .reputation-row svg:first-child { box-sizing:border-box; width:28px; height:28px; padding:6px; border-radius:9px; color:#3A3D44; background:linear-gradient(#F6F7F8,#E8EBEF) }
+  .reputation-row span { flex:1; font-size:12px; font-weight:540 }
+  .reputation-row b { display:block; margin-top:1px; font-size:18px; line-height:1.1; color:#0B0C0E }
+  .reputation-row small { font-size:13px; font-weight:620; color:#8A9099 }
+}

@@ -40,3 +40,32 @@
   .income-row b{grid-area:1/3/3/4}
   .income-row small{justify-self:start}
 }
+
+@media (max-width:768px) {
+  .income-kpi {
+    container-type:inline-size; width:100%; min-width:0; padding:16px clamp(12px,4.6vw,18px) 14px;
+    background:white; border:1px solid #E6E8EC; border-radius:24px;
+    box-shadow:0 1px 2px #10141c08,0 8px 24px #10141c09;
+    color:#0B0C0E; font-variant-numeric:tabular-nums;
+  }
+  .kpi-head, .kpi-summary { display:flex; align-items:center; justify-content:space-between; gap:10px }
+  .kpi-head { font-size:12.5px; font-weight:540; color:#8A9099 }
+  .kpi-head h2 { margin:0; color:#0B0C0E; font-size:17px; font-weight:650; letter-spacing:-.01em }
+  .kpi-summary { margin-top:8px; color:#5F6670; font-size:clamp(12px,4.1cqi,13.5px); overflow-wrap:anywhere }
+  .kpi-summary strong { display:block; font-size:clamp(28px,11cqi,36px); font-weight:720; letter-spacing:-.035em; line-height:1; color:#0B0C0E; margin-bottom:6px }
+  .kpi-summary b { color:#0B0C0E; font-weight:620 }
+  .kpi-summary svg { flex:none; width:min(32cqi,104px) }
+  .kpi-period { display:flex; gap:14px; border-bottom:1px solid #EEEFF2 }
+  .kpi-period button {
+    background:none; padding:12px 1px 8px; margin-bottom:-1px; border:0;
+    border-bottom:2px solid transparent; font:inherit; font-size:13px; font-weight:560; color:#808690;
+  }
+  .kpi-period button[aria-pressed=true] { border-color:#0B0C0E; color:#0B0C0E; font-weight:680 }
+  .kpi-chips { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:12px }
+  .kpi-chips span {
+    display:flex; flex-direction:column; justify-content:center; padding:0 clamp(5px,3cqi,10px);
+    min-height:44px; border-radius:12px; background:#F6F7F8; border:1px solid #ECEEF1;
+    color:#777E88; font-size:11px; font-weight:520; overflow-wrap:anywhere;
+  }
+  .kpi-chips b { color:#0B0C0E; font-size:clamp(12px,4.2cqi,13.5px); font-weight:660 }
+}

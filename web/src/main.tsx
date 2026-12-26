@@ -2110,6 +2110,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
   const wOk = w && wa >= wMin && wa <= w.balance;
   const withdraw = async () => { try { const r: any = await call("/wallet/withdraw", { amount: wa, rate:wRate, walletVersion: w.items[0].id }); toast("Вывод записан: к получению " + rub(r.net) + " (тест)"); setWOpen(false); setWAmt(""); load(); p.refreshMe(); } catch (x) { load(); toast(err(x)); } };
   const hasCover = !!p.me.cover && p.me.cover !== "none";
+  const vault = useState<number | null>(null);
   const hasWallet = u.role !== "moderator";
 
   return (
@@ -2156,7 +2157,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
             </div>
           </div>
           <ShareProfile compact={compact} id={u.id}/>
-          {p.me.reputation && <ProfileHeroMetrics info={p.me.reputation} />}
+          {p.me.reputation && <ProfileHeroMetrics info={p.me.reputation} openAwards={compact ? () => vault[1](0) : undefined} />}
         </div>
       </header>
 
@@ -2215,7 +2216,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
           )}
           {p.me.reputation && (
             <div className="bento-slot bento-awards">
-              <ProfileAwardsCard info={p.me.reputation} uid={u.id} market={p.me.market} refresh={p.refreshMe} />
+              <ProfileAwardsCard vault={vault} info={p.me.reputation} uid={u.id} market={p.me.market} refresh={p.refreshMe} />
             </div>
           )}
           <div className="bento-slot profile-safety">

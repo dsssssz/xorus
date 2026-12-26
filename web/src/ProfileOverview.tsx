@@ -2,7 +2,7 @@ import { SilverBubble } from "./SilverBubble";
 import { MedalVault, MedalTile } from "./MedalVault";
 import {badges} from "../../shared/reviews";
 import {call} from "./api";
-import {toast} from "./ui";
+import {plural, toast} from "./ui";
 import React, { useEffect, useRef, useState } from "react";
 import type { Reputation } from "../../shared/reviews";
 import { renderMark } from "./Sculpture";
@@ -83,9 +83,32 @@ function useProfileStyle(info: Reputation, uid: number, market: boolean | undefi
   return { badge, layout, busy, save };
 }
 
-export function ProfileHeroMetrics({ info }: { info: Reputation }) {
+export function ProfileHeroMetrics({ info, openAwards }: { info: Reputation; openAwards?: () => void }) {
   const awards = badges(info);
   const unlocked = awards.filter((a) => a.unlocked).length;
+  if (openAwards) {
+    const { rating, count } = info;
+    return <div className="profile-reputation" aria-label="Показатели профиля">
+      <div className="reputation-card">
+        <span>Репутация</span>
+        <b>{rating == null ? "—" : rating.toFixed(1).replace(".", ",")}</b>
+        <div aria-hidden="true">
+          {[1,2,3,4,5].map(n => <svg key={n} width="15" height="15" viewBox="0 0 24 24"
+            stroke={rating == null ? "#7F868F" : "#DCE0E6"} strokeWidth="1.7" strokeLinejoin="round"
+            fill={rating != null && n <= Math.round(rating) ? "#DCE0E6" : "none"}>
+            <path d="M12 2l3 6.4 7 1-5 5 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5-5 7-1Z"/>
+          </svg>)}
+        </div>
+        <small>{rating == null ? "Рейтинг появится после первого отзыва"
+          : `Средняя оценка по ${count} ${plural(count, "отзыву", "отзывам", "отзывам")}`}</small>
+      </div>
+      <div className="reputation-row"><Icon n="check" s={16}/><span>Завершено<b>{info.completed}</b></span></div>
+      <div className="reputation-row"><Icon n="chat" s={16}/><span>Отзывы<b>{count}</b></span></div>
+      <button type="button" className="reputation-row" aria-haspopup="dialog" onClick={openAwards}>
+        <Icon n="shield" s={16}/><span>Награды<b>{unlocked}<small>/{awards.length}</small></b></span><Icon n="chev" s={15}/>
+      </button>
+    </div>;
+  }
   return (
     <div className="profile-hero-metrics" aria-label="Показатели профиля">
       <div className="profile-metric-cell">
@@ -182,9 +205,9 @@ export function ProfilePortfolioCard({ info, uid, market, refresh }: { info: Rep
   );
 }
 
-export function ProfileAwardsCard({ info, uid, market, refresh }: { info: Reputation; uid: number; market?: boolean; refresh: () => void }) {
-  const [open, show] = useState(false);
-  const [selected, select] = useState(0);
+export function ProfileAwardsCard({ info, uid, market, refresh, vault }: { vault?: [number | null, (index: number | null) => void]; info: Reputation; uid: number; market?: boolean; refresh: () => void }) {
+  const localVault = useState<number | null>(null);
+  const [selected, select] = vault ?? localVault;
   const { badge, busy, save } = useProfileStyle(info, uid, market, refresh);
   const awards = badges(info);
   const unlockedCount = awards.filter((a) => a.unlocked).length;
@@ -208,12 +231,12 @@ export function ProfileAwardsCard({ info, uid, market, refresh }: { info: Reputa
           </div>
           <div className="awards-medals-row">
             {awards.map((a,i) => <MedalTile key={a.label} award={a} info={info}
-              inspect={() => { select(i); show(true); }} />)}
+              inspect={() => select(i)} />)}
           </div>
         </div>
       </section>
-      {open && <MedalVault awards={awards} info={info} selected={selected} select={select}
-        close={() => show(false)} badge={badge} busy={busy} pin={value => save({badge:value})} />}
+      {selected !== null && <MedalVault awards={awards} info={info} selected={selected} select={select}
+        close={() => select(null)} badge={badge} busy={busy} pin={value => save({badge:value})} />}
     </>
   );
 }

@@ -1,3 +1,4 @@
+import { useCompactLayout } from "./useCompactLayout";
 import { SilverBubble } from "./SilverBubble";
 import React, { useId, useMemo, useState } from "react";
 import { plural, rub } from "./ui";
@@ -39,7 +40,79 @@ function monotone(p: { x: number; y: number }[]) {
 }
 
 const TOP = 10, BOTTOM = 92;
-export function IncomeChart({ items }: { items: Operation[]; held?: number }) {
+type IncomeProps = { items: Operation[]; held?: number };
+
+export function IncomeChart(props: IncomeProps) {
+  return useCompactLayout() ? <MobileIncome {...props}/> : <DesktopIncome {...props}/>;
+}
+
+const moscowDay = (at: number) => Math.floor((at + 3 * 3600000) / 86400000);
+
+function MobileIncome({ items, held }: IncomeProps) {
+  const [days, setDays] = useState(30);
+  const gradient = useId();
+  const today = moscowDay(Date.now());
+  const daily = new Map<number, number>();
+  let total = 0, count = 0, withdrawn = 0;
+  let latest: Operation | undefined;
+  for (const op of items) {
+    if (op.type === "withdraw") withdrawn += Math.abs(op.amount);
+    if (op.type !== "release") continue;
+    if (!latest || op.at > latest.at) latest = op;
+    const day = moscowDay(op.at);
+    if (days && day <= today - days) continue;
+    total += op.amount;
+    count++;
+    daily.set(day, (daily.get(day) ?? 0) + op.amount);
+  }
+  const dates = [...daily.keys()].sort((a,b) => a-b);
+  const start = days ? today - days : (dates[0] ?? today) - 1;
+  const points = [{ x: 2, y: 42 }];
+  let sum = 0;
+  const x = (day: number) => 2 + 97 * (day - start) / (today - start);
+  for (const day of dates) {
+    const prev = points[points.length - 1];
+    if (x(day - 1) > prev.x) points.push({ x: x(day - 1), y: prev.y });
+    sum += daily.get(day)!;
+    points.push({ x: x(day), y: 42 - 37 * sum / (total || 1) });
+  }
+  const end = total ? 5 : 42;
+  if (points[points.length - 1].x < 99) points.push({ x: 99, y: end });
+  const line = monotone(points);
+  const ink = count ? "#0B0C0E" : "#B8BEC7";
+  return <section className="income-kpi num" aria-label="Доход">
+    <div className="kpi-head"><h2>Доход</h2>За {days ? days + " дней" : "всё время"}</div>
+    <div className="kpi-summary" aria-live="polite">
+      <div>
+        <strong>{rub(total)}</strong>
+        <b>{count} {plural(count, "сделка", "сделки", "сделок")}</b>
+        {count > 0 && <> · ср. чек {rub(Math.round(total / count))}</>}
+      </div>
+      <svg width="104" height="48" viewBox="0 0 104 48" aria-hidden="true">
+        {count > 0 && <>
+          <defs><linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1">
+            <stop stopColor="#8E959F" stopOpacity=".32"/>
+            <stop offset="1" stopColor="#8E959F" stopOpacity="0"/>
+          </linearGradient></defs>
+          <path d={line + "V48H2Z"} fill={`url(#${gradient})`}/>
+        </>}
+        <path d={line} fill="none" stroke={ink} strokeWidth="2.2" strokeLinecap="round"/>
+        <circle cx="99" cy={end} r={count ? 4 : 3} fill={ink} stroke="white" strokeWidth="1.5"/>
+      </svg>
+    </div>
+    <div className="kpi-period" role="group" aria-label="Период">
+      {[7,30,0].map(n => <button key={n} type="button" aria-pressed={days === n}
+        onClick={() => setDays(n)}>{n ? n + " дней" : "Всё время"}</button>)}
+    </div>
+    <div className="kpi-chips">
+      <span>Последняя<b>{latest ? "+" + rub(latest.amount) : "—"}</b></span>
+      <span>В эскроу<b>{held == null ? "—" : rub(held)}</b></span>
+      <span>Выведено<b>{rub(withdrawn)}</b></span>
+    </div>
+  </section>;
+}
+
+function DesktopIncome({ items }: IncomeProps) {
   const uid = useId().replace(/:/g, "");
   const [days, setDays] = useState(0);
   const [index, select] = useState<number | null>(null);
