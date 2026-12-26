@@ -209,3 +209,12 @@ export async function uploadChatAttachment(f: File, refId: number) {
   if (auth.token !== token) throw new ApiError(400,"Аккаунт изменился. Выбери файл ещё раз.");
   return call("/files",{kind:"chat",refId,document:true,filename:f.name,mime:f.type,data:btoa(binary)});
 }
+
+export type PublicUser = {
+  id: number; name: string; bio: string; verified: boolean; badges: string[]; cardTier: string;
+  rating: number | null; reviewsCount: number; completedDeals: number;
+  portfolio: {title: string; description: string}[];
+  reviews: {name: string; rating: number; comment: string; date: number}[];
+};
+export const publicUser = (id: number) => call<PublicUser>("/public/users/" + id);
+export const profileUrl = (id: number) => API.replace(/\/api$/, "") + "/u/" + id;

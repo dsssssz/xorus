@@ -1,5 +1,5 @@
 import {inspectChatFile} from "./chat-files";
-import {publicTaskAddress,publicTaskPage} from "./public-task-page";
+import {publicTaskAddress,publicTaskPage,publicUserPage} from "./public-task-page";
 import {mailAvailable,mailChallengeAvailable,readEmail,sendMail,emailProof,type MailSettings} from "./email";
 import {inspectImageUpload,inspectDeliveryAttachment} from "./media-guard";
 import {inspectDealFile} from "./deal-files";
@@ -117,7 +117,7 @@ export default {
       try { decodedPath = decodeURIComponent(url.pathname); }
       catch { return Response.json({ error: "Некорректный адрес запроса" }, { status: 400, headers: sec }); }
       if (/(?:^|\/)\.(?:env|git|wrangler|dev\.vars)(?:\/|\.|$)/i.test(decodedPath)) return new Response("Not Found", { status: 404, headers: sec });
-      if (!url.pathname.startsWith("/api/") && !(req.method==="GET" && (/^\/task\/\d+$/.test(url.pathname) || /^\/preview\/[a-zA-Z0-9_-]{4,128}$/.test(url.pathname)))) return new Response("XORUS API", { status: 404, headers: sec });
+      if (!url.pathname.startsWith("/api/") && !(req.method==="GET" && (/^\/(?:task|u)\/\d+$/.test(url.pathname) || /^\/preview\/[a-zA-Z0-9_-]{4,128}$/.test(url.pathname)))) return new Response("XORUS API", { status: 404, headers: sec });
       if(req.headers.get("Upgrade")?.toLowerCase()==="websocket" &&
          (url.pathname!=="/api/live" || !cors["Access-Control-Allow-Origin"]))return new Response(null,{status:403,headers:sec});
       const stub = env.DB.get(env.DB.idFromName("main"));
@@ -1268,6 +1268,30 @@ export class XorusDB {
       return {ok:true};
     }
 
+    if (M === "GET" && (r = url.pathname.match(/^\/(u|api\/public\/users)\/(\d+)$/))) {
+      this.guestLimit(req,"profile-share",120);
+      const id = Number(r[2]);
+      const user = Number.isSafeInteger(id) && this.one(
+        "SELECT name,about,role,verified_by FROM users WHERE id=? AND status='active' AND deleted_at IS NULL", id);
+      if (!user) {
+        if (r[1] === "u") return publicUserPage();
+        throw new HttpError(404,"Профиль недоступен");
+      }
+      const completedDeals = this.one("SELECT COUNT(*) AS n FROM deals WHERE stage='paid' AND (customer_id=? OR teen_id=?)",id,id).n;
+      const profile = { id, name:user.name, bio:user.about || "", completedDeals };
+      if (r[1] === "u") return publicUserPage(profile);
+      const rep = this.reputation(id,user.role);
+      const reviews = this.q(`SELECT COALESCE(u.name,'Участник XORUS') AS name, r.score AS rating,
+        r.note AS comment, r.created_at AS date FROM reviews r
+        LEFT JOIN users u ON u.id=r.author AND u.status='active'
+        WHERE r.recipient=? ORDER BY r.created_at DESC LIMIT 20`,id);
+      const portfolio = this.portfolioFor(id).map(({title,descr}) => ({title,description:descr}));
+      for (const item of rep?.portfolio || []) portfolio.push({title:item.title,description:item.cat});
+      return { ...profile, verified:!!user.verified_by, badges:rep?.badge ? [rep.badge] : [],
+        cardTier:cardProgress(this.cardEarnings(id),null).level, rating:rep?.rating ?? null,
+        reviewsCount:rep?.count ?? 0, reviews, portfolio };
+    }
+
     // ---------- гостям: только чтение, без входа ----------
     // Видно: заголовок, описание, цена, срок, категория, ник заказчика, число его завершённых сделок, число откликов.
     // Гостям не передаём профили, аватары, идентификаторы участников и историю их общения.
@@ -2034,7 +2058,11 @@ export class XorusDB {
       let parent: any = null;
       if ((me.role==="teen" && this.env.XORUS_PILOT!=="1") || (["teen","customer"].includes(me.role) && this.workEligibility(me).underage)) { const pl = this.one("SELECT consent, blocked_until FROM parent_links WHERE teen_id=?", me.id); parent = { linked: !!pl, consent: !!me.consent, blockedUntil: pl && pl.blocked_until > Date.now() ? pl.blocked_until : null }; }
       const limits=me.role==="teen"?this.one("SELECT no_orders,no_photos FROM parent_links WHERE teen_id=?",me.id):null;
-      return { economy: this.economy(), eligibility:this.workEligibility(me), canSwitchMode: me.role === "teen" || me.role === "customer", dualReputation: ["teen", "customer"].includes(me.role) ? { teen: this.reputation(me.id, "teen"), customer: this.reputation(me.id, "customer") } : undefined, securityCenter:!me.demo || isMod, market:true, platform:this.platform(),live:this.live.supported(),until,limits,cover:me.cover,card:cardProgress(this.cardEarnings(me.id),me.card_skin),user: this.pub(me), reputation: ["teen", "customer"].includes(me.role) ? this.reputation(me.id, me.role) : undefined, avatarPending: !!(me.avatar_id && this.one("SELECT 1 AS x FROM files WHERE id=? AND astatus='pending'", me.avatar_id)), balance: this.balance(me.id), unread, unreadChats: chatUnread.unreadChats, unreadMessages: chatUnread.unreadMessages, questions: qs, openCases, testMoney: this.pay.mode === "test", mfa, parent };
+      const hasActivity = !!this.one(`SELECT 1 WHERE EXISTS(SELECT 1 FROM tasks WHERE customer_id=?1)
+        OR EXISTS(SELECT 1 FROM chats WHERE teen_id=?1 AND inquiry=0)
+        OR EXISTS(SELECT 1 FROM offers WHERE customer_id=?1)
+        OR EXISTS(SELECT 1 FROM deals WHERE stage='paid' AND (customer_id=?1 OR teen_id=?1))`,me.id);
+      return { hasActivity, hasBio:!!me.about?.trim(), economy: this.economy(), eligibility:this.workEligibility(me), canSwitchMode: me.role === "teen" || me.role === "customer", dualReputation: ["teen", "customer"].includes(me.role) ? { teen: this.reputation(me.id, "teen"), customer: this.reputation(me.id, "customer") } : undefined, securityCenter:!me.demo || isMod, market:true, platform:this.platform(),live:this.live.supported(),until,limits,cover:me.cover,card:cardProgress(this.cardEarnings(me.id),me.card_skin),user: this.pub(me), reputation: ["teen", "customer"].includes(me.role) ? this.reputation(me.id, me.role) : undefined, avatarPending: !!(me.avatar_id && this.one("SELECT 1 AS x FROM files WHERE id=? AND astatus='pending'", me.avatar_id)), balance: this.balance(me.id), unread, unreadChats: chatUnread.unreadChats, unreadMessages: chatUnread.unreadMessages, questions: qs, openCases, testMoney: this.pay.mode === "test", mfa, parent };
     }
     if (p === "/me/mode" && M === "POST") {
       if (me.role !== "teen" && me.role !== "customer") throw new HttpError(403, "Переключение режима доступно только для аккаунтов исполнителя и заказчика");

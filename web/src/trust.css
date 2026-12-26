@@ -1,0 +1,35 @@
+body:has(.trust) { background:#fff; color-scheme:light }
+.trust { width:min(100% - 40px,1040px); margin:auto; padding:clamp(36px,6vw,80px) 0 96px; color:#111; overflow-wrap:anywhere; line-height:1.5 }
+.trust h1 { font-size:clamp(36px,6.1vw,80px); line-height:1.03; letter-spacing:-.055em; max-width:18ch; margin:32px 0 22px; text-wrap:balance }
+.trust p { margin:8px 0; color:#505050; white-space:pre-line }
+.trust .trust-lead { font-size:clamp(18px,2vw,23px); max-width:54ch; margin:20px 0 }
+.trust ol { display:grid; grid-template-columns:repeat(3,1fr); gap:32px; list-style:none; padding:0; margin:52px 0 }
+.trust li,.trust section { border-top:1px solid #222; padding-top:20px }
+.trust li span { font-size:16px; font-variant-numeric:tabular-nums; color:#555 }
+.trust h2 { font-size:clamp(24px,3vw,34px); letter-spacing:-.035em; line-height:1.15; margin:0 }
+.trust li h2 { font-size:23px; margin:28px 0 12px }
+.trust section { display:grid; grid-template-columns:1fr 2fr; gap:24px; margin:36px 0 }
+.trust article + article { border-top:1px solid #ddd; padding-top:18px; margin-top:18px }
+.trust article strong { font-size:19px }
+.trust-actions,.trust-badges { display:flex; flex-wrap:wrap; gap:10px }
+.trust-badges span { padding:5px 12px; font-size:14px; background:#eee; border-radius:20px }
+.trust-actions { margin-top:40px }
+.trust-actions a,.trust-actions button,.profile-page .trust-share,.trust-start button,.feed-footer a {
+  display:inline-flex; align-items:center; justify-content:center; min-height:46px; color:#111; font:inherit; font-weight:600; cursor:pointer; background:white;
+}
+.trust-actions a,.trust-actions button,.profile-page .trust-share { border:1px solid #ccc; padding:10px 20px; border-radius:24px; text-decoration:none }
+.trust-actions a { background:#111; color:white; border-color:#111 }
+.trust-actions :hover,.profile-page .trust-share:hover { border-color:#111; text-decoration:underline }
+.profile-page .trust-share { font-size:14px }
+.trust-start { margin:14px 0; border:1px solid #ddd; background:white; color:#111; padding:6px 20px 12px; border-radius:20px; font-size:14px }
+.trust-start div { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #eee }
+.trust-start button,.trust-start span { display:flex; padding:6px 0; border:0; text-align:left; font-weight:500; line-height:1.4 }
+.trust-start button:hover { text-decoration:underline }
+.trust-start span { color:#666 }
+.feed-footer a { background:transparent; text-decoration:underline }
+@media(max-width:740px) {
+  .trust ol,.trust section { grid-template-columns:1fr; gap:20px }
+  .trust li h2 { margin-top:8px }
+  .trust-actions > * { width:100% }
+  .profile-page .profile-identity-bar { flex-wrap:wrap }
+}

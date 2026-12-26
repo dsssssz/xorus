@@ -72,6 +72,7 @@ import { FeedNumber, Bookmark, beginner, recommendations, useSearchInterests, us
 import { NotFound, TermsCheck, LegalPage, HelpPage, ResetPassword, AccountBlock, ProfileEdit, GuardedImg, installErrorReporter, DocLinks } from "./account";
 import "./art-direction.css";
 import "./buttons.css";
+import { Checklist, HowItWorks, PublicProfile, ShareProfile } from "./Trust";
 
 declare const BUILD: string;
 
@@ -111,7 +112,7 @@ function InlineFallback() {
   return <div style={{ padding: "14px 0", display: "flex", justifyContent: "center" }}><XLoader h={18} /></div>;
 }
 
-type Me = { eligibility?:Eligibility; canSwitchMode?: boolean; dualReputation?: { teen?: Reputation; customer?: Reputation }; securityCenter?:boolean; card?: CardProgress; live?:boolean;platform?:Platform;cover?:string;until?:number;limits?:{no_orders:number;no_photos:number}; market?:boolean; reputation?: Reputation; user: { id: number; login: string; name: string; role: "teen" | "customer" | "moderator" | "parent"; ageBand: string | null; consent: boolean; status: string; avatar?: number | null }; balance: number; unread: number; unreadChats?: number; unreadMessages?: number; questions: number; openCases: number; testMoney: boolean; parent?: { linked: boolean; consent: boolean; blockedUntil: number | null } | null; mfa?: { required: boolean; tgLinked: boolean; canLink: boolean; bot: string | null } | null };
+type Me = { hasActivity:boolean; hasBio:boolean; eligibility?:Eligibility; canSwitchMode?: boolean; dualReputation?: { teen?: Reputation; customer?: Reputation }; securityCenter?:boolean; card?: CardProgress; live?:boolean;platform?:Platform;cover?:string;until?:number;limits?:{no_orders:number;no_photos:number}; market?:boolean; reputation?: Reputation; user: { id: number; login: string; name: string; role: "teen" | "customer" | "moderator" | "parent"; ageBand: string | null; consent: boolean; status: string; avatar?: number | null }; balance: number; unread: number; unreadChats?: number; unreadMessages?: number; questions: number; openCases: number; testMoney: boolean; parent?: { linked: boolean; consent: boolean; blockedUntil: number | null } | null; mfa?: { required: boolean; tgLinked: boolean; canLink: boolean; bot: string | null } | null };
 
 const go = (p: string) => { if (location.hash !== "#" + p) location.hash = p; };
 function useRoute() {
@@ -1012,7 +1013,7 @@ function Feed(p: { marketMotion: React.RefObject<SilverMemory>; filters: ReturnT
       <div className="feed-swap" key={"svc|"+uid}><Services pickId={pickServiceId} onPickHandled={() => setPickServiceId(null)} onMode={setSvcMode} onCount={setServiceCount} onCatalog={setCatalog} role={u?.role} consent={u?.consent && (p.me?.eligibility?.orderAllowed ?? true)} cats={data?.platform?.cats || CATS} {...{ q, cat, budget, days, sort }} login={() => askAuth({ kind: "post", route: "/services" })} /></div>
       : grid}
     {!featuredAboveFilters && featured}
-    <footer className="feed-footer">Тестовый режим · автоприёмка через 72 ч после сдачи без спора</footer>
+    <footer className="feed-footer">Тестовый режим · автоприёмка через 72 ч после сдачи без спора<br/><a href="#/how-it-works">Как это работает</a></footer>
   </main>;
 }
 
@@ -1903,11 +1904,14 @@ function TgBlock() {
 
 /* ---------------- profile & wallet ---------------- */
 const LEDGER_LABEL: Record<string, string> = { topup: "Пополнение", hold: "На удержание", release: "Выплата", refund: "Возврат", withdraw: "Вывод", withdraw_fee: "Комиссия за вывод" };
-function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
+function Profile(p: { interests:()=>void; me: Me; refreshMe: () => void; onLogout: () => void }) {
   const [w, setW] = useState<any>(null); const [mine, setMine] = useState<any[]>([]);
   const u = p.me.user;
   const [skinId] = useCardSkin();
 
+  useEffect(() => { p.refreshMe(); }, [p.refreshMe,u.id]);
+  const [editing,setEditing] = useState(false);
+  const [interests] = useList<string>("xorus-interests:"+u.id,"string");
   const [mineError,setMineError]=useState(false);
   const profileRequest=useRef(0);
   const [walletError, setWalletError] = useState(false);
@@ -1936,10 +1940,13 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
 
   return (
     <div className="page view profile-page">
+      {(u.role === "teen" || u.role === "customer") && <Checklist key={u.id} id={u.id}
+        done={[!!u.name.trim() && p.me.hasBio, interests.length > 0 || readInterestMeta("xorus-interests-meta:"+u.id).saved, p.me.hasActivity]}
+        actions={[() => setEditing(true), p.interests, () => go(u.role === "customer" ? "/new" : "/")]} />}
       <header className="profile-header" data-card-skin={skinId} data-has-cover={hasCover ? "true" : "false"}>
         <div className="profile-banner">
           <Cover name={p.me.cover} />
-          <ProfileEdit user={u} cover={p.me.cover || "none"} photosAllowed={!p.me.limits?.no_photos} refresh={p.refreshMe} />
+          <ProfileEdit open={editing} setOpen={setEditing} user={u} cover={p.me.cover || "none"} photosAllowed={!p.me.limits?.no_photos} refresh={p.refreshMe} />
         </div>
 
         <div className="profile-identity-bar">
@@ -1976,6 +1983,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
               </div>
             </div>
           </div>
+          <ShareProfile id={u.id}/>
           {p.me.reputation && <ProfileHeroMetrics info={p.me.reputation} />}
         </div>
       </header>
@@ -2672,7 +2680,20 @@ function App() {
   const legalSeg = legalParts[0] || "";
   const helpDealId = routeQuery.get("deal") ? Number(routeQuery.get("deal")) : null;
   const supportTicketId = legalSeg === "support" && legalParts[1] ? Number(legalParts[1]) : null;
-  const standalone = ["terms", "privacy", "rules"].includes(legalSeg)
+  const createTask = async () => {
+    if (!me) return askAuth({kind:"post", route:"/new"});
+    if (me.user.role === "teen") {
+      try {
+        await call("/me/mode", {mode:"customer"});
+        refreshMe();
+        toast("Включён режим заказчика");
+      } catch (x) { toast(err(x)); return; }
+    } else if (me.user.role !== "customer") return toast("Задачи можно создавать в режиме заказчика");
+    go("/new");
+  };
+  const standalone = routePath === "/how-it-works" ? <HowItWorks create={createTask} switchMode={me?.user.role === "teen"}/>
+    : /^\/u\/\d+$/.test(routePath) ? <PublicProfile key={routePath} id={Number(legalParts[1])}/>
+    : ["terms", "privacy", "rules"].includes(legalSeg)
     ? <LegalPage kind={legalSeg} standalone={!me} />
     : (legalSeg === "help" || legalSeg === "support") ? <HelpPage loggedIn={!!me} standalone initialDealId={helpDealId} initialTicketId={supportTicketId} />
     : !me && route.startsWith("/parent/") ? <ParentJoin token={route.slice(8)} me={null} onIn={refreshMe} /> : null;
@@ -2716,24 +2737,25 @@ function App() {
     toast("Жалоба"+(r.caseId?" № "+r.caseId:"")+" отправлена."+(r.frozen?" Чат на проверке.":""));
     refreshMe();
   };
+  const openInterests = () => { filters.change("Для тебя"); go("/"); };
   let screen: React.ReactNode = null; let chrome = true; let full = false;
   const tid = seg[0] === "task" ? +seg[1] : 0;
   if (seg[0] && !["services", "radar", "sites", "task", "chats", "deals", "deal", "profile", "appeal", "new", "mod", "parent"].includes(seg[0])) screen = <NotFound />;
   else if (role === "parent") {
     if (seg[0] === "parent" && seg[1]) screen = <ParentJoin token={seg[1]} me={me} onIn={refreshMe} />;
-    else if (seg[0] === "profile") screen = <Profile me={me} refreshMe={refreshMe} onLogout={logout} />;
+    else if (seg[0] === "profile") screen = <Profile interests={openInterests} me={me} refreshMe={refreshMe} onLogout={logout} />;
     else screen = <ParentHome />;
   } else if (role === "moderator") {
     if(seg[0]==="mod"&&seg[1]==="dashboard")screen=<Dashboard/>;
     else if (seg[0] === "mod" && seg[1] === "log") screen = <ModLog />;
     else if (seg[0] === "mod" && seg[1] === "appeals") screen = <ModAppeals id={seg[2] ? +seg[2] : undefined} wide={wide} />;
     else if (seg[0] === "mod" && seg[1] === "users") screen = <ModUsers />;
-    else if (seg[0] === "profile") screen = <Profile me={me} refreshMe={refreshMe} onLogout={logout} />;
+    else if (seg[0] === "profile") screen = <Profile interests={openInterests} me={me} refreshMe={refreshMe} onLogout={logout} />;
     else screen = <ModCases id={seg[0] === "mod" && seg[1] === "case" ? +seg[2] : undefined} wide={wide} refreshMe={refreshMe} />;
   } else if (seg[0] === "chats") { screen = <Chats key="chats" id={seg[1] ? +seg[1] : undefined} me={me} wide={wide} desk={desk} onReport={setReport} onQuestions={() => setQOpen(true)} refreshMe={refreshMe} setChatBadge={() => {}} />; if (!wide && seg[1]) chrome = false; if (wide) full = true; }
   else if (seg[0] === "deals") screen = <Deals me={me} />;
   else if (seg[0] === "deal") screen = <DealPage key={seg[1]} id={+seg[1]} me={me} refreshMe={refreshMe} />;
-  else if (seg[0] === "profile") screen = <Profile me={me} refreshMe={refreshMe} onLogout={logout} />;
+  else if (seg[0] === "profile") screen = <Profile interests={openInterests} me={me} refreshMe={refreshMe} onLogout={logout} />;
   else if (seg[0] === "appeal") screen = <div className="page view" style={{ maxWidth: 680 }}><div style={{ display: "flex", alignItems: "center", gap: 12, margin: "14px 0" }}><button className="iconbtn" aria-label="Назад" onClick={() => go("/profile")}><Icon n="back" /></button><h1 className="h2" style={{ margin: 0 }}>Обжаловать решение</h1></div><Appeals onChanged={refreshMe} /></div>;
   else if (seg[0] === "radar") screen = <RadarView me={me} />;
   else if (seg[0] === "sites") screen = <SitesView me={me} />;

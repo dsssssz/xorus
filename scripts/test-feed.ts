@@ -71,6 +71,30 @@ if (import.meta.main) {
     assert.equal(res.status,expected,path+" "+JSON.stringify(data).slice(0,200));
     return data;
   };
+  const publicId = api.run("INSERT INTO users(name,about,login,role) VALUES(?,?,?,?)", "<Test>", '"><script>','private@example.org','customer');
+  api.run("INSERT INTO portfolio_items(user_id,title,deal_id,client_consent) VALUES(?,?,1,0)",publicId,"Private work");
+  api.run("INSERT INTO portfolio_items(user_id,title,file_id) VALUES(?,?,123)",publicId,"Public work");
+  api.run("INSERT INTO reviews(deal_id,author,recipient,score,note,created_at) VALUES(42,1,?,5,?,123)",publicId,feedback[0]);
+  const publicPath = "/public/users/" + publicId;
+  const preview = () => api.fetch(new Request("http://localhost/u/"+publicId));
+  assert.deepEqual(await route(publicPath), {
+    id:publicId, name:"<Test>", bio:'"><script>', verified:false, badges:[], cardTier:"Obsidian",
+    rating:5, completedDeals:0, reviewsCount:1,
+    portfolio:[{title:"Public work",description:""}],
+    reviews:[{name:"Даша",rating:5,comment:feedback[0],date:123}]
+  });
+  const html = await (await preview()).text();
+  assert(html.includes("&lt;Test&gt;") && html.includes("&lt;script&gt;") && html.includes("#/u/"+publicId));
+  assert(!html.includes("<script>") && !html.includes("private@example.org"));
+  for (const status of ["banned","deleted"]) {
+    api.run("UPDATE users SET status=? WHERE id=?",status,publicId);
+    await route(publicPath,"",undefined,404);
+    assert.equal((await preview()).status,404);
+  }
+  api.run("DELETE FROM reviews WHERE recipient=?",publicId);
+  api.run("DELETE FROM portfolio_items WHERE user_id=?",publicId);
+  api.run("DELETE FROM users WHERE id=?",publicId);
+  await route(publicPath,"",undefined,404);
   for (const role of ["moderator", "moderator2"]) await route("/auth/demo", "", {role}, 403);
   const login=async (role:string)=>(await route("/auth/demo","",{role})).token;
   const teen=await login("teen14"), other=await login("teen16"), school=await login("customer"), mod=moderatorSession(api);
@@ -81,7 +105,10 @@ if (import.meta.main) {
   await signup({role:"moderator"},400);
   await signup({terms:false},400);
   const customer = await signup({});
-  assert.equal((await route("/me",customer.token)).user.role,"customer");
+  const newProfile = await route("/me",customer.token);
+  assert.equal(newProfile.user.role,"customer");
+  assert.equal(newProfile.hasActivity,false);
+  assert.equal(newProfile.hasBio,false);
   await signup({},400);
   assert.equal((await route("/auth/login","",{login:account.login,password:account.password})).user.id,customer.user.id);
   const credentials = api.one("SELECT pw_hash,pw_salt FROM users WHERE id=?",customer.user.id);
@@ -148,6 +175,7 @@ if (import.meta.main) {
   api.run("UPDATE tasks SET status='open' WHERE id=?",task);
   for(let i=0;i<2;++i)assert.equal((await route(url+"/respond",teen,{text:"Сделаю к пятнице"})).chatId,chatId);
   assert.equal((await route(url,teen)).task.responses,1);
+  assert.equal((await route("/me",teen)).hasActivity,true);
   api.run("INSERT INTO deals(id,chat_id,task_id,customer_id,teen_id,stage,delivery_note) VALUES(1,?,?,2,1,'held','private')",chatId,task);
   const review={score:5,note:feedback[0]};
   await route("/deals/1/review",teen,review,400);

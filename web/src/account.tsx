@@ -213,8 +213,7 @@ type ProfileEditProps = {
   refresh: () => void;
 };
 
-export function ProfileEdit(p: ProfileEditProps) {
-  const [open, setOpen] = useState(false);
+export function ProfileEdit({open,setOpen,...p}: ProfileEditProps & {open:boolean; setOpen:(value:boolean)=>void}) {
   return <>
     <button className="btn line profile-edit" onClick={() => setOpen(true)}>Редактировать профиль</button>
     <Sheet open={open} onClose={() => setOpen(false)} label="Редактировать профиль">
