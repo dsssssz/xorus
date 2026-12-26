@@ -553,6 +553,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
   const {q,setQ}=p.filters;
   const {cat, setCat, budget, setBudget, sort, setSort, mode, change, days, setDays, easy, setEasy} = p.filters;
   const [options, showOptions] = useState(false);
+  const [sortSheet, setSortSheet] = useState(false);
   const [down, setDown] = useState("");
   const guest = !p.me;
   useEffect(()=>{productEvent("feed_opened");},[]);
@@ -1041,10 +1042,21 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
       {!services && <div className="xm-feed-modes" role="group" aria-label="Подборка">
         {(["Все", "Для тебя", "Избранное"] as const).map(v => <button key={v} type="button" className={mode === v ? "on" : ""} aria-pressed={mode === v} onClick={() => change(v)}>{v}</button>)}
       </div>}
-      <div className="xm-feed-sort" role="group" aria-label="Сортировка">
-        {(["new", "price", "cheap"] as const).map(k => <button key={k} type="button" className={sort === k ? "on" : ""} aria-pressed={sort === k} onClick={() => setSort(k)}>{k === "new" ? "Новые" : k === "price" ? "Дороже" : "Дешевле"}</button>)}
-      </div>
+      <button type="button" className="xm-sort-btn" aria-haspopup="dialog" aria-expanded={sortSheet} onClick={() => setSortSheet(true)}>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 4v16M8 4 5 7M8 4l3 3M16 20V4M16 20l-3-3M16 20l3-3"/></svg>
+        <span>{sort === "price" ? "Дороже" : sort === "cheap" ? "Дешевле" : sort === "fast" ? "Короткие" : "Новые"}</span>
+      </button>
     </div>}
+    {!p.wide && <Sheet open={sortSheet} onClose={() => setSortSheet(false)} label="Сортировка">
+      <div className="xm-sort-sheet">
+        <h2>Сортировка</h2>
+        {([["new", "Новые"], ["price", "Дороже"], ["cheap", "Дешевле"], ["fast", "Сначала короткие"]] as const).map(([k, label]) =>
+          <button key={k} type="button" className={sort === k ? "on" : ""} aria-pressed={sort === k} onClick={() => { setSort(k); setSortSheet(false); }}>
+            <span>{label}</span>
+            {sort === k && <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5 9.5 17 19 7"/></svg>}
+          </button>)}
+      </div>
+    </Sheet>}
     {!p.wide && featured}
     {services ?
       <div className="feed-swap" key={"svc|"+uid}><Services createService={p.createService} serviceOpened={p.serviceOpened} pickId={pickServiceId} onPickHandled={() => setPickServiceId(null)} onMode={setSvcMode} onCount={setServiceCount} onCatalog={setCatalog} role={u?.role} consent={u?.consent && (p.me?.eligibility?.orderAllowed ?? true)} cats={data?.platform?.cats || CATS} {...{ q, cat, budget, days, sort }} login={() => askAuth({ kind: "post", route: "/services" })} /></div>
