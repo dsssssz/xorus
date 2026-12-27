@@ -96,7 +96,17 @@ dialog.qr-profile{position:fixed;inset:0;margin:0;width:100%;max-width:none;heig
   display:grid;grid-template-columns:1fr auto;align-items:center;width:100%;gap:8px;
   background:none;border:0;padding:14px 0;text-align:left;color:#15171a;font-size:16px;letter-spacing:-.02em
 }
-.wallet-toggle>svg{color:#69717d;background:#f3f5f7;border-radius:50%;width:23px;height:23px;padding:4px}
+.wallet-progress{
+  display:grid;grid-template-columns:38px 1fr auto 23px;align-items:center;gap:12px 8px;
+  width:100%;margin-top:10px;padding:14px;text-align:left;color:#101114;font-size:13px;font-weight:600;
+  background:white;border:1px solid #e6e8ec;border-radius:20px;box-shadow:0 2px 4px #10141c04,0 6px 18px #10141c09
+}
+.wallet-swatch{height:24px;border-radius:6px;box-shadow:inset 0 0 0 1px #10111418}
+.wallet-tier{color:#656d78;font-size:12px;font-weight:500}
+.wallet-tier b{display:block;color:#101114;font-size:16px}
+.wallet-track{grid-column:1 / -1;height:6px;border-radius:6px;background:#eceff3}
+.wallet-track>span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#4B515A,#8E95A0)}
+.wallet-toggle>svg,.wallet-progress>svg{color:#69717d;background:#f3f5f7;border-radius:50%;width:23px;height:23px;padding:4px}
 .wallet-preview{
   grid-column:1 / -1;display:grid;grid-template-rows:34px 18px 1fr;align-items:center;height:74px;
   font-size:clamp(11px,8.6cqi,13px);line-height:1.15;color:#656d78;font-weight:500;letter-spacing:-.015em

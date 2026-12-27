@@ -1,4 +1,4 @@
-import { skinThreshold, type CardProgress } from "../../shared/card-tiers";
+import { CARD_TIERS, skinThreshold, type CardProgress } from "../../shared/card-tiers";
 import React, { useEffect, useId, useRef, useState, useLayoutEffect } from "react";
 import { WalletAccordion } from "./WalletPanel";
 import { CARD_SKIN_ORDER as styles, CARD_SKINS, useCardSkin, type CardSkin } from "./cardSkins";
@@ -420,6 +420,9 @@ export function XorusWalletCard({balance,held,holderName,progress,action,childre
   const pocket=useRef<HTMLDivElement>(null),stack=useRef<HTMLDivElement>(null),hero=useRef<HTMLDivElement>(null),sheet=useRef<HTMLDivElement>(null);
   const closing=useRef(false);
   const money=hidden?()=>"•••• ₽":rub;
+  const nextTier=CARD_TIERS.find(tier=>tier.threshold>progress.earned);
+  const target=nextTier??CARD_TIERS[CARD_TIERS.length-1];
+  const percent=nextTier?Math.max(0,Math.min(100,100*progress.earned/nextTier.threshold)):100;
   const left=skinThreshold(preview)-progress.earned;
   async function pick(id:CardSkinId){
     if(saving)return;
@@ -522,6 +525,18 @@ export function XorusWalletCard({balance,held,holderName,progress,action,childre
             <button aria-expanded={picker} onClick={()=>{if(picker)setPreview(active);customize(!picker)}}><Icon n="grid"/>{picker?"Готово":"Изменить"}</button>
           </div>
           <WalletAccordion>{children}</WalletAccordion>
+          <button type="button" className="wallet-progress" aria-label="Открыть выбор карт" aria-expanded={picker} onClick={()=>customize(true)}>
+            <span className="wallet-swatch" style={{background:CARD_SKINS[target.id].swatchBg}}/>
+            <span className="wallet-tier">
+              {nextTier?"Следующая карта":"Максимальный уровень"}
+              <b>{target.name}</b>
+            </span>
+            <span>{nextTier?`${money(progress.earned)} / ${money(target.threshold)}`:"100%"}</span>
+            <svg viewBox="0 0 18 18" aria-hidden="true">
+              <path d="M5 13 13 5M5 5h8v8" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"/>
+            </svg>
+            <span className="wallet-track"><span style={{width:percent+"%"}}/></span>
+          </button>
         </div>
       </div>
     </div>,document.body)}
