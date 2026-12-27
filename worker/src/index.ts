@@ -1690,7 +1690,7 @@ export class XorusDB {
         [context.screen,context.tab].some(x=>x!==undefined && (typeof x!=="string" || x.length>64)) ||
         (context.taskId!==undefined && (!["number","string"].includes(typeof context.taskId) ||
           !/^[1-9]\d*$/.test(String(context.taskId)) || !Number.isSafeInteger(+context.taskId)))) throw bad("Неверный контекст");
-      const query = String(b.query || b.text || b.message || "").trim().slice(0,500);
+      const query = String(b.query || b.text || b.message || "").trim();
       const history = b.history === undefined ? [] : b.history;
       if (!Array.isArray(history) || history.length > 6 || history.some(turn =>
         !turn || !["user","assistant"].includes(turn.role) || typeof turn.text !== "string"
@@ -1719,8 +1719,6 @@ export class XorusDB {
             return {price:t.price,days:t.days,responses:t.active_responses,avg};
           } : undefined
         });
-      if (viewer && mode==="work" && !result.refused && b.saveProfile!==false)
-        this.run("INSERT OR REPLACE INTO consult_profiles(user_id,query) VALUES(?,?)",viewer.id,query);
       return result;
     }
     if (p === "/ai/status" && M === "GET") {

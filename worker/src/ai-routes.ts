@@ -823,13 +823,84 @@ const consultPrompt=[
   PROMPT_INJECTION_GUARD
 ].join("\n");
 
-async function consultReply(env:AiEnv,query:string,history:Turn[],fallback:string,rules?:string,selection?:{mode:string;count:number;category:string|null}){
+const consultDenied=(reply:string)=>({ok:true,refused:true,reply,criteria:[],items:[]});
+const secretWarning="Не отправляй пароли, коды входа, данные карт или документы в чат.";
+
+const unsafeReplyRefusal=()=>consultDenied("Я не могу проводить или подтверждать операции. "+secretWarning);
+
+function sensitiveConsultInput(raw:string){
+  const text=normalizeConsult(raw);
+  const codeContext=text.replace(/\d[\d ]{0,20}(?:₽|руб|тыс|дней|дня)/g," ");
+  return /парол|password|passwd|\bpwd|паспорт|passport|cvv|cvc|\botp|одноразов\S* код|код\S* (?:для )?(?:вход|авторизац|подтвержден)/.test(text)
+    || /(?:код|code).{0,32}(?:\d[ -]?){4}|(?:\d[ -]?){4}.{0,32}(?:код|code)/.test(text)
+    || /(?:смс|sms|telegram|телеграм)[ -]?код|код.{0,20}(?:смс|sms|telegram|телеграм|тг)/.test(text)
+    || /(?:телеграм|telegram|смс|sms|тг).{0,24}(?:\d[ -]?){4}|(?:\d[ -]?){4}.{0,24}(?:телеграм|telegram|смс|sms|тг)/.test(codeContext)
+    || /(?:\p{Nd}[ \p{Pd}]*){13}/u.test(text)
+    || /bearer\s+|\bsk-|api[ _-]?(?:key|ключ)|access[ _-]?token|токен|\btoken\b|\bgh[pousr]_|github_pat_|[a-z0-9_+/-]{24,}/.test(text);
+}
+
+function unsafeConsultReply(text:string){
+  const request=/пришл|присыл|присла|отправ|скин|сообщ|напиш|укаж|введ|ввест|переда|назов|подел|предостав|покаж|нуж|попрошу|требу|дайте|жду|вышл|перешл|продикту|встав|дай мне|заполн|send|share|provide|enter/;
+  const credentials=/парол|логин|уч[её]тн|данные для входа|код|карт|смс|sms|cvv|cvc|otp|password|credentials|login|card|code|токен/;
+  if(request.test(text)&&credentials.test(text))return true;
+  const operation=/деньг|денег|сумм[ау]|money|funds|выплат|перевод|средств|плат[её]ж|оплат|зачисл|вывод|сделк|разблок|payout|transfer|payment|deal|unlock/;
+  const completed=/уже (?:у (?:тебя|вас)|на (?:карт|сч[её]т|баланс))|приш(?:ли|ла|[её]л)|получен[аоы]?(?![а-яё])|доставлен|состоял(?:ся|ась)|гарантирован|гарантируем|точно будет|guaranteed|received/;
+  const status=/сделан|осуществл[её]н|подтвержд[аеё]|подтверд(?:ил|им)|подтвержу|гарантирую|обеща[юе]|успешно|выполнен|произвед[её]н|провед[её]н|прош[её]л|прошла|заверш(?:[её]н|ил|у|им)|закры(?:та|то|ты|л)|закро(?:ю|ем|ется)|одобрен|отправ(?:лен|ил|лю|им)|начислен|зачислен|перевед|перев[её]л|оформлен|состоится|получишь|получите|поступ(?:ил|ят|ит)|confirmed|sent|completed|closed|will/;
+  return operation.test(text)&&(completed.test(text)||status.test(text))
+    || /выплачу|выплатил|выплатим|выплачен|переведу|перевед[её]м|разблокир(?:ую|уем|овал|ован)|unlocked|(?:выплата|перевод) будет|будет (?:выплата|перевод)/.test(text);
+}
+
+type ConsultItem={id:number;serviceId?:number;title:string};
+type ConsultCatalog=(kind:"hire"|"work")=>Candidate[];
+const listingText=(value:string)=>normalizeConsult(value).replace(/[*~_]/g,"");
+
+function hasUnknownListing(text:string,items:ConsultItem[],catalog:ConsultCatalog){
+  const ids=new Set(items.flatMap(item=>[item.id,item.serviceId]));
+  // NFKC converts the numero sign to "No".
+  const reference=/(?:#|no\.?|\bid|айди|идентификатор|(?:заказ|задач|услуг|объявлени|исполнител|сервис|лот|task|service|order)\p{L}*\s*(?:номер)?)\s*[:=]?\s*([+−-]?\d+)/gu;
+  for(const match of text.matchAll(reference)){
+    if(!ids.has(Number(match[1])))return true;
+  }
+  const titles=new Set(items.map(item=>listingText(item.title)));
+  const listingCue=/(?:заказ|задач|услуг|объявлени|сервис|лот|task|service|order|наш[её]л|нашла|выбери|подойд[её]т|рекомендую|предлагаю|подобрал|вот|посмотри)/;
+  for(const match of text.matchAll(/[«"“„']([^»"”’“']+)[»"”’“']/g)){
+    const before=text.slice(0,match.index).split(/[.!?]/).pop() || "";
+    const after=text.slice(match.index+match[0].length).split(/[.!?]/)[0];
+    if(listingCue.test(before+after)&&!titles.has(match[1].trim()))return true;
+  }
+  for(const match of text.matchAll(/(?:заказ[ауе]?|задач[ауе]|услуг[ауе]|объявление|task|service|order)\s*(?:[:—–]|под названием)\s*([^.!?;]+)/gu)){
+    const title=match[1].trim();
+    if(!/^[«"“„'#]|^(?:id|no\.?|номер)?\s*\d/.test(title)&&!titles.has(title))return true;
+  }
+  // Also catch bare titles copied from cards outside this selection.
+  let remaining=text;
+  for(const title of [...titles].sort((a,b)=>b.length-a.length)){
+    if(title)remaining=remaining.replaceAll(title," ");
+  }
+  for(const kind of ["work","hire"] as const){
+    for(const row of catalog(kind)){
+      const title=listingText(row.title);
+      if(!title||!remaining.includes(title))continue;
+      for(let pos=remaining.indexOf(title);pos>=0;pos=remaining.indexOf(title,pos+1)){
+        if(!/[\p{L}\d]/u.test((remaining[pos-1]||"")+(remaining[pos+title.length]||"")))return true;
+      }
+    }
+  }
+  return false;
+}
+
+async function consultReply(env:AiEnv,query:string,history:Turn[],fallback:string,catalog:ConsultCatalog,items:ConsultItem[],rules?:string,selection?:{mode:string;count:number;category:string|null}){
   const {data}=await callAiJson<{reply:string}>(env,{
     system:consultPrompt,
     user:wrapUntrustedInput("Диалог и текущий запрос (JSON)",JSON.stringify({history,query:check(query,rules).masked,selection}),12000),
     maxTokens:380,temperature:.55,plainTextField:"reply",disableReasoning:true,deadlineMs:10000
   });
   const reply=data?.reply;
+  if(typeof reply==="string"){
+    const text=listingText(sanitizeAiText(reply,1401));
+    if(unsafeConsultReply(text))return null;
+    if(hasUnknownListing(text,items,catalog))return fallback;
+  }
   if(typeof reply!=="string"||reply.length>1400||!/[а-яё]{2}/i.test(reply)||looksLikePromptLeak(reply)||
     injectionPatterns.some(re=>re.test(normalizeConsult(reply)))||
     /[<>{}`]|system\s*:|(?:^|\n)\s*(?:import |def |function |class |const |print\()/i.test(reply)||
@@ -846,7 +917,10 @@ type ConsultContext={
   task?:()=>{price:number;days:number;responses:number;avg:number|null};
 };
 const metric=(label:string,value:number,money=false)=>({label,value:Math.round(value).toLocaleString("ru-RU")+(money?" ₽":"")});
-export async function handleConsult(env:AiEnv, mode:"hire"|"work"|"help"|"analyze", query:string, priority:number, catalog:(kind:"hire"|"work")=>Candidate[], context:ConsultContext={}) {
+export async function handleConsult(env:AiEnv, mode:"hire"|"work"|"help"|"analyze", query:string, priority:number, catalog:ConsultCatalog, context:ConsultContext={}) {
+  if(sensitiveConsultInput(query)||context.history?.some(turn=>sensitiveConsultInput(turn.text)))
+    return consultDenied(secretWarning);
+  query=query.slice(0,500);
   if(mode==="analyze"&&!query.trim()){
     query=context.task?"Разбор задачи":context.screen==="profile"?"Разбор профиля":
       context.screen==="card"?"Анализ карты":"Анализ ленты";
@@ -859,6 +933,7 @@ export async function handleConsult(env:AiEnv, mode:"hire"|"work"|"help"|"analyz
     if(!value||refusalFor(normalizeConsult(value)))return [];
     return [{role,text:check(value,context.rules).masked}];
   });
+  if(history.some(turn=>sensitiveConsultInput(turn.text)))return consultDenied(secretWarning);
   const quick=mode==="analyze" && ["лучшие под меня","выше рынка","быстрые задачи"].includes(clean);
   const summary=(headline:string,verdict:string,metrics:ReturnType<typeof metric>[],bullets:string[])=>({
     ok:true,refused:false,mode:"analyze",reply:verdict,criteria:[],items:[],insight:{headline,verdict,metrics,bullets}
@@ -898,7 +973,8 @@ export async function handleConsult(env:AiEnv, mode:"hire"|"work"|"help"|"analyz
   }
   if(mode==="help"){
     const fallback=conversationFallback(clean,history);
-    const reply=await consultReply(env,query,history,fallback,context.rules);
+    const reply=await consultReply(env,query,history,fallback,catalog,[],context.rules);
+    if(reply===null)return unsafeReplyRefusal();
     return {ok:true,refused:false,mode,reply,criteria:[],items:[]};
   }
   const work=mode==="work";
@@ -914,7 +990,8 @@ export async function handleConsult(env:AiEnv, mode:"hire"|"work"|"help"|"analyz
   const availability=clean.match(/вечер[а-я]*|выходн[а-я]*|будн[а-я]*|неполный день/)?.[0];
   const criteria=[filters.category,availability,min && "от "+min+" ₽",max && "до "+max+" ₽",days && "до "+days+" дн.",...traits.map(t=>({динамич:"динамика",субтитр:"субтитры",обложк:"обложка",анимац:"анимация"}[t]??t))].filter(Boolean);
   if(!criteria.length)criteria.push(work?"Открытые задачи":"Услуги");
-  const pool=catalog(mode);
+  const validId=(id:number)=>Number.isSafeInteger(id)&&id>0;
+  const pool=catalog(mode).filter(row=>validId(row.id)&&(row.teen_id===undefined||validId(row.teen_id)));
   const avg=pool.reduce((n,r)=>n+r.price,0)/Math.max(1,pool.length);
   const preferred=quick && clean==="лучшие под меня" ? context.categories?.() ?? [] : [];
   if(quick && clean==="выше рынка")criteria.splice(0,criteria.length,"Выше среднего по ленте");
@@ -936,7 +1013,12 @@ export async function handleConsult(env:AiEnv, mode:"hire"|"work"|"help"|"analyz
     return {kind:work?"task":executor?"executor":"service",id:executor||r.id,serviceId:executor?r.id:undefined,userId:r.teen_id,title:r.title,description:r.descr,subtitle:r.name,price:r.price,
       rating:r.rating,deals:r.deals,reason:[matched.find(t=>/^[a-z]+$/.test(t))||r.cat,r.days+" дн.",r.rating?"★ "+r.rating:null].filter(Boolean).join(" · "),score};
   }).sort((a,b)=>b.score-a.score||a.id-b.id);
-  const items=ranked.filter((item,index)=>item.kind!=="executor" || ranked.findIndex(other=>other.userId===item.userId)===index).slice(0,5);
+  const verified=ranked.filter(item=>rows.some(row=>{
+    if(item.title!==row.title)return false;
+    if(item.kind==="executor")return people && item.id===row.teen_id && item.serviceId===row.id;
+    return item.kind===(work?"task":"service") && item.id===row.id && item.serviceId===undefined;
+  }));
+  const items=verified.filter((item,index)=>item.kind!=="executor" || verified.findIndex(other=>other.userId===item.userId)===index).slice(0,5);
   const headline=items.length?(work?"Подходящие задачи":items[0].kind==="executor"?"Подходящие исполнители":"Подходящие услуги"):"Совпадений пока нет.";
   const design=filters.category==="Превью и дизайн";
   const fallback=!items.length
@@ -945,7 +1027,8 @@ export async function handleConsult(env:AiEnv, mode:"hire"|"work"|"help"|"analyz
     : work ? "Вот что нашлось в ленте. Сравни объём работы со сроком и выбери задачу, для которой у тебя уже есть похожий пример."
     : design ? "Посмотри, чей стиль ближе к тому, что ты задумал. Если есть референс, покажи его дизайнеру и уточни, входят ли исходники в цену."
     : "Начни с примеров похожих работ. Перед заказом уточни, что входит в цену и сколько времени займут правки.";
-  const reply=quick?fallback:await consultReply(env,query,history,fallback,context.rules,{mode,count:items.length,category:filters.category});
+  const reply=quick?fallback:await consultReply(env,query,history,fallback,kind=>kind===mode?pool:catalog(kind),items,context.rules,{mode,count:items.length,category:filters.category});
+  if(reply===null)return unsafeReplyRefusal();
   return {ok:true,refused:false,mode,criteria:[...new Set(criteria)],items,reply,insight:{
     headline,verdict:reply,
     metrics:items.length?[metric("В подборке",items.length),metric("Цена от",Math.min(...items.map(i=>i.price)),true)]:[],

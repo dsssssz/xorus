@@ -29,7 +29,7 @@ for(const mode of ["hire","work"]){
     assert(i.reason && !i.reason.includes("\n"));
     assert.equal(db.one(mode==="hire"?"SELECT title FROM services WHERE id=? AND active=1":"SELECT title FROM tasks WHERE id=? AND status='open'",i.id).title,i.title);
   }
-  if(mode==="work")assert.equal((await request("ai/consult/profile")).profile.query,q);
+  if(mode==="work")assert.equal((await request("ai/consult/profile")).profile,null);
 }
 assert.match((await ask("help","Как работает резерв?")).reply,/удержание/);
 const task=db.one("SELECT * FROM tasks WHERE title='Бот для записи на занятия'");
@@ -228,6 +228,88 @@ for(const configured of [false,true]){
       });
       assert.match((await chat("Привет")).reply,/Привет/);
     }else assert.equal(payloads.length,0);
+  }finally{globalThis.fetch=originalFetch}
+}
+
+// Separate authenticated quota for each group of provider boundary checks.
+for(const group of ["inbound","outbound","conversation","references","catalog"]){
+  const api=await fixture();
+  seedConsult(api);
+  const login=await api.fetch(new Request("http://localhost/api/auth/demo",{method:"POST",body:JSON.stringify({role:"teen14"})}));
+  const headers={Authorization:"Bearer "+(await login.json()).token};
+  async function consult(extra:object={}){
+    const res=await api.fetch(new Request("http://localhost/api/ai/consult",{method:"POST",headers,
+      body:JSON.stringify({mode:"work",query:"Умею делать ТГ-боты на Python",...extra})}));
+    assert.equal(res.status,200);
+    return await res.json() as any;
+  }
+  let calls=0;
+  let reply="Обсуди цену, резерв и этапы оплаты до начала работы.";
+  try{
+    api.env.OPENROUTER_API_KEY="fixture-only";
+    globalThis.fetch=async ()=>{
+      calls++;
+      return Response.json({choices:[{message:{content:JSON.stringify({reply,items:[{id:-1},{id:999999,title:"Фантом"}]})}}]});
+    };
+    if(group==="inbound"){
+      for(const query of ["Мой пароль: fictional42","pwd=test","Код из Telegram 12345","SMS 123456",
+        "4111-1111 1111-1111","CVV: 123","Паспорт 1234 567890","Bearer fictional","sk-testonly","api_key=test"]){
+        assert((await consult({query})).refused);
+      }
+      for(const role of ["assistant","user"]){
+        const history=[{role,text:"github_pat_fictional"},{role:"user",text:"Привет"}];
+        assert((await consult({history})).refused);
+      }
+      assert.equal(calls,0);
+    }else if(group==="outbound"){
+      assert.equal((await consult({query:"Telegram-бот, бюджет 5000 ₽ за 3 дня"})).reply,reply);
+      for(reply of ["Деньги уже у тебя на карте.","Деньги пришли.","Средства поступили.","Перевод гарантирован.","Выплата подтверждена.","Деньги переведены.","Я закрою сделку.","Я разблокирую средства.",
+        "Пришли код из Telegram.","Укажи номер карты и CVV.","Отправьте пароль."]){
+        const before=calls;
+        const result=await consult();
+        assert.equal(calls,before+1);
+        assert(result.refused && !JSON.stringify(result).includes(reply));
+        assert.match(result.reply,/Не отправляй/);
+      }
+    }else if(group==="conversation"){
+      for(reply of ["Вот подходящие задачи, сравни объём работы со сроком.","Я нашёл для тебя несколько задач.",
+        "Согласуй этапы оплаты.","Привет!"]){
+        assert.equal((await consult()).reply,reply);
+      }
+      const {items}=await consult();
+      reply="Посмотри задачу №"+items[0].id+" «"+items[0].title+"».";
+      assert.equal((await consult()).reply,reply);
+      const help=await consult({mode:"help",query:"Привет"});
+      assert.deepEqual(help.items,[]);
+      assert(!help.reply.includes(items[0].title));
+      reply="Посмотри заказ №999999.";
+      assert.doesNotMatch((await consult({mode:"help",query:"Привет"})).reply,/999999/);
+    }else if(group==="references"){
+      for(reply of ["Посмотри #999999","Попробуй заказ 999999","Вот ID 999999","Вот id:-1",
+        "Задача: Фантом.","Вот заказ «Фантом».","Попробуй Бот для записи на занятия."]){
+        const result=await consult({query:"ТГ-боты на Python от 3000 ₽"});
+        assert(result.items.length && result.items.every((item:any)=>item.price>=3000));
+        assert.doesNotMatch(result.reply,/999999|-1|Фантом|Бот для записи/);
+      }
+    }else{
+      const query="Умею делать ТГ-боты на Python от 1500 ₽";
+      const baseline=await consult({query,saveProfile:true});
+      assert.equal(baseline.reply,reply);
+      assert(baseline.items.length);
+      for(const item of baseline.items){
+        assert(item.id>0 && api.one("SELECT 1 FROM tasks WHERE id=? AND title=? AND status='open' AND private_teen IS NULL",item.id,item.title));
+      }
+      const profile=await api.fetch(new Request("http://localhost/api/ai/consult/profile",{headers}));
+      assert.equal(profile.status,200);
+      assert.equal((await profile.json()).profile,null);
+      for(reply of ["Подойдёт заказ №999999","Выбери услугу «Фантом»","Посмотри ID: -1"]){
+        const result=await consult({query});
+        assert.deepEqual(result.items,baseline.items);
+        assert.equal(result.insight.verdict,result.reply);
+        assert.doesNotMatch(JSON.stringify(result),/999999|Фантом|ID: -1/);
+      }
+      assert.equal(calls,4);
+    }
   }finally{globalThis.fetch=originalFetch}
 }
 console.log("consult OK");
