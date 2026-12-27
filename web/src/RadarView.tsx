@@ -1,3 +1,4 @@
+import {PreviewStudio} from "./PreviewStudio";
 import { useCompactLayout } from "./useCompactLayout";
 import { LoadError } from "./LoadError";
 import { SilverBubble } from "./SilverBubble";
@@ -151,6 +152,8 @@ export function RadarView({ me }: { me?: any }) {
     { id: "closed", label: "Закрыто", count: counts.closed??0 },
   ];
 
+  if(studio&&project)return <PreviewStudio owner={owner} company={project} close={()=>{setProject(null);void load()}}/>;
+  const previewButton=(c:RadarCompany)=>studio?<button className="s5-btn-pos" type="button" aria-label={"Превью "+c.name} onClick={e=>{e.stopPropagation();setProject(c)}}>Превью</button>:null;
   const current = currentId ? companies.find((c) => c.id === currentId) || null : null;
 
   const stages = (
@@ -320,6 +323,7 @@ export function RadarView({ me }: { me?: any }) {
                 <div>
                   <span>{c.siteStatus}</span>
                   {activePv ? <span>Превью · {activePv.views}</span> : c.issues[0] && <span>{c.issues[0]}</span>}
+                  {previewButton(c)}
                   <button type="button" aria-label={"Открыть карточку " + c.name}>Открыть →</button>
                 </div>
               </article>
@@ -350,6 +354,7 @@ export function RadarView({ me }: { me?: any }) {
                   </div>
                 )}
                 <footer>
+                  {previewButton(c)}
                   <button
                     type="button"
                     className="s5-btn-silver"
@@ -385,6 +390,7 @@ export function RadarView({ me }: { me?: any }) {
       {current && (
         <CompanyDialog
           company={current}
+          openStudio={studio?()=>{setCurrentId(null);setProject(current)}:undefined}
           close={() => setCurrentId(null)}
           onChanged={load}
           onDeleted={async () => {
@@ -532,12 +538,14 @@ function AddCompanyDialog({ close, onCreated }: { close: () => void; onCreated: 
 }
 
 function CompanyDialog({
+  openStudio,
   company,
   close,
   onChanged,
   onDeleted,
 }: {
   company: RadarCompany;
+  openStudio?:()=>void;
   close: () => void;
   onChanged: () => Promise<void>;
   onDeleted: () => Promise<void>;
@@ -593,6 +601,7 @@ function CompanyDialog({
   }
 
   async function removeCompany() {
+    if(!confirm("Удалить компанию вместе с проектом и фото? Все ссылки перестанут работать."))return;
     setSaving(true);
     try {
       await call("/radar/companies/" + company.id, undefined, "DELETE");
@@ -670,8 +679,8 @@ function CompanyDialog({
           <button type="button" aria-pressed={tab === "card"} onClick={() => setTab("card")}>
             Карточка и заметки
           </button>
-          <button type="button" aria-pressed={tab === "preview"} onClick={() => setTab("preview")}>
-            Превью ({activePreviews.length})
+          <button type="button" aria-pressed={tab === "preview"} onClick={openStudio??(()=>setTab("preview"))}>
+            {openStudio?"Студия превью":"Превью ("+activePreviews.length+")"}
           </button>
         </div>
 

@@ -1131,7 +1131,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
     {!!uid && !services && <GuestBookmarks key={uid} uid={uid}/>}
     {featured}
     <div className="x-title">
-      <div><h1>{services?"Услуги":"Лента"}</h1><small>Тестовый режим · реальных выплат нет</small></div>
+      <div><h1>{services?"Услуги":"Лента"}</h1><small>Тестовый режим · без выплат</small></div>
       {p.wide && !showFeaturedTasks && <section className="x-mini"><Sculpture/></section>}
       {market && <nav className="market-switch has-bubble" aria-label="Раздел ленты">
         <SilverBubble memory={p.marketMotion}/>
