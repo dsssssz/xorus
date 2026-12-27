@@ -83,9 +83,12 @@ let selectedService:number|null=null;
 export function consumeService(){const id=selectedService;selectedService=null;return id}
 
 function FloatingOrb({open}:{open:()=>void}){
-  return <button className="ai-float" aria-label="ИИ-компаньон XORUS" onClick={open}>
-    <ParticleSphere variant="mini" state="idle" size={62}/>
+  const [slot,dock]=useState<HTMLElement|null>(null);
+  React.useLayoutEffect(()=>{dock(document.getElementById("x-assistant-slot"))});
+  const orb=<button className="ai-float" aria-label="ИИ-компаньон XORUS" onClick={open}>
+    <ParticleSphere variant="mini" state="idle" size={slot?42:62}/>
   </button>;
+  return slot?createPortal(orb,slot):orb;
 }
 
 type Recognition={

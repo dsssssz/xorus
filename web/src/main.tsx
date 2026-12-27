@@ -90,6 +90,8 @@ import "./auth.css";
 import "./feed-pills.css";
 import "./studio.css";
 import "./unified-pills.css";
+import "./handoff.css";
+import {SearchDock} from "./SearchDock";
 import { useCompactLayout } from "./useCompactLayout";
 import { HowItWorks, PublicProfile, ShareProfile, ProfileQr } from "./Trust";
 
@@ -427,6 +429,7 @@ function MobileSectionBar({ route }: { route: string }) {
         <a className={onFeed ? "on" : ""} href="#/" aria-current={onFeed ? "page" : undefined}>Лента</a>
         <a className={seg === "radar" ? "on" : ""} href="#/radar" {...warmNavigation("/radar")} aria-current={seg === "radar" ? "page" : undefined}>Радар</a>
         <a className={seg === "sites" ? "on" : ""} href="#/sites" {...warmNavigation("/sites")} aria-current={seg === "sites" ? "page" : undefined}>Сайты</a>
+        <a href="#/deals" {...warmNavigation("/deals")}>Сделки</a>
       </nav>
     </div>
   );
@@ -436,6 +439,7 @@ function GuestHead() {
     <header className="mhead">
       <Wordmark size={24} /><div style={{flex:1}}/>
       <GuestActions />
+    <span id="x-assistant-slot"/>
     </header>
   );
 }
@@ -452,6 +456,7 @@ function GuestNav(p: { route: string }) {
       <div style={{flex:1}}/>
       {r.startsWith("/task/") && <button className="btn black sm nav-post-btn" onClick={() => askAuth({ kind: "post", route: "/new" })}><Icon n="plus" s={15} /> Разместить задачу</button>}
       <GuestActions />
+    <span id="x-assistant-slot"/>
     </header>
   );
 }
@@ -466,7 +471,7 @@ function GuestTabBar(p: { route: string }) {
     <nav className="tabbar">
       <div className="tabbar-capsule">
         <a className={"tab" + (r === "/" || r === "/services" || r.startsWith("/task") ? " on" : "")} href="#/" aria-label="Лента"><span className="ti"><Icon n="grid" s={21} /></span>Лента</a>
-        <a className={"tab" + (r === "/radar" || r === "/sites" ? " on" : "")} href="#/radar" {...warmNavigation("/radar")}><span className="ti"><Icon n="radar" s={21} /></span>Радар</a>
+        <a className={"tab" + (r === "/radar" ? " on" : "")} href="#/radar" {...warmNavigation("/radar")}><span className="ti"><Icon n="radar" s={21} /></span>Радар</a>
         {B("chats", "chat", "Чаты", "/chats")}
         {B("profile", "user", "Профиль", "/profile")}
       </div>
@@ -501,6 +506,7 @@ function TopNav(p: { me: Me; route: string; chats: number; onBell: () => void })
       <button className="iconbtn" style={{ width: 40, height: 40 }} aria-label="Уведомления" onClick={p.onBell}><Icon n="bell" s={19} />{p.me.unread ? <span className="badge">{p.me.unread}</span> : null}</button>
       {role === "customer" && r !== "/services" && <MagneticButton className="btn black sm create-task" onClick={() => go("/new")}><Icon n="plus" s={17} /> Разместить задачу</MagneticButton>}
       <a href="#/profile" {...warmNavigation("/profile")} aria-label="Профиль"><Avatar name={p.me.user.name} size={38} img={p.me.user.avatar} /></a>
+    <span id="x-assistant-slot"/>
     </header>
   );
 }
@@ -511,6 +517,7 @@ function MobileHead(p: { me: Me; onBell: () => void }) {
       <div style={{ display: "flex", gap: 10 }}>
         <button className="iconbtn" aria-label="Уведомления" onClick={p.onBell}><Icon n="bell" s={20} />{p.me.unread ? <span className="badge">{p.me.unread}</span> : null}</button>
       </div>
+    <span id="x-assistant-slot"/>
     </header>
   );
 }
@@ -533,7 +540,7 @@ function TabBar(p: { createTask:()=>void; me: Me; route: string; chats: number; 
     <nav className="tabbar">
       <div className="tabbar-capsule">
         {T("/", "grid", "Лента", r === "/" || r === "/services" || r.startsWith("/task"))}
-        {T("/radar", "radar", "Радар", r === "/radar" || r === "/sites")}
+        {T("/radar", "radar", "Радар", r === "/radar")}
         {T("/chats", "chat", "Чаты", r.startsWith("/chats"), p.chats)}
         {T("/profile", "user", "Профиль", r === "/profile")}
       </div>
@@ -901,7 +908,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
     else dialog.close();
     return () => dialog.close();
   }, [options]);
-  const [serviceCount,setServiceCount]=useState(0);
+  const [serviceCount,setServiceCount]=useState(-1);
   const total=services ? serviceCount : pageInfo?.total ?? list.length;
   const beginnerCount = useMemo(() => all.filter(beginner).length, [all]);
   const filterActions = <>
@@ -1028,7 +1035,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
   </>;
   const count=!services && !cat && !q.trim() && !days && !budget && !customBudget && !easy ? pageInfo?.total ?? entries?.length ?? 0 : entries?.length ?? 0;
   const categories = data?.cats || data?.platform?.cats || CATS;
-  const showCategories = browsing && (!services || !!count);
+  const showCategories = browsing;
   const visibleChips = !p.wide && showCategories && categories.includes(cat)
     ? chips.filter(chip => !chip.category)
     : chips;
@@ -1060,21 +1067,20 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
     e.currentTarget.style.setProperty("--gy", "20%");
     setPassHover(null);
   };
-  const featuredAboveFilters = p.wide && !services;
+  const featuredAboveFilters = p.wide;
   const showFeaturedTasks = browsing && (!services || svcMode === "Каталог") && passAll.length >= 3;
   const feedStats = data?.stats;
-  const featured = ((featuredAboveFilters || showFeaturedTasks) && <div className={featuredAboveFilters ? "feed-featured feed-featured--top" : "feed-featured"}>
+  const featured = (showFeaturedTasks && <div className={featuredAboveFilters ? "feed-featured feed-featured--top" : "feed-featured"}>
     <section className="feed-hero feed-hero--vx5" onPointerMove={onVx5Move} onPointerLeave={onVx5Leave} style={passHover ? ({ "--sync-tone": vx5Tone(passHover.cat) } as React.CSSProperties) : undefined}>
 
       <div className="vx5-stage">
         <div className="feed-hero-copy">
           {featuredAboveFilters ? <>
-            <h1>Лента задач</h1>
-            <p className="test-status">Защищённая сделка</p>
-            {!u && list.length > 0 && <button className="btn black sm" onClick={()=>askAuth({kind:"post",route:"/new"})}>Разместить задачу</button>}
-            {feedStats && <div className="feed-stats num">
+            <h2>{services?"Подборка услуг":"Подборка задач"}</h2>
+
+            {!services && feedStats && <div className="feed-stats num">
               <span><FeedNumber value={feedStats.open} /> {plural(feedStats.open, "задача", "задачи", "задач")}</span>
-              {feedStats.paid > 0 && <span>Выплачено <FeedNumber money value={feedStats.paid} /></span>}
+              {feedStats.paid > 0 && <span>В тесте <FeedNumber money value={feedStats.paid} /></span>}
               {feedStats.open > 0 && <span>Средний бюджет <FeedNumber money value={feedStats.avg} /></span>}
             </div>}
           </> : <h2>{services ? "Подборка услуг" : "Подборка задач"}</h2>}
@@ -1123,31 +1129,19 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
   return <main className="page feed">
     {banner}
     {!!uid && !services && <GuestBookmarks key={uid} uid={uid}/>}
-    {!featuredAboveFilters && <header className="feed-entry">
-      <div>
-        <h1>{services ? "Услуги" : "Лента задач"}</h1>
-        <p>Защищённая сделка</p>
-      </div>
-      {!services && list.length > 0 && (!u || u.role === "customer") && <button className="btn black sm" type="button"
-        onClick={() => u ? go("/new") : askAuth({kind:"post", route:"/new"})}>
-        <Icon n="plus" s={16}/> <span>{p.wide ? "Разместить задачу" : "Создать задачу"}</span>
-      </button>}
-    </header>}
-    {featuredAboveFilters && featured}
-    <div className="feed-controls">
-      <div className="feed-modes">
-        {market && p.wide && <nav className="market-switch has-bubble" aria-label="Раздел ленты">
-          <SilverBubble memory={p.marketMotion} />
-          <a href="#/" aria-current={!services ? "page" : undefined}><Icon n="case" s={16} />Задачи</a>
-          <a href="#/services" aria-current={services ? "page" : undefined}><Icon n="grid" s={16} />Услуги</a>
-        </nav>}
-        {!services && <div className="discovery-tabs has-bubble">
-          <SilverBubble />
-          {["Все", "Для тебя", "Избранное"].map(v => <button key={v} type="button" aria-pressed={mode === v} onClick={() => change(v)}>{v}</button>)}
-        </div>}
-      </div>
-      {browsing && <div className="feed-tools">
-        <Finder query={finderQuery} change={!services && aiMode ? editAi : search} ai={services?undefined:{
+    {featured}
+    <div className="x-title">
+      <div><h1>{services?"Услуги":"Лента"}</h1><small>Тестовый режим · реальных выплат нет</small></div>
+      {p.wide && !showFeaturedTasks && <section className="x-mini"><Sculpture/></section>}
+      {market && <nav className="market-switch has-bubble" aria-label="Раздел ленты">
+        <SilverBubble memory={p.marketMotion}/>
+        <a href="#/" aria-current={!services?"page":undefined}>Задачи</a>
+        <a href="#/services" aria-current={services?"page":undefined}>Услуги</a>
+      </nav>}
+    </div>
+    {showCategories && <SearchDock cat={cat} cats={categories} select={setCat}>
+      <div className="feed-tools">
+        <Finder category={cat} query={finderQuery} change={!services && aiMode ? editAi : search} ai={services?undefined:{
           active:aiMode || !!aiRes,busy:aiBusy,
           onToggle:()=>{
             if(finderQuery.trim().length>=2)void runAiSearch();
@@ -1164,14 +1158,12 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
           {!p.wide && chips.length > 0 && <span className="filter-count">{chips.length}</span>}
           <span className="filters-label">Фильтры{chips.length > 0 && " · " + chips.length}</span>
         </button>
-      </div>}
-    </div>
-    {!p.wide && featured}
-    {!p.wide && market && <nav className="market-switch has-bubble xm-market-switch" aria-label="Раздел ленты">
-      <SilverBubble memory={p.marketMotion} />
-      <a href="#/" aria-current={!services ? "page" : undefined}><Icon n="case" s={15} />Задачи</a>
-      <a href="#/services" aria-current={services ? "page" : undefined}><Icon n="grid" s={15} />Услуги</a>
-    </nav>}
+      </div>
+    </SearchDock>}
+    {p.wide&&!services&&<div className="discovery-tabs has-bubble">
+      <SilverBubble/>
+      {["Все","Для тебя","Избранное"].map(v=><button key={v} type="button" aria-pressed={mode===v} onClick={()=>change(v)}>{v}</button>)}
+    </div>}
     {!services && (aiMode || aiBusy || aiRes) && (
       aiBusy ? <div className="ai-hint" role="status">✦ ИИ подбирает задачи…</div> :
       aiRes ? <Suspense fallback={<InlineFallback />}><AiSearchResultsPanel res={aiRes} onReset={clearAi} onApply={filters=>{
@@ -1188,21 +1180,12 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
         <button type="button" className="ai-reset" aria-label="Сбросить ИИ" onClick={clearAi}><Icon n="x" s={16}/></button>
       </div>
     )}
-    {showCategories && <div className="category-scroll">
-      <div className="category-track">
-        <SilverBubble />
-        {["", ...categories].map(c =>
-          <button key={c} data-cat={c || undefined} className={"chip" + (cat === c ? " on" : "")} aria-pressed={cat === c} onClick={() => setCat(cat === c ? "" : c)}>
-            <CategoryIcon name={c || undefined} />{c || "Все"}
-          </button>)}
-      </div>
-    </div>}
     {refinements}
     {(browsing || (services && p.wide)) && <>
     <div className="results-bar xref-bar">
       {services && p.wide && <div id="svc-tabs-slot" className="svc-tabs-slot" />}
       <b className="xref-count num" role="status">
-        {data === null ? <><XLoader h={14} />Загружаем…</> : total + " " + (services ? plural(total, "услуга", "услуги", "услуг") : plural(total, "задача", "задачи", "задач"))}{cat ? " · " + cat : ""}
+        {down && !data || taskPage.error ? "Нет данных" : data === null || (!services && taskPage.loading) || (services&&serviceCount<0) ? <><XLoader h={14} />Загружаем…</> : total + " " + (services ? plural(total, "услуга", "услуги", "услуг") : plural(total, "задача", "задачи", "задач"))}{cat ? " · " + cat : ""}
       </b>
       <div className="xref-sort" role="group" aria-label="Быстрая сортировка">
         <SilverBubble />

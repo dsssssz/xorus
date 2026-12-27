@@ -248,7 +248,7 @@ export function Services({publish,resetFilters,createService,serviceOpened,role,
   if(sort==="cheap")items.sort((a,b)=>a.price-b.price);
   if(sort==="fast")items.sort((a,b)=>a.days-b.days);
   useEffect(()=>onMode(mode),[onMode,mode]);
-  useEffect(()=>onCount(examples?items.length:data?.total??items.length),[items.length,examples,data,onCount]);
+  useEffect(()=>onCount(examples?items.length:data?.total??-1),[items.length,examples,data,onCount]);
   const pending=data?.orders?.filter((o:any)=>o.state==="pending").length;
   const missing = form.title.trim().length < 5 ? "Добавь название от 5 символов."
     : !form.cat ? "Выбери категорию."
