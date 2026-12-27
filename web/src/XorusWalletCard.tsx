@@ -460,6 +460,15 @@ export function XorusWalletCard({balance,held,holderName,progress,action,childre
   const pocket=useRef<HTMLDivElement>(null),stack=useRef<HTMLDivElement>(null),hero=useRef<HTMLDivElement>(null),sheet=useRef<HTMLDivElement>(null);
   const closing=useRef(false);
   const money=hidden?()=>"•••• ₽":rub;
+  const lastLevel=useRef(progress.level);
+  useEffect(()=>{
+    const index=(level:string)=>CARD_TIERS.findIndex(t=>t.name===level);
+    if(index(progress.level)>index(lastLevel.current)){
+      toast("Открыт уровень "+progress.level);
+      if(!reduced())stack.current?.animate([{opacity:.7,transform:"translateY(6px)"},{opacity:1,transform:"none"}],{duration:320,easing:"ease-out"});
+    }
+    lastLevel.current=progress.level;
+  },[progress.level]);
   const nextTier=CARD_TIERS.find(tier=>tier.threshold>progress.earned);
   const target=nextTier??CARD_TIERS[CARD_TIERS.length-1];
   const percent=nextTier?Math.max(0,Math.min(100,100*progress.earned/nextTier.threshold)):100;

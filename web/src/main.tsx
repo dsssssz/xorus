@@ -219,6 +219,7 @@ function TaskSheet({open, children}: {open:boolean; children:React.ReactNode}) {
 
 function AuthForm(p: { customer?: boolean; onIn: (role?: string) => void }) {
   const [register,setRegister]=useState(false);
+  const [registrationOpen,allowRegistration]=useState<boolean>();
   const [step, setStep] = useState<"start"|"code"|"cloud"|"join"|"login">("start");
   const [challenge, setChallenge] = useState<any>({});
   const [code,setCode]=useState("");
@@ -235,6 +236,7 @@ function AuthForm(p: { customer?: boolean; onIn: (role?: string) => void }) {
   useEffect(() => {
     call("/health").then(h => {
       setSupport(h.supportEmail||"");
+      allowRegistration(h.registrationOpen===true);
       setEmailLoginEnabled(!!h.emailLoginEnabled);
       enableBrowserCheck(h.kupolVersion>=3);
     }).catch(() => {});
@@ -270,6 +272,7 @@ function AuthForm(p: { customer?: boolean; onIn: (role?: string) => void }) {
         : action==="code" ? await call("/auth/tg/verify",{token:challenge.token,code})
         : action==="cloud" ? await call("/auth/tg/cloud-password",{challengeId:challenge.challengeId,password:f.password})
         : await call("/auth/tg/complete",{onboardingToken:challenge.onboardingToken,name:f.name,role:f.role,ageBand:f.ageBand,terms:f.terms,browserKey:device});
+      if(result.needOnboarding && !registrationOpen){setStep("start");setE("Регистрация закрыта");return}
       if (result.needOnboarding || result.needCloudPassword) {
         setChallenge(result); setStep(result.needOnboarding?"join":"cloud");
         set("name",result.suggestedName||""); set("password","");
@@ -295,7 +298,7 @@ function AuthForm(p: { customer?: boolean; onIn: (role?: string) => void }) {
       {register
         ? <button type="button" className="btn text wide sm auth-switch" disabled={busy} onClick={()=>setRegister(false)}><span>Уже есть аккаунт? <b>Войти</b></span></button>
         : <>
-            <button type="button" className="btn text wide sm auth-switch" disabled={busy} onClick={()=>setRegister(true)}><span>Нет аккаунта? <b>Зарегистрироваться</b></span></button>
+            {registrationOpen?<button type="button" className="btn text wide sm auth-switch" disabled={busy} onClick={()=>setRegister(true)}><span>Нет аккаунта? <b>Зарегистрироваться</b></span></button>:registrationOpen===false&&<p className="sub">Регистрация закрыта. Лента открыта для просмотра.</p>}
             <button className="btn text wide sm auth-login-link" disabled={busy} onClick={()=>{setE("");setStep("login");}}>Войти по логину</button>
           </>}
     </>}
@@ -2432,7 +2435,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
                   setMenu(false);
                   setSettings(true);
                 }}>Настройки</button>
-                <button onClick={p.onLogout}>Выйти</button>
+
               </div>
             </Sheet>
           </> : <ShareProfile name={u.name} id={u.id} />}
@@ -2516,10 +2519,11 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
                 <CompanionSwitch /><TgBlock />
                 <CloudPassword />
                 <button className="btn line wide" style={{minHeight:44,marginTop:14}} onClick={()=>exportMyData().catch(x=>toast(err(x)))}>Выгрузить мои данные</button>
+                <button className="profile-logout" onClick={p.onLogout}>Выйти</button>
               </div>
             </Sheet>
             {p.me.securityCenter && <SecurityCenter onLogout={p.onLogout}/>}
-            {!compact && <button className="profile-logout" onClick={p.onLogout}>Выйти</button>}
+
           </section>
         </div>
       </div>
@@ -3167,7 +3171,7 @@ function App() {
   const role = me.user.role; const seg = route.split("/").filter(Boolean);
   const logout = async () => { try { await call("/auth/logout", {}); } catch {} auth.set(""); setMe(null); go("/"); };
   if (me.mfa?.required) return <><MfaScreen me={me} onLogout={logout} onDone={refreshMe} /><Toaster /></>;
-  if (role === "teen" && me.parent?.blockedUntil) return <><div className="view" style={{ minHeight: "100dvh", padding: "calc(20px + var(--safe-t)) 18px" }}><div style={{ maxWidth: 520, margin: "0 auto" }}><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><Wordmark size={24} /><div style={{flex:1}}/><button className="btn ghost sm" onClick={logout}><Icon n="logout" s={18} /> Выйти</button></div><div className="paused" style={{ marginTop: 22, textAlign: "left" }}><Lock s={22} /><div style={{ fontWeight: 800, fontSize: 22, marginTop: 8 }}>Аккаунт приостановлен родителем</div><div className="mut" style={{ marginTop: 6, lineHeight: 1.5 }}>До {dateTime(me.parent.blockedUntil)}. Деньги остаются на удержании. Помощь — в разделе «Безопасность» профиля.</div></div></div></div><Toaster /></>;
+  if (me.parent?.blockedUntil) return <><div className="view" style={{ minHeight: "100dvh", padding: "calc(20px + var(--safe-t)) 18px" }}><div style={{ maxWidth: 520, margin: "0 auto" }}><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><Wordmark size={24} /><div style={{flex:1}}/><button className="btn ghost sm" onClick={logout}><Icon n="logout" s={18} /> Выйти</button></div><div className="paused" style={{ marginTop: 22, textAlign: "left" }}><Lock s={22} /><div style={{ fontWeight: 800, fontSize: 22, marginTop: 8 }}>Аккаунт приостановлен родителем</div><div className="mut" style={{ marginTop: 6, lineHeight: 1.5 }}>До {dateTime(me.parent.blockedUntil)}. Деньги остаются на удержании. Помощь — в разделе «Безопасность» профиля.</div></div></div></div><Toaster /></>;
   if (me.user.status === "banned") return <><BannedScreen me={me} onLogout={logout} onChanged={refreshMe} /><Toaster /><PhotoViewer /></>;
   const onReportDone = (r:any)=>{
     if(r.frozen && report.chatId)window.dispatchEvent(new CustomEvent("xorus-chat-paused",{detail:report.chatId}));
