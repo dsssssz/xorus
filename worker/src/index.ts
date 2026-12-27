@@ -18,7 +18,7 @@ import { TestMoneyProvider, EscrowLedger, LiveMoneyProvider, HttpError, type Led
 import { feedback, type Reputation } from "../../shared/reviews";
 import { SEED_TASKS } from "./seed-tasks";
 import { getPublicAiStatus, type AiEnv } from "./ai-provider";
-import { handleConsult, handleAiSmartSearch, handleAiTaskDraft, handleAiSupport, handleAiKupolCheck, handleAiArbitration, type ArbitrationContext } from "./ai-routes";
+import { handleConsult, handleAiSmartSearch, handleAiTaskDraft, handleAiSupport, handleAiKupolCheck, handleAiArbitration, type ArbitrationContext, type ConsultFilter } from "./ai-routes";
 import { RADAR_STAGES, RADAR_SITE_STATUSES, RADAR_THEMES, RADAR_ACCENTS, RADAR_FORMATS, SITE_NICHES, SITE_COVERS, PREVIEW_SEC_HEADERS, randomPreviewToken, cleanText, sanitizeHttpUrl, parseIssues, parseServices, safeJsonArray, renderRadarPreviewPage, renderInvalidPreviewPage } from "./radar-sites";
 import { recordOpsEvent, getOpsHealthSummary, sanitizeForLog, type OpsEventInput } from "./monitoring";
 import { buildChunkedBackup, saveChunkedBackupToKV, loadChunkedBackupFromKV, restoreChunkedBackup, BackupIntegrityError, type ChunkedBackupManifest } from "./backup-chunks";
@@ -2261,15 +2261,21 @@ export class XorusDB {
       if (!Array.isArray(history) || history.length > 6 || history.some(turn =>
         !turn || !["user","assistant"].includes(turn.role) || typeof turn.text !== "string"
       )) throw bad("Неверная история диалога");
-      const result = await handleConsult(this.env, mode, query, Number(b.priority), kind =>
-        kind === "work" ? this.q(`SELECT t.id,t.title,t.descr,t.cat,t.price,t.days,u.name FROM tasks t
-          JOIN users u ON u.id=t.customer_id WHERE ${this.taskVisibility} AND t.private_teen IS NULL AND t.status='open'
-          AND (t.expires_at IS NULL OR t.expires_at>?) AND u.status='active' AND u.role IN ('customer','teen')
-          AND u.id<>? ORDER BY t.id DESC LIMIT 500`,Date.now(),viewer?.id ?? 0)
-          .map(t=>({...t,name:check(t.name,this.rules).masked}))
-        : this.services(0,true)
-          .filter(s=>s.teen_id!==viewer?.id && (viewer?.role!=="customer" || !this.blockedPair(viewer.id,s.teen_id)))
-          .map(s=>viewer?.role==="customer" ? s : {...s,teen_id:undefined,name:s.cat}), {
+      const result = await handleConsult(this.env, mode, query, Number(b.priority), (kind,filter) => {
+        if(kind==="work"){
+          const q=this.consultCriteria("t",filter);
+          const uid=viewer?.id??0;
+          return this.q(`SELECT t.id,t.title,t.descr,t.cat,t.price,t.days,u.name FROM tasks t
+            JOIN users u ON u.id=t.customer_id WHERE ${this.taskVisibility} AND t.private_teen IS NULL AND t.status='open'
+            AND (t.expires_at IS NULL OR t.expires_at>?) AND u.status='active' AND u.role IN ('customer','teen')
+            AND u.id<>? AND NOT EXISTS(SELECT 1 FROM blocks WHERE (owner=? AND peer=u.id) OR (peer=? AND owner=u.id))
+            AND ${q.where} ORDER BY ${q.rank}t.id DESC LIMIT 500`,Date.now(),uid,uid,uid,...q.args)
+            .map(t=>({...t,name:check(t.name,this.rules).masked}));
+        }
+        if(viewer && this.restrictedUntil(viewer.id))return [];
+        return this.services(viewer?.id??0,true,undefined,new URLSearchParams(),!!viewer,filter??{traits:[]})
+          .map(s=>viewer?.role==="customer" ? s : {...s,teen_id:undefined,name:s.cat});
+      }, {
           screen:context.screen || context.tab,
           history, rules:this.rules,
           categories:()=>viewer ? this.q("SELECT DISTINCT cat FROM services WHERE teen_id=? AND active=1",viewer.id).map(r=>r.cat) : [],
@@ -4917,7 +4923,19 @@ export class XorusDB {
   blockedPair(customer:number,teen:number){
     return this.block(customer,teen)||this.restrictedUntil(customer)||this.one("SELECT 1 FROM parent_links WHERE teen_id=? AND no_orders=1",teen)||this.one("SELECT 1 FROM chats WHERE customer_id=? AND teen_id=? AND (frozen=1 OR restricted=1)",customer,teen);
   }
-  services(owner=0, stats=false, serviceId?:number, params=new URLSearchParams(), customer=false){
+  consultCriteria(alias:"s"|"t",filter?:ConsultFilter){
+    const conditions=["1=1"],args:(string|number)[]=[];
+    if(filter?.category){conditions.push(alias+".cat=?");args.push(filter.category)}
+    if(filter?.days){conditions.push(alias+".days<=?");args.push(filter.days)}
+    if(filter?.min){conditions.push(alias+".price>=?");args.push(filter.min)}
+    if(filter?.max){conditions.push(alias+".price<=?");args.push(filter.max)}
+    const matches=(filter?.traits??[]).slice(0,8).map(word=>{
+      args.push(matchWord(word));
+      return "(("+alias+".title||' '||"+alias+".descr) GLOB ?)";
+    });
+    return {where:conditions.join(" AND "),args,rank:matches.length?matches.join("+")+" DESC,":""};
+  }
+  services(owner=0, stats=false, serviceId?:number, params=new URLSearchParams(), customer=false,consult?:ConsultFilter){
     const conditions=["s.active=1","(COALESCE(s.paused,0)=0 OR s.teen_id=?)","u.status='active'","u.consent=1",
       "NOT EXISTS(SELECT 1 FROM parent_links WHERE teen_id=u.id AND (blocked_until>? OR (no_orders=1 AND u.id<>?)))"];
     const args:any[]=[owner,Date.now(),owner];
@@ -4937,6 +4955,8 @@ export class XorusDB {
     for(const word of params.get("q")?.slice(0,100).match(/[\p{L}\d]+/gu)?.slice(0,8)??[]){
       conditions.push("(s.title||' '||s.descr||' '||s.cat) GLOB ?");args.push(matchWord(word.toLowerCase()));
     }
+    const c=this.consultCriteria("s",consult);
+    if(consult){conditions.push("s.teen_id<>?",c.where);args.push(owner,...c.args)}
     const sort=params.get("sort");
     const order=sort==="price"?"s.price DESC,":sort==="cheap"?"s.price,":sort==="fast"?"s.days,":"";
     const page=Math.min(5000,Math.max(1,parseInt(params.get("page")||"1")||1));
@@ -4944,7 +4964,7 @@ export class XorusDB {
     return this.q(`SELECT s.*,u.name,count(*) OVER() total ${stats ? `,
       (SELECT ROUND(AVG(score),1) FROM reviews WHERE recipient=u.id) rating,
       (SELECT COUNT(*) FROM deals WHERE teen_id=u.id AND stage='paid') deals` : ""} FROM services s JOIN users u ON u.id=s.teen_id
-      WHERE ${conditions.join(" AND ")} ORDER BY ${order}s.id DESC LIMIT ? OFFSET ?`,...args,size,(page-1)*size);
+      WHERE ${conditions.join(" AND ")} ORDER BY ${c.rank}${order}s.id DESC LIMIT ? OFFSET ?`,...args,size,(page-1)*size);
   }
   serviceCard(s:any){
     return {id:s.id,title:s.title,desc:s.descr,cat:s.cat,price:s.price,days:s.days,paused:!!s.paused};

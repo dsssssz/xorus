@@ -73,3 +73,34 @@ const next=await route("/radar/companies?cursor="+first.next,school);
 assert.equal(next.companies.length,40);
 assert.equal(next.companies[0].id,960);
 console.log("OK stale writes, catalog sizes 0–1000 and cursor deletion");
+
+import {callAiJson} from "../worker/src/ai-provider";
+const aiEnv={ISOLATED_TEST:"1",AI_ENABLED:"1",AI_API_KEY:"fixture"};
+const originalFetch=globalThis.fetch;
+let sent=0;
+try{
+ globalThis.fetch=Object.assign(async()=>{
+   sent++;
+   return Response.json({choices:[{message:{content:JSON.stringify({answer:"Тест"})}}]});
+ },{preconnect:originalFetch.preconnect}) as typeof fetch;
+ for(const text of ["Иванов Иван Иванович","ул. Тестовая, дом 5","пароль: макет","код 654321","test@example.org"]){
+   const user=JSON.stringify({history:[{text}],query:"Как работает приёмка?"});
+   assert.equal((await callAiJson(aiEnv,{system:"FAQ",user})).ok,false);
+ }
+ const faq={system:"FAQ",user:"Как работает приёмка?"};
+ assert.equal((await callAiJson({...aiEnv,ISOLATED_TEST:"0"},faq)).ok,false);
+ assert.equal(sent,0);
+ assert.equal((await callAiJson(aiEnv,faq)).ok,true);
+ assert.equal(sent,1);
+}finally{ globalThis.fetch=originalFetch }
+console.log("OK local mock only, synthetic sensitive history blocked, ordinary FAQ allowed");
+
+for(const table of ["tasks","services"]){
+ api.run("UPDATE "+table+" SET price=2500 WHERE title='Редкая афиша'");
+}
+for(const mode of ["hire","work"]){
+ const match=await route("/ai/consult","",{mode,query:"Монтаж от 2000 рублей за 2 дня"});
+ assert.equal(match.items.length,1);
+ assert.equal(match.items[0].title,"Редкая афиша");
+}
+console.log("OK consult applies budget and deadline before sampling tasks and services");
