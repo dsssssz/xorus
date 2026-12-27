@@ -5023,7 +5023,7 @@ export class XorusDB {
   }
   catalogPage(params:URLSearchParams,me?:any){
     const page=this.taskFeed(params,me,100);
-    return {...page,market:true,experience:me?.role==="teen"?this.experience(me.id):[],
+    return {...page,market:true,testMoney:this.paymentMode()==="test",experience:me?.role==="teen"?this.experience(me.id):[],
       cats:[...new Set([...this.platform().cats,...Object.keys(page.counts)])],platform:this.platform(),
       stats:{open:page.total,avg:page.average,paid:this.publicPaid()}};
   }

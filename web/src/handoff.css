@@ -2,14 +2,12 @@
 @font-face{font-family:Inter;src:url("../fonts/inter-cyrillic-wght-normal.woff2") format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0400-052F}
 :root{--x-hit:44px;--x-hair:#dce1e7;--x-paper:#fff;--x-ink:#15191f;--x-quiet:#536171;--x-soft:#f2f4f7;--x-radius:14px;--x-motion:280ms cubic-bezier(.2,.72,.22,1)}
 #root .app :is(.feed,.xr-root,.site-hub,.profile-page),.x-editor{font-family:Inter,Arial,sans-serif}
-#root .app .page.feed{overflow:visible}
+@media(max-width:768px){#root .app .page.feed{overflow:visible}}
 .x-title{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:12px}
 #root .app .page.feed .x-title h1{font:700 clamp(24px,3vw,34px)/1.1 Inter,sans-serif!important;letter-spacing:-.05em;margin:0}
 .x-title small{display:block;color:var(--x-quiet);margin-top:5px;font-size:12px}
 #root .app .page.feed .x-title .market-switch{display:inline-flex!important;flex:none;margin:0!important;position:relative;width:auto!important}
 #root .app .page.feed .x-title .market-switch a{min-height:44px!important;display:grid;place-items:center;padding-inline:20px!important}
-.x-mini{margin-left:auto;width:92px;height:68px;display:grid;place-items:center}
-.x-mini>*{width:88px!important;height:68px!important}
 .x-dock{--p:0;--icon:calc(54px - 26px * var(--p));position:sticky;top:var(--dock-top);z-index:16;background:var(--studio-bg,#fff);padding:5px 0 7px;border-bottom:1px solid var(--x-hair);margin-bottom:10px}
 #root .app .feed .x-dock .feed-tools{display:flex!important;position:relative;align-items:center;gap:0;margin:0!important;min-width:0;width:100%;height:calc(52px - 6px * var(--p));border:1px solid var(--x-hair);border-radius:var(--x-radius);background:white;z-index:3}
 #root .app .feed .x-dock .feed-tools:focus-within{box-shadow:0 0 0 2px #788594}
@@ -27,8 +25,6 @@
 .x-rail .clapper{transform-origin:left center}
 .x-rail button:focus-visible{outline-offset:-2px}
 @media(hover:hover){.x-rail button:hover span{background:#e6ebf0}}
-#root .app .page.feed>.discovery-tabs{display:inline-flex;width:fit-content;margin:6px 0}
-#root .app .page.feed>.discovery-tabs button{min-height:44px}
 #root .app .page.feed .results-bar{scroll-margin-top:210px}
 .xr-steps{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;background:white;border-radius:18px;padding:20px}
 .xr-steps ol,.xr-clear{display:flex;flex-wrap:wrap;gap:12px 40px;padding-left:22px}
@@ -38,14 +34,13 @@
  .x-rail button{font-size:12px;min-width:66px}
  .x-title small{font-size:11px}
  #root .app .page.feed .x-title .market-switch a{padding-inline:10px!important;font-size:13px!important}
- #root .app .page.feed>.discovery-tabs{display:none}
  #root .app .xm-secbar{grid-template-columns:repeat(4,1fr)}
  #root .app .xm-secbar a{min-height:44px;padding-inline:4px!important}
 }
 @media(prefers-reduced-motion:reduce){:root{--x-motion:0s}}
 #x-assistant-slot .ai-float{position:static;width:44px;height:44px}
 #x-assistant-slot:empty{display:none}
-@media(max-width:900px){
+@media(max-width:768px){
  #root .app .xm-secbar-wrap{display:block!important;background:#fff;padding-block:0}
  #root .app .xm-secbar{display:flex!important;border:none;padding:0}
  #root .app .xm-secbar a{font-size:13px}

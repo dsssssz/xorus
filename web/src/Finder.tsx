@@ -36,13 +36,14 @@ export function Finder({category,ai,uid=0,route,mobile,hits,onCommand,query,chan
   const active=show?results[selected]:undefined;
   const services=route==="/services";
   const label=(services?"Поиск услуг":"Поиск задач")+(category?": "+category:"");
-  const placeholder=ai?.active?"Опиши задачу для ИИ…":label;
+  const placeholder=ai?.active?"Опиши задачу для ИИ…":mobile?label:
+    services?"Найти услугу":ai?"Найти задачу или описать для ИИ":"Найти задачу";
   useEffect(()=>{
     const el=input.current;
-    if(!el||el.value||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+    if(!mobile||!el||el.value||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
     el.getAnimations().forEach(a=>a.cancel());
     el.animate([{opacity:.42},{opacity:1}],{duration:230});
-  },[placeholder]);
+  },[placeholder,mobile]);
   function open(){setRecent(recent(uid));select(-1);setFocus(true);}
   function close(){select(-1);setFocus(false);}
   function choose(task:TaskHit){

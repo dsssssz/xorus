@@ -1070,20 +1070,23 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
     e.currentTarget.style.setProperty("--gy", "20%");
     setPassHover(null);
   };
-  const featuredAboveFilters = p.wide;
+  const testMoney = p.me?.testMoney ?? data?.testMoney ?? true;
+  const paymentLabel = testMoney ? "Тестовый режим · без выплат" : "Защищённая сделка";
+  const featuredAboveFilters = p.wide && !services;
   const showFeaturedTasks = browsing && (!services || svcMode === "Каталог") && passAll.length >= 3;
   const feedStats = data?.stats;
-  const featured = (showFeaturedTasks && <div className={featuredAboveFilters ? "feed-featured feed-featured--top" : "feed-featured"}>
+  const featured = ((featuredAboveFilters || showFeaturedTasks) && <div className={featuredAboveFilters ? "feed-featured feed-featured--top" : "feed-featured"}>
     <section className="feed-hero feed-hero--vx5" onPointerMove={onVx5Move} onPointerLeave={onVx5Leave} style={passHover ? ({ "--sync-tone": vx5Tone(passHover.cat) } as React.CSSProperties) : undefined}>
 
       <div className="vx5-stage">
         <div className="feed-hero-copy">
           {featuredAboveFilters ? <>
-            <h2>{services?"Подборка услуг":"Подборка задач"}</h2>
-
-            {!services && feedStats && <div className="feed-stats num">
+            <h1>Лента задач</h1>
+            <p className="test-status">{paymentLabel}</p>
+            {!u && list.length > 0 && <button className="btn black sm" onClick={()=>askAuth({kind:"post",route:"/new"})}>Разместить задачу</button>}
+            {feedStats && <div className="feed-stats num">
               <span><FeedNumber value={feedStats.open} /> {plural(feedStats.open, "задача", "задачи", "задач")}</span>
-              {feedStats.paid > 0 && <span>В тесте <FeedNumber money value={feedStats.paid} /></span>}
+              {feedStats.paid > 0 && <span>{testMoney ? "В тесте" : "Выплачено"} <FeedNumber money value={feedStats.paid} /></span>}
               {feedStats.open > 0 && <span>Средний бюджет <FeedNumber money value={feedStats.avg} /></span>}
             </div>}
           </> : <h2>{services ? "Подборка услуг" : "Подборка задач"}</h2>}
@@ -1129,22 +1132,9 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
       />
     )}
   </div>);
-  return <main className="page feed">
-    {banner}
-    {!!uid && !services && <GuestBookmarks key={uid} uid={uid}/>}
-    {featured}
-    <div className="x-title">
-      <div><h1>{services?"Услуги":"Лента"}</h1><small>Тестовый режим · без выплат</small></div>
-      {p.wide && !showFeaturedTasks && <section className="x-mini"><Sculpture/></section>}
-      {market && <nav className="market-switch has-bubble" aria-label="Раздел ленты">
-        <SilverBubble memory={p.marketMotion}/>
-        <a href="#/" aria-current={!services?"page":undefined}>Задачи</a>
-        <a href="#/services" aria-current={services?"page":undefined}>Услуги</a>
-      </nav>}
-    </div>
-    {showCategories && <SearchDock cat={cat} cats={categories} select={setCat}>
+  const tools = browsing && (
       <div className="feed-tools">
-        <Finder category={cat} query={finderQuery} change={!services && aiMode ? editAi : search} ai={services?undefined:{
+        <Finder category={p.wide ? undefined : cat} query={finderQuery} change={!services && aiMode ? editAi : search} ai={services?undefined:{
           active:aiMode || !!aiRes,busy:aiBusy,
           onToggle:()=>{
             if(finderQuery.trim().length>=2)void runAiSearch();
@@ -1162,11 +1152,41 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
           <span className="filters-label">Фильтры{chips.length > 0 && " · " + chips.length}</span>
         </button>
       </div>
+  );
+  return <main className="page feed">
+    {banner}
+    {!!uid && !services && <GuestBookmarks key={uid} uid={uid}/>}
+    {p.wide ? <>
+    {services && <header className="feed-entry"><div><h1>Услуги</h1><p>{paymentLabel}</p></div></header>}
+    {featuredAboveFilters && featured}
+    <div className="feed-controls">
+      <div className="feed-modes">
+        {market && p.wide && <nav className="market-switch has-bubble" aria-label="Раздел ленты">
+          <SilverBubble memory={p.marketMotion} />
+          <a href="#/" aria-current={!services ? "page" : undefined}><Icon n="case" s={16} />Задачи</a>
+          <a href="#/services" aria-current={services ? "page" : undefined}><Icon n="grid" s={16} />Услуги</a>
+        </nav>}
+        {!services && <div className="discovery-tabs has-bubble">
+          <SilverBubble />
+          {["Все", "Для тебя", "Избранное"].map(v => <button key={v} type="button" aria-pressed={mode === v} onClick={() => change(v)}>{v}</button>)}
+        </div>}
+      </div>
+      {tools}
+    </div>
+    </> : <>
+    {featured}
+    <div className="x-title">
+      <div><h1>{services?"Услуги":"Лента"}</h1><small>{paymentLabel}</small></div>
+      {market && <nav className="market-switch has-bubble" aria-label="Раздел ленты">
+        <SilverBubble memory={p.marketMotion}/>
+        <a href="#/" aria-current={!services?"page":undefined}>Задачи</a>
+        <a href="#/services" aria-current={services?"page":undefined}>Услуги</a>
+      </nav>}
+    </div>
+    {showCategories && <SearchDock cat={cat} cats={categories} select={setCat}>
+      {tools}
     </SearchDock>}
-    {p.wide&&!services&&<div className="discovery-tabs has-bubble">
-      <SilverBubble/>
-      {["Все","Для тебя","Избранное"].map(v=><button key={v} type="button" aria-pressed={mode===v} onClick={()=>change(v)}>{v}</button>)}
-    </div>}
+    </>}
     {!services && (aiMode || aiBusy || aiRes) && (
       aiBusy ? <div className="ai-hint" role="status">✦ ИИ подбирает задачи…</div> :
       aiRes ? <Suspense fallback={<InlineFallback />}><AiSearchResultsPanel res={aiRes} onReset={clearAi} onApply={filters=>{
@@ -1183,6 +1203,15 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
         <button type="button" className="ai-reset" aria-label="Сбросить ИИ" onClick={clearAi}><Icon n="x" s={16}/></button>
       </div>
     )}
+    {p.wide && showCategories && <div className="category-scroll">
+      <div className="category-track">
+        <SilverBubble />
+        {["", ...categories].map(c =>
+          <button key={c} data-cat={c || undefined} className={"chip" + (cat === c ? " on" : "")} aria-pressed={cat === c} onClick={() => setCat(cat === c ? "" : c)}>
+            <CategoryIcon name={c || undefined} />{c || "Все"}
+          </button>)}
+      </div>
+    </div>}
     {refinements}
     {(browsing || (services && p.wide)) && <>
     <div className="results-bar xref-bar">

@@ -71,8 +71,8 @@ export function SearchDock({children,cat,cats,select}:{children:ReactNode;cat:st
     function paint(){
       frame=0;
       const nav=document.querySelector<HTMLElement>(".topnav,.mhead");
-      const top=nav?.getBoundingClientRect().bottom??0;
-      const delta=top-el.previousElementSibling!.getBoundingClientRect().bottom;
+      const top=Math.max(0,nav?.getBoundingClientRect().bottom??0);
+      const delta=top-(el.previousElementSibling?.getBoundingClientRect().bottom??top);
       el.style.setProperty("--dock-top",Math.max(0,top)+"px");
       el.style.setProperty("--p",String(reduced.matches?1:Math.max(0,Math.min(1,delta/110))));
     }
