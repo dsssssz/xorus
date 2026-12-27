@@ -25,7 +25,8 @@ export async function fixture(demo=true) {
     transactionSync: (fn:()=>unknown) => db.transaction(fn)(),
     getAlarm: async () => 1,
   };
-  const api = new XorusDB({storage, blockConcurrencyWhile:(fn:()=>unknown) => fn()},
+  class FixtureDB extends XorusDB { override get strictAccess(){return this.env.XORUS_PILOT==="1"} }
+  const api = new FixtureDB({storage, blockConcurrencyWhile:(fn:()=>unknown) => fn()},
     {PRIV:{get:async(key:string)=>key==="kupol-rules"?JSON.stringify(testRules):null},DB:{}, DEMO_LOGIN:demo?"1":"0"});
   await api.ready;
   api.migrate();

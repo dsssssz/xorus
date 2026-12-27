@@ -22,7 +22,7 @@ function matchWord(word: string) {
 export function taskFeedQuery(params: URLSearchParams, account?: {id:number;role:string}) {
   const conditions = [
     "t.private_teen IS NULL", "t.status='open'", "(t.expires_at IS NULL OR t.expires_at>?)",
-    account ? "u.status IN ('active','review')" : "u.status='active' AND u.role='customer'",
+    account ? "u.status IN ('active','review')" : "u.status='active' AND u.role IN ('customer','teen')",
   ];
   const args: (string|number)[] = [Date.now()];
   if (account?.role === "teen") {
