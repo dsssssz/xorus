@@ -1,7 +1,7 @@
 import React,{useEffect,useSyncExternalStore,useRef,useState} from "react";
 import {ParticleSphere} from "./ParticleSphere";
 import {ApiError,call} from "./api";
-import {Sheet,rub} from "./ui";
+import {Sheet,rub,useSheetLock} from "./ui";
 
 type Mode="analyze"|"work";
 type Match={id:number;serviceId?:number;kind:"service"|"task"|"executor";title:string;price:number;reason:string};
@@ -179,6 +179,7 @@ function ConsultForm({query,context,close}:{query:string;context:ReturnType<type
   const [busy,wait]=useState(false);
   const [result,set]=useState<Result>();
   const [error,setError]=useState("");
+  const panel=useSheetLock(true);
   const dialog=useRef<HTMLDialogElement>(null);
   const content=useRef<HTMLDivElement>(null);
   const seq=useRef(0),last=useRef<{value:string;mode:Mode}>({value:"",mode:"analyze"});
@@ -210,14 +211,27 @@ function ConsultForm({query,context,close}:{query:string;context:ReturnType<type
     const el=dialog.current!;
     el.showModal();
     const viewport=window.visualViewport;
-    function resize(){
-      if(viewport){el.style.height=viewport.height+"px";el.style.top=viewport.offsetTop+"px"}
+    const frame=panel.current!;
+    function syncViewport(){
+      const focused=document.activeElement?.matches(".ai-input input");
+      el.dataset.kb=focused||(viewport&&viewport.height<window.innerHeight*.78)?"1":"0";
+      if(!viewport)return;
+      // The panel is absolute within the fixed dialog. Subtract any Safari pan already applied.
+      frame.style.top=viewport.offsetTop-el.getBoundingClientRect().top+"px";
+      frame.style.height=viewport.height+"px";
     }
-    resize();viewport?.addEventListener("resize",resize);viewport?.addEventListener("scroll",resize);
+    syncViewport();
+    viewport?.addEventListener("resize",syncViewport);
+    viewport?.addEventListener("scroll",syncViewport);
+    el.addEventListener("focusin",syncViewport);
+    el.addEventListener("focusout",syncViewport);
     void submit(query,"work");
     return ()=>{
       seq.current++;el.close();
-      viewport?.removeEventListener("resize",resize);viewport?.removeEventListener("scroll",resize);
+      viewport?.removeEventListener("resize",syncViewport);
+      viewport?.removeEventListener("scroll",syncViewport);
+      el.removeEventListener("focusin",syncViewport);
+      el.removeEventListener("focusout",syncViewport);
     };
   },[]);
   const chips=context.taskId?["Оценить бюджет","Проверить риски","Разбери задачу"]:
@@ -232,42 +246,44 @@ function ConsultForm({query,context,close}:{query:string;context:ReturnType<type
   }
   return <dialog ref={dialog} className="ai-studio" aria-label="XORUS" onCancel={close}
     onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();close()}}}>
-    <div className="ai-status" role="status">{voice.listening?"Слушаю…":busy?"Анализирую…":"XORUS"}</div>
-    <div className={"ai-content"+(answer||error?" answered":"")} ref={content}>
-      <div className="ai-orbit"><ParticleSphere state={state} size={264} interactive audioLevel={voice.level}/></div>
-      {state==="idle"&&!error&&<div className="ai-actions">{chips.map(c=><button key={c} onClick={()=>submit(c)}>{c}</button>)}</div>}
-      {error&&<div className="ai-answer" role="alert"><p>{error}</p></div>}
-      {answer&&<div className="ai-answer" aria-live="polite">
-        <p>{answer.reply}</p>
-        {!!answer.items.length&&<>
-          <label className="ai-priority">{work?"Срочнее":"Дешевле"}
-            <input aria-label="Приоритет" type="range" min="-1" max="1" step=".1" value={priority} onChange={e=>rank(+e.target.value)}
-              onPointerUp={e=>submit(last.current.value,last.current.mode,+e.currentTarget.value)}
-              onKeyUp={e=>{if(/^(Arrow|Home|End|Page)/.test(e.key))submit(last.current.value,last.current.mode,priority)}}/>
-            {work?"Дороже":"Опытнее"}
-          </label>
-          <div className="ai-track">{answer.items.map(x=><article key={x.id}>
-            <b>{rub(x.price)}</b><h3>{x.title}</h3><small>{x.reason}</small>
-            <button onClick={()=>openMatch(x)}>Открыть</button>
-          </article>)}</div>
-        </>}
-      </div>}
-    </div>
-    {voice.transcript&&<div className="ai-transcript">{voice.transcript}</div>}
-    {keyboard&&<form className={"ai-input"+(busy?" active":"")} onSubmit={e=>{
-      e.preventDefault();if(!busy&&text.trim()){void submit(text);edit("");e.currentTarget.querySelector("input")?.blur()}
-    }}>
-      <input autoFocus maxLength={500} aria-label="Запрос" value={text} placeholder="Спросить XORUS" onChange={e=>edit(e.target.value)}/>
-      <button disabled={busy||!text.trim()} aria-label="Отправить">↑</button>
-    </form>}
-    <div className="ai-controls">
-      <button aria-label="Клавиатура" aria-pressed={keyboard} disabled={voice.listening} onClick={()=>toggleKeyboard(!keyboard)}>
-        <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.2M10 9h.2M14 9h.2M18 9h.2M6 12h.2M10 12h.2M14 12h.2M18 12h.2M8 15h8"/></svg>
-      </button>
-      <button className="ai-mic" aria-label="Голосовой ввод" aria-pressed={voice.listening} disabled={busy} onClick={()=>{toggleKeyboard(false);voice.toggle()}}>
-        <svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M9 22h6"/></svg>
-      </button>
-      <button aria-label="Закрыть" onClick={close}><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <div ref={panel} className="ai-viewport">
+      <div className="ai-status" role="status">{voice.listening?"Слушаю…":busy?"Анализирую…":"XORUS"}</div>
+      <div className={"ai-content"+(answer||error?" answered":"")} ref={content}>
+        <div className="ai-orbit"><ParticleSphere state={state} size={264} interactive audioLevel={voice.level}/></div>
+        {state==="idle"&&!error&&<div className="ai-actions">{chips.map(c=><button key={c} onClick={()=>submit(c)}>{c}</button>)}</div>}
+        {error&&<div className="ai-answer" role="alert"><p>{error}</p></div>}
+        {answer&&<div className="ai-answer" aria-live="polite">
+          <p>{answer.reply}</p>
+          {!!answer.items.length&&<>
+            <label className="ai-priority">{work?"Срочнее":"Дешевле"}
+              <input aria-label="Приоритет" type="range" min="-1" max="1" step=".1" value={priority} onChange={e=>rank(+e.target.value)}
+                onPointerUp={e=>submit(last.current.value,last.current.mode,+e.currentTarget.value)}
+                onKeyUp={e=>{if(/^(Arrow|Home|End|Page)/.test(e.key))submit(last.current.value,last.current.mode,priority)}}/>
+              {work?"Дороже":"Опытнее"}
+            </label>
+            <div className="ai-track">{answer.items.map(x=><article key={x.id}>
+              <b>{rub(x.price)}</b><h3>{x.title}</h3><small>{x.reason}</small>
+              <button onClick={()=>openMatch(x)}>Открыть</button>
+            </article>)}</div>
+          </>}
+        </div>}
+      </div>
+      {voice.transcript&&<div className="ai-transcript">{voice.transcript}</div>}
+      {keyboard&&<form className={"ai-input"+(busy?" active":"")} onSubmit={e=>{
+        e.preventDefault();if(!busy&&text.trim()){void submit(text);edit("");e.currentTarget.querySelector("input")?.blur()}
+      }}>
+        <input autoFocus maxLength={500} aria-label="Запрос" value={text} placeholder="Спросить XORUS" onChange={e=>edit(e.target.value)}/>
+        <button disabled={busy||!text.trim()} aria-label="Отправить">↑</button>
+      </form>}
+      <div className="ai-controls">
+        <button aria-label="Клавиатура" aria-pressed={keyboard} disabled={voice.listening} onClick={()=>toggleKeyboard(!keyboard)}>
+          <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.2M10 9h.2M14 9h.2M18 9h.2M6 12h.2M10 12h.2M14 12h.2M18 12h.2M8 15h8"/></svg>
+        </button>
+        <button className="ai-mic" aria-label="Голосовой ввод" aria-pressed={voice.listening} disabled={busy} onClick={()=>{toggleKeyboard(false);voice.toggle()}}>
+          <svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M9 22h6"/></svg>
+        </button>
+        <button aria-label="Закрыть" onClick={close}><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
     </div>
   </dialog>;
 }

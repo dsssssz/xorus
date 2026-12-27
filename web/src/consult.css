@@ -33,11 +33,16 @@ body:has(.sheet.on:not(.task-sheet)) .ai-float{visibility:hidden}
 .companion-setting i:after{content:"";display:block;width:26px;height:26px;border-radius:50%;background:white;box-shadow:0 1px 5px #14141630;transition:transform .2s}
 .companion-setting[aria-checked=true] i{background:#141416}
 .companion-setting[aria-checked=true] i:after{transform:translateX(18px)}
-body:has(.ai-studio[open]){overflow:hidden}
-.ai-studio::backdrop{background:transparent}
+.ai-studio::backdrop{
+  position:fixed;inset:min(-150px,-100vh) 0;
+  background:rgba(248,249,251,.96);-webkit-backdrop-filter:blur(28px);backdrop-filter:blur(28px)
+}
 .ai-studio[open]{
   position:fixed;inset:0;z-index:95;margin:0;border:0;width:100%;height:100dvh;max-height:none;max-width:none;
-  background:rgba(248,249,251,.88);backdrop-filter:blur(28px) saturate(140%);-webkit-backdrop-filter:blur(28px) saturate(140%);
+  padding:0;background:transparent;overflow:visible
+}
+.ai-viewport{
+  position:absolute;inset:0 0 auto;height:100dvh;
   padding:calc(18px + env(safe-area-inset-top)) 0 calc(24px + env(safe-area-inset-bottom));
   display:flex;flex-direction:column;align-items:center;color:#111215;text-align:center;overflow:hidden;
   animation:ai-enter .36s cubic-bezier(.2,.8,.2,1);color-scheme:light
@@ -85,6 +90,12 @@ body:has(.ai-studio[open]){overflow:hidden}
 .ai-mic[aria-pressed=true]{animation:ai-halo 1s ease-in-out infinite alternate}
 @keyframes ai-halo{to{box-shadow:0 0 0 12px #b4bbc64d,0 0 32px #7a828e66}}
 .ai-studio button:active{transform:scale(.95)}
+.ai-studio[data-kb="1"] .ai-viewport{padding:4px 0 8px}
+.ai-studio[data-kb="1"] .ai-status{padding:4px 14px;flex:none}
+.ai-studio[data-kb="1"] .ai-orbit{height:72px;margin:0;transition:none}
+.ai-studio[data-kb="1"] .ai-orbit canvas{transform:translateY(-13px) scale(.37);transition:none}
+.ai-studio[data-kb="1"] .ai-content{flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.ai-studio[data-kb="1"] .ai-controls{flex:none;margin-top:10px}
 @media(max-height:680px){.ai-orbit{margin-top:0}.ai-controls{margin-top:10px}}
 @media(prefers-reduced-motion:reduce){
   .ai-studio,.ai-studio *,.ai-input:before,.ai-quick button,.number-flip .digit-drum,body .sheet.on{animation:none!important;transition:none!important}
