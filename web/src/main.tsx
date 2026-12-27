@@ -85,6 +85,7 @@ import "./mobile-floating.css";
 import "./consult.css";
 import {CompanionSwitch,Consultant,consult,consumeService,usePress} from "./Consultant";
 import "./auth.css";
+import "./feed-pills.css";
 import { useCompactLayout } from "./useCompactLayout";
 import { HowItWorks, PublicProfile, ShareProfile, ProfileQr } from "./Trust";
 
@@ -862,14 +863,13 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
   const list=taskPage.data?.tasks ?? (taskPage.loading || taskPage.error ? [] : localList);
   const pageInfo=taskPage.data;
   const entries=services ? catalog:all;
-  const counts = useMemo(() => { const c: Record<string, number> = {}; for (const t of entries||[]) c[t.cat] = (c[t.cat] || 0) + 1; return c; }, [entries]);
   const u = p.me?.user;
   const banner = (<>
     {down && data && <DownNote message={down} onRetry={load} loading={loading} network={network} />}
     {p.me && p.me.questions > 0 && <button className="qbanner" onClick={p.onQuestions}><Icon n="shield" s={22} /><span style={{ flex: 1 }}><b>Есть вопросы по проверке</b><br /><span style={{ fontSize: 13, opacity: .8 }}>Ответь, когда будет удобно. Можно отказаться.</span></span><Icon n="chev" s={18} /></button>}
   </>);
   const chips=[
-    {label:cat,remove:()=>setCat("")},
+    {label:cat,remove:()=>setCat(""),category:true},
     {label:q.trim()?"«"+q.trim()+"»":"",remove:()=>setQ("")},
     {label:!services && easy?"Без опыта":"",remove:()=>setEasy(false)},
     {label:days?deadlineName(days):"",remove:()=>setDays(0)},
@@ -1016,6 +1016,11 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
     </nav>}
   </>;
   const count=!services && !cat && !q.trim() && !days && !budget && !customBudget && !easy ? pageInfo?.total ?? entries?.length ?? 0 : entries?.length ?? 0;
+  const categories = data?.cats || data?.platform?.cats || CATS;
+  const showCategories = browsing && (!services || !!count);
+  const visibleChips = !p.wide && showCategories && categories.includes(cat)
+    ? chips.filter(chip => !chip.category)
+    : chips;
   const [passHover, setPassHover] = useState<any>(null);
   const passAll = useMemo(() => [...(entries ?? [])].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0)), [entries]);
   const passMax = passAll.reduce((max, task) => Math.max(max, task.price), 0);
@@ -1171,12 +1176,12 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
         <button type="button" className="ai-reset" aria-label="Сбросить ИИ" onClick={clearAi}><Icon n="x" s={16}/></button>
       </div>
     )}
-    {browsing && (!services || !!count) && <div className="category-scroll">
+    {showCategories && <div className="category-scroll">
       <div className="category-track">
         <SilverBubble />
-        {["", ...(data?.cats || data?.platform?.cats || CATS)].map(c =>
+        {["", ...categories].map(c =>
           <button key={c} data-cat={c || undefined} className={"chip" + (cat === c ? " on" : "")} aria-pressed={cat === c} onClick={() => setCat(cat === c ? "" : c)}>
-            <CategoryIcon name={c || undefined} />{c || "Все"} {(!q.trim() && !days && !budget && !customBudget && !easy) && <span>{c ? counts[c] || 0 : count}</span>}
+            <CategoryIcon name={c || undefined} />{c || "Все"}
           </button>)}
       </div>
     </div>}
@@ -1196,8 +1201,8 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
         {chips.length > 0 && <button type="button" className="xref-sort-reset" onClick={reset}>Сбросить</button>}
       </div>
     </div>
-    {chips.length > 0 && <div className="applied-filters">
-      {chips.map(({ label, remove }, i) => <button key={i} className={!services && mode !== "Все" && label === mode ? "applied-mode" : ["Дороже","Дешевле","Сначала короткие"].includes(label || "") ? "applied-sort" : undefined} onClick={remove} aria-label={"Убрать фильтр " + label}>
+    {visibleChips.length > 0 && <div className="applied-filters">
+      {visibleChips.map(({ label, remove }, i) => <button key={i} className={!services && mode !== "Все" && label === mode ? "applied-mode" : ["Дороже","Дешевле","Сначала короткие"].includes(label || "") ? "applied-sort" : undefined} onClick={remove} aria-label={"Убрать фильтр " + label}>
         <span>{label}</span><Icon n="x" s={13} />
       </button>)}
     </div>}

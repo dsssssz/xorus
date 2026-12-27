@@ -1,0 +1,101 @@
+#root .app .page.feed :is(.market-switch, .category-track, .discovery-tabs, .xref-sort) > .sliding-bubble[data-silver],
+#root .app .page.feed :is(.market-switch a, .category-track button)::before,
+#root .app .page.feed :is(.market-switch a, .category-track button)::after {
+  display: none !important;
+}
+
+#root .app .page.feed :is(.market-switch, .category-track, .discovery-tabs, .xref-sort) {
+  padding: 0;
+  gap: 8px;
+  height: auto;
+  background: transparent !important;
+  border: 0;
+  box-shadow: none !important;
+  overflow: visible;
+}
+#root .app .page.feed .category-scroll {
+  padding-block: 12px !important;
+  margin-block: -3px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-behavior: smooth;
+}
+#root .app .page.feed :is(.market-switch a, .category-track button.chip, .discovery-tabs button, .xref-sort-btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 44px !important;
+  min-height: 44px !important;
+  padding: 0 14px;
+  border-radius: 999px !important;
+  border: 1px solid #e1e4e8 !important;
+  background: linear-gradient(#fff, #fafbfc) !important;
+  box-shadow: inset 0 1px white, 0 2px 2px #1a25301a, 0 3px 6px #1a253009 !important;
+  color: #414750 !important;
+  font-weight: 550;
+  white-space: nowrap;
+  transition: transform .16s ease-out !important;
+}
+#root .app .page.feed :is(.market-switch a, .category-track button.chip) svg {
+  display: block;
+  opacity: 1;
+  color: inherit;
+}
+#root .app .page.feed :is(.discovery-tabs, .xref-sort) button:not([aria-pressed=true]) {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+#root .app .page.feed .market-switch a[aria-current] {
+  background: linear-gradient(#dce0e5, #eef0f3) !important;
+  border-color: #d7dbe0 !important;
+  box-shadow: inset 0 2px 4px #20283926, 0 1px 1px white !important;
+  color: #13161b !important;
+  font-weight: 650;
+}
+#root .app .page.feed :is(.category-track button.chip.on, .discovery-tabs button[aria-pressed=true]) {
+  border-color: transparent !important;
+  background:
+    radial-gradient(ellipse 52% 24% at 40% 8%,#fff 5%,#ffffffe6 35%,transparent 100%) padding-box,
+    radial-gradient(ellipse 53% 10% at 57% 92%,#fff9,transparent) padding-box,
+    linear-gradient(112deg,transparent 9%,#fff8 23%,transparent 42%,#535f721f 64%,#fff9 78%,transparent 93%) padding-box,
+    linear-gradient(#9da5af 0%,#fdfefe 15%,#f1f3f6 37%,#c4cbd2 64%,#e0e5e9 83%,#a7afb8 94%,#6f7781) padding-box,
+    linear-gradient(165deg,#777f89,#fdfefe 19%,#818995 43%,#fff 63%,#646e7b 89%,#b5bdc6) border-box !important;
+  box-shadow: inset 0 1px white, 0 2px 2px #1a25301a, 0 3px 6px #1a253009 !important;
+  color: #13161b !important;
+  font-weight: 650;
+}
+#root .app .page.feed .discovery-tabs button {
+  min-width: 44px !important;
+}
+#root .app .page.feed .discovery-tabs button[aria-pressed=true] {
+  min-width: 60px !important;
+  padding-inline: clamp(8px, 4vw, 18px) !important;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #root .app .page.feed :is(.market-switch a, .category-track button, .discovery-tabs button, .xref-sort-btn):active {
+    transform: scale(.96) !important;
+  }
+}
+@media (max-width: 768px) {
+  #root .app .page.feed .xm-market-switch { margin: 8px 0 0; }
+  #root .app .page.feed .category-track button.chip { padding: 0 12px; font-size: 12.5px; }
+}
+
+#root .feed .xref-sort-btn { margin-inline: 0; }
+
+@media (max-width: 768px) {
+  @layer actions {
+    #root .app:has(.page.feed) .mhead .guest-actions .btn,
+    #root .feed :is(.feed-tools .filters-button, .search.finder, .finder-ai,
+      .xm-market-switch a, .category-track button.chip) {
+      min-height: 44px !important;
+      height: 44px !important;
+    }
+    #root .feed .feed-tools .filters-button { min-width: 44px !important; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #root .app .page.feed .category-scroll { scroll-behavior: auto; }
+}
