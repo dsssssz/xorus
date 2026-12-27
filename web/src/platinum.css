@@ -1,9 +1,11 @@
 .wallet-card,.metal-hero{position:relative;width:min(100%,382px);aspect-ratio:318/188;margin:auto;cursor:pointer}
 .metal-face,.metal-tilt{position:absolute;inset:0}
-.metal-face,.metal-tilt{transform-style:preserve-3d;transition:transform .45s cubic-bezier(.2,.8,.25,1)}
-.metal-tilt{transition-duration:.17s}
+.metal-face,.metal-tilt{transform-style:preserve-3d}
+.metal-hero .metal-face,.metal-tilt{will-change:transform}
+.metal-face{transform:rotateY(0deg);transition:transform .48s cubic-bezier(.33,0,.2,1)}
 .metal-face.turned{transform:rotateY(180deg)}
-.metal-tilt .xcard-sheen{translate:var(--light,0) 0}
+.metal-hero{perspective:900px;-webkit-tap-highlight-color:transparent;user-select:none}
+@media(prefers-reduced-motion:reduce){.metal-face{transition:none}}
 .finance-mask{position:fixed;inset:0;background:#fff;z-index:59;display:flex;align-items:end;justify-content:center}
 .finance{width:100%;height:100dvh;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;padding-top:max(22px,env(safe-area-inset-top));}
 .metal-hero{width:min(82%,410px);aspect-ratio:318/188;transform-origin:top left;margin-bottom:19px;touch-action:pan-y}
@@ -13,8 +15,6 @@
 .finance-body button{font-family:inherit;cursor:pointer}
 .finance>header button,.metal-actions button,.metal-choice button{display:grid;place-items:center;border:0;background:#f3f4f6;color:#17181b;border-radius:99px;width:34px;height:34px;padding:0}
 .metal-choice,.metal-actions{display:flex;justify-content:center;margin:5px 0 13px}
-.metal-choice button{width:auto;height:26px;padding:0 6px;font-size:12px;background:none;color:#787d85}
-.metal-choice button[aria-pressed=true]{color:#111;font-weight:700}
 .metal-actions{gap:clamp(30px,12vw,65px);padding-bottom:22px}
 .finance-body .metal-actions>button{display:flex;flex-direction:column;justify-content:flex-start;align-items:center;gap:8px;overflow:visible;width:54px;height:54px;border:0;border-radius:50%;background:#eff1f4;font-size:12px;font-weight:600;color:#15161a;padding:0}
 .metal-actions>button svg,.metal-actions .xwallet-arrow{display:grid;place-items:center;height:54px;flex:none;font-size:26px}
@@ -54,8 +54,6 @@ body .xcard-face:is(:hover,:active) .xcard-sweep,.mobile-top-deck:is(:hover,:act
 .finance .profile-ledger .bento-head{flex-wrap:wrap}
 .finance .profile-ledger .s2-pager{flex-wrap:wrap}
 .finance .metal-actions>button{white-space:nowrap}
-.finance-body:has(.metal-choice button:not(:empty)) .metal-choice{flex-wrap:wrap}
-.finance-body:has(.metal-choice button:not(:empty)) .metal-choice button[aria-pressed=true]{background:#eef0f4}
 .fluid-price:focus-within .rolling:after{content:"";width:1px;background:currentColor;animation:gleam .55s infinite alternate}
 
 .wallet-stack{position:relative;width:min(92%,382px);height:78px;overflow:clip;margin:auto;cursor:pointer;padding-top:16px}
@@ -135,3 +133,19 @@ dialog.qr-profile{position:fixed;inset:0;margin:0;width:100%;max-width:none;heig
 @keyframes wallet-reveal{0%,15%{opacity:0}100%{opacity:1}}
 .finance .s2-wallet-filters{flex-wrap:nowrap}
 .finance .s2-wallet-filters select{flex:1 1 0;min-width:0;padding:0 28px 0 10px}
+
+.metal-choice{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:6px;max-width:342px;margin-inline:auto;overflow-anchor:none}
+.metal-choice button{grid-template-columns:minmax(0,1fr);min-width:0;width:auto;height:auto;gap:4px;background:none;color:#3a3f47;border-radius:8px;font-size:13px;line-height:16px;font-weight:600}
+.metal-sample{display:grid;place-items:center;width:100%;aspect-ratio:318/188;border-radius:7px;box-shadow:inset 0 0 0 1px #17181b22;font-size:10px;font-weight:850;margin-bottom:4px;position:relative}
+.metal-sample::before{content:"";position:absolute;inset:4px;border:1px solid currentColor;opacity:.38;border-radius:4px}
+.metal-choice [aria-pressed=true] .metal-sample{outline:2px solid #4b515a;outline-offset:2px}
+.metal-choice small{display:flex;align-items:center;gap:3px;color:#5f6670;white-space:nowrap;font-size:11px}
+.parent-prompt p,.account-preferences .tgbox{color:#4b515a;font-size:15px;line-height:1.45}
+.account-preferences .input{font-size:16px}
+.account-preferences button,.parent-prompt button,button.profile-metric-cell{min-height:44px}
+button.profile-metric-cell{background:none;border:0;font:inherit;cursor:pointer}
+.metal-remaining{min-height:22px;font-size:13px}
+.scrim:has(+ .sheet .parent-prompt){z-index:64}
+.sheet:has(.parent-prompt){z-index:65}
+
+.vx5-card-tilt{touch-action:pan-y}

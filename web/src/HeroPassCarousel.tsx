@@ -51,7 +51,7 @@ export function HeroPassCarousel({ tasks, count, maxPrice, services, tone, onOpe
     raf: 0,
     lastFrame: 0,
     wheelTimer: 0 as any,
-    lastTap: 0,
+    lastTap: null as Pick<PointerEvent,"timeStamp"|"clientX"|"clientY"|"pointerType"> | null,
     base: 0,
     rx: 256,
     ptrX: 0,
@@ -292,6 +292,7 @@ export function HeroPassCarousel({ tasks, count, maxPrice, services, tone, onOpe
 
     if (!st.moved && Math.abs(dx) > 7) {
       st.moved = true;
+      st.lastTap = null;
       st.hoveredSlot = null;
       setHovered(null);
       onHoverTask(null);
@@ -318,6 +319,7 @@ export function HeroPassCarousel({ tasks, count, maxPrice, services, tone, onOpe
   const onPointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
     const st = phys.current;
     if (!st.dragging) return;
+    if (e.type === "pointercancel") st.lastTap = null;
     st.dragging = false;
     e.currentTarget.classList.remove("dragging");
     if (st.moved) {
@@ -393,19 +395,16 @@ export function HeroPassCarousel({ tasks, count, maxPrice, services, tone, onOpe
           tabIndex={0}
           aria-pressed={flipped}
           aria-label={flipped ? "Перевернуть карту XORUS Centurion на лицевую сторону" : "Перевернуть карту XORUS Centurion на оборот"}
-          onDoubleClick={(e) => {
-            if ((e.target as HTMLElement).closest(".vx5-best-btn")) return;
-            triggerFlip();
-          }}
           onPointerUp={(e) => {
-            if (e.pointerType !== "touch" || phys.current.moved) return;
+            if (!e.isPrimary || e.button !== 0 || phys.current.moved) return;
             if ((e.target as HTMLElement).closest(".vx5-best-btn")) return;
-            const now = Date.now();
-            if (now - phys.current.lastTap < 320) {
-              phys.current.lastTap = 0;
+            const last = phys.current.lastTap;
+            if (last && last.pointerType === e.pointerType && e.timeStamp - last.timeStamp < 340 &&
+                Math.hypot(last.clientX - e.clientX, last.clientY - e.clientY) < 30) {
+              phys.current.lastTap = null;
               triggerFlip();
             } else {
-              phys.current.lastTap = now;
+              phys.current.lastTap = e.nativeEvent;
             }
           }}
           onKeyDown={(e) => {

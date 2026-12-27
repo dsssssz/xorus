@@ -1,3 +1,4 @@
+import {useParentConsent} from "./parentConsent";
 import {PriceInput} from "./Money";
 import { useCompactLayout } from "./useCompactLayout";
 import { withChunkCss } from "./lazyCss";
@@ -150,6 +151,7 @@ function ServiceTools({id,title,price,days,canReport}:{
 }
 
 export function Services({createService,serviceOpened,role,consent,cats,q,cat,budget,days,sort,login,onCatalog,onCount,onMode,pickId,onPickHandled}:{createService?:boolean;serviceOpened?:()=>void;pickId?:number|null;onPickHandled?:()=>void;onMode:(mode:string)=>void;onCount:(n:number)=>void;onCatalog:(list:any[])=>void;role?:string;consent?:boolean;cats:string[];q:string;cat:string;budget:string;days:number;sort:string;login:()=>void}){
+  const requestConsent=useParentConsent();
   const [data,set]=useState<any>(),[error,fail]=useState(""),[busy,wait]=useState(false);
   const [mode,tab]=useState("Каталог"),[open,edit]=useState(false);
   const [order,confirm]=useState<any>();
@@ -186,6 +188,7 @@ export function Services({createService,serviceOpened,role,consent,cats,q,cat,bu
     return ()=>clearInterval(id);
   },[path,open,!!order]);
   async function act(url:string,body:any={},ok=""){
+    if(requestConsent && (url==="/service-orders" || url.endsWith("/accept")))return requestConsent();
     if(busy)return;
     wait(true);
     try{
@@ -235,7 +238,7 @@ export function Services({createService,serviceOpened,role,consent,cats,q,cat,bu
         {["Каталог",...(teen?["Мои услуги"]:[]),...(customer?["Исполнители"]:[]),...(role?["Запросы"]:[])].map(v=>
           <button key={v} aria-pressed={v===mode} onClick={()=>tab(v)}>{v}{v==="Запросы"&&pending>0?" · "+pending:""}</button>)}
       </div>
-      {teen && <button className="btn black sm market-add-btn" onClick={()=>consent?edit(true):toast("Для публикации нужно согласие родителя")}>+ Услуга</button>}
+      {teen && <button className="btn black sm market-add-btn" onClick={requestConsent ?? (()=>consent?edit(true):toast("Для публикации заверши проверки в профиле"))}>+ Услуга</button>}
     </div>}
     {error && <button className="note" onClick={reload}>{error} · Повторить</button>}
     {!data&&!error && <p className="empty"><XLoader />Загружаем услуги…</p>}
@@ -356,6 +359,7 @@ export function Candidates({id}:{id:number}){
 }
 
 export function ChatTools({c,refresh}:{c:any;refresh:()=>void}){
+  const requestConsent=useParentConsent();
   const [values,set]=useState<{amount:string;days:string}|null>(null);
   const [busy,wait]=useState(false);
   const teen=c.role==="teen";
@@ -370,7 +374,7 @@ export function ChatTools({c,refresh}:{c:any;refresh:()=>void}){
       <p>Это предложение для обсуждения. Если оффер уже отправлен, его условия сохранятся. Перед принятием проверь сумму и срок.</p>
       <button className="btn black wide" disabled={busy} onClick={async()=>{
         wait(true);
-        try{await call("/chats/"+c.id+"/bid",values);set(null);refresh();}catch(e){toast((e as Error).message);}finally{wait(false);}
+        try{if(requestConsent)return requestConsent();await call("/chats/"+c.id+"/bid",values);set(null);refresh();}catch(e){toast((e as Error).message);}finally{wait(false);}
       }}>Предложить</button>
     </Sheet>
   </div>;

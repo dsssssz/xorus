@@ -10,7 +10,6 @@
 .profile-header[data-card-skin="centurion"]{--banner-a:#F4F6F5;--banner-b:#EBEEED;--banner-glow:rgba(24,44,33,.09)}
 .profile-header[data-card-skin="platinum"]{--banner-a:#F4F6FA;--banner-b:#E8ECF3;--banner-glow:rgba(138,154,178,.16)}
 .profile-header[data-card-skin="gold"]{--banner-a:#FAF7EE;--banner-b:#F3ECDA;--banner-glow:rgba(212,168,78,.18)}
-.profile-header[data-card-skin="emerald"]{--banner-a:#F1F7F4;--banner-b:#E4EFEA;--banner-glow:rgba(16,112,80,.14)}
 .profile-header[data-card-skin="obsidian"]{--banner-a:#F3F4F7;--banner-b:#E7E9EF;--banner-glow:rgba(38,44,58,.11)}
 
 .profile-banner{
@@ -449,7 +448,6 @@
  .profile-wallet-slot{order:1}
  .bento-income,.bento-tasks{order:2}
  .bento-portfolio{order:3}
- .bento-awards{order:4}
  .profile-safety{order:5}
  .profile-ledger{order:6}
  .profile-settings{order:7}

@@ -289,7 +289,7 @@ function ProfileFields({ user, cover, photosAllowed, refresh, close }: ProfileEd
   </form>;
 }
 
-export function AccountBlock(p: { telegramOnly?: boolean; role: string; demo?: boolean; balance?: number; minWithdraw?: number; onLogout: () => void }) {
+export function AccountBlock(p: { settings: () => void; telegramOnly?: boolean; role: string; demo?: boolean; balance?: number; minWithdraw?: number; onLogout: () => void }) {
   const [sheet, setSheet] = useState<"" | "password" | "delete">("");
   const [pw, setPw] = useState({ old: "", password: "" }); const [delPw, setDelPw] = useState(""); const [forfeitOk, setForfeitOk] = useState(false); const [busy, setBusy] = useState(false); const [e, setE] = useState("");
   const minW = p.minWithdraw ?? 500;
@@ -303,6 +303,7 @@ export function AccountBlock(p: { telegramOnly?: boolean; role: string; demo?: b
   return (<>
     <div className="sect"><span className="h2">Аккаунт</span></div>
     <div className="card setlist">
+      <Row ic="lock" label="Настройки" onClick={p.settings} />
       {!p.telegramOnly && <Row ic="lock" label="Сменить пароль" onClick={() => open("password")} />}
       <Row ic="shield" label="Правила и документы" onClick={() => go("/terms")} />
       <Row ic="chat" label="Помощь и поддержка" onClick={() => go("/help")} />

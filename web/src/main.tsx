@@ -1,3 +1,4 @@
+import { ParentConsent, useParentConsent } from "./parentConsent";
 import { initTelegramWebApp, syncTelegramBackButton } from "./telegramWebApp";
 import { LoadError } from "./LoadError";
 import type { Chat, Task } from "./api";
@@ -92,7 +93,7 @@ const RadarView = lazy(() => withChunkCss("RadarView", import("./RadarView")).th
 const SitesView = lazy(() => withChunkCss("SitesView", import("./SitesView")).then(m => ({ default: m.SitesView })));
 const LiveContractComposer = lazy(() => withChunkCss("LiveContractComposer", import("./LiveContractComposer")).then(m => ({ default: m.LiveContractComposer })));
 const XorusWalletCard = lazy(() => withChunkCss("XorusWalletCard", import("./XorusWalletCard")).then(m => ({ default: m.XorusWalletCard })));
-const ProfileAwardsCard = lazy(() => withChunkCss("ProfileOverview", import("./ProfileOverview")).then(m => ({ default: m.ProfileAwardsCard })));
+const ProfileAwardsVault = lazy(() => withChunkCss("ProfileOverview", import("./ProfileOverview")).then(m => ({ default: m.ProfileAwardsVault })));
 const ProfileHeroMetrics = lazy(() => withChunkCss("ProfileOverview", import("./ProfileOverview")).then(m => ({ default: m.ProfileHeroMetrics })));
 const ProfilePortfolioCard = lazy(() => withChunkCss("ProfileOverview", import("./ProfileOverview")).then(m => ({ default: m.ProfilePortfolioCard })));
 const IncomeChart = lazy(() => withChunkCss("IncomeChart", import("./IncomeChart")).then(m => ({ default: m.IncomeChart })));
@@ -504,6 +505,7 @@ function TaskSignals({task:t, compact}:{task:Task; compact?:boolean}) {
 
 function TaskCard({ mobile, t, saved, toggle, skill, fresh, canReply, reasons, interestMatch  }: {mobile?:boolean;interestMatch:boolean;reasons?:string[];fresh:boolean;canReply:boolean; skill?: string; t: any; saved: boolean; toggle: () => void  }) {
 
+  const requestConsent=useParentConsent();
   const gesture=useRef({x:0,y:0,time:0,skip:0});
   return <article className="card tcard" data-task={t.id}
     onTouchStart={e=>{
@@ -562,6 +564,7 @@ function TaskCard({ mobile, t, saved, toggle, skill, fresh, canReply, reasons, i
           </div>
         </div>
         {!mobile && canReply && !t.responsesFull && !t.responded && <button className="btn line sm respond-quick" onClick={e=>{
+          if(requestConsent)return requestConsent();
           quickReplyId=t.id;rememberCard(t.id,e.currentTarget.closest("article")!);go("/task/"+t.id);
         }}>Откликнуться</button>}
         <Bookmark active={saved} toggle={toggle} />
@@ -1155,6 +1158,7 @@ function readReplyDraft(uid:number,taskId:number) {
   return {reply:"",inquiry:""};
 }
 function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: number }) => void; asDrawer: boolean }) {
+  const requestConsent=useParentConsent();
   useTaskOpening(p.id,p.asDrawer);
   useEffect(() => {
     if (!p.asDrawer) return;
@@ -1244,6 +1248,7 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
     return ()=>clearTimeout(timer);
   },[submitted,p.id,uid]);
   const respond = async () => {
+    if(requestConsent){requestConsent();return false}
     if(warning || busy || submitted || p.me?.eligibility?.orderAllowed===false)return false;
     setBusy(true); setE("");
     try {
@@ -1274,6 +1279,7 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
   const shareable=!!t && t.id===p.id && !t.privateOrder && (!p.me||t.status==="open");
   useEffect(()=>{if(shareable){recordView(uid,p.id);productEvent("task_opened",String(p.id));}},[shareable,uid,p.id]);
   function startReply() {
+    if(requestConsent)return requestConsent();
     setQuestion(false); beginReply(true);
     field.current?.focus({preventScroll:true});
     field.current?.scrollIntoView({block:"center"});
@@ -1331,7 +1337,7 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
           <Warning text={warning}/>
           <SafetyHelp result={help} close={()=>showHelp(undefined)}/>
           {e && <div className="err">{e}</div>}
-          {p.me?.eligibility?.orderAllowed===false ? <p className="note">
+          {requestConsent ? replyAction(<button className="btn black wide" onClick={requestConsent}>{question?"Отправить вопрос":"Откликнуться"}</button>) : p.me?.eligibility?.orderAllowed===false ? <p className="note">
             Для новых сделок заверши проверки в <a href="#/profile">профиле</a>.
           </p> : !p.me ? <>
             {replyAction(<button className="btn black wide" disabled={unsupportedResult(t.desc)} onClick={() => askAuth({ kind: "respond", route: "/task/" + p.id, taskId: p.id, text })}>Продолжить отклик</button>)}
@@ -1461,6 +1467,7 @@ function repeatDescription(d:Deal) {
 }
 
 function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onReport: (x: { chatId: number; messageId?:number }) => void; onQuestions: () => void; refreshMe: () => void }) {
+  const requestConsent=useParentConsent();
   const [c, setC] = useState<any>(null); const [text, setText] = useDraft<string>(p.me.user.id,"chat:"+p.id,""); const [busy, setBusy] = useState(false); const [compose, setCompose] = useState(false); const [e, setE] = useState("");
   const [repeatOpen,setRepeatOpen]=useState(false);
   const [deliveryId, setDeliveryId] = useState<number>();
@@ -1574,7 +1581,12 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
       }
     }
   }, [c, markRead]);
-  const act = async (path: string, body: any = {}, ok?: string) => { setBusy(true); try {
+  const act = async (path: string, body: any = {}, ok?: string) => {
+    if(requestConsent && /^\/(offers\/\d+\/accept|chats\/\d+\/(offers|terms|terms\/confirm))$/.test(path)){
+      requestConsent();
+      return false;
+    }
+    setBusy(true); try {
     const result = await call(path, body);
     if (result.deal) setC((old: any) => old?.deal?.id === result.deal.id ? { ...old, deal: result.deal } : old);
     if (ok) toast(ok);
@@ -2237,6 +2249,7 @@ function TgBlock() {
 
 const LEDGER_LABEL: Record<string, string> = { topup: "Пополнение", hold: "На удержание", release: "Выплата", refund: "Возврат", withdraw: "Вывод", withdraw_fee: "Комиссия за вывод" };
 function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
+  const requestConsent=useParentConsent();
   const [w, setW] = useState<any>(null); const [mine, setMine] = useState<any[]>([]);
   const u = p.me.user;
   const [skinId] = useCardSkin();
@@ -2263,6 +2276,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
   const [sharing,setSharing]=useState(false);
   const [walletAction,setWalletAction]=useState("");
   const hasCover = !!p.me.cover && p.me.cover !== "none";
+  const [settings,setSettings]=useState(false);
   const vault = useState<number | null>(null);
   const [menu, setMenu] = useState(false);
   useEffect(() => { if (!compact) setMenu(false); }, [compact]);
@@ -2301,13 +2315,13 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
                 <ShareProfile name={u.name} id={u.id} onShare={()=>{setMenu(false);setSharing(true)}} />
                 <button onClick={() => {
                   setMenu(false);
-                  document.querySelector(".profile-settings")?.scrollIntoView({ block: "start" });
-                }}>Настройки и облачный пароль</button>
+                  setSettings(true);
+                }}>Настройки</button>
                 <button onClick={p.onLogout}>Выйти</button>
               </div>
             </Sheet>
           </> : <ShareProfile name={u.name} id={u.id} />}
-          {p.me.reputation && <ProfileHeroMetrics info={p.me.reputation} openAwards={compact ? () => vault[1](0) : undefined} />}
+          {p.me.reputation && <ProfileHeroMetrics info={p.me.reputation} compact={compact} openAwards={() => vault[1](0)} />}
         </div>
       </header>
 
@@ -2340,7 +2354,10 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
                 holderName={u.name}
                 progress={p.me.card ?? cardProgress(0, undefined)}
                 action={walletError ? <button onClick={load}><Icon n="rotate"/>Повторить</button>
-                  : <button onClick={()=>setWalletAction(u.role==="customer"?"Пополнение баланса":"Вывод через СБП")}>
+                  : <button onClick={()=>{
+                    if(u.role==="teen" && requestConsent)return requestConsent();
+                    setWalletAction(u.role==="customer"?"Пополнение баланса":"Вывод через СБП");
+                  }}>
                     <span className="xwallet-arrow" aria-hidden="true">↑</span>{u.role==="customer"?"Пополнить":"Вывести"}
                   </button>}
               >
@@ -2366,9 +2383,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
             </div>
           )}
           {p.me.reputation && (
-            <div className="bento-slot bento-awards">
-              <ProfileAwardsCard vault={vault} info={p.me.reputation} uid={u.id} market={p.me.market} refresh={p.refreshMe} />
-            </div>
+              <ProfileAwardsVault vault={vault} info={p.me.reputation} uid={u.id} market={p.me.market} refresh={p.refreshMe} />
           )}
           <div className="bento-slot profile-safety">
             <Kupol market={p.me.market} uid={p.me.user.id} />
@@ -2377,12 +2392,17 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
             <div className="profile-phones">Помощь <a href="tel:112">112</a> · <a href="tel:124">124</a> · <a href="tel:88002000122">8 800 2000 122</a></div>
           </div>
           <section className="card bento-card profile-settings">
-            <AccountBlock telegramOnly={p.me.telegramOnly} role={u.role} balance={w?.balance} minWithdraw={w?.withdraw?.min} onLogout={p.onLogout} />
+            <AccountBlock settings={()=>setSettings(true)} telegramOnly={p.me.telegramOnly} role={u.role} balance={w?.balance} minWithdraw={w?.withdraw?.min} onLogout={p.onLogout} />
             {p.me.eligibility && (p.me.eligibility.pilot || p.me.eligibility.mailEnabled) &&
               <PilotReadiness status={p.me.eligibility} refresh={p.refreshMe}/>}
-            <CloudPassword />
+            <Sheet open={settings} onClose={()=>setSettings(false)} label="Настройки">
+              <div className="account-preferences">
+                <h2 className="h2">Настройки</h2>
+                <TgBlock />
+                <CloudPassword />
+              </div>
+            </Sheet>
             {p.me.securityCenter && <SecurityCenter onLogout={p.onLogout}/>}
-            <TgBlock />
             {!compact && <button className="profile-logout" onClick={p.onLogout}>Выйти</button>}
           </section>
         </div>
@@ -2623,7 +2643,7 @@ function ModCases(p: { id?: number; wide: boolean; refreshMe: () => void }) {
   if (!p.wide) return <div className="page view">{p.id ? <CaseCard id={p.id} wide={false} onChanged={() => { load(); p.refreshMe(); }} /> : listEl}</div>;
   return <div className="page"><div className="modpane">{listEl}<div>{p.id ? <CaseCard id={p.id} wide onChanged={() => { load(); p.refreshMe(); }} /> : <div className="empty" style={{ marginTop: 80 }}>Выбери дело слева. Критические и ночные — сверху.</div>}</div></div></div>;
 }
-function ConsentBar(p: { linked: boolean }) {
+function ConsentPrompt(p: { linked: boolean }) {
   const [busy, setBusy] = useState(false);
   const share = async () => {
     setBusy(true);
@@ -2636,9 +2656,10 @@ function ConsentBar(p: { linked: boolean }) {
     } catch (x) { toast(err(x)); } finally { setBusy(false); }
   };
   return (
-    <div className="consentbar" role="status">
-      <div style={{ flex: 1, minWidth: 0 }}><b>{p.linked ? "Родитель подключён, но согласия пока нет" : "Нужно согласие родителя"}</b><div style={{ fontSize: 13.5, marginTop: 2 }}>Смотреть задачи можно. Откликаться, принимать предложения и получать выплаты — после согласия.</div></div>
-      {!p.linked && <button className="btn black sm" disabled={busy} onClick={share}>Ссылка для родителя</button>}
+    <div className="parent-prompt">
+      <h2 className="h2">Нужно согласие родителей</h2>
+      <p>{p.linked ? "Родитель уже подключён. Чтобы продолжить, дождись подтверждения согласия." : "В 14–17 лет для откликов, сделок и выплат нужно согласие родителя. Отправь ссылку одному из родителей."}</p>
+      {!p.linked && <button className="btn black wide" disabled={busy} onClick={share}>Ссылка для родителя</button>}
     </div>
   );
 }
@@ -2935,6 +2956,7 @@ function App() {
     window.addEventListener("scroll", sync, {passive:true});
     return () => window.removeEventListener("scroll", sync);
   }, []);
+  const [gate,setGate]=useState<number|null>(null);
   const [bell, setBell] = useState(false); const [qOpen, setQOpen] = useState(false); const [report, setReport] = useState<any>(null);
   const [authIntent, setAuthIntent] = useState<Intent | null>(null); const [down, setDown] = useState("");
   const refreshMe = useCallback(() => { if (!auth.token) { setMe(null); setReady(true); return; } call<Me>(document.visibilityState === "visible" ? "/me?visible=1" : "/me").then((m) => { setMe(m); setDown(""); setReady(true); }).catch((x) => { setDown(err(x)); setReady(true); }); }, []);
@@ -3074,13 +3096,19 @@ function App() {
     const { card } = await call<{ card: CardProgress }>("/profile/card-skin", { skin: id });
     if (auth.token === token) setMe(current => current?.user.id === me.user.id ? { ...current, card } : current);
   };
+  const minor=me.eligibility?.underage ?? ["under18","14-15","16-17"].includes(me.user.ageBand ?? "");
+  const needsConsent=minor && (!me.user.consent || (me.eligibility?.pilot && !me.eligibility.guardianVerified));
+  const requestConsent=needsConsent ? ()=>setGate(me.user.id) : null;
   return (
-    <CardSelectionContext.Provider value={{ skin: me.card?.selected==="emerald"?"obsidian":me.card?.selected ?? "obsidian", select: selectSkin }}>
+    <ParentConsent.Provider value={requestConsent}>
+    <CardSelectionContext.Provider value={{ skin: me.card?.selected ?? "obsidian", select: selectSkin }}>
     <div className="app">
       {me.user.status === "review" && <div className="statusbar">Аккаунт на проверке</div>}
       {palette}
       {wide ? <TopNav me={me} route={route} chats={me.unreadMessages || me.unreadChats || 0} onBell={() => setBell(true)} /> : chrome && <><MobileHead me={me} onBell={() => setBell(true)} />{role !== "parent" && role !== "moderator" && <MobileSectionBar route={route} />}</>}
-      {me.parent && (!me.parent.consent || (me.eligibility?.pilot && me.eligibility.underage && !me.eligibility.guardianVerified)) && (seg.length === 0 || seg[0] === "profile") && <ConsentBar linked={me.parent.linked} />}
+      <Sheet open={gate===me.user.id && !!requestConsent} onClose={()=>{setGate(null);refreshMe()}} label="Согласие родителей">
+        <ConsentPrompt linked={!!me.parent?.linked}/>
+      </Sheet>
       {!!me.until&&me.until>Date.now()&&<div className="note ops-hold">Проверка до {dateTime(me.until)} · общение и новые заказы временно ограничены. <a className="btn line sm" href="#/help">Поддержка</a></div>}
       <div className="route-view" key={tid ? "feed" : route.split("/").slice(1,3).join("/") || "feed"}><Suspense fallback={<RouteFallback />}>{screen}</Suspense></div>
       {role !== "moderator" && (wide ? (<>
@@ -3094,6 +3122,7 @@ function App() {
       </>))}
       {!wide && chrome && <TabBar createService={() => {
         if (!me.market) return toast("Публикация услуг пока недоступна");
+        if (requestConsent) return requestConsent();
         if (!me.user.consent || me.eligibility?.orderAllowed === false) return toast("Для публикации заверши проверки в профиле");
         setCreateService(true);
         go("/services");
@@ -3104,6 +3133,7 @@ function App() {
       <Toaster /><PhotoViewer />
     </div>
     </CardSelectionContext.Provider>
+    </ParentConsent.Provider>
   );
 }
 

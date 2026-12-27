@@ -366,45 +366,83 @@ type OrientationApi=typeof DeviceOrientationEvent & {requestPermission?:()=>Prom
 const orientation=typeof window==="undefined"?undefined:window.DeviceOrientationEvent as OrientationApi|undefined;
 const privacyKey="xorus-private-money";
 
-function useTilt(ref:React.RefObject<HTMLDivElement|null>){
+function Tilt({children,onFlip}:{children:React.ReactNode;onFlip:()=>void}){
+  const ref=useRef<HTMLDivElement>(null);
   useEffect(()=>{
-    const el=ref.current;
-    if(!el)return;
+    const el=ref.current!, surface=el.parentElement!;
+    const sheen=el.querySelectorAll<HTMLElement>(".xcard-sheen");
     const media=matchMedia("(prefers-reduced-motion: reduce)");
-    const limit=(v:number)=>Math.min(1,Math.max(-1,v));
-    function move(x:number,y:number){
-      if(!el)return;
-      el.style.transform=media.matches?"":`perspective(900px) rotateY(${limit(x)*4}deg) rotateX(${-limit(y)*3}deg)`;
-      el.style.setProperty("--light",media.matches?"0px":limit(x)*38+"px");
+    let x=0,y=0,vx=0,vy=0,tx=0,ty=0,frame=0,last=0;
+    let press:{id:number;x:number;y:number;start:number;rect:DOMRect;moved:boolean}|undefined;
+    let tap:PointerEvent|undefined;
+    const clamp=(n:number)=>Math.max(-1,Math.min(1,n));
+    function tick(time:number){
+      const dt=Math.min(2,Math.max(.1,(time-last)/16.67));
+      last=time;
+      // Exact critically damped spring, independent of display refresh rate.
+      const k=press ? .47 : .32, decay=Math.exp(-k*dt);
+      const ax=vx+k*(x-tx),ay=vy+k*(y-ty);
+      x=tx+(x-tx+ax*dt)*decay;
+      y=ty+(y-ty+ay*dt)*decay;
+      vx=(vx-k*ax*dt)*decay;
+      vy=(vy-k*ay*dt)*decay;
+      if(Math.abs(x-tx)+Math.abs(y-ty)+Math.abs(vx)+Math.abs(vy)<.001){
+        x=tx;y=ty;vx=vy=frame=0;
+      }else frame=requestAnimationFrame(tick);
+      el.style.transform=x||y ? `rotateX(${-y*8}deg) rotateY(${x*11}deg)` : "";
+      sheen.forEach(node=>node.style.transform=x||y ? `translate3d(${-12+x*9}%,${-10+y*7}%,0)` : "");
     }
-    const reset=()=>move(0,0);
-    const pointer=(e:PointerEvent)=>{
-      if(e.pointerType!=="mouse")return;
-      const r=el.getBoundingClientRect();
-      move((e.clientX-r.left)*2/r.width-1,(e.clientY-r.top)*2/r.height-1);
-    };
+    function aim(a:number,b:number){
+      tx=media.matches?0:clamp(a);
+      ty=media.matches?0:clamp(b);
+      if(!frame){last=performance.now();frame=requestAnimationFrame(tick)}
+    }
+    function move(e:PointerEvent){
+      if(!press||press.id!==e.pointerId)return;
+      const {rect,x,y}=press;
+      if(Math.hypot(e.clientX-x,e.clientY-y)>10)press.moved=true;
+      aim(2*(e.clientX-rect.left)/rect.width-1,2*(e.clientY-rect.top)/rect.height-1);
+    }
+    function down(e:PointerEvent){
+      if(!e.isPrimary||e.button!==0){
+        tap=undefined;
+        if(press)press.moved=true;
+        return;
+      }
+      press={id:e.pointerId,x:e.clientX,y:e.clientY,start:e.timeStamp,rect:surface.getBoundingClientRect(),moved:false};
+      surface.setPointerCapture(e.pointerId);
+      move(e);
+    }
+    function end(e:PointerEvent){
+      if(press?.id!==e.pointerId)return;
+      move(e);
+      if(e.type!=="pointerup"||press.moved||e.timeStamp-press.start>330)tap=undefined;
+      else if(tap&&tap.pointerType===e.pointerType&&e.timeStamp-tap.timeStamp<340&&
+        Math.hypot(tap.clientX-e.clientX,tap.clientY-e.clientY)<30){
+        tap=undefined;
+        onFlip();
+      }else tap=e;
+      press=undefined;
+      aim(0,0);
+    }
     let base:number|undefined;
-    const gyro=(e:DeviceOrientationEvent)=>{
-      if(e.gamma==null||e.beta==null)return;
+    function gyro(e:DeviceOrientationEvent){
+      if(press||media.matches||e.gamma==null||e.beta==null)return;
       base??=e.beta;
-      move(e.gamma/25,(e.beta-base)/25);
-    };
+      aim(e.gamma/60,(e.beta-base)/60);
+    }
+    function reset(){x=y=vx=vy=0;aim(0,0)}
+    const events={pointerdown:down,pointermove:move,pointerup:end,pointercancel:end,lostpointercapture:end};
+    for(const [name,fn] of Object.entries(events))surface.addEventListener(name,fn as EventListener);
     window.addEventListener("deviceorientation",gyro);
     media.addEventListener("change",reset);
-    el.addEventListener("pointermove",pointer);
-    el.addEventListener("pointerleave",reset);
     return ()=>{
+      cancelAnimationFrame(frame);
+      for(const [name,fn] of Object.entries(events))surface.removeEventListener(name,fn as EventListener);
       window.removeEventListener("deviceorientation",gyro);
       media.removeEventListener("change",reset);
-      el.removeEventListener("pointermove",pointer);
-      el.removeEventListener("pointerleave",reset);
     };
-  },[ref]);
-}
-
-function Tilt({children}:{children:React.ReactNode}){
-  const ref=useRef<HTMLDivElement>(null);
-  useTilt(ref);
+  },[onFlip]);
   return <div ref={ref} className="metal-tilt">{children}</div>;
 }
 
@@ -413,6 +451,7 @@ export function XorusWalletCard({balance,held,holderName,progress,action,childre
   const [preview,setPreview]=useState<CardSkinId>(active);
   const [open,setOpen]=useState(false);
   const [back,flip]=useState(false);
+  const toggle=React.useCallback(()=>flip(value=>!value),[]);
   const [picker,customize]=useState(false);
   const [asked,setAsked]=useState(false);
   const [saving,setSaving]=useState(false);
@@ -508,22 +547,30 @@ export function XorusWalletCard({balance,held,holderName,progress,action,childre
             hide(!hidden);try{localStorage.setItem(privacyKey,hidden?"0":"1")}catch{}
           }}><svg width="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>{hidden&&<path d="M3 3L21 21"/>}</svg></button>
         </header>
-        <div className="metal-hero" ref={hero} onClick={()=>flip(!back)}>
-          <Tilt>{card(preview,!back)}</Tilt>
+        <div className="metal-hero" ref={hero}>
+          <Tilt onFlip={toggle}>{card(preview,!back)}</Tilt>
         </div>
         <div className="finance-body" ref={sheet}>
-          {picker&&<div className="metal-choice">{styles.map(id=><button key={id} aria-label={CARD_SKINS[id].name} disabled={saving} aria-pressed={id===preview} onClick={()=>pick(id)}>{CARD_SKINS[id].name}</button>)}</div>}
+          <div className="metal-actions">{action}
+            <button onClick={()=>flip(!back)}><Icon n="rotate"/>{back?"Лицевая":"Оборот"}</button>
+            <button aria-expanded={picker} onClick={()=>{if(picker)setPreview(active);customize(!picker)}}><Icon n="grid"/>{picker?"Готово":"Изменить"}</button>
+          </div>
+          {picker&&<div className="metal-choice">{styles.map(id=>{
+            const skin=CARD_SKINS[id], threshold=skinThreshold(id);
+            const locked=threshold>progress.earned;
+            return <button key={id} aria-label={skin.name} disabled={saving} aria-pressed={id===preview} onClick={()=>pick(id)}>
+              <span className="metal-sample" style={{background:skin.swatchBg,color:skin.valColor}} aria-hidden="true">XORUS</span>
+              {skin.name}
+              <small aria-label={(locked?"Закрыто до ":"От ")+rub(threshold)}>{locked&&<Icon n="lock" s={11}/>}{rub(threshold)}</small>
+            </button>;
+          })}</div>}
           {picker&&!asked&&orientation?.requestPermission&&!reduced()&&
             <button className="btn text sm" onClick={async()=>{
               setAsked(true);
               try{if(await orientation.requestPermission?.()!=="granted")toast("Датчик наклона недоступен")}
               catch{toast("Датчик наклона недоступен")}
             }}>Включить наклон карты</button>}
-          {left>0&&<div className="mut"><Icon n="lock" s={13}/> {CARD_SKINS[preview].name} · осталось заработать {money(left)}</div>}
-          <div className="metal-actions">{action}
-            <button onClick={()=>flip(!back)}><Icon n="rotate"/>{back?"Лицевая":"Оборот"}</button>
-            <button aria-expanded={picker} onClick={()=>{if(picker)setPreview(active);customize(!picker)}}><Icon n="grid"/>{picker?"Готово":"Изменить"}</button>
-          </div>
+          {picker&&<div className="mut metal-remaining">{left>0&&<><Icon n="lock" s={13}/> {CARD_SKINS[preview].name} · осталось заработать {money(left)}</>}</div>}
           <WalletAccordion>{children}</WalletAccordion>
           <button type="button" className="wallet-progress" aria-label="Открыть выбор карт" aria-expanded={picker} onClick={()=>customize(true)}>
             <span className="wallet-swatch" style={{background:CARD_SKINS[target.id].swatchBg}}/>

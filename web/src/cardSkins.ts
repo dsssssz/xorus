@@ -62,7 +62,7 @@ export type CardSkin = {
 };
 
 export const CARD_SKIN_ORDER: CardSkinId[] = [
-  "centurion", "obsidian", "platinum", "gold", "rose", "emerald",
+  "obsidian", "emerald", "gold", "rose", "platinum", "centurion",
 ];
 
 type Tones = [string, string, string];
