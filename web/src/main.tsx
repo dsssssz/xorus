@@ -3062,7 +3062,7 @@ function App() {
     if (auth.token === token) setMe(current => current?.user.id === me.user.id ? { ...current, card } : current);
   };
   return (
-    <CardSelectionContext.Provider value={{ skin: me.card?.selected ?? "centurion", select: selectSkin }}>
+    <CardSelectionContext.Provider value={{ skin: me.card?.selected==="emerald"?"obsidian":me.card?.selected ?? "obsidian", select: selectSkin }}>
     <div className="app">
       {me.user.status === "review" && <div className="statusbar">Аккаунт на проверке</div>}
       {palette}

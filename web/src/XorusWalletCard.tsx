@@ -1,4 +1,4 @@
-import { skinThreshold, isCardSkinId, type CardProgress } from "../../shared/card-tiers";
+import { skinThreshold, type CardProgress } from "../../shared/card-tiers";
 import React, { useEffect, useId, useRef, useState, useLayoutEffect } from "react";
 import { WalletAccordion } from "./WalletPanel";
 import { CARD_SKIN_ORDER as styles, CARD_SKINS, useCardSkin, type CardSkin } from "./cardSkins";
@@ -365,7 +365,6 @@ const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
 type OrientationApi=typeof DeviceOrientationEvent & {requestPermission?:()=>Promise<string>};
 const orientation=typeof window==="undefined"?undefined:window.DeviceOrientationEvent as OrientationApi|undefined;
 const privacyKey="xorus-private-money";
-const displayKey="xorus-card-display";
 
 function useTilt(ref:React.RefObject<HTMLDivElement|null>){
   useEffect(()=>{
@@ -411,9 +410,7 @@ function Tilt({children}:{children:React.ReactNode}){
 
 export function XorusWalletCard({balance,held,holderName,progress,action,children}:WalletCardProps){
   const [active,save]=useCardSkin();
-  // Last finish the user picked on the card screen, including locked previews, so the pocket matches it.
-  const [display,setDisplay]=useState<CardSkinId>(()=>{try{const v=localStorage.getItem(displayKey);if(isCardSkinId(v))return v}catch{}return active});
-  const [preview,setPreview]=useState<CardSkinId>(display);
+  const [preview,setPreview]=useState<CardSkinId>(active);
   const [open,setOpen]=useState(false);
   const [back,flip]=useState(false);
   const [picker,customize]=useState(false);
@@ -430,12 +427,10 @@ export function XorusWalletCard({balance,held,holderName,progress,action,childre
     if(saving)return;
     flip(false);
     setPreview(id);
-    setDisplay(id);
-    try{localStorage.setItem(displayKey,id)}catch{}
     if(id===active||skinThreshold(id)>progress.earned)return;
     setSaving(true);
     try{await save(id)}
-    catch{setPreview(active);setDisplay(active);try{localStorage.setItem(displayKey,active)}catch{};toast("Не удалось сохранить оформление")}
+    catch{setPreview(active);toast("Не удалось сохранить оформление")}
     finally{setSaving(false)}
   }
   function morph(reverse=false){
@@ -459,7 +454,7 @@ export function XorusWalletCard({balance,held,holderName,progress,action,childre
     if(closing.current)return;
     closing.current=true;
     flip(false);
-    setPreview(display);
+    setPreview(active);
     void morph(true).then(()=>setOpen(false));
   }
   useLayoutEffect(()=>{
@@ -488,12 +483,12 @@ export function XorusWalletCard({balance,held,holderName,progress,action,childre
     hero.current?.style.removeProperty("--drag");
     hero.current?.classList.remove("dragging");
   }
-  function show(){setPreview(display);customize(false);setOpen(true)}
+  function show(){setPreview(active);customize(false);setOpen(true)}
   return <Privacy.Provider value={hidden}>
     <div className="wallet-stack" role="button" ref={pocket} tabIndex={0} aria-label="Карта и финансы"
       onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();show()}}} onClick={show}>
       <div className="wallet-card" ref={stack}>
-        {card(display)}
+        {card(active)}
       </div>
     </div>
     {open&&createPortal(<div className="finance-mask" onClick={e=>{if(e.target===e.currentTarget)close()}}>
