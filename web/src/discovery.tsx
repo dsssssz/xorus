@@ -40,8 +40,8 @@ export function useFavorites(uid: number) {
     pullUserSync(uid).then((s) => {
       if (!alive || !s || !Array.isArray(s.favorites)) return;
       const local = readList<number>(key, "number");
-      const merged = [...new Set([...s.favorites, ...local])];
-      if (merged.length !== local.length) {
+      const merged = s.updatedAt ? s.favorites : local;
+      if (JSON.stringify(merged)!==JSON.stringify(local)) {
         try { localStorage.setItem(key, JSON.stringify(merged)); window.dispatchEvent(new Event("xorus-list")); } catch {}
       }
       if (merged.length !== s.favorites.length) pushUserSync(uid, { favorites: merged });
@@ -65,7 +65,7 @@ export function GuestBookmarks({uid}:{uid:number}) {
       localStorage.setItem(key,JSON.stringify([...all]));
       localStorage.removeItem("xorus-saved:0");
       window.dispatchEvent(new Event("xorus-list"));
-      toast("Избранное перенесено в этом браузере");
+      pushUserSync(uid,{favorites:[...all]});toast("Избранное перенесено в профиль");
     }catch{toast("Не удалось перенести избранное")}
   }
   return <div className="note import-saved">Перенести избранное гостя в этот профиль на устройстве? ({guest.length})

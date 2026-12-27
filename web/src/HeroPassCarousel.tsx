@@ -65,7 +65,7 @@ export function HeroPassCarousel({ tasks, count, maxPrice, services, tone, onOpe
   const slots = useMemo(() => {
     if (!n) return [];
     const out: { slot: number; task: PassTask; key: string }[] = [];
-    for (let s = baseIdx - 2; s <= baseIdx + 3; s++) {
+    for (let s = baseIdx - Math.min(2,Math.floor((n-1)/2)), end=s+Math.min(n,6); s < end; s++) {
       const idx = ((s % n) + n) % n;
       const task = tasks[idx];
       out.push({ slot: s, task, key: n >= 6 ? String(task.id) : String(s) });
@@ -419,7 +419,7 @@ export function HeroPassCarousel({ tasks, count, maxPrice, services, tone, onOpe
               skin={skin}
               variant="hero"
               primaryValue={hovered ? hovered.price.toLocaleString("ru-RU") + " ₽" : "ДО " + maxPrice.toLocaleString("ru-RU") + " ₽"}
-              secondaryLine={hovered ? hovered.cat.toUpperCase() : count + " " + plural(count, "ЗАДАЧА", "ЗАДАЧИ", "ЗАДАЧ")}
+              secondaryLine={hovered ? hovered.cat.toUpperCase() : count + " " + (services?plural(count,"УСЛУГА","УСЛУГИ","УСЛУГ"):plural(count, "ЗАДАЧА", "ЗАДАЧИ", "ЗАДАЧ"))}
               ribbonTop="SAFE DEAL"
               ribbonBottom="72H"
               backStats={[
@@ -428,7 +428,7 @@ export function HeroPassCarousel({ tasks, count, maxPrice, services, tone, onOpe
                 { strong: "500 ₽", label: "мин. бюджет" },
               ]}
               backAction={{
-                label: <>ЛУЧШАЯ ЗАДАЧА <Icon n="arrow" s={12} sw={2}/></>,
+                label: <>{services?"ОТКРЫТЬ УСЛУГУ":"ОТКРЫТЬ ЗАДАЧУ"} <Icon n="arrow" s={12} sw={2}/></>,
                 onClick: () => {
                   if (!tasks[0]) return;
                   if (!services && tiltRef.current) rememberCard(tasks[0].id,tiltRef.current);

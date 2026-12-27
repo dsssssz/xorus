@@ -4,9 +4,9 @@ import {ApiError,call} from "./api";
 import type {TaskHit} from "./taskSearch";
 
 type Result = {tasks:TaskHit[]; total:number; page:number; size:number; counts:Record<string,number>};
-export function useTaskPage(uid:number,enabled:boolean, filters:{q:string;cat:string;budget:string;sort:string;days:number;easy:boolean}, openCount?:number) {
+export function useTaskPage(uid:number,enabled:boolean, filters:{q:string;cat:string;budget:string;sort:string;days:number;easy:boolean;minBudget?:number|null;maxBudget?:number|null;ids?:number[]}, openCount?:number) {
   const key = new URLSearchParams({
-    q:filters.q,cat:filters.cat,budget:filters.budget,sort:filters.sort,
+    ...(filters.ids?{ids:filters.ids.join(",")}:{}),minBudget:String(filters.minBudget??""),maxBudget:String(filters.maxBudget??""),q:filters.q,cat:filters.cat,budget:filters.budget,sort:filters.sort,
     days:String(filters.days),easy:filters.easy?"1":"0"
   }).toString();
   const cacheKey="xorus-page:"+uid;

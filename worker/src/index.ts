@@ -4,7 +4,7 @@ import {publicTaskAddress,publicTaskPage,publicUserPage} from "./public-task-pag
 import {mailAvailable,mailChallengeAvailable,readEmail,sendMail,emailProof,type MailSettings} from "./email";
 import {inspectImageUpload,inspectDeliveryAttachment} from "./media-guard";
 import {inspectDealFile} from "./deal-files";
-import {taskFeedQuery} from "./task-feed";
+import {matchWord,taskFeedQuery} from "./task-feed";
 import { deviceName } from "./security";
 import { cardProgress, isCardSkinId, skinThreshold } from "../../shared/card-tiers";
 import { resultTypes, resultLimit, unsupportedResult, deliveryHelp, isTaskDeliveryFormat } from "../../shared/delivery";
@@ -24,6 +24,7 @@ import { buildChunkedBackup, saveChunkedBackupToKV, loadChunkedBackupFromKV, res
 
 export interface Env extends MailSettings, AiEnv, PaymentEnv {
   XORUS_PILOT?: string;
+  XORUS_STUDIO?:string;
   XORUS_OPERATOR_NAME?: string;
   XORUS_OPERATOR_INN?: string;
   XORUS_OPERATOR_OGRN?: string;
@@ -2201,7 +2202,8 @@ export class XorusDB {
     if (p === "/public/services" && M === "GET"){
       this.guestLimit(req,"pub",60);
       const summary = url.searchParams.get("summary")==="1";
-      return {services:this.services(0,summary).map(s=>{
+      const rows=this.services(0,summary,undefined,url.searchParams);
+      return {total:rows[0]?.total??0,services:rows.map(s=>{
         const {paused, ...card} = this.serviceCard(s);
         // Guest summaries contain aggregates only, never profile or file identifiers.
         return summary ? {...card,reputation:{rating:s.rating,completed:s.deals}} : card;
@@ -2213,15 +2215,7 @@ export class XorusDB {
     }
     if (p === "/public/tasks" && M === "GET") {
       this.guestLimit(req, "pub", 60);
-      const cat = url.searchParams.get("cat"); const qq = (url.searchParams.get("q") || "").toLowerCase().trim().slice(0, 60);
-      const nowPub = Date.now();
-      let rows = this.q(TASK_SELECT + " WHERE "+this.taskVisibility+" AND t.private_teen IS NULL AND t.status='open' AND (t.expires_at IS NULL OR t.expires_at>?) AND u.status='active' AND u.role IN ('customer','teen') ORDER BY t.created_at DESC LIMIT 100", nowPub, nowPub);
-      if (cat) rows = rows.filter((t) => t.cat === cat);
-      if (qq) rows = rows.filter((t) => (t.title + " " + t.descr).toLowerCase().includes(qq));
-      const avg = rows.reduce((sum, t) => sum + t.price, 0) / (rows.length || 1);
-      const paid = this.publicPaid();
-      const cards = this.customerCards(rows.map(t=>t.customer_id));
-      return { market:true, tasks: rows.map(t=>this.publicTask(t,cards.get(t.customer_id))), cats:[...new Set([...this.platform().cats,...rows.map(t=>t.cat)])],platform:this.platform(),stats: { open: rows.length, avg: Math.round(avg), paid } };
+      return this.catalogPage(url.searchParams);
     }
     if ((r = p.match(/^\/public\/tasks\/(\d+)$/)) && M === "GET") {
       this.guestLimit(req, "pubone", 120);
@@ -2282,25 +2276,18 @@ export class XorusDB {
     }
     if (p === "/ai/search" && M === "POST") {
       this.guestLimit(req, "ai-search", 60);
-      const nowAi = Date.now();
-      const rows = this.q(
-        TASK_SELECT + " WHERE "+this.taskVisibility+" AND t.private_teen IS NULL AND t.status='open' AND (t.expires_at IS NULL OR t.expires_at>?) AND u.status='active' AND u.role IN ('customer','teen') ORDER BY t.created_at DESC LIMIT 120",
-        nowAi,
-        nowAi,
-      );
-      const cats = [...new Set([...this.platform().cats, ...rows.map((t: any) => t.cat)])];
-      const openTasks = rows.map((t: any) => ({
-        id: t.id,
-        title: t.title,
-        desc: t.descr,
-        cat: t.cat,
-        price: t.price,
-        days: t.days,
-        customer: t.cust_name,
-        createdAt: t.created_at,
-        deliveryFormat: t.delivery_format ?? null,
-      }));
-      const aiRes = await handleAiSmartSearch(this.env, String(b.query || ""), cats, openTasks);
+      const viewer=this.auth(req,false);
+      const cats=[...new Set([...this.platform().cats,...this.q("SELECT DISTINCT t.cat FROM tasks t JOIN users u ON u.id=t.customer_id WHERE "+this.taskVisibility+" AND t.private_teen IS NULL AND t.status='open' AND u.status='active'").map(t=>t.cat)])];
+      const aiRes=await handleAiSmartSearch(this.env,String(b.query||""),cats,filters=>{
+        const params=new URLSearchParams({cat:filters.category||"",maxBudget:String(filters.maxBudget),minBudget:String(filters.minBudget)});
+        const {where,args}=taskFeedQuery(params,viewer);
+        const words=filters.query.match(/[\p{L}\d]{2,}/gu)?.slice(0,8)??[];
+        const rank=words.map(()=>"(t.title||' '||t.descr||' '||t.cat) GLOB ?").map(x=>"("+x+")").join("+")||"0+0";
+        return this.q(`SELECT t.id,t.title,t.descr AS desc,t.cat,t.price,t.days,u.name customer,t.created_at createdAt,t.delivery_format deliveryFormat
+          FROM tasks t JOIN users u ON u.id=t.customer_id WHERE ${this.taskVisibility} AND ${where}
+          AND u.status='active' AND t.days<=? ORDER BY (${rank}) DESC,t.created_at DESC,t.id DESC LIMIT 120`,
+          ...args,filters.maxDays??365,...words.map(w=>matchWord(w.toLowerCase())));
+      });
       if ((aiRes as any)?.degraded || (aiRes as any)?.error) {
         this.recordOps({ level: "warn", category: "ai", event: "ai_search_degraded", message: String((aiRes as any).error || "AI search fallback"), path: "/ai/search" });
       }
@@ -2914,12 +2901,12 @@ export class XorusDB {
         if(!covers.has(id)) covers.set(id,this.portfolioFor(id).find(item=>item.mediaType==="image")?.fileId);
         return covers.get(id);
       };
-      const available = this.services(me.id).filter(s => !customer || !this.blockedPair(me.id,s.teen_id));
+      const available = this.services(me.id,false,undefined,url.searchParams,customer);
       const saved = new Set(this.q("SELECT teen_id FROM favorite_people WHERE customer_id=?",me.id).map(x=>x.teen_id));
       const orders = this.q(`SELECT o.*, u.name AS other FROM service_orders o JOIN users u ON u.id=CASE WHEN o.teen_id=? THEN o.customer_id ELSE o.teen_id END
         WHERE o.teen_id=? OR o.customer_id=? ORDER BY o.state='pending' DESC,o.id DESC LIMIT 100`,me.id,me.id,me.id);
       return {
-        services:available.map(s=>({...this.serviceCard(s), mine:s.teen_id===me.id,
+        total:available[0]?.total??0, services:available.map(s=>({...this.serviceCard(s), mine:s.teen_id===me.id,
           ...(customer ? {coverFileId:coverFor(s.teen_id),name:s.name, saved:saved.has(s.teen_id), reputation:profile(s.teen_id)} : {})})),
         orders:orders.map(o=>({id:o.id,title:o.title,price:o.price,days:o.days,state:o.state,chatId:o.chat_id,other:o.other})),
         favorites:customer ? this.q(`SELECT f.rowid AS favoriteId,coalesce((SELECT d.chat_id FROM deals d WHERE d.teen_id=f.teen_id AND d.customer_id=f.customer_id AND d.stage='paid' ORDER BY d.id DESC LIMIT 1),f.source_chat) AS chatId,u.name,u.id FROM favorite_people f JOIN users u ON f.teen_id=u.id
@@ -3278,20 +3265,7 @@ export class XorusDB {
 
     if (p === "/task-feed" && M === "GET") return this.taskFeed(url.searchParams,me);
     if (p === "/tasks" && M === "GET") {
-      const cat = url.searchParams.get("cat"); const qq = (url.searchParams.get("q") || "").toLowerCase().trim();
-      const nowTasks = Date.now();
-      let rows = this.q(TASK_SELECT + " WHERE "+this.taskVisibility+" AND t.private_teen IS NULL AND t.status='open' AND (t.expires_at IS NULL OR t.expires_at>?) AND u.status IN ('active','review') ORDER BY t.created_at DESC LIMIT 200", nowTasks, nowTasks);
-      if (cat) rows = rows.filter((t) => t.cat === cat);
-      if (qq) rows = rows.filter((t) => (t.title + " " + t.descr).toLowerCase().includes(qq));
-      if(me.role==="teen"){
-        const excluded=new Set(this.q("SELECT peer AS uid FROM blocks WHERE owner=? UNION SELECT owner AS uid FROM blocks WHERE peer=?",me.id,me.id).map(x=>x.uid));
-        rows=rows.filter(t=>!excluded.has(t.customer_id));
-      }
-      const mine = me.role === "teen" ? new Set(this.q("SELECT task_id FROM chats WHERE teen_id=? AND inquiry=0 AND withdrawn=0", me.id).map((x) => x.task_id)) : new Set();
-      const avg = rows.reduce((sum, t) => sum + t.price, 0) / (rows.length || 1);
-      const paid = this.publicPaid();
-      const people = this.customerCards(rows.map(t=>t.customer_id));
-      return { market:true, experience:me.role==="teen"?this.experience(me.id):[], tasks: rows.map((t) => ({ ...this.taskOut(t, mine.has(t.id)), ...people.get(t.customer_id) })), cats:[...new Set([...this.platform().cats,...rows.map(t=>t.cat)])],platform:this.platform(),stats: { open: rows.length, avg: Math.round(avg), paid } };
+      return this.catalogPage(url.searchParams,me);
     }
     if ((r = m(/^\/tasks\/(\d+)$/)) && M === "GET") {
       const t = this.one(TASK_SELECT + " WHERE t.id=?", Date.now(), +r[1]);
@@ -4266,11 +4240,6 @@ export class XorusDB {
         ? this.q("SELECT side, qset, answers FROM case_questions WHERE case_id=? AND answered_at IS NOT NULL", cs.id)
             .map((q: any) => ({ side: q.side, question: q.qset, answer: String(q.answers || "").slice(0, 600) }))
         : [];
-      const chatExcerpt = d.chat_id
-        ? this.q("SELECT m.body, m.created_at, u.role FROM messages m LEFT JOIN users u ON u.id=m.sender_id WHERE m.chat_id=? AND m.kind='text' ORDER BY m.id DESC LIMIT 15", d.chat_id)
-            .reverse()
-            .map((msg: any) => ({ from: msg.role || "system", text: String(msg.body || "").slice(0, 300), at: msg.created_at }))
-        : [];
       const dueAt = d.paid_at ? d.paid_at + (d.days || 1) * DAY : null;
       const ctx: ArbitrationContext = {
         deal: {
@@ -4291,7 +4260,7 @@ export class XorusDB {
         events,
         revisions,
         partyAnswers,
-        chatExcerpt,
+        chatExcerpt: [],
         caseReason: cs?.reason || undefined,
       };
       return await handleAiArbitration(this.env, ctx);
@@ -4305,22 +4274,25 @@ export class XorusDB {
       const siteStatus = (url.searchParams.get("siteStatus") || "").trim();
       const qStr = (url.searchParams.get("q") || "").trim().toLowerCase().slice(0, 80);
       const nowR = Date.now();
-      let rows = this.q("SELECT * FROM radar_companies WHERE user_id=? ORDER BY updated_at DESC LIMIT 300", me.id);
-      if (city) rows = rows.filter((c: any) => String(c.city || "").toLowerCase() === city);
-      if (niche) rows = rows.filter((c: any) => c.niche === niche);
-      if (stage && (RADAR_STAGES as readonly string[]).includes(stage)) rows = rows.filter((c: any) => c.stage === stage);
-      if (siteStatus) rows = rows.filter((c: any) => c.site_status === siteStatus);
-      if (qStr) {
-        const qDigits = qStr.replace(/\D/g, "");
-        rows = rows.filter((c: any) => {
-          const hay = [c.name, c.city, c.address, c.niche, c.contact_name, c.notes].join(" ").toLowerCase();
-          if (hay.includes(qStr)) return true;
-          if (qDigits && String(c.phone || "").replace(/\D/g, "").includes(qDigits)) return true;
-          return false;
-        });
+      const conditions=["user_id=?"],args:any[]=[me.id];
+      for(const [col,val] of [["niche",niche],["site_status",siteStatus],["stage",stage]]){
+        if(val){conditions.push(col+"=?");args.push(val)}
       }
+      if(city){conditions.push("city GLOB ?");args.push(matchWord(city.replace(/[^\p{L}\d -]/gu,"")).slice(1,-1))}
+      for(const word of qStr.match(/[\p{L}\d]+/gu)?.slice(0,8)??[]){
+        conditions.push("concat_ws(' ',name,city,address,niche,contact_name,notes,phone) GLOB ?");args.push(matchWord(word))
+      }
+      const cursor= /^(\d+)-(\d+)$/.exec(url.searchParams.get("cursor")||"");
+      if(cursor){conditions.push("(updated_at,id)<(?,?)");args.push(+cursor[1],+cursor[2])}
+      const rows=this.q("SELECT * FROM radar_companies WHERE "+conditions.join(" AND ")+" ORDER BY updated_at DESC,id DESC LIMIT 41",...args);
+      const more=rows.length>40;
+      if(more)rows.pop();
+      const last=rows.at(-1);
+      const counts=Object.fromEntries(this.q("SELECT stage,count(*) n FROM radar_companies WHERE user_id=? GROUP BY stage",me.id).map(c=>[c.stage,c.n]));
+      const cities=this.q("SELECT DISTINCT city FROM radar_companies WHERE user_id=? ORDER BY city LIMIT 300",me.id).map(c=>c.city);
       const previewsByCompany = new Map<number, any[]>();
-      for (const pv of this.q("SELECT * FROM radar_previews WHERE user_id=? ORDER BY created_at DESC", me.id)) {
+      for (const pv of this.q(`SELECT * FROM (SELECT p.*,row_number() OVER(PARTITION BY company_id ORDER BY id DESC) rn
+        FROM radar_previews p WHERE user_id=? AND company_id IN (SELECT value FROM json_each(?))) WHERE rn<=10 ORDER BY id DESC`,me.id,JSON.stringify(rows.map(c=>c.id)))) {
         const list = previewsByCompany.get(pv.company_id) || [];
         list.push({
           id: pv.id,
@@ -4357,7 +4329,7 @@ export class XorusDB {
         createdAt: c.created_at,
         updatedAt: c.updated_at,
       }));
-      return { companies };
+      return {companies,counts,cities,next:more?last.updated_at+"-"+last.id:null,studio:this.env.XORUS_STUDIO==="1"};
     }
     if (p === "/radar/companies" && M === "POST") {
       if (me.role === "parent") throw new HttpError(403, "Радар недоступен в режиме родителя");
@@ -4919,11 +4891,34 @@ export class XorusDB {
   blockedPair(customer:number,teen:number){
     return this.block(customer,teen)||this.restrictedUntil(customer)||this.one("SELECT 1 FROM parent_links WHERE teen_id=? AND no_orders=1",teen)||this.one("SELECT 1 FROM chats WHERE customer_id=? AND teen_id=? AND (frozen=1 OR restricted=1)",customer,teen);
   }
-  services(owner=0, stats=false, serviceId?:number){
-    return this.q(`SELECT s.*,u.name ${stats ? `,
+  services(owner=0, stats=false, serviceId?:number, params=new URLSearchParams(), customer=false){
+    const conditions=["s.active=1","(COALESCE(s.paused,0)=0 OR s.teen_id=?)","u.status='active'","u.consent=1",
+      "NOT EXISTS(SELECT 1 FROM parent_links WHERE teen_id=u.id AND (blocked_until>? OR (no_orders=1 AND u.id<>?)))"];
+    const args:any[]=[owner,Date.now(),owner];
+    if(serviceId!==undefined){conditions.push("s.id=?");args.push(serviceId)}
+    if(customer){
+      conditions.push("NOT EXISTS(SELECT 1 FROM blocks WHERE (owner=? AND peer=u.id) OR (peer=? AND owner=u.id))",
+        "NOT EXISTS(SELECT 1 FROM chats WHERE customer_id=? AND teen_id=u.id AND (frozen=1 OR restricted=1))");
+      args.push(owner,owner,owner);
+    }
+    if(owner&&params.get("mine")==="1"){conditions.push("s.teen_id=?");args.push(owner)}
+    if(params.get("cat")){conditions.push("s.cat=?");args.push(params.get("cat"))}
+    if(Number(params.get("days"))>0){conditions.push("s.days<=?");args.push(Number(params.get("days")))}
+    const budget=params.get("budget");
+    if(budget==="lt1")conditions.push("s.price<1000");
+    if(budget==="1-3")conditions.push("s.price>=1000 AND s.price<3000");
+    if(budget==="gt3")conditions.push("s.price>=3000");
+    for(const word of params.get("q")?.slice(0,100).match(/[\p{L}\d]+/gu)?.slice(0,8)??[]){
+      conditions.push("(s.title||' '||s.descr||' '||s.cat) GLOB ?");args.push(matchWord(word.toLowerCase()));
+    }
+    const sort=params.get("sort");
+    const order=sort==="price"?"s.price DESC,":sort==="cheap"?"s.price,":sort==="fast"?"s.days,":"";
+    const page=Math.min(5000,Math.max(1,parseInt(params.get("page")||"1")||1));
+    const size=params.has("page")?24:100;
+    return this.q(`SELECT s.*,u.name,count(*) OVER() total ${stats ? `,
       (SELECT ROUND(AVG(score),1) FROM reviews WHERE recipient=u.id) rating,
-      (SELECT COUNT(*) FROM deals WHERE teen_id=u.id AND stage='paid') deals` : ""} FROM services s JOIN users u ON u.id=s.teen_id WHERE ${serviceId===undefined?"":"s.id=? AND "}s.active=1 AND (COALESCE(s.paused,0)=0 OR s.teen_id=?) AND u.status='active' AND u.consent=1
-      AND NOT EXISTS(SELECT 1 FROM parent_links WHERE teen_id=u.id AND (blocked_until>? OR (no_orders=1 AND u.id<>?))) ORDER BY s.teen_id=? DESC,s.id DESC LIMIT 100`,...(serviceId===undefined?[]:[serviceId]),owner,Date.now(),owner,owner);
+      (SELECT COUNT(*) FROM deals WHERE teen_id=u.id AND stage='paid') deals` : ""} FROM services s JOIN users u ON u.id=s.teen_id
+      WHERE ${conditions.join(" AND ")} ORDER BY ${order}s.id DESC LIMIT ? OFFSET ?`,...args,size,(page-1)*size);
   }
   serviceCard(s:any){
     return {id:s.id,title:s.title,desc:s.descr,cat:s.cat,price:s.price,days:s.days,paused:!!s.paused};
@@ -4999,24 +4994,31 @@ export class XorusDB {
         SELECT d.id FROM deals d JOIN users c ON c.id=d.customer_id JOIN users t ON t.id=d.teen_id
         WHERE c.demo=0 AND t.demo=0)`)).s;
   }
-  taskFeed(params: URLSearchParams, me?: any) {
-    const {where:filters,args,order,page:requested,size}=taskFeedQuery(params,me);
+  catalogPage(params:URLSearchParams,me?:any){
+    const page=this.taskFeed(params,me,100);
+    return {...page,market:true,experience:me?.role==="teen"?this.experience(me.id):[],
+      cats:[...new Set([...this.platform().cats,...Object.keys(page.counts)])],platform:this.platform(),
+      stats:{open:page.total,avg:page.average,paid:this.publicPaid()}};
+  }
+  taskFeed(params: URLSearchParams, me?: any,limit?:number) {
+    const {where:filters,args,order,page:requested,size:batch}=taskFeedQuery(params,me);
+    const size=limit??batch;
     const where=this.taskVisibility+" AND ("+filters+")";
-    const total=this.one("SELECT count(*) AS n FROM tasks t JOIN users u ON u.id=t.customer_id WHERE "+where,...args).n;
+    const {total,average}=this.one("SELECT count(*) AS total,COALESCE(ROUND(AVG(t.price)),0) AS average FROM tasks t JOIN users u ON u.id=t.customer_id WHERE "+where,...args);
     const page=Math.min(requested,Math.max(1,Math.ceil(total/size)));
     const rows=this.q(TASK_SELECT+" WHERE "+where+" ORDER BY "+order+" LIMIT ? OFFSET ?",Date.now(),...args,size,(page-1)*size);
     const counts=Object.fromEntries(this.q("SELECT t.cat,count(*) AS n FROM tasks t JOIN users u ON u.id=t.customer_id WHERE "+where+" GROUP BY t.cat",...args).map(row=>[row.cat,row.n]));
     const people=this.customerCards(rows.map(t=>t.customer_id));
     if(!me) {
       const tasks=rows.map(t=>this.publicTask(t,people.get(t.customer_id)));
-      return {tasks,total,counts,page,size};
+      return {tasks,total,average,counts,page,size};
     }
     const mine = new Set(me.role==="teen" ? this.q("SELECT task_id FROM chats WHERE teen_id=? AND inquiry=0 AND withdrawn=0",me.id).map(x=>x.task_id) : []);
     const tasks=rows.map(t=>({
       ...this.taskOut(t,mine.has(t.id)),
       ...people.get(t.customer_id)
     }));
-    return {tasks,total,counts,page,size};
+    return {tasks,total,average,counts,page,size};
   }
   responseCounts(t:any) {
     const responsesCount = t.active_responses ?? this.one("SELECT COUNT(*) n FROM chats WHERE task_id=? AND inquiry=0 AND withdrawn=0",t.id).n;
@@ -5835,6 +5837,8 @@ export class XorusDB {
   }
   saveUserSync(uid: number, b: any) {
     const cur = this.getUserSync(uid);
+    if(b.expectedAt!==undefined && b.expectedAt!==cur.updatedAt) throw new HttpError(409,"Другой сеанс изменил данные. Обнови страницу.");
+
     const favorites = Array.isArray(b.favorites) ? [...new Set(b.favorites.map((x: unknown) => Number(x)).filter((n: number) => Number.isSafeInteger(n) && n > 0))].slice(0, 200) : cur.favorites;
     const interests = Array.isArray(b.interests) ? [...new Set(b.interests.map((x: unknown) => String(x).trim().slice(0, 60)).filter(Boolean))].slice(0, 24) : cur.interests;
     const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
@@ -5883,7 +5887,7 @@ export class XorusDB {
       drafts = cleanObj(merged, 40);
       if (JSON.stringify(drafts).length > 65536) throw bad("Слишком большой объём черновиков");
     }
-    const now = Date.now();
+    const now = Math.max(cur.updatedAt+1,Date.now());
     this.run(
       "INSERT INTO user_sync(user_id,favorites,interests,settings,drafts,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET favorites=excluded.favorites,interests=excluded.interests,settings=excluded.settings,drafts=excluded.drafts,updated_at=excluded.updated_at",
       uid, JSON.stringify(favorites), JSON.stringify(interests), JSON.stringify(settings), JSON.stringify(drafts), now

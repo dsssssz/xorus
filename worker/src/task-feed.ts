@@ -11,7 +11,7 @@ const TASK_ORDER: Record<string, string> = {
   fast: "t.days ASC,t.created_at DESC,t.id DESC",
 };
 
-function matchWord(word: string) {
+export function matchWord(word: string) {
   return "*" + Array.from(word, letter => {
     if (letter === "е" || letter === "ё") return "[еёЕЁ]";
     const uppercase = letter.toUpperCase();
@@ -35,6 +35,14 @@ export function taskFeedQuery(params: URLSearchParams, account?: {id:number;role
   if (category) { conditions.push("t.cat=?"); args.push(category); }
   const maxDays = Number(params.get("days"));
   if ([1, 3, 7, 14].includes(maxDays)) { conditions.push("t.days<=?"); args.push(maxDays); }
+  for(const [key,op] of [["minBudget",">="],["maxBudget","<="]]){
+    const amount=Number(params.get(key));
+    if(Number.isSafeInteger(amount)&&amount>0){conditions.push("t.price"+op+"?");args.push(amount)}
+  }
+  if(params.has("ids")){
+    const ids=params.get("ids")!.split(",").slice(0,200).map(Number).filter(n=>Number.isSafeInteger(n)&&n>0);
+    conditions.push("t.id IN (SELECT value FROM json_each(?))");args.push(JSON.stringify(ids));
+  }
   const budget = params.get("budget") || "";
   if (Object.hasOwn(TASK_FILTERS,budget)) conditions.push(TASK_FILTERS[budget]);
 

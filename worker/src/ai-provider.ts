@@ -1,6 +1,7 @@
 // Secrets stay strictly server-side in Env and are never logged or sent to clients.
 
 export interface AiEnv {
+  ISOLATED_TEST?: string;
   AI_ENABLED?: string;
   AI_PROVIDER?: string;
   AI_MODEL?: string;
@@ -85,7 +86,7 @@ export const XORUS_RULES_PROMPT = Object.values(XORUS_APPROVED_RULES).join("\n")
 export function getAiConfig(env: AiEnv): AiConfig {
   const override = env.AI_PROVIDER?.trim();
   const router = override === "openrouter" || (!!env.OPENROUTER_API_KEY?.trim() && (!override || override === "default"));
-  const enabled = env.AI_ENABLED === "1" || env.AI_ENABLED === "true" || (router && env.AI_ENABLED == null);
+  const enabled = env.ISOLATED_TEST==="1" && (env.AI_ENABLED === "1" || env.AI_ENABLED === "true" || (router && env.AI_ENABLED == null));
   const provider = router ? "openrouter" : override || DEFAULT_AI_PROVIDER;
   const model = router ? DEFAULT_AI_MODEL + ":free" : env.AI_MODEL?.trim() || DEFAULT_AI_MODEL;
   const baseUrl = router ? "https://openrouter.ai/api/v1/chat/completions" : env.AI_BASE_URL?.trim() || DEFAULT_AI_BASE_URL;
@@ -137,6 +138,9 @@ export async function callAiJson<T>(
   },
 ): Promise<AiCallResult<T>> {
   const cfg = getAiConfig(env);
+  // Every scenario, including history, uses the same outbound boundary.
+  if(/(?:[\w.+-]+@[\w.-]+\.[a-z]+|(?:\d[ ()+-]*){10,}|(?:код|sms|смс|otp|пароль|password|token|паспорт|снилс|api.key|bearer)\s*[:= ]+\S+|(?:^|[^а-яё])(?:ул\.|улица|проспект|адрес:)\s+\S+|[А-ЯЁ][а-яё]{2,}\s+[А-ЯЁ][а-яё]{2,}\s+[А-ЯЁ][а-яё]+(?:вич|вна))/iu.test(opts.user.normalize("NFKC").replace(/\b1\d{12}\b/g,"")))
+    return {ok:false,fallback:true,reason:"disabled",latencyMs:0,provider:cfg.provider,model:cfg.model};
   const deadline = opts.deadlineMs ? Date.now() + opts.deadlineMs : Infinity;
   const remaining = () => Math.min(cfg.timeoutMs, deadline - Date.now());
   let disableReasoning = cfg.provider === "openrouter" && opts.disableReasoning;

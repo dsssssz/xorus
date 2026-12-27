@@ -36,3 +36,29 @@ for(const mode of ["customer","teen"]){
  await route("/wallet/withdraw",teen,{amount:500},403);
 }
 console.log("OK mode changes, self-order, self-response, consent");
+const sync=await route("/me/sync",school,{expectedAt:0,favorites:[1],interests:["Монтаж"]});
+await route("/me/sync",school,{expectedAt:sync.updatedAt,favorites:[]});
+await route("/me/sync",school,{expectedAt:sync.updatedAt,favorites:[1]},409);
+assert.deepEqual((await route("/me/sync",school)).favorites,[]);
+assert.deepEqual((await route("/me/sync",other)).interests,[]);
+api.run("DELETE FROM tasks");api.run("DELETE FROM services");
+let n=0;
+for(const size of [0,1,100,101,300,301,1000]){
+ while(n<size){
+   const name=++n===1?"Редкая афиша":"Задание "+n;
+   api.run("INSERT INTO tasks(customer_id,title,descr,cat,price,days,created_at) VALUES(2,?,'Тест','Монтаж',500,2,?)",name,n);
+   api.run("INSERT INTO services(teen_id,title,descr,cat,price,days,created_at) VALUES(3,?,'Тест','Монтаж',500,2,?)",name,n);
+   api.run("INSERT INTO radar_companies(user_id,name,city,niche,created_at,updated_at) VALUES(2,?,'Омск','Кафе',?,?)",name,n,n);
+ }
+ for(const prefix of ["/public/tasks","/public/services","/public/task-feed"]){
+   assert.equal((await route(prefix+"?page=1")).total,n);
+   assert.equal((await route(prefix+"?q=редкая")).total,+!!n);
+ }
+ assert.equal((await route("/radar/companies?q=редкая",school)).companies.length,+!!n);
+}
+const first=await route("/radar/companies",school);
+api.run("DELETE FROM radar_companies WHERE id=?",first.companies.at(-1).id);
+const next=await route("/radar/companies?cursor="+first.next,school);
+assert.equal(next.companies.length,40);
+assert.equal(next.companies[0].id,960);
+console.log("OK stale writes, catalog sizes 0–1000 and cursor deletion");

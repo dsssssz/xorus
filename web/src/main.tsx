@@ -767,10 +767,21 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
   const setup = useRef<HTMLElement>(null);
 
   useEffect(() => {
+    let alive=true;
+    if(uid)pullUserSync(uid).then(sync=>{
+      if(!alive || !sync?.updatedAt || !sync.settings.interestMeta && !sync.interests.length)return;
+      try{
+        localStorage.setItem(interestsKey,JSON.stringify(sync.interests));
+        localStorage.setItem(metaKey,JSON.stringify(sync.settings.interestMeta??{saved:true}));
+        setInterestsMeta(readInterestMeta(metaKey));
+        window.dispatchEvent(new Event("xorus-list"));
+      }catch{}
+    });
     setInterestsMeta(readInterestMeta(metaKey));
     setEditingInterests(false);
     setDraftCats(null);
     setDraftFocus(null);
+    return ()=>{alive=false};
   }, [metaKey]);
 
   function saveInterests() {
@@ -779,6 +790,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
       localStorage.setItem(interestsKey, JSON.stringify(selected));
       localStorage.setItem(metaKey, JSON.stringify(meta));
       window.dispatchEvent(new Event("xorus-list"));
+      pushUserSync(uid,{interests:selected,settings:{interestMeta:meta}});
       setInterestsMeta(meta);
       setEditingInterests(false);
       setSetupOpen(false);
@@ -863,7 +875,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
     if (sort === "fast") l = [...l].sort((a, b) => a.days - b.days);
     return l;
   }, [all, cat, q, budget, minBudget, maxBudget, sort, days, easy, mode, saved, matches]);
-  const taskPage=useTaskPage(uid,!customBudget && !services && mode==="Все",{q,cat,budget,sort,days,easy},data?.stats?.open);
+  const taskPage=useTaskPage(uid,!services && mode!=="Для тебя",{q,cat,budget,sort,days,easy,minBudget,maxBudget,ids:mode==="Избранное"?[...saved]:undefined},data?.stats?.open);
   const list=taskPage.data?.tasks ?? (taskPage.loading || taskPage.error ? [] : localList);
   const pageInfo=taskPage.data;
   const entries=services ? catalog:all;
@@ -984,7 +996,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
         <button type="button" className="btn line sm" onClick={() => setEditingInterests(true)}>Настроить интересы</button>
       </div>
     ))}
-    {mode === "Избранное" && <p className="mut">Открытые задачи, сохранённые в этом браузере{!uid && " без входа"}.</p>}
+    {mode === "Избранное" && <p className="mut">{uid?"Задачи, сохранённые в профиле":"Задачи, сохранённые в этом браузере"}{!uid && " без входа"}.</p>}
     {retrying && !data && !down && <div role="status" className="note" style={{marginBottom:12}}>Повторная загрузка ленты…</div>}
     {taskPage.error && <div className="note" role="status">{taskPage.error} <button type="button" className="btn line sm" onClick={taskPage.retry}>Повторить</button></div>}
     <CardGrid className="grid tgrid" desktopKey={[cat,sort,mode,q.trim()].join("|")}>
@@ -1049,7 +1061,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
     setPassHover(null);
   };
   const featuredAboveFilters = p.wide && !services;
-  const showFeaturedTasks = browsing && (!services || svcMode === "Каталог") && passAll.length > 0;
+  const showFeaturedTasks = browsing && (!services || svcMode === "Каталог") && passAll.length >= 3;
   const feedStats = data?.stats;
   const featured = ((featuredAboveFilters || showFeaturedTasks) && <div className={featuredAboveFilters ? "feed-featured feed-featured--top" : "feed-featured"}>
     <section className="feed-hero feed-hero--vx5" onPointerMove={onVx5Move} onPointerLeave={onVx5Leave} style={passHover ? ({ "--sync-tone": vx5Tone(passHover.cat) } as React.CSSProperties) : undefined}>
@@ -1081,7 +1093,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
         )}
         {p.wide && <div className={"vx5-sculp" + (passHover ? " glowing" : "")}><Sculpture /></div>}
       </div>
-      {p.wide && showFeaturedTasks && !!passTickerTasks.length && <div className="vx5-hairline" aria-label="Живая лента предложений и условий">
+      {p.wide && showFeaturedTasks && passTickerTasks.length >= 6 && <div className="vx5-hairline" aria-label="Живая лента предложений и условий">
         <div className="vx5-hairline-track">
           {[0, 1].map(copy => <React.Fragment key={copy}>
             {passTickerTasks.map(t => <React.Fragment key={copy + "-" + t.id}>

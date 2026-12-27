@@ -78,7 +78,7 @@ const DEMO_EXAMPLES: DemoExample[] = [
     price: 145000,
     days: 3,
     revenue: 210000,
-    leads: "340 заявок/мес",
+
     bundle: "Домен + код + база + CRM",
     description: "Каталог услуг, калькулятор стоимости и сбор заявок в CRM.",
   },
@@ -92,7 +92,7 @@ const DEMO_EXAMPLES: DemoExample[] = [
     price: 48000,
     days: 3,
     revenue: 95000,
-    leads: "140 заявок/мес",
+
     bundle: "Домен + код + виджет записи",
     description: "Выбор мастера, расписание и онлайн-запись.",
   },

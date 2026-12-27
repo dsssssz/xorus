@@ -111,10 +111,11 @@ export async function handleAiSmartSearch(
   env: AiEnv,
   rawQuery: string,
   allowedCats: readonly string[],
-  openTasks: AiTaskItem[],
+  openTasks: AiTaskItem[] | ((filters:SmartSearchFilters)=>AiTaskItem[]),
 ) {
   const q = String(rawQuery || "").trim().slice(0, 300);
   if (!q) {
+    if(typeof openTasks==="function")openTasks=openTasks(parseRussianSearchFallback("",allowedCats));
     return {
       ok: true,
       mode: "fallback" as const,
@@ -148,7 +149,7 @@ export async function handleAiSmartSearch(
     .filter((w) => w.length >= 2);
 
   // Strictly filter ONLY real existing tasks from DB
-  const filtered = openTasks.filter((t) => {
+  const filtered = (typeof openTasks==="function"?openTasks(filters):openTasks).filter((t) => {
     if (filters.category && t.cat !== filters.category) return false;
     if (filters.maxBudget != null && t.price > filters.maxBudget) return false;
     if (filters.minBudget != null && t.price < filters.minBudget) return false;
