@@ -57,8 +57,6 @@ with sync_playwright() as p:
   print('PASS',w)
   a.close()
 
-with sync_playwright')[0])
-import glob
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox'])
  token=p.request.new_context().post(base+'/api/auth/demo',data={'role':'teen14'}).json()['token']
@@ -124,7 +122,6 @@ with sync_playwright() as p:
   print('PASS',w)
   a.close()
 
-with sync_playwright')[0])
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox'])
  def account(role):
