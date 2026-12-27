@@ -178,13 +178,17 @@ const taskRes = await req("/tasks", userA.token, {
 await req("/me/mode", userA.token, { mode: "teen" }, 200);
 await req("/tasks/" + taskRes.id + "/respond", userA.token, { text: "Готов выполнить свою же задачу" }, 403);
 
-// 11. Static checks: outbound fetch redirect:error + build-web CSP object-src
+// 11. Static checks: outbound fetch redirect:manual (3xx refused) + build-web CSP object-src
 for (const file of ["worker/src/email.ts", "worker/src/live.ts", "worker/src/ai-provider.ts"]) {
   const src = readFileSync(join(root, file), "utf8");
-  assert.ok(src.includes('redirect: "error"') || src.includes('redirect:"error"'), file + " must set redirect: error on outbound fetch");
+  assert.ok(src.includes('redirect: "manual"') || src.includes('redirect:"manual"'), file + " must set redirect: manual on outbound fetch");
+  assert.ok(!src.includes('redirect: "error"') && !src.includes('redirect:"error"'), file + " must not use redirect: error (unsupported in Workers)");
+  assert.ok(/status\s*>=\s*300\s*&&\s*\w*\.?status\s*<\s*400/.test(src), file + " must reject 3xx redirect responses");
 }
 const indexSrc = readFileSync(join(root, "worker/src/index.ts"), "utf8");
-assert.ok(indexSrc.includes('https://api.telegram.org/bot" + this.env.XORUS_TG_TOKEN + "/sendMessage", { method: "POST", redirect: "error"'), "tgRaw must set redirect: error");
+assert.ok(indexSrc.includes('https://api.telegram.org/bot" + this.env.XORUS_TG_TOKEN + "/sendMessage", { method: "POST", redirect: "manual"'), "tgRaw must set redirect: manual");
+assert.ok(!indexSrc.includes('redirect: "error"'), "tgRaw must not use redirect: error (unsupported in Workers)");
+assert.ok(indexSrc.includes("r.status >= 300 && r.status < 400 ? 0 : r.status"), "tgRaw must treat 3xx redirect responses as failure");
 const buildWebSrc = readFileSync(join(root, "scripts/build-web.ts"), "utf8");
 assert.ok(buildWebSrc.includes("object-src 'none'"), "build-web.ts CSP must include object-src 'none'");
 

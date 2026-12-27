@@ -1290,11 +1290,11 @@ export class XorusDB {
   tgOn() { return !!(this.env.XORUS_TG_TOKEN && this.env.XORUS_TG_TOKEN!=="0" && this.env.XORUS_TG_SECRET); }
   tgRaw(chatId: string, text: string, button?: { text: string } & ({ url: string } | { web_app: { url: string } }), parse_mode?: "HTML"): Promise<number> {
     if (!this.tgOn()) return Promise.resolve(0);
-    return fetch("https://api.telegram.org/bot" + this.env.XORUS_TG_TOKEN + "/sendMessage", { method: "POST", redirect: "error", signal: AbortSignal.timeout(8000), headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+    return fetch("https://api.telegram.org/bot" + this.env.XORUS_TG_TOKEN + "/sendMessage", { method: "POST", redirect: "manual", signal: AbortSignal.timeout(8000), headers: { "Content-Type": "application/json" }, body: JSON.stringify({
       chat_id: chatId, text, parse_mode, disable_web_page_preview: true,
       reply_markup: button ? { inline_keyboard: [[button]] } : undefined,
     }) })
-      .then((r) => r.status).catch(() => 0)
+      .then((r) => (r.status >= 300 && r.status < 400 ? 0 : r.status)).catch(() => 0)
       .then(status => {
         if (status !== 200) console.warn("Telegram sendMessage failed", status);
         return status;

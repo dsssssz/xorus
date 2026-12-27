@@ -146,7 +146,7 @@ export async function callAiJson<T>(
   try {
     const response = await fetch(cfg.baseUrl, {
       method: "POST",
-      redirect: "error",
+      redirect: "manual",
       signal: controller.signal,
       headers: {
         "Content-Type": "application/json",
@@ -165,6 +165,18 @@ export async function callAiJson<T>(
     });
 
     const latencyMs = Date.now() - started;
+    // redirect: "manual" keeps 3xx visible; a redirect is refused instead of being followed.
+    if (response.status >= 300 && response.status < 400) {
+      return {
+        ok: false,
+        fallback: true,
+        reason: "network_error",
+        status: response.status,
+        latencyMs,
+        provider: cfg.provider,
+        model: cfg.model,
+      };
+    }
     if (!response.ok) {
       return {
         ok: false,

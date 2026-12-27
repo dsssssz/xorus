@@ -103,7 +103,8 @@ export class Live {
       try{
         const headers=await pushHeaders(keys,url);
         if(!this.sql.exec("SELECT 1 FROM sessions WHERE live_id=? AND push_url=?",row.live_id,url).toArray().length)continue;
-        const res=await fetch(url,{method:"POST",headers,redirect:"error",body:"",signal:AbortSignal.timeout(6000)});
+        const res=await fetch(url,{method:"POST",headers,redirect:"manual",body:"",signal:AbortSignal.timeout(6000)});
+        if(res.status>=300&&res.status<400){await res.body?.cancel();continue;}
         if([404,410].includes(res.status))this.sql.exec("UPDATE sessions SET push_url=NULL WHERE live_id=? AND push_url=?",row.live_id,url);
         await res.body?.cancel();
       }catch{}

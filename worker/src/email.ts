@@ -21,11 +21,13 @@ export async function sendMail(env: MailSettings, to: string, subject: string, b
   try {
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
-      redirect: "error",
+      redirect: "manual",
       signal: AbortSignal.timeout(8000),
       headers: { Authorization: "Bearer " + env.XORUS_EMAIL_KEY, "Content-Type": "application/json" },
       body: JSON.stringify({ from: env.XORUS_EMAIL_FROM, to: [to], subject, text: body }),
     });
+    // redirect: "manual" keeps 3xx visible; treat it as a refused redirect.
+    if (response.status >= 300 && response.status < 400) return false;
     return response.ok;
   } catch {
     return false;
