@@ -42,7 +42,6 @@ html:has(.auth-dialog[open]), body:has(.auth-dialog[open]) { overflow:hidden }
 }
 .tg-auth > * { flex-shrink:0 }
 .auth-mark {
-  perspective:340px;
   display:grid;
   place-items:center;
   margin:auto auto 22px;
@@ -55,17 +54,12 @@ html:has(.auth-dialog[open]), body:has(.auth-dialog[open]) { overflow:hidden }
 [data-step=start] .auth-mark { width:106px; height:106px; border-radius:28px; margin-bottom:30px }
 .auth-x { overflow:visible; filter:drop-shadow(0 4px 3px #171c242e) }
 @media (prefers-reduced-motion:no-preference) {
-  .auth-x { animation:auth-turn 6s ease-in-out infinite }
-  .auth-x-light { animation:auth-glint 6s ease-in-out infinite }
-}
-@keyframes auth-turn {
-  0%,100% { transform:rotateY(-22deg) rotateX(7deg) }
-  50% { transform:rotateY(22deg) rotateX(-7deg) }
+  .auth-x-light { animation:auth-glint 4.8s ease-in-out infinite }
 }
 @keyframes auth-glint {
-  0%,100% { transform:translateX(0); opacity:0 }
-  25%,75% { opacity:.9 }
-  50% { transform:translateX(1360px); opacity:0 }
+  0% { transform:translateX(0); opacity:0 }
+  7%,17% { opacity:.78 }
+  24%,100% { transform:translateX(1360px); opacity:0 }
 }
 .tg-auth .h1 { margin:0 0 12px; font-size:27px; letter-spacing:-.04em; line-height:1.16 }
 [data-step=start] .h1 { font-size:32px }
@@ -83,7 +77,7 @@ html:has(.auth-dialog[open]), body:has(.auth-dialog[open]) { overflow:hidden }
   text-indent:.42em;
   font-variant-numeric:tabular-nums;
 }
-.tg-auth .auth-open { order:2 }
+.tg-auth .btn.black.auth-open { order:0; margin:0 auto 12px }
 .tg-auth > :is(.err,.note) { order:3; margin:8px 0 }
 .tg-auth :is(.btn.black,.email-action) {
   order:4;

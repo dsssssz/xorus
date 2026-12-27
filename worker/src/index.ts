@@ -1294,7 +1294,11 @@ export class XorusDB {
       chat_id: chatId, text, parse_mode, disable_web_page_preview: true,
       reply_markup: button ? { inline_keyboard: [[button]] } : undefined,
     }) })
-      .then((r) => r.status).catch(() => 0);
+      .then((r) => r.status).catch(() => 0)
+      .then(status => {
+        if (status !== 200) console.warn("Telegram sendMessage failed", status);
+        return status;
+      });
   }
   tgSend(user: number, text: string, link = "") {
     if (!this.tgOn()) return;

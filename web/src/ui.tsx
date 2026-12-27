@@ -1,5 +1,5 @@
 import {useReconnect} from "./useReconnect";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useLayoutEffect, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { fileUrl } from "./api";
 
@@ -166,6 +166,61 @@ export function PhotoButton(p: { accept?: string; onPick: (f: File) => void; dis
   const r = useRef<HTMLInputElement>(null);
   return <><button type="button" className={p.className || "iconbtn"} style={p.style} aria-label={p.label || "Добавить фото"} disabled={p.disabled} onClick={() => r.current?.click()}>{p.children || <Icon n="camera" s={21} />}</button><input ref={r} type="file" accept={p.accept ?? "image/*"} hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) p.onPick(f); }} /></>;
 }
+let sheetCount = 0;
+let releasePage: () => void;
+
+export function useSheetLock(open: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const panel = ref.current;
+    if (!open || !panel) return;
+    if (++sheetCount === 1) {
+      const y = window.scrollY;
+      const body = document.body.style;
+      const root = document.documentElement.style;
+      const {position, top, left, right, width, overflow} = body;
+      const rootOverflow = root.overflow;
+      Object.assign(body, {position:"fixed", top:-y+"px", left:"0", right:"0", width:"100%", overflow:"hidden"});
+      root.overflow = "hidden";
+      releasePage = () => {
+        Object.assign(body, {position, top, left, right, width, overflow});
+        root.overflow = rootOverflow;
+        window.scrollTo({left:0, top:y, behavior:"instant"});
+      };
+    }
+
+    let x = 0, y = 0;
+    const start = (e: TouchEvent) => {
+      x = e.touches[0].clientX;
+      y = e.touches[0].clientY;
+    };
+    const move = (e: TouchEvent) => {
+      if (e.touches.length !== 1 || !e.cancelable) return;
+      const finger = e.touches[0];
+      const dx = finger.clientX - x, dy = finger.clientY - y;
+      x = finger.clientX;
+      y = finger.clientY;
+      if (Math.abs(dx) >= Math.abs(dy)) return;
+      // Allow vertical scrolling in the panel or a nested scrollable control.
+      for (let el: Element | null = e.target as Element; el; el = el.parentElement) {
+        const max = el.scrollHeight - el.clientHeight;
+        if (max > 0 && /auto|scroll/.test(getComputedStyle(el).overflowY)
+          && (dy > 0 ? el.scrollTop > 0 : el.scrollTop < max - 0.5)) return;
+        if (el === panel) break;
+      }
+      e.preventDefault();
+    };
+    panel.addEventListener("touchstart", start, {passive:true});
+    panel.addEventListener("touchmove", move, {passive:false});
+    return () => {
+      panel.removeEventListener("touchstart", start);
+      panel.removeEventListener("touchmove", move);
+      if (--sheetCount === 0) releasePage();
+    };
+  }, [open]);
+  return ref;
+}
+
 export function Sheet(p: { open: boolean; onClose: () => void; children: React.ReactNode; label?: string }) {
   const [mounted, setMounted] = useState(p.open);
   const [on, setOn] = useState(false);
@@ -174,7 +229,7 @@ export function Sheet(p: { open: boolean; onClose: () => void; children: React.R
     else { setOn(false); const t = setTimeout(() => setMounted(false), 380); return () => clearTimeout(t); }
   }, [p.open]);
   useEffect(() => { if (!p.open) return; const k = (e: KeyboardEvent) => { if (e.key === "Escape" && Array.from(document.querySelectorAll(".sheet.on")).at(-1)===ref.current) p.onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [p.open,p.onClose]);
-  const ref=useRef<HTMLDivElement>(null);
+  const ref=useSheetLock(mounted);
   useEffect(()=>{
     const panel=ref.current;
     if(!on||!panel)return;

@@ -28,7 +28,6 @@ export function TaskContract({t,rates,beginner,compact}:{compact?:boolean;t:Brie
           <dt>Вывод через СБП (−{rates.withdraw}%)</dt><dd>{rub(t.price-Math.round(t.price*rates.withdraw/100))}</dd>
           <dt>К оплате заказчику (+{rates.fee}%)</dt><dd>{rub(t.price+Math.round(t.price*rates.fee/100))}</dd>
         </>}
-        <dt>Автоприёмка</dt><dd>Через 72 часа после сдачи без спора</dd>
         <dt>Защита</dt><dd>Безопасная сделка</dd>
       </dl>
       <small>Выплаты через СБП скоро будут доступны.</small>

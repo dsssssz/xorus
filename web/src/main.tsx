@@ -46,7 +46,7 @@ import { Sculpture } from "./Sculpture";
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { call, auth, ApiError, uploadPhoto, uploadChatAttachment, readPublicFeed, API } from "./api";
-import { CategoryIcon, Wordmark, XLoader, XWatermark, Icon, Avatar, AuthImg, PhotoViewer, PhotoButton, Nick, Sheet, Toaster, toast, useWide, usePoll, rub, num, ago, time, dateTime, dateShort, plural, PlatinumX } from "./ui";
+import { CategoryIcon, Wordmark, XLoader, XWatermark, Icon, Avatar, AuthImg, PhotoViewer, PhotoButton, Nick, Sheet, useSheetLock, Toaster, toast, useWide, usePoll, rub, num, ago, time, dateTime, dateShort, plural, PlatinumX } from "./ui";
 import { dealCaption, OfferCard, OfferComposer, Tracker, ResultDownloads, Lock, type Offer, type Deal } from "./offer";
 import "./app.css";
 import "./discovery.css";
@@ -143,7 +143,16 @@ const askAuth = (i: Intent) => {
   productEvent("auth_started",i.kind);
   window.dispatchEvent(new CustomEvent("xorus-auth", { detail: i }));
 };
+function TaskSheet({open, children}: {open:boolean; children:React.ReactNode}) {
+  const ref = useSheetLock(open);
+  return <div ref={ref} className={"sheet task-sheet" + (open ? " on" : "")} aria-hidden={!open}>
+    <div className="sheet-grab" aria-hidden="true" />
+    {children}
+  </div>;
+}
+
 function AuthForm(p: { customer?: boolean; onIn: (role?: string) => void }) {
+  const [register,setRegister]=useState(false);
   const [step, setStep] = useState<"start"|"code"|"cloud"|"join"|"login">("start");
   const [challenge, setChallenge] = useState<any>({});
   const [code,setCode]=useState("");
@@ -186,7 +195,8 @@ function AuthForm(p: { customer?: boolean; onIn: (role?: string) => void }) {
         } catch { popup=null; }
         const ch=await call("/auth/tg/start",{});
         setChallenge(ch); setStep("code"); setCode("");
-        popup?.location.replace(ch.url);
+        if (popup) popup.location.replace(ch.url);
+        else window.location.assign(ch.url);
         return;
       }
       const device=browserCheck && (action==="login" || action==="join") ? browserKey() : undefined;
@@ -208,20 +218,23 @@ function AuthForm(p: { customer?: boolean; onIn: (role?: string) => void }) {
   </div>;
   return <div className="tg-auth" data-step={step}>
     <div className="auth-mark"><PlatinumX animated h={step==="start" ? 54 : 34} /></div>
-    <h1 className="h1">{step==="join"?"Как тебя зовут?":step==="cloud"?"Облачный пароль":step==="code"?"Код из Telegram":"Вход в XORUS"}</h1>
+    <h1 className="h1">{step==="join"?"Как тебя зовут?":step==="cloud"?"Облачный пароль":step==="code"?"Код из Telegram":step==="start" && register?"Регистрация в XORUS":"Вход в XORUS"}</h1>
     {step==="start" && <>
-      <p className="sub">Одноразовый код придёт в Telegram. Без паролей и лишних шагов.</p>
+      <div className="seg"><SilverBubble />
+        <button type="button" className={register?"":"on"} aria-pressed={!register} disabled={busy} onClick={()=>setRegister(false)}>Вход</button>
+        <button type="button" className={register?"on":""} aria-pressed={register} disabled={busy} onClick={()=>setRegister(true)}>Регистрация</button>
+      </div>
       <button className="btn black wide" disabled={busy} onClick={()=>submit("start")}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <path d="M21.8 2.4 2.3 10c-1.3.5-1.3 1.3-.2 1.7l5 1.6 1.9 6c.2.6.6.7 1.1.2l2.8-2.7 5.2 3.8c.9.5 1.5.2 1.7-.8L23 3.5c.2-1-.3-1.5-1.2-1.1ZM9.7 17.6l-1.1-4.7 10.6-6.6-8.8 8.1Z"/>
         </svg>
-        Получить код в Telegram
+        {register?"Создать аккаунт через Telegram":"Получить код в Telegram"}
       </button>
       <button className="btn text wide sm" disabled={busy} onClick={()=>{setE("");setStep("login");}}><span>Уже есть логин? <b>Войти по логину</b></span></button>
     </>}
     {step==="code" && <>
       <p className="sub">Нажми «Старт» в чате с ботом и введи код здесь. Ссылка действует 10 минут.</p>
-      <a className="btn text wide auth-open" target="_blank" rel="noopener noreferrer" href={challenge.url}>Открыть Telegram</a>
+      <a className="btn black wide auth-open" target="_blank" rel="noopener noreferrer" href={challenge.url}>Открыть Telegram</a>
       <input className="input tg-code" aria-label="Код из Telegram" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*" maxLength={6} placeholder="000000" value={code}
         onChange={x=>setCode(x.target.value.replace(/\D/g,""))} onKeyDown={x=>{if(x.key==="Enter" && code.length===6) submit("code");}}/>
       <button className="btn black wide" disabled={busy||code.length!==6} onClick={()=>submit("code")}>Войти</button>
@@ -1127,7 +1140,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
       <div className="feed-swap" key={"svc|"+uid}><Services createService={p.createService} serviceOpened={p.serviceOpened} pickId={pickServiceId} onPickHandled={() => setPickServiceId(null)} onMode={setSvcMode} onCount={setServiceCount} onCatalog={setCatalog} role={u?.role} consent={u?.consent && (p.me?.eligibility?.orderAllowed ?? true)} cats={data?.platform?.cats || CATS} {...{ q, cat, budget, days, sort }} login={() => askAuth({ kind: "post", route: "/services" })} /></div>
       : grid}
     {!featuredAboveFilters && p.wide && featured}
-    <footer className="feed-footer">Автоприёмка через 72 ч после сдачи без спора<br/><a href="#/how-it-works">Как это работает</a></footer>
+    <footer className="feed-footer"><a href="#/how-it-works">Как это работает</a></footer>
   </main>;
 }
 
@@ -2935,7 +2948,7 @@ function App() {
     return ()=>navigator.serviceWorker?.removeEventListener("message",open);
   },[me?.user.id]);
   useEffect(() => { const f = () => setMe(null); window.addEventListener("xorus-logout", f); const g = () => setQOpen(true); window.addEventListener("xorus-questions", g); return () => { window.removeEventListener("xorus-logout", f); window.removeEventListener("xorus-questions", g); }; }, []);
-  const scrollSection = wide && route.startsWith("/task/") ? "" : route.split("/")[1];
+  const scrollSection = route.startsWith("/task/") ? "" : route.split("/")[1];
   useEffect(() => { window.scrollTo({ top: 0 }); }, [scrollSection]);
   useEffect(() => { const f = (e: any) => setAuthIntent(e.detail as Intent); window.addEventListener("xorus-auth", f); return () => window.removeEventListener("xorus-auth", f); }, []);
   // гость открыл по ссылке закрытый раздел: показываем ленту, а окно входа открывается само, потому что человек сам пошёл туда
@@ -3010,10 +3023,9 @@ function App() {
           <aside className={"drawer" + (gtid ? " on" : "")} aria-hidden={!gtid}>{gtid ? <Suspense fallback={<InlineFallback />}><TaskDetail id={gtid} me={null} onReport={() => {}} asDrawer /></Suspense> : null}</aside>
         </>) : (<>
           <div className={"scrim" + (gtid ? " on" : "")} style={{ zIndex: 59 }} onClick={() => go("/")} />
-          <div className={"sheet task-sheet" + (gtid ? " on" : "")} aria-hidden={!gtid}>
-            <div className="sheet-grab" aria-hidden="true" />
+          <TaskSheet open={!!gtid}>
             {gtid ? <Suspense fallback={<InlineFallback />}><TaskDetail id={gtid} me={null} onReport={() => {}} asDrawer /></Suspense> : null}
-          </div>
+          </TaskSheet>
         </>)}
         {!wide && <GuestTabBar route={route} />}
         <AuthSheet intent={authIntent} onClose={closeSheet} onIn={onGuestIn} />
@@ -3075,10 +3087,9 @@ function App() {
         <aside className={"drawer" + (tid ? " on" : "")} aria-hidden={!tid}>{tid ? <Suspense fallback={<InlineFallback />}><TaskDetail id={tid} me={me} onReport={setReport} asDrawer /></Suspense> : null}</aside>
       </>) : (<>
         <div className={"scrim" + (tid ? " on" : "")} style={{ zIndex: 59 }} onClick={() => go("/")} />
-        <div className={"sheet task-sheet" + (tid ? " on" : "")} aria-hidden={!tid}>
-          <div className="sheet-grab" aria-hidden="true" />
+        <TaskSheet open={!!tid}>
           {tid ? <Suspense fallback={<InlineFallback />}><TaskDetail id={tid} me={me} onReport={setReport} asDrawer /></Suspense> : null}
-        </div>
+        </TaskSheet>
       </>))}
       {!wide && chrome && <TabBar createService={() => {
         if (!me.market) return toast("Публикация услуг пока недоступна");

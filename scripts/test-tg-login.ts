@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {fixture} from "./test-feed";
 
 const db=await fixture(false);
+const send = db.tgRaw;
 let message="", mode="";
 db.tgRaw=async (_chat:string,text:string,_button:unknown,format:string)=>{
   message=text; mode=format;
@@ -25,7 +26,15 @@ async function issue(id=98765){
   const token=ch.token;
   assert.equal((await request("/auth/tg/status",{token})).ready,false);
   const update={message:{from:{id,first_name:"Алиса"},chat:{type:"private",id},text:"/start login_"+token}};
-  await db.tgUpdate(update);
+  const webhook=(headers:Record<string,string>)=>db.fetch(new Request("http://localhost/api/tg/webhook",{
+    method:"POST", headers, body:JSON.stringify(update)
+  }));
+  message=mode="";
+  assert.equal((await webhook({})).status,404);
+  assert.equal(message,"");
+  const response=await webhook({"X-Telegram-Bot-Api-Secret-Token":"local"});
+  assert.equal(response.status,200);
+  assert.deepEqual(await response.json(),{ok:true});
   assert.equal(mode,"HTML");
   const code=message.match(/<code>(\d{6})<\/code>/)![1];
   assert.equal((await request("/auth/tg/status",{token})).ready,true);
@@ -96,4 +105,23 @@ assert.deepEqual(results.map(r=>r.status).sort(),[200,400]);
 assert.equal((await results.find(r=>r.ok)!.json()).user.id,legacy.user.id);
 db.run("INSERT INTO tg_links(user_id,chat_id,linked_at) VALUES(4,'12346',?)",Date.now());
 await request(verify,await issue(12346),"",400);
+// Exercise the real status handling with a local fetch stub.
+const failed = await request("/auth/tg/start",{});
+const originalFetch = globalThis.fetch, warn = console.warn;
+const warnings: unknown[][] = [];
+try {
+  globalThis.fetch = (async () => new Response(null,{status:503})) as typeof fetch;
+  console.warn = (...args) => { warnings.push(args); };
+  db.tgRaw = send;
+  const response = await db.fetch(new Request("http://localhost/api/tg/webhook", {
+    method:"POST", headers:{"X-Telegram-Bot-Api-Secret-Token":"local"},
+    body:JSON.stringify({message:{chat:{type:"private",id:76543},from:{id:76543},text:"/start login_"+failed.token}})
+  }));
+  assert.equal(response.status,200);
+  assert.deepEqual(await response.json(),{ok:true});
+  assert.deepEqual(warnings,[["Telegram sendMessage failed",503]]);
+} finally {
+  globalThis.fetch = originalFetch;
+  console.warn = warn;
+}
 console.log("OK — Telegram, onboarding, linked accounts, cloud password, attempts, expiry and blocked access");
