@@ -1,3 +1,4 @@
+import {NumberFlip} from "./NumberFlip";
 import { SilverBubble } from "./SilverBubble";
 import { MedalVault } from "./MedalVault";
 import {badges} from "../../shared/reviews";
@@ -102,7 +103,7 @@ export function ProfileHeroMetrics({ info, compact, openAwards }: { info: Reputa
         <small>{rating == null ? "Рейтинг появится после первого отзыва"
           : `Средняя оценка по ${count} ${plural(count, "отзыву", "отзывам", "отзывам")}`}</small>
       </div>
-      <div className="reputation-row"><Icon n="check" s={16}/><span>Завершено<b>{info.completed}</b></span></div>
+      <div className="reputation-row"><Icon n="check" s={16}/><span>Завершено<b><NumberFlip value={info.completed}/></b></span></div>
       <div className="reputation-row"><Icon n="chat" s={16}/><span>Отзывы<b>{count}</b></span></div>
       <button type="button" className="reputation-row" aria-haspopup="dialog" onClick={openAwards}>
         <Icon n="shield" s={16}/><span>Награды<b>{unlocked}<small>/{awards.length}</small></b></span><Icon n="chev" s={15}/>
@@ -112,7 +113,7 @@ export function ProfileHeroMetrics({ info, compact, openAwards }: { info: Reputa
   return (
     <div className="profile-hero-metrics" aria-label="Показатели профиля">
       <div className="profile-metric-cell">
-        <b className="num">{info.completed}</b>
+        <b className="num"><NumberFlip value={info.completed}/></b>
         <span>Завершено</span>
       </div>
       <div className="profile-metric-cell">

@@ -47,22 +47,28 @@ export function useTaskOpening(id:number, drawer:boolean){
       if(!location.hash || location.hash==="#/"){
         if(!drawer)restoreY=from.scroll;
         if(!reduceMotion()&&typeof Element.prototype.animate==="function"){
-          const panel=document.querySelector<HTMLElement>(drawer?".drawer.on":".task-page");
+          const panel=document.querySelector<HTMLElement>(drawer?".drawer.on, .task-sheet.on":".task-page");
           if(!panel)return;
           const copy=panel.cloneNode(true) as HTMLElement;
           copy.inert=true;
           const r=panel.getBoundingClientRect(),to=from.rect;
-          Object.assign(copy.style,{position:"fixed",inset:"auto",top:r.top+"px",left:r.left+"px",width:r.width+"px",height:r.height+"px",pointerEvents:"none",zIndex:50,background:"white",transformOrigin:"top left"});
+          Object.assign(copy.style,{position:"fixed",inset:"auto",top:r.top+"px",left:r.left+"px",width:r.width+"px",height:r.height+"px",pointerEvents:"none",zIndex:62,background:"white",transformOrigin:"top left"});
           document.body.append(copy);
+          copy.scrollTop=panel.scrollTop;
           const anim=copy.animate([{transform:"none",opacity:1},{transform:`translate(${to.x-r.x}px,${to.y-r.y}px) scale(${to.width/r.width},${to.height/r.height})`,opacity:0}],{duration:280,easing:"ease-out"});
           anim.onfinish=anim.oncancel=()=>copy.remove();
         }
       }
     };
     if(reduceMotion()) return onLeave;
-    const panel=document.querySelector<HTMLElement>(drawer ? ".drawer.on" : ".task-page");
+    const panel=document.querySelector<HTMLElement>(drawer ? ".drawer.on, .task-sheet.on" : ".task-page");
     if(!panel?.animate) return onLeave;
     if(!drawer) window.scrollTo(0,0);
+    if(panel.matches(".task-sheet")){
+      panel.style.transition="none";
+      panel.style.transform="none";
+      panel.style.height="92dvh";
+    }
     panel.classList.add("unfolding");
     panel.scrollTop=0;
     const dest=panel.getBoundingClientRect(), card=from.rect;
@@ -72,9 +78,15 @@ export function useTaskOpening(id:number, drawer:boolean){
       {transform:`translate(${dx}px,${dy}px) scale(${card.width/dest.width},${card.height/dest.height})`,opacity:.45},
       {transform:"none",opacity:1}
     ],{duration:drawer ? 420 : 340,easing:"cubic-bezier(.2,.82,.22,1)"});
-    const clear=()=>panel.classList.remove("unfolding");
+    const clear=()=>{
+      panel.classList.remove("unfolding");
+      if(panel.matches(".task-sheet")){
+        panel.style.removeProperty("transition");
+        panel.style.removeProperty("transform");
+      }
+    };
     reveal.onfinish=clear;
-    return ()=>{reveal.cancel();clear();onLeave();};
+    return ()=>{reveal.cancel();clear();onLeave();panel.style.removeProperty("height");};
   },[id,drawer]);
 }
 

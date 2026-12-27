@@ -16,7 +16,7 @@ import { TestMoneyProvider, WITHDRAW_MIN, TASK_MIN, AUTO_ACCEPT_MS, AUTO_ACCEPT_
 import { feedback, type Reputation } from "../../shared/reviews";
 import { SEED_TASKS } from "./seed-tasks";
 import { getPublicAiStatus, type AiEnv } from "./ai-provider";
-import { handleAiSmartSearch, handleAiTaskDraft, handleAiSupport, handleAiKupolCheck, handleAiArbitration, type ArbitrationContext } from "./ai-routes";
+import { handleConsult, handleAiSmartSearch, handleAiTaskDraft, handleAiSupport, handleAiKupolCheck, handleAiArbitration, type ArbitrationContext } from "./ai-routes";
 import { RADAR_STAGES, RADAR_SITE_STATUSES, RADAR_THEMES, RADAR_ACCENTS, RADAR_FORMATS, SITE_NICHES, SITE_COVERS, PREVIEW_SEC_HEADERS, randomPreviewToken, cleanText, sanitizeHttpUrl, parseIssues, parseServices, safeJsonArray, renderRadarPreviewPage, renderInvalidPreviewPage } from "./radar-sites";
 import { recordOpsEvent, getOpsHealthSummary, sanitizeForLog, type OpsEventInput } from "./monitoring";
 import { buildChunkedBackup, saveChunkedBackupToKV, loadChunkedBackupFromKV, restoreChunkedBackup, BackupIntegrityError, type ChunkedBackupManifest } from "./backup-chunks";
@@ -527,7 +527,7 @@ export class XorusDB {
   initSchema() {
     // Сохраняем отметки предыдущих версий для отката.
     if (this.one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_v12'") &&
-        this.one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_v15'")) return;
+        this.one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_v16'")) return;
     this.tx(() => {
       for (const stmt of SCHEMA) this.sql.exec(stmt);
       this.migrate();
@@ -835,6 +835,8 @@ export class XorusDB {
   }
   /** Новые колонки в уже существующих таблицах (ALTER - не UPDATE, журналы только на добавление не страдают) */
   migrate() {
+    this.sql.exec("CREATE TABLE IF NOT EXISTS consult_profiles(user_id INTEGER PRIMARY KEY, query TEXT)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS schema_v16(version INTEGER)");
     const add = (t: string, c: string, def: string) => { if (!this.one("SELECT 1 AS x FROM pragma_table_info('" + t + "') WHERE name=?", c)) { this.sql.exec("ALTER TABLE " + t + " ADD COLUMN " + c + " " + def); return true; } return false; };
     add("cases","quarantine_user","INTEGER");
     add("cases","quarantine_until","INTEGER");
@@ -1674,6 +1676,29 @@ export class XorusDB {
     }
     if (p.startsWith("/public/")) throw new HttpError(404, "Нет такого адреса");
 
+    if (p === "/ai/consult/profile" && M === "GET") {
+      const me = this.auth(req);
+      return {ok:true, profile:this.one("SELECT query FROM consult_profiles WHERE user_id=?",me.id) ?? null};
+    }
+    if (p === "/ai/consult" && M === "POST") {
+      const viewer = this.auth(req,false);
+      this.limit("consult:"+(viewer ? "user:"+viewer.id : "ip:"+this.ipOf(req)),viewer ? 15 : 6,3600000);
+      const mode = b.mode;
+      if (!["work","hire","help"].includes(mode)) throw bad("Выбери режим подбора");
+      const query = String(b.query || b.text || b.message || "").trim().slice(0,500);
+      const result = await handleConsult(this.env, mode, query, Number(b.priority), () =>
+        mode === "work" ? this.q(`SELECT t.id,t.title,t.descr,t.cat,t.price,t.days,u.name FROM tasks t
+          JOIN users u ON u.id=t.customer_id WHERE t.private_teen IS NULL AND t.status='open'
+          AND (t.expires_at IS NULL OR t.expires_at>?) AND u.status='active' AND u.role='customer'
+          AND u.id<>? ORDER BY t.id DESC LIMIT 500`,Date.now(),viewer?.id ?? 0)
+          .map(t=>({...t,name:check(t.name,this.rules).masked}))
+        : this.services(0,true)
+          .filter(s=>s.teen_id!==viewer?.id && (viewer?.role!=="customer" || !this.blockedPair(viewer.id,s.teen_id)))
+          .map(s=>viewer?.role==="customer" ? s : {...s,teen_id:undefined,name:s.cat}));
+      if (viewer && mode==="work" && !result.refused && b.saveProfile!==false)
+        this.run("INSERT OR REPLACE INTO consult_profiles(user_id,query) VALUES(?,?)",viewer.id,query);
+      return result;
+    }
     if (p === "/ai/status" && M === "GET") {
       return getPublicAiStatus(this.env);
     }
@@ -2520,6 +2545,7 @@ export class XorusDB {
         }
         const files = this.q("SELECT id FROM files WHERE owner_id=? AND kind='avatar'", me.id);
         for (const f of files) { this.run("DELETE FROM file_chunks WHERE file_id=?", f.id); this.run("DELETE FROM files WHERE id=?", f.id); }
+        this.run("DELETE FROM consult_profiles WHERE user_id=?",me.id);
         this.run("DELETE FROM reviews WHERE author=? OR recipient=?", me.id, me.id);
         this.run("DELETE FROM showcase WHERE teen_id=? OR deal_id IN (SELECT id FROM deals WHERE customer_id=?)", me.id, me.id);
         this.run("DELETE FROM security_events WHERE user_id=?",me.id);
@@ -4212,8 +4238,10 @@ export class XorusDB {
   blockedPair(customer:number,teen:number){
     return this.block(customer,teen)||this.restrictedUntil(customer)||this.one("SELECT 1 FROM parent_links WHERE teen_id=? AND no_orders=1",teen)||this.one("SELECT 1 FROM chats WHERE customer_id=? AND teen_id=? AND (frozen=1 OR restricted=1)",customer,teen);
   }
-  services(owner=0){
-    return this.q(`SELECT s.*,u.name FROM services s JOIN users u ON u.id=s.teen_id WHERE s.active=1 AND (COALESCE(s.paused,0)=0 OR s.teen_id=?) AND u.status='active' AND u.consent=1
+  services(owner=0, stats=false){
+    return this.q(`SELECT s.*,u.name ${stats ? `,
+      (SELECT ROUND(AVG(score),1) FROM reviews WHERE recipient=u.id) rating,
+      (SELECT COUNT(*) FROM deals WHERE teen_id=u.id AND stage='paid') deals` : ""} FROM services s JOIN users u ON u.id=s.teen_id WHERE s.active=1 AND (COALESCE(s.paused,0)=0 OR s.teen_id=?) AND u.status='active' AND u.consent=1
       AND NOT EXISTS(SELECT 1 FROM parent_links WHERE teen_id=u.id AND (blocked_until>? OR (no_orders=1 AND u.id<>?))) ORDER BY s.teen_id=? DESC,s.id DESC LIMIT 100`,owner,Date.now(),owner,owner);
   }
   serviceCard(s:any){

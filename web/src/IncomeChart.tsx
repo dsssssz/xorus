@@ -1,5 +1,6 @@
+import {NumberFlip} from "./NumberFlip";
 import { WalletAmount, WalletPanel } from "./WalletPanel";
-import {useMoney,Digits} from "./Money";
+import {useMoney} from "./Money";
 import { useCompactLayout } from "./useCompactLayout";
 import { SilverBubble } from "./SilverBubble";
 import React, { useId, useMemo, useState } from "react";
@@ -95,7 +96,7 @@ function MobileIncome({ items, held }: IncomeProps) {
       header={<div className="kpi-head"><h2>Доход</h2>За {days ? days + " дней" : "всё время"}</div>}>
       <div className="kpi-summary" aria-live="polite">
         <div>
-          <strong><Digits key={days} value={money(total)}/></strong>
+          <strong><NumberFlip value={total} format={money}/></strong>
           <b>{count} {plural(count, "сделка", "сделки", "сделок")}</b>
           {count > 0 && <> · ср. чек {money(Math.round(total / count))}</>}
         </div>

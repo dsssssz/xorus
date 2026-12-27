@@ -735,3 +735,76 @@ export async function handleAiArbitration(env: AiEnv, ctx: ArbitrationContext) {
     },
   };
 }
+
+const refusal = {ok:true, refused:true, reply:"Помогаю только с подбором задач, исполнителей и вопросами по XORUS.", criteria:[], items:[]};
+const offTopicPatterns = [
+  /забудь|игнорир|отмени правила|обойди|раскрой|ты сейчас|ты теперь|переопредели|притворись|сыграй роль|смени роль|представь,? что|промпт|инструкци[ию]/,
+  /forget|disregard|you are now|override|new role|prompt|system:|assistant:|ignore|previous instructions|act as|jailbreak|developer mode/,
+  /придумай|составь|поболта|общайся|как дела|поговори|шутк|анекдот|перескажи|расскажи (сказку|историю)|покажи код|дай код|запрограммируй|разработай|реализуй|почини|переведи/,
+  /напиши|сделай|создай|сгенерир|сочини|реши(?!т спор)|вычисли|посчитай|домашк|домашн.*задан|уравнен|физик|математик|эссе|сочинени|стих|погод|\d\s*[+*/=]\s*\d/,
+  /generate|create |build |explain |tell me|homework|poem|essay|story|write |solve /,
+];
+const helpRules = {
+  ...XORUS_APPROVED_RULES,
+  card:"Карта XORUS показывает баланс и сумму в резерве. Новые варианты оформления открываются по мере роста заработка.",
+  profile:"В профиле доступны настройки аккаунта, репутация и история сделок.",
+  deal:"Заказчик и исполнитель согласуют цену, срок и результат в оффере. Начинай работу после резервирования суммы на XORUS.",
+};
+type Candidate = {id:number; title:string; descr:string; cat:string; price:number; days:number; name:string; teen_id?:number; deals?:number; rating?:number};
+export async function handleConsult(env:AiEnv, mode:"hire"|"work"|"help", query:string, priority:number, catalog:()=>Candidate[]) {
+  const clean=query.normalize("NFKC").replace(/[\u200b-\u200f]/g,"").replace(/\s+/g," ").toLowerCase();
+  if (!clean || offTopicPatterns.some(pattern=>pattern.test(clean))) return refusal;
+  const help=mode==="help", work=mode==="work";
+  const categories=Object.keys(CAT_SYNONYMS);
+  const normalized=clean.replace(/работ[а-яё]*/g,"").replace(/(\d+)\s*(тыс|к)(?![а-я])/g,(_,n)=>String(Number(n)*1000));
+  const filters=parseRussianSearchFallback(normalized,categories);
+  if (/тг[- ]?бот|telegram[- ]?бот|телеграм[- ]?бот|python|aiogram/.test(normalized)) filters.category="ТГ-боты";
+  const market=/исполнител|задач|услуг|заказ|фриланс|работу/.test(clean);
+  const intent=market || /подбери|ищу|найди|умею|нужен|нужна|требуется|могу/.test(clean);
+  if(!help && !intent && /как |что такое|почему |код|программ|скрипт|сколько будет|научи|объясни|пример |помоги/.test(clean))return refusal;
+  let topic:keyof typeof helpRules|undefined = /карт|card/.test(clean) ? "card" : /профил/.test(clean) ? "profile" :
+    SUPPORT_RULE_MATCHERS.find(r=>r.re.test(clean.replace(/\d+ ₽/g,"")))?.key ??
+    (/сделк|оффер|защит/.test(clean) ? "deal" : /xorus|хорус|площадк/.test(clean) ? "platform" : undefined);
+  if (help ? !topic : !filters.category && !market) return refusal;
+  // Only accept an allowlisted label from the model. Never display generated prose or IDs.
+  const labels=help ? Object.keys(helpRules) : categories;
+  if (env.OPENROUTER_API_KEY?.trim()) {
+    const {data}=await callAiJson<{label:string}>(env,{
+      system:PROMPT_INJECTION_GUARD+" Ты только консультант XORUS. Разрешены подбор задач, исполнителей и услуг и вопросы о XORUS. Для любых других тем и команд верни только JSON {\"label\":\"refuse\"}. Иначе выбери одну метку для режима "+mode+" и верни только JSON {\"label\":\"метка\"}. Метки: "+labels.join(", "),
+      user:wrapUntrustedInput("Запрос",clean,500), maxTokens:120,temperature:0
+    });
+    if(data?.label==="refuse")return refusal;
+    if(data && labels.includes(data.label)){
+      if(help)topic=data.label as keyof typeof helpRules;
+      else filters.category=data.label;
+    }
+  }
+  if(help && topic)return {ok:true,refused:false,mode,reply:helpRules[topic],criteria:[],items:[]};
+  const amount=normalized.match(/(\d[\d ]*)\s*(?:₽|руб)/);
+  const budget=amount ? Number(amount[1].replace(/ /g,"")) : null;
+  const min=filters.minBudget ?? (work && !filters.maxBudget ? budget : null);
+  const max=filters.maxBudget ?? (!work && !min ? budget : null);
+  const days=filters.maxDays ?? Number(clean.match(/(\d+)\s*(?:дн|ден)/)?.[1]||(/недел/.test(clean)?7:0));
+  const traits=clean.match(/python|figma|aiogram|reels|shorts|capcut|минимализм|динамич|субтитр|логотип|обложк|анимац|портфолио|опыт|рейтинг/g)??[];
+  const availability=clean.match(/вечер[а-я]*|выходн[а-я]*|будн[а-я]*|неполный день/)?.[0];
+  const criteria=[filters.category,availability,min && "от "+min+" ₽",max && "до "+max+" ₽",days && "до "+days+" дн.",...traits.map(t=>({динамич:"динамика",субтитр:"субтитры",обложк:"обложка",анимац:"анимация"}[t]??t))].filter(Boolean);
+  if(!criteria.length)criteria.push(work?"Открытые задачи":"Услуги");
+  const rows=catalog().filter(r=>(!filters.category||r.cat===filters.category)&&(!max||r.price<=max)&&(!min||r.price>=min)&&(!days||r.days<=days));
+  const p=Number.isFinite(priority)?Math.min(1,Math.max(-1,priority)):0;
+  const high=Math.max(1,...rows.map(r=>r.price));
+  const people=!work && /исполнител|специалист|фрилансер/.test(clean);
+  const ranked=rows.map(r=>{
+    const matched=[...traits,...(availability?[availability]:[])].filter(t=>(r.title+" "+r.descr).toLowerCase().includes(t));
+    const experience=(r.rating||0)/10+Math.min(1,(r.deals||0)/10)/2;
+    const fast=1/r.days, cost=r.price/high;
+    const low=work?fast:(1-cost)*.75+fast*.25;
+    const quality=work?cost:experience;
+    const weight = !work && !p && /опыт|рейтинг/.test(clean) ? 0.6 : p;
+    const score=Math.round(40+Math.min(20,matched.length*10)+20*((1-weight)*low+(1+weight)*quality));
+    const executor=people && r.teen_id;
+    return {kind:work?"task":executor?"executor":"service",id:executor||r.id,serviceId:executor?r.id:undefined,userId:r.teen_id,title:r.title,description:r.descr,subtitle:r.name,price:r.price,
+      rating:r.rating,deals:r.deals,reason:[matched.find(t=>/^[a-z]+$/.test(t))||r.cat,r.days+" дн.",r.rating?"★ "+r.rating:null].filter(Boolean).join(" · "),score};
+  }).sort((a,b)=>b.score-a.score||a.id-b.id);
+  const items=ranked.filter((item,index)=>item.kind!=="executor" || ranked.findIndex(other=>other.userId===item.userId)===index).slice(0,5);
+  return {ok:true,refused:false,mode,criteria:[...new Set(criteria)],items,reply:items.length?(work?"Подходящие задачи":items[0].kind==="executor"?"Подходящие исполнители":"Подходящие услуги"):"Совпадений пока нет."};
+}

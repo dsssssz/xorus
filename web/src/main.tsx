@@ -81,6 +81,8 @@ import "./mobile-avito.css";
 import "./mobile-compact.css";
 import "./mobile-controls.css";
 import "./mobile-floating.css";
+import "./consult.css";
+import {Consultant,consult,consumeService,usePress} from "./Consultant";
 import "./auth.css";
 import { useCompactLayout } from "./useCompactLayout";
 import { HowItWorks, PublicProfile, ShareProfile, ProfileQr } from "./Trust";
@@ -371,7 +373,7 @@ function MobileSectionBar({ route }: { route: string }) {
 function GuestHead() {
   return (
     <header className="mhead">
-      <Wordmark size={24} /><div style={{flex:1}}/>
+      <Wordmark size={24} /><div style={{flex:1}}/><Consultant/>
       <GuestActions />
     </header>
   );
@@ -392,7 +394,11 @@ function GuestNav(p: { route: string }) {
     </header>
   );
 }
+function useCreatePress(task:()=>void,service:()=>void){
+  return usePress([["Новая задача",task],["Новая услуга",service],["ИИ-подбор",()=>consult()]]);
+}
 function GuestTabBar(p: { route: string }) {
+  const press=useCreatePress(()=>askAuth({kind:"post",route:"/new"}),()=>askAuth({kind:"generic",route:"/services"}));
   const r = p.route;
   const B = (kind: Intent["kind"], ic: string, label: string, route: string) => <button className="tab" aria-label={label} onClick={() => askAuth({ kind, route })}><span className="ti"><Icon n={ic} s={21} /></span>{label}</button>;
   return (
@@ -403,7 +409,7 @@ function GuestTabBar(p: { route: string }) {
         {B("chats", "chat", "Чаты", "/chats")}
         {B("profile", "user", "Профиль", "/profile")}
       </div>
-      <button className="plus" aria-label="Создать задачу" onClick={() => askAuth({ kind: "post", route: "/new" })}><Icon n="plus" s={24} sw={2.4} /></button>
+      <button {...press} className="plus" aria-label="Создать задачу" onClick={() => askAuth({ kind: "post", route: "/new" })}><Icon n="plus" s={24} sw={2.4} /></button>
     </nav>
   );
 }
@@ -440,15 +446,17 @@ function TopNav(p: { me: Me; route: string; chats: number; onBell: () => void })
 function MobileHead(p: { me: Me; onBell: () => void }) {
   return (
     <header className="mhead">
-      <Wordmark size={24} /><div style={{flex:1}}/>
+      <Wordmark size={24} /><div style={{flex:1}}/><Consultant/>
       <div style={{ display: "flex", gap: 10 }}>
         <button className="iconbtn" aria-label="Уведомления" onClick={p.onBell}><Icon n="bell" s={20} />{p.me.unread ? <span className="badge">{p.me.unread}</span> : null}</button>
       </div>
     </header>
   );
 }
-function TabBar(p: { me: Me; route: string; chats: number; createService: () => void }) {
+function TabBar(p: { createTask:()=>void; me: Me; route: string; chats: number; createService: () => void }) {
   const r = p.route; const role = p.me.user.role;
+  const press=useCreatePress(
+    p.createTask,p.createService);
   const T = (path: string, ic: string, label: string, on: boolean, count?: number) => <a className={"tab" + (on ? " on" : "")} href={"#" + path} aria-label={label}><span className="ti"><Icon n={ic} s={21} /></span>{label}{count ? <span className="badge">{count}</span> : null}</a>;
   if (role === "parent") return <nav className="tabbar">
       <div className="tabbar-capsule">
@@ -468,8 +476,8 @@ function TabBar(p: { me: Me; route: string; chats: number; createService: () => 
         {T("/chats", "chat", "Чаты", r.startsWith("/chats"), p.chats)}
         {T("/profile", "user", "Профиль", r === "/profile")}
       </div>
-      {role === "teen" && <button className="plus" aria-label="Создать услугу" onClick={p.createService}><Icon n="plus" s={24} sw={2.4} /></button>}
-      {role === "customer" && <a className="plus" href="#/new" aria-label="Создать задачу"><Icon n="plus" s={24} sw={2.4} /></a>}
+      {role === "teen" && <button {...press} className="plus" aria-label="Создать услугу" onClick={p.createService}><Icon n="plus" s={24} sw={2.4} /></button>}
+      {role === "customer" && <a {...press} className="plus" href="#/new" aria-label="Создать задачу"><Icon n="plus" s={24} sw={2.4} /></a>}
     </nav>
   );
 }
@@ -507,7 +515,18 @@ function TaskCard({ mobile, t, saved, toggle, skill, fresh, canReply, reasons, i
 
   const requestConsent=useParentConsent();
   const gesture=useRef({x:0,y:0,time:0,skip:0});
-  return <article className="card tcard" data-task={t.id}
+  const press=usePress([
+    [saved?"Убрать из избранного":"В избранное",toggle],
+    ["Подобрать похожее через ИИ",()=>consult(t.cat+" · "+t.title)],
+    ["Поделиться",async()=>{
+      const url=location.origin+location.pathname+"#/task/"+t.id;
+      try{
+        if(navigator.share)await navigator.share({title:t.title,url});
+        else {await navigator.clipboard.writeText(url);toast("Ссылка скопирована")}
+      }catch(e){if((e as Error).name!=="AbortError")toast("Не удалось поделиться")}
+    }]
+  ]);
+  return <article {...press} className="card tcard" data-task={t.id}
     onTouchStart={e=>{
       const point=e.touches[0];
       gesture.current={x:point.clientX,y:point.clientY,time:performance.now(),skip:0};
@@ -522,7 +541,7 @@ function TaskCard({ mobile, t, saved, toggle, skill, fresh, canReply, reasons, i
       if(!matchMedia("(prefers-reduced-motion: reduce)").matches)
         e.currentTarget.querySelector(".bookmark")?.animate([{transform:"scale(.7)"},{transform:"scale(1.3)"},{transform:"none"}],320);
     }}
-    onClickCapture={e=>{if(gesture.current.skip>performance.now()){e.stopPropagation();e.preventDefault()}}}
+    onClickCapture={e=>{press.onClickCapture(e);if(gesture.current.skip>performance.now()){e.stopPropagation();e.preventDefault()}}}
     onClick={(e) => {
     if (e.defaultPrevented || (e.target as Element).closest("a,button,input,select,textarea,[role=button],[role=link]")) return;
     rememberCard(t.id, e.currentTarget);
@@ -631,6 +650,12 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
   const market=!!(p.me?.market || data?.market);
   const [catalog,setCatalog]=useState<any[]>([]);
   const [pickServiceId,setPickServiceId]=useState<number|null>(null);
+  useEffect(()=>{
+    const select=()=>{const id=consumeService();if(id)setPickServiceId(id)};
+    select();
+    window.addEventListener("consultSelection",select);
+    return ()=>window.removeEventListener("consultSelection",select);
+  },[]);
   const services=useRoute()==="/services" && market;
   useFeedReturn(!!data);
   const [network, setNetwork] = useState(false);
@@ -3120,10 +3145,17 @@ function App() {
           {tid ? <Suspense fallback={<InlineFallback />}><TaskDetail id={tid} me={me} onReport={setReport} asDrawer /></Suspense> : null}
         </TaskSheet>
       </>))}
-      {!wide && chrome && <TabBar createService={() => {
+      {!wide && chrome && <TabBar createTask={createTask} createService={async () => {
         if (!me.market) return toast("Публикация услуг пока недоступна");
         if (requestConsent) return requestConsent();
         if (!me.user.consent || me.eligibility?.orderAllowed === false) return toast("Для публикации заверши проверки в профиле");
+        if(role==="customer"){
+          try {
+            await call("/me/mode",{mode:"teen"});
+            setMe(await call<Me>("/me"));
+            toast("Включён режим исполнителя");
+          } catch(x){toast(err(x));return}
+        }
         setCreateService(true);
         go("/services");
       }} me={me} route={route} chats={me.unreadMessages || me.unreadChats || 0} />}

@@ -1,3 +1,4 @@
+import { seedConsult } from "./consult-seed";
 // Temporary in-memory isolated test stand. Run from the repo after bun run build.
 import { fixture, testRules } from "./test-feed";
 import { join } from "node:path";
@@ -103,6 +104,7 @@ const account = async (path: string, body: any, token = "") => {
 const teen = (await account("/auth/demo", { role: "teen14" })).token;
 const other = (await account("/auth/demo", { role: "teen16" })).token;
 const customer = (await account("/auth/demo", { role: "customer" })).token;
+seedConsult(api);
 const task = await account("/tasks", { title: "Обложка для нового подкаста", cat: "Превью и дизайн", price: 2400, days: 4, desc: "Нужна квадратная обложка для YouTube-подкаста про авто и игры. Подготовить два цветовых варианта." }, customer);
 for (const [token, title, desc, cat, price, days] of [
   [teen, "Нарисую афишу", "Сделаю два эскиза и подготовлю макет в формате JPG.", "Превью и дизайн", 1600, 3],

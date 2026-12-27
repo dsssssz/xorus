@@ -1,3 +1,4 @@
+import {NumberFlip} from "./NumberFlip";
 import { createContext, useContext, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 
@@ -50,5 +51,5 @@ export function WalletPanel({ id, title, summary, header, children }: {
 }
 
 export function WalletAmount({ value }: { value: string }) {
-  return <strong style={{ fontSize: `min(30px, 20cqi, ${155 / value.length}cqi)` }}>{value}</strong>;
+  return <strong style={{ fontSize: `min(30px, 20cqi, ${155 / value.length}cqi)` }}><NumberFlip value={value}/></strong>;
 }

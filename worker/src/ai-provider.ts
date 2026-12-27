@@ -5,6 +5,7 @@ export interface AiEnv {
   AI_PROVIDER?: string;
   AI_MODEL?: string;
   AI_BASE_URL?: string;
+  OPENROUTER_API_KEY?: string;
   NVIDIA_API_KEY?: string;
   AI_API_KEY?: string;
   AI_TIMEOUT_MS?: string;
@@ -82,11 +83,13 @@ export function looksLikePromptLeak(text: string): boolean {
 export const XORUS_RULES_PROMPT = Object.values(XORUS_APPROVED_RULES).join("\n");
 
 export function getAiConfig(env: AiEnv): AiConfig {
-  const enabled = env.AI_ENABLED === "1" || env.AI_ENABLED === "true";
-  const provider = (env.AI_PROVIDER || DEFAULT_AI_PROVIDER).trim() || DEFAULT_AI_PROVIDER;
-  const model = (env.AI_MODEL || DEFAULT_AI_MODEL).trim() || DEFAULT_AI_MODEL;
-  const baseUrl = (env.AI_BASE_URL || DEFAULT_AI_BASE_URL).trim() || DEFAULT_AI_BASE_URL;
-  const apiKey = (env.NVIDIA_API_KEY || env.AI_API_KEY || "").trim();
+  const override = env.AI_PROVIDER?.trim();
+  const router = override === "openrouter" || (!!env.OPENROUTER_API_KEY?.trim() && (!override || override === "default"));
+  const enabled = env.AI_ENABLED === "1" || env.AI_ENABLED === "true" || (router && env.AI_ENABLED == null);
+  const provider = router ? "openrouter" : override || DEFAULT_AI_PROVIDER;
+  const model = router ? DEFAULT_AI_MODEL + ":free" : env.AI_MODEL?.trim() || DEFAULT_AI_MODEL;
+  const baseUrl = router ? "https://openrouter.ai/api/v1/chat/completions" : env.AI_BASE_URL?.trim() || DEFAULT_AI_BASE_URL;
+  const apiKey = (router ? env.OPENROUTER_API_KEY || "" : env.NVIDIA_API_KEY || env.AI_API_KEY || "").trim();
   const rawTimeout = Number(env.AI_TIMEOUT_MS);
   const timeoutMs = Number.isFinite(rawTimeout) && rawTimeout >= 100
     ? Math.min(30000, Math.max(100, Math.floor(rawTimeout)))
@@ -131,6 +134,13 @@ export async function callAiJson<T>(
   },
 ): Promise<AiCallResult<T>> {
   const cfg = getAiConfig(env);
+  const result = await attempt<T>(cfg, opts);
+  if (cfg.provider !== "openrouter" || !env.OPENROUTER_API_KEY?.trim() || result.ok || !cfg.enabled ||
+      (result.status && result.status >= 300 && result.status < 400)) return result;
+  return attempt<T>({...cfg,model:"nvidia/nemotron-3.5-super-vl:free"}, opts);
+}
+
+async function attempt<T>(cfg: AiConfig, opts: Parameters<typeof callAiJson>[1]): Promise<AiCallResult<T>> {
   const started = Date.now();
 
   if (!cfg.enabled) {

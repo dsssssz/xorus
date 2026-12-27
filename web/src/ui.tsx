@@ -169,11 +169,26 @@ export function PhotoButton(p: { accept?: string; onPick: (f: File) => void; dis
 let sheetCount = 0;
 let releasePage: () => void;
 
+const panels:HTMLElement[]=[];
+function syncSheets(){
+  panels.forEach((panel,index)=>{
+    const behind=index<panels.length-1;
+    panel.classList.toggle("sheet-behind",behind);
+    panel.inert=behind;
+    const scrim=panel.previousElementSibling;
+    if(!panel.matches(".task-sheet") && scrim instanceof HTMLElement && scrim.matches(".scrim")){
+      scrim.style.zIndex=String(60+index*2);
+      panel.style.zIndex=String(61+index*2);
+    }
+  });
+}
 export function useSheetLock(open: boolean) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const panel = ref.current;
     if (!open || !panel) return;
+    panels.push(panel);
+    syncSheets();
     if (++sheetCount === 1) {
       const y = window.scrollY;
       const body = document.body.style;
@@ -215,6 +230,10 @@ export function useSheetLock(open: boolean) {
     return () => {
       panel.removeEventListener("touchstart", start);
       panel.removeEventListener("touchmove", move);
+      panels.splice(panels.indexOf(panel),1);
+      panel.classList.remove("sheet-behind");
+      panel.inert=false;
+      syncSheets();
       if (--sheetCount === 0) releasePage();
     };
   }, [open]);
@@ -228,7 +247,7 @@ export function Sheet(p: { open: boolean; onClose: () => void; children: React.R
     if (p.open) { setMounted(true); const t = setTimeout(() => setOn(true), 20); return () => clearTimeout(t); } // таймер, а не кадры анимации: в фоновой вкладке кадры не идут, и шторка не открывалась
     else { setOn(false); const t = setTimeout(() => setMounted(false), 380); return () => clearTimeout(t); }
   }, [p.open]);
-  useEffect(() => { if (!p.open) return; const k = (e: KeyboardEvent) => { if (e.key === "Escape" && Array.from(document.querySelectorAll(".sheet.on")).at(-1)===ref.current) p.onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [p.open,p.onClose]);
+  useEffect(() => { if (!p.open) return; const k = (e: KeyboardEvent) => { if (e.key === "Escape" && panels.at(-1)===ref.current) p.onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [p.open,p.onClose]);
   const ref=useSheetLock(mounted);
   useEffect(()=>{
     const panel=ref.current;

@@ -1,9 +1,10 @@
+import {NumberFlip} from "./NumberFlip";
 import { CARD_TIERS, skinThreshold, type CardProgress } from "../../shared/card-tiers";
 import React, { useEffect, useId, useRef, useState, useLayoutEffect } from "react";
 import { WalletAccordion } from "./WalletPanel";
 import { CARD_SKIN_ORDER as styles, CARD_SKINS, useCardSkin, type CardSkin } from "./cardSkins";
 import { createPortal } from "react-dom";
-import { Privacy, Digits } from "./Money";
+import { Privacy } from "./Money";
 import type { CardSkinId } from "../../shared/card-tiers";
 import { Icon, rub, toast } from "./ui";
 
@@ -514,7 +515,7 @@ export function XorusWalletCard({balance,held,holderName,progress,action,childre
   },[open]);
   function card(id:CardSkinId,front=true){
     return <div className={"metal-face"+(!front?" turned":"")}>
-      <XorusCardVisual variant="wallet" skin={CARD_SKINS[id]} primaryValue={<Digits value={balance==null?"—":money(balance)}/>}
+      <XorusCardVisual variant="wallet" skin={CARD_SKINS[id]} primaryValue={balance==null?"—":<NumberFlip value={balance} format={money}/>}
         secondaryLine={holderName.toUpperCase().slice(0,18)} isLongValue={(balance??0)>=1000000}
         ribbonTop="В РЕЗЕРВЕ" ribbonBottom={held==null?"—":money(held)} progress={progress}/>
     </div>;
