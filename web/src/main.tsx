@@ -1186,8 +1186,9 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
       </div>
     </div>}
     {refinements}
-    {browsing && <>
+    {(browsing || (services && p.wide)) && <>
     <div className="results-bar xref-bar">
+      {services && p.wide && <div id="svc-tabs-slot" className="svc-tabs-slot" />}
       <b className="xref-count num" role="status">
         {data === null ? <><XLoader h={14} />Загружаем…</> : total + " " + (services ? plural(total, "услуга", "услуги", "услуг") : plural(total, "задача", "задачи", "задач"))}{cat ? " · " + cat : ""}
       </b>
@@ -1207,7 +1208,8 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
       </button>)}
     </div>}
     </>}
-    {!p.wide && browsing && <div className="xm-feed-tops" role="toolbar" aria-label="Подборка и сортировка">
+    {!p.wide && (browsing || services) && <div className="xm-feed-tops" role="toolbar" aria-label="Подборка и сортировка">
+      {services && <div id="svc-tabs-slot" className="svc-tabs-slot" />}
       {!services && <div className="xm-feed-modes" role="group" aria-label="Подборка">
         {(["Все", "Для тебя", "Избранное"] as const).map(v => <button key={v} type="button" className={mode === v ? "on" : ""} aria-pressed={mode === v} onClick={() => change(v)}>{v}</button>)}
       </div>}

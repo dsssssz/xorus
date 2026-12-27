@@ -96,3 +96,65 @@
 
 /* Copy cleanup removed filler lines under empty-state headings; keep the gap before the action. */
 #root :is(.empty,.s5-empty) h3 + :is(.btn,a.btn,.s5-btn-pos,button,a){margin-top:14px}
+
+/* My services on mobile: the bottom + button already creates a service, so the row button is hidden and the tabs fit. */
+@media (max-width:768px){
+  /* Flex items with overflow:hidden could shrink below their text and slice lines vertically. */
+  #root .app .feed .market .tcard.service .tcard-body :is(.ttitle,p),
+  #root .app .feed .market .tcard.service .who,
+  #root .app .feed .market .tcard.service .who > div{flex-shrink:0!important}
+  #root .app .feed .market .tcard.service .who{height:auto;min-height:0;overflow:visible}
+  #root .app .feed .market .grid.tgrid.market-mine{grid-template-columns:minmax(0,1fr)!important}
+  #root .app .feed .market .market-mine .service-owner-actions{display:flex!important;flex-flow:row nowrap;align-items:center;gap:8px;width:100%;margin-top:12px}
+  #root .app .feed .market .market-mine .service-owner-actions .xbtn{flex:1 1 0;min-width:0!important;min-height:44px;border-radius:999px;padding:0 12px;font-size:14px}
+  #root .app .feed .market .market-mine .service-owner-actions .xchip{flex:none}
+}
+@layer actions {
+  /* buttons.css forces display:inline-flex!important inside @layer actions, so the hide rule must live in the same layer. */
+  @media (max-width:768px){
+    #root .app .feed .market .market-tabs-row .market-add-btn{display:none!important}
+  }
+}
+
+/* Services section tabs (Каталог / Мои услуги / Запросы) sit in the sort row, as plain underlined text. */
+.svc-tabs-slot{display:contents}
+.svc-tabs-slot .market-tabs-row{display:contents}
+.svc-tabs-slot .market-tabs{display:flex;align-items:stretch;background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;margin:0!important}
+.svc-tabs-slot .market-tabs>.sliding-bubble{display:none!important}
+@media (min-width:769px){
+  #root .app .feed .results-bar.xref-bar:has(.svc-tabs-slot){display:flex;align-items:center;gap:0 20px}
+  #root .app .feed .svc-tabs-slot .market-tabs{gap:20px;margin-right:auto!important;align-self:stretch}
+  #root .app .feed .results-bar.xref-bar:has(.svc-tabs-slot) .xref-count{display:none}
+  #root .app .feed .svc-tabs-slot .market-add-btn{order:3;margin-left:4px}
+}
+@media (max-width:768px){
+  #root .app .feed .xm-feed-tops:has(.svc-tabs-slot){display:flex;align-items:stretch;justify-content:space-between;gap:12px;border-bottom:1px solid rgba(17,17,17,.08);margin:2px 0 8px}
+  #root .app .feed .svc-tabs-slot .market-tabs{gap:16px;min-width:0;flex-wrap:nowrap}
+  #root .app .feed .svc-tabs-slot .market-tabs-row .market-add-btn{display:none!important}
+}
+@layer actions {
+  #root .app .feed .svc-tabs-slot .market-tabs button:not(.btn),
+  #root .app .feed .svc-tabs-slot .market-tabs button:not(.btn)[aria-pressed="true"],
+  #root .app .feed .svc-tabs-slot .market-tabs button:not(.btn)[aria-pressed="false"]{
+    position:relative;display:inline-flex!important;align-items:center;flex:none;
+    background:transparent!important;background-image:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+    padding:6px 0!important;min-width:0!important;white-space:nowrap;
+    color:#8e8e93!important;font-weight:500!important;letter-spacing:-.01em;
+  }
+  #root .app .feed .svc-tabs-slot .market-tabs button:not(.btn)[aria-pressed="true"]{color:#111!important;font-weight:600!important}
+  #root .app .feed .svc-tabs-slot .market-tabs button:not(.btn)::after{content:none!important}
+  #root .app .feed .svc-tabs-slot .market-tabs button:not(.btn)[aria-pressed="true"]::after{
+    content:""!important;position:absolute;left:0;right:0;bottom:-1px;height:2px;background:#111;border-radius:2px;
+  }
+  @media (min-width:769px){
+    #root .app .feed .svc-tabs-slot .market-tabs button:not(.btn){min-height:36px!important;height:auto;font-size:14px!important}
+  }
+  @media (max-width:768px){
+    #root .app .feed .svc-tabs-slot .market-tabs button:not(.btn){min-height:36px!important;height:36px!important;font-size:13px!important}
+    #root .app .feed .svc-tabs-slot .market-add-btn{display:none!important}
+  }
+  @media (max-width:374px){
+    #root .app .feed .svc-tabs-slot .market-tabs{gap:12px}
+    #root .app .feed .svc-tabs-slot .market-tabs button:not(.btn){font-size:12.5px!important}
+  }
+}

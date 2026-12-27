@@ -170,3 +170,60 @@
     }
   }
 }
+
+/* Services section tabs (Каталог / Мои услуги / Запросы) parked in the mobile sort row:
+   plain underlined text exactly like the Tasks modes (Все / Для тебя / Избранное). */
+@layer actions {
+  @media (max-width: 768px) {
+    #root .app .feed .xm-feed-tops .svc-tabs-slot .market-tabs-row {
+      display: contents !important;
+      border: 0 !important;
+      border-bottom: 0 !important;
+    }
+    #root .app .feed .xm-feed-tops .svc-tabs-slot .market-tabs-row .market-tabs {
+      gap: 16px !important;
+      overflow: visible !important;
+    }
+    #root .app .feed .xm-feed-tops .svc-tabs-slot .market-tabs-row .market-tabs button:not(.btn),
+    #root .app .feed .xm-feed-tops .svc-tabs-slot .market-tabs-row .market-tabs button:not(.btn)[aria-pressed="true"],
+    #root .app .feed .xm-feed-tops .svc-tabs-slot .market-tabs-row .market-tabs button:not(.btn)[aria-pressed="false"] {
+      background: transparent !important;
+      background-image: none !important;
+      box-shadow: none !important;
+      border: 0 !important;
+      border-radius: 0 !important;
+      padding: 6px 0 !important;
+      /* Stretch to the row's bottom edge so the active underline sits on the row divider, as in Tasks. */
+      align-self: stretch !important;
+      height: auto !important;
+      min-height: 0 !important;
+    }
+    #root .app .feed .xm-feed-tops .svc-tabs-slot .market-tabs-row .market-tabs button:not(.btn) {
+      color: #8e8e93 !important;
+      font-weight: 500 !important;
+    }
+    #root .app .feed .xm-feed-tops .svc-tabs-slot .market-tabs-row .market-tabs button:not(.btn)[aria-pressed="true"] {
+      color: #111111 !important;
+      font-weight: 600 !important;
+    }
+    #root .app .feed .xm-feed-tops .svc-tabs-slot .market-tabs-row .market-tabs button:not(.btn)::before,
+    #root .app .feed .xm-feed-tops .svc-tabs-slot .market-tabs-row .market-tabs button:not(.btn)::after {
+      content: none !important;
+    }
+    #root .app .feed .xm-feed-tops .svc-tabs-slot .market-tabs-row .market-tabs button:not(.btn)[aria-pressed="true"]::after {
+      content: "" !important;
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px !important;
+      height: 2px;
+      background: #111111;
+      border-radius: 2px;
+    }
+  }
+  @media (max-width: 374px) {
+    #root .app .feed .xm-feed-tops .svc-tabs-slot .market-tabs-row .market-tabs {
+      gap: 12px !important;
+    }
+  }
+}

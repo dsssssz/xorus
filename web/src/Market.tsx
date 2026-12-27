@@ -7,6 +7,7 @@ import { SilverBubble } from "./SilverBubble";
 import { CardGrid } from "./motion";
 import {searchItems} from "./taskSearch";
 import React,{lazy, Suspense, useEffect,useState} from "react";
+import {createPortal} from "react-dom";
 import {call,fileUrl} from "./api";
 import {XWatermark,XLoader,Icon,Sheet,toast,ago,Avatar,rub,plural,useWide} from "./ui";
 import {History} from "./reputation";
@@ -221,6 +222,15 @@ export function Services({publish,resetFilters,createService,serviceOpened,role,
   }
   const compact = useCompactLayout();
   const wide = useWide().wide;
+  // The section tabs live in the feed's sort row (same line as "Новые"), not in a separate row.
+  const [tabsHost,setTabsHost]=useState<HTMLElement|null>(null);
+  useEffect(()=>{
+    const sync=()=>{const el=document.getElementById("svc-tabs-slot");setTabsHost(prev=>prev===el?prev:el);};
+    sync();
+    const mo=new MutationObserver(sync);
+    mo.observe(document.body,{childList:true,subtree:true});
+    return ()=>mo.disconnect();
+  },[]);
   const services:any[]=examples ? SEED_SERVICES : (data?.services ?? []);
   useEffect(()=>{
     if(!pickId)return;
@@ -252,14 +262,14 @@ export function Services({publish,resetFilters,createService,serviceOpened,role,
     </div>}
     {error && !examples && <div className="note" role="status">{error}. <button className="btn line sm" onClick={reload}>Повторить</button></div>}
 
-    {role && <div className="market-tabs-row">
+    {role && tabsHost && createPortal(<div className="market-tabs-row">
       <div className="market-tabs has-bubble">
         {!compact && <SilverBubble />}
         {["Каталог",...(teen?["Мои услуги"]:[]),...(customer?["Исполнители"]:[]),...(role?["Запросы"]:[])].map(v=>
           <button key={v} aria-pressed={v===mode} onClick={()=>tab(v)}>{v}{v==="Запросы"&&pending>0?" · "+pending:""}</button>)}
       </div>
       {teen && !!items.length && <button className="btn black sm market-add-btn" onClick={requestConsent ?? (()=>consent?edit(true):toast("Для публикации заверши проверки в профиле"))}>Разместить услугу</button>}
-    </div>}
+    </div>, tabsHost)}
 
     {!data&&!error && <p className="empty"><XLoader />Загружаем услуги…</p>}
     {data && (mode==="Запросы" ? <>
@@ -281,7 +291,7 @@ export function Services({publish,resetFilters,createService,serviceOpened,role,
         {f.services.map((id:number)=>{const s=services.find(x=>x.id===id);return s&&<button key={id} className="service-link" onClick={()=>confirm(s)}>{s.title} · {rub(s.price)}</button>;})}
         <FavoritePerson favoriteId={f.favoriteId} saved refresh={reload}/></div>
       </article>)}
-    </> : <CardGrid className="grid tgrid">
+    </> : <CardGrid className={"grid tgrid"+(mode==="Мои услуги"?" market-mine":"")}>
       {!items.length && !error && <div className="empty">
         <h3>{scope.length ? "Услуги не найдены" : "Нет услуг"}</h3>
         
