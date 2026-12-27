@@ -761,7 +761,7 @@
   .app .tabbar .tab.on .ti {
     color: var(--xm-platinum);
   }
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
     .app .feed .xm-feed-modes button.on:hover,
     .app .feed .market-tabs-row .market-tabs button[aria-pressed="true"]:hover {
       color: var(--xm-platinum-hover);

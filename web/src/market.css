@@ -69,7 +69,8 @@
 .activity-bars{display:flex;gap:4px;margin:8px 0 14px}
 .activity-bars button{height:110px;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:7px;color:var(--mut);font-size:12px}
 .activity-bars i{display:block;width:85%;max-width:36px;border-radius:6px;background:linear-gradient(140deg,#aeb3bb,#656a74);transition:height .25s ease}
-.activity-bars button:is(:hover,[aria-pressed=true]) i{background:var(--text)}
+.activity-bars button[aria-pressed=true] i{background:var(--text)}
+@media (hover: hover) and (pointer: fine) { .activity-bars button:hover i{background:var(--text)} }
 .activity-bars button[aria-pressed=true]{font-weight:750;color:var(--text)}
 .activity-plot small.mut{font-size:12px}
 .safety-list{max-height:210px;overflow:auto}
@@ -95,7 +96,7 @@
  @keyframes react-in{from{transform:translateY(3px) scale(.5);opacity:.2}}
 }
 .market-switch a{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px}
-.market-switch a:hover:not([aria-current]){background:var(--bg);color:var(--text)}
+@media (hover: hover) and (pointer: fine) { .market-switch a:hover:not([aria-current]){background:var(--bg);color:var(--text)} }
 
 @media (max-width: 899px) {
   .market-tabs button:not(.btn), .quote-bar button, .message-meta button, .person-star {

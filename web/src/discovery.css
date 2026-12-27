@@ -15,7 +15,8 @@
  .tcard:hover:not(:active){transform:translateY(-3px)}
 }
 .bookmark{display:grid;place-items:center;position:relative;flex:none;width:44px;height:44px;border-radius:50%;color:var(--sub)}
-.bookmark:hover,.bookmark[aria-pressed=true]{background:var(--card);color:var(--ink)}
+.bookmark[aria-pressed=true]{background:var(--card);color:var(--ink)}
+@media (hover: hover) and (pointer: fine) { .bookmark:hover{background:var(--card);color:var(--ink)} }
 .tfoot .bookmark{margin-right:-5px}
 .category-scroll.chips{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain}
 .category-scroll .chip{flex:none;font-size:14px}
@@ -66,7 +67,7 @@
 .deadline label{position:relative;cursor:pointer}
 .deadline input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
 .deadline label span{height:36px;border-radius:12px;display:grid;place-items:center;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;background:var(--card);transition:background .16s,color .16s}
-.deadline label:hover span{background:var(--card2)}
+@media (hover: hover) and (pointer: fine) { .deadline label:hover span{background:var(--card2)} }
 .deadline input:checked+span{background:var(--ink);color:var(--bg)}
 .deadline input:focus-visible+span{outline:2px solid var(--text);outline-offset:2px}
 
@@ -128,7 +129,8 @@
   margin-left:auto;min-width:24px;padding:3px 6px;border-radius:20px;
   font-size:12px;text-align:center;background:var(--card);font-weight:650;
 }
-.sidelink:is(:hover,.on){background:var(--card);color:var(--text)}
+.sidelink.on{background:var(--card);color:var(--text)}
+@media (hover: hover) and (pointer: fine) { .sidelink:hover{background:var(--card);color:var(--text)} }
 .sidelink.on{font-weight:700;box-shadow:inset 0 1px 0 #ffffff30,inset 0 -1px 0 var(--line),0 2px 4px #00000008}
 .sidelink.on .num,.dock-budget button[aria-pressed=true]{background:var(--text);color:var(--bg)}
 .sidelink::before{content:"";position:absolute;left:5px;width:3px;height:18px;border-radius:2px;background:currentColor;transform:scaleY(0)}
@@ -153,7 +155,7 @@
 .dock-budget button{border-radius:14px;background:var(--card);min-height:44px;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
 .side .seg button{font-size:13px}
 .side .btn.ghost{color:var(--sub);background:transparent;box-shadow:none;font-size:13px;font-weight:550}
-.side .btn.ghost:hover{background:var(--card)}
+@media (hover: hover) and (pointer: fine) { .side .btn.ghost:hover{background:var(--card)} }
 .page .refine select,.page .discovery-tabs+.refine select{font-size:16px;min-height:44px}
 @media(max-width:440px){
  .mhead:has(.guest-actions){padding-inline:10px;gap:3px}

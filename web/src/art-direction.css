@@ -64,7 +64,7 @@ h1, h2, :is(.xr-root, .xs-root) h2 { text-wrap: balance; }
   .feed .ai-bar { padding: 8px 10px; margin: 8px 0 12px; }
 }
 .feed .ai-bar { background: #fafbfc; }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .feed .tgrid .tcard:hover:not(:active) {
     transform: translateY(-2px);
     border-color: #aab4c0;
@@ -78,10 +78,11 @@ h1, h2, :is(.xr-root, .xs-root) h2 { text-wrap: balance; }
   font-weight: 600;
   text-decoration: none;
 }
-.task-author .show-history:is(:hover, :focus-visible) { color: #141414; text-decoration: underline; }
+.task-author .show-history:focus-visible{ color: #141414; text-decoration: underline; }
+@media (hover: hover) and (pointer: fine) { .task-author .show-history:hover{ color: #141414; text-decoration: underline; } }
 
 .chatlist .ci { padding: 14px 12px; text-decoration: none; }
-.chatlist .ci:hover { background: #f7f8fa; }
+@media (hover: hover) and (pointer: fine) { .chatlist .ci:hover{ background: #f7f8fa; } }
 .chatlist .ci.on { background: #f0f2f5; box-shadow: inset 0 0 0 1px #94a3b84d; }
 .chatlist .ci .avatar { background: #f2f4f7; border: 1px solid rgba(15,23,42,.08); }
 .chat-idle .empty { justify-self: center; text-align: center; }
@@ -97,12 +98,17 @@ h1, h2, :is(.xr-root, .xs-root) h2 { text-wrap: balance; }
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .feed .tcard, .feed .tgrid .tcard:hover:not(:active), .chatlist .ci, .x-seg-btn, .xsilver-seg button,
-  .ai-panel textarea.input, .s5-sites-tools select, .s2-wallet-filters select {
+  .feed .tcard, .chatlist .ci, .x-seg-btn, .xsilver-seg button,
+  .ai-panel textarea.input, .s5-sites-tools select, .s2-wallet-filters select{
     transition: none !important;
     transform: none !important;
     animation: none !important;
   }
+@media (hover: hover) and (pointer: fine) { .feed .tgrid .tcard:hover:not(:active){
+    transition: none !important;
+    transform: none !important;
+    animation: none !important;
+  } }
 }
 
 .quick-reply-templates, .quick-reply-row, .xchat-quick-bar, .for-you-bar, .interest-summary {

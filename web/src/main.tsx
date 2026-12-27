@@ -76,6 +76,7 @@ import { getReplyTemplates, getChatQuickPhrases } from "./quickTemplates";
 import { FeedNumber, Bookmark, beginner, recommendations, useSearchInterests, useFavorites, useList, GuestBookmarks } from "./discovery";
 import { NotFound, TermsCheck, LegalPage, HelpPage, ResetPassword, AccountBlock, ProfileEdit, GuardedImg, installErrorReporter } from "./account";
 import "./art-direction.css";
+import "./motion.css";
 import "./buttons.css";
 import "./mobile-avito.css";
 import "./mobile-compact.css";
@@ -90,33 +91,88 @@ import { HowItWorks, PublicProfile, ShareProfile, ProfileQr } from "./Trust";
 declare const BUILD: string;
 
 /* Ленивые чанки вторичных разделов (не тормозят первый экран Ленты) */
+function cachedChunk<T>(load: () => Promise<T>) {
+  let pending: Promise<T> | undefined;
+  return () => pending ??= load().catch(error => {
+    pending = undefined;
+    throw error;
+  });
+}
+
+const loadRadarView = cachedChunk(() => withChunkCss("RadarView", import("./RadarView")));
+const loadSitesView = cachedChunk(() => withChunkCss("SitesView", import("./SitesView")));
+const loadProfileOverview = cachedChunk(() => withChunkCss("ProfileOverview", import("./ProfileOverview")));
+const loadIncomeChart = cachedChunk(() => withChunkCss("IncomeChart", import("./IncomeChart")));
+const loadStage3 = cachedChunk(() => withChunkCss("Stage3", import("./Stage3")));
+const loadDealStage2 = cachedChunk(() => withChunkCss("DealStage2", import("./DealStage2")));
+
+type ChunkLoader = () => Promise<unknown>;
+const navigationChunks: Record<string, ChunkLoader[]> = {
+  "/radar": [loadRadarView],
+  "/sites": [loadSitesView],
+  "/profile": [loadProfileOverview, loadIncomeChart, loadStage3, loadDealStage2],
+  "/chats": [loadDealStage2],
+  "/deals": [loadDealStage2],
+};
+
+function warmNavigation(path: string) {
+  const chunks = navigationChunks[path];
+  if (!chunks) return {};
+  const warm = () => {
+    for (const load of chunks) void load().catch(() => {});
+  };
+  return { onPointerEnter: warm, onTouchStart: warm, onFocus: warm };
+}
+
+function scheduleNavigation() {
+  const queue = [...new Set(Object.values(navigationChunks).flat())];
+  let cancel: () => void;
+  function schedule() {
+    const load = queue.shift();
+    if (!load) return;
+    const run = () => {
+      void load().catch(() => {});
+      schedule();
+    };
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(run, { timeout: 2000 });
+      cancel = () => window.cancelIdleCallback(id);
+    } else {
+      const id = window.setTimeout(run, 350);
+      cancel = () => window.clearTimeout(id);
+    }
+  }
+  schedule();
+  return () => cancel?.();
+}
+
 const HeroPassCarousel = lazy(() => withChunkCss("HeroPassCarousel", import("./HeroPassCarousel")).then(m => ({ default: m.HeroPassCarousel })));
-const RadarView = lazy(() => withChunkCss("RadarView", import("./RadarView")).then(m => ({ default: m.RadarView })));
-const SitesView = lazy(() => withChunkCss("SitesView", import("./SitesView")).then(m => ({ default: m.SitesView })));
+const RadarView = lazy(() => loadRadarView().then(m => ({ default: m.RadarView })));
+const SitesView = lazy(() => loadSitesView().then(m => ({ default: m.SitesView })));
 const LiveContractComposer = lazy(() => withChunkCss("LiveContractComposer", import("./LiveContractComposer")).then(m => ({ default: m.LiveContractComposer })));
 const XorusWalletCard = lazy(() => withChunkCss("XorusWalletCard", import("./XorusWalletCard")).then(m => ({ default: m.XorusWalletCard })));
-const ProfileAwardsVault = lazy(() => withChunkCss("ProfileOverview", import("./ProfileOverview")).then(m => ({ default: m.ProfileAwardsVault })));
-const ProfileHeroMetrics = lazy(() => withChunkCss("ProfileOverview", import("./ProfileOverview")).then(m => ({ default: m.ProfileHeroMetrics })));
-const ProfilePortfolioCard = lazy(() => withChunkCss("ProfileOverview", import("./ProfileOverview")).then(m => ({ default: m.ProfilePortfolioCard })));
-const IncomeChart = lazy(() => withChunkCss("IncomeChart", import("./IncomeChart")).then(m => ({ default: m.IncomeChart })));
+const ProfileAwardsVault = lazy(() => loadProfileOverview().then(m => ({ default: m.ProfileAwardsVault })));
+const ProfileHeroMetrics = lazy(() => loadProfileOverview().then(m => ({ default: m.ProfileHeroMetrics })));
+const ProfilePortfolioCard = lazy(() => loadProfileOverview().then(m => ({ default: m.ProfilePortfolioCard })));
+const IncomeChart = lazy(() => loadIncomeChart().then(m => ({ default: m.IncomeChart })));
 const SecurityCenter = lazy(() => withChunkCss("SecurityCenter", import("./SecurityCenter")).then(m => ({ default: m.SecurityCenter })));
 const PilotReadiness = lazy(() => withChunkCss("PilotReadiness", import("./PilotReadiness")).then(m => ({ default: m.PilotReadiness })));
 const EmailCode = lazy(() => withChunkCss("EmailCode", import("./EmailCode")).then(m => ({ default: m.EmailCode })));
 const AiSearchResultsPanel = lazy(() => withChunkCss("Stage4AI", import("./Stage4AI")).then(m => ({ default: m.AiSearchResultsPanel })));
 const AiArbitrationPanel = lazy(() => withChunkCss("Stage4AI", import("./Stage4AI")).then(m => ({ default: m.AiArbitrationPanel })));
-const TaskManagePanel = lazy(() => withChunkCss("Stage3", import("./Stage3")).then(m => ({ default: m.TaskManagePanel })));
-const MyTasksSection = lazy(() => withChunkCss("Stage3", import("./Stage3")).then(m => ({ default: m.MyTasksSection })));
-const PortfolioShowcase3D = lazy(() => withChunkCss("Stage3", import("./Stage3")).then(m => ({ default: m.PortfolioShowcase3D })));
-const RepeatOrderSheet = lazy(() => withChunkCss("Stage3", import("./Stage3")).then(m => ({ default: m.RepeatOrderSheet })));
+const TaskManagePanel = lazy(() => loadStage3().then(m => ({ default: m.TaskManagePanel })));
+const MyTasksSection = lazy(() => loadStage3().then(m => ({ default: m.MyTasksSection })));
+const PortfolioShowcase3D = lazy(() => loadStage3().then(m => ({ default: m.PortfolioShowcase3D })));
+const RepeatOrderSheet = lazy(() => loadStage3().then(m => ({ default: m.RepeatOrderSheet })));
 const DealEscrowTracker = lazy(() => withChunkCss("DealEscrowScene", import("./DealEscrowScene")).then(m => ({ default: m.DealEscrowTracker })));
 const DealPayoutOverlay = lazy(() => withChunkCss("DealEscrowScene", import("./DealEscrowScene")).then(m => ({ default: m.DealPayoutOverlay })));
 const DealVaultLockOverlay = lazy(() => withChunkCss("DealEscrowScene", import("./DealEscrowScene")).then(m => ({ default: m.DealVaultLockOverlay })));
-const DealStatusStrip = lazy(() => withChunkCss("DealStage2", import("./DealStage2")).then(m => ({ default: m.DealStatusStrip })));
-const DealFilesVault = lazy(() => withChunkCss("DealStage2", import("./DealStage2")).then(m => ({ default: m.DealFilesVault })));
-const DealRevisionPanel = lazy(() => withChunkCss("DealStage2", import("./DealStage2")).then(m => ({ default: m.DealRevisionPanel })));
-const DealMutualCancelPanel = lazy(() => withChunkCss("DealStage2", import("./DealStage2")).then(m => ({ default: m.DealMutualCancelPanel })));
-const WalletHistorySection = lazy(() => withChunkCss("DealStage2", import("./DealStage2")).then(m => ({ default: m.WalletHistorySection })));
-const ModSplitControl = lazy(() => withChunkCss("DealStage2", import("./DealStage2")).then(m => ({ default: m.ModSplitControl })));
+const DealStatusStrip = lazy(() => loadDealStage2().then(m => ({ default: m.DealStatusStrip })));
+const DealFilesVault = lazy(() => loadDealStage2().then(m => ({ default: m.DealFilesVault })));
+const DealRevisionPanel = lazy(() => loadDealStage2().then(m => ({ default: m.DealRevisionPanel })));
+const DealMutualCancelPanel = lazy(() => loadDealStage2().then(m => ({ default: m.DealMutualCancelPanel })));
+const WalletHistorySection = lazy(() => loadDealStage2().then(m => ({ default: m.WalletHistorySection })));
+const ModSplitControl = lazy(() => loadDealStage2().then(m => ({ default: m.ModSplitControl })));
 
 function RouteFallback() {
   return <div className="page view" style={{ minHeight: "42vh", display: "flex", alignItems: "center", justifyContent: "center" }}><XLoader /></div>;
@@ -364,8 +420,8 @@ function MobileSectionBar({ route }: { route: string }) {
       <nav className="xm-secbar" aria-label="Разделы">
         <SilverBubble />
         <a className={onFeed ? "on" : ""} href="#/" aria-current={onFeed ? "page" : undefined}>Лента</a>
-        <a className={seg === "radar" ? "on" : ""} href="#/radar" aria-current={seg === "radar" ? "page" : undefined}>Радар</a>
-        <a className={seg === "sites" ? "on" : ""} href="#/sites" aria-current={seg === "sites" ? "page" : undefined}>Сайты</a>
+        <a className={seg === "radar" ? "on" : ""} href="#/radar" {...warmNavigation("/radar")} aria-current={seg === "radar" ? "page" : undefined}>Радар</a>
+        <a className={seg === "sites" ? "on" : ""} href="#/sites" {...warmNavigation("/sites")} aria-current={seg === "sites" ? "page" : undefined}>Сайты</a>
       </nav>
     </div>
   );
@@ -380,13 +436,13 @@ function GuestHead() {
 }
 function GuestNav(p: { route: string }) {
   const r = p.route;
-  const B = (kind: Intent["kind"], label: string) => <button className="navlink" onClick={() => askAuth({ kind, route: kind === "chats" ? "/chats" : kind === "deals" ? "/deals" : "/profile" })}>{label}</button>;
+  const B = (kind: Intent["kind"], label: string) => <button className="navlink" {...warmNavigation("/" + kind)} onClick={() => askAuth({ kind, route: kind === "chats" ? "/chats" : kind === "deals" ? "/deals" : "/profile" })}>{label}</button>;
   return (
     <header className="topnav">
       <Wordmark size={22} />
       <nav style={{ display: "flex", gap: 18, marginLeft: 12 }}>
         <SilverBubble />
-        <a className={"navlink" + (r === "/" || r === "/services" || r.startsWith("/task") ? " on" : "")} href="#/">Лента</a><a className={"navlink" + (r === "/radar" ? " on" : "")} href="#/radar">Радар</a><a className={"navlink" + (r === "/sites" ? " on" : "")} href="#/sites">Сайты</a>{B("deals", "Сделки")}{B("chats", "Чаты")}{B("profile", "Профиль")}
+        <a className={"navlink" + (r === "/" || r === "/services" || r.startsWith("/task") ? " on" : "")} href="#/">Лента</a><a className={"navlink" + (r === "/radar" ? " on" : "")} href="#/radar" {...warmNavigation("/radar")}>Радар</a><a className={"navlink" + (r === "/sites" ? " on" : "")} href="#/sites" {...warmNavigation("/sites")}>Сайты</a>{B("deals", "Сделки")}{B("chats", "Чаты")}{B("profile", "Профиль")}
       </nav>
       <div style={{flex:1}}/>
       <button className="btn ghost sm nav-post-btn" onClick={() => askAuth({ kind: "post", route: "/new" })}><Icon n="plus" s={15} /> Разместить задачу</button>
@@ -400,12 +456,12 @@ function useCreatePress(task:()=>void,service:()=>void){
 function GuestTabBar(p: { route: string }) {
   const press=useCreatePress(()=>askAuth({kind:"post",route:"/new"}),()=>askAuth({kind:"generic",route:"/services"}));
   const r = p.route;
-  const B = (kind: Intent["kind"], ic: string, label: string, route: string) => <button className="tab" aria-label={label} onClick={() => askAuth({ kind, route })}><span className="ti"><Icon n={ic} s={21} /></span>{label}</button>;
+  const B = (kind: Intent["kind"], ic: string, label: string, route: string) => <button className="tab" {...warmNavigation(route)} aria-label={label} onClick={() => askAuth({ kind, route })}><span className="ti"><Icon n={ic} s={21} /></span>{label}</button>;
   return (
     <nav className="tabbar">
       <div className="tabbar-capsule">
         <a className={"tab" + (r === "/" || r === "/services" || r.startsWith("/task") ? " on" : "")} href="#/" aria-label="Лента"><span className="ti"><Icon n="grid" s={21} /></span>Лента</a>
-        <a className={"tab" + (r === "/radar" || r === "/sites" ? " on" : "")} href="#/radar"><span className="ti"><Icon n="radar" s={21} /></span>Радар</a>
+        <a className={"tab" + (r === "/radar" || r === "/sites" ? " on" : "")} href="#/radar" {...warmNavigation("/radar")}><span className="ti"><Icon n="radar" s={21} /></span>Радар</a>
         {B("chats", "chat", "Чаты", "/chats")}
         {B("profile", "user", "Профиль", "/profile")}
       </div>
@@ -416,7 +472,7 @@ function GuestTabBar(p: { route: string }) {
 
 function TopNav(p: { me: Me; route: string; chats: number; onBell: () => void }) {
   const role = p.me.user.role; const r = p.route;
-  const L = (path: string, label: string, on: boolean, count?: number) => <a className={"navlink" + (on ? " on" : "")} href={"#" + path}>{label}{count ? <span className="navcount">{count}</span> : null}</a>;
+  const L = (path: string, label: string, on: boolean, count?: number) => <a className={"navlink" + (on ? " on" : "")} href={"#" + path} {...warmNavigation(path)}>{label}{count ? <span className="navcount">{count}</span> : null}</a>;
   return (
     <header className="topnav">
       <Wordmark size={22} />
@@ -439,7 +495,7 @@ function TopNav(p: { me: Me; route: string; chats: number; onBell: () => void })
       <div style={{ flex: 1 }} />
       <button className="iconbtn" style={{ width: 40, height: 40 }} aria-label="Уведомления" onClick={p.onBell}><Icon n="bell" s={19} />{p.me.unread ? <span className="badge">{p.me.unread}</span> : null}</button>
       {role === "customer" && <MagneticButton className="btn black sm create-task" onClick={() => go("/new")}><Icon n="plus" s={17} /> Разместить задачу</MagneticButton>}
-      <a href="#/profile" aria-label="Профиль"><Avatar name={p.me.user.name} size={38} img={p.me.user.avatar} /></a>
+      <a href="#/profile" {...warmNavigation("/profile")} aria-label="Профиль"><Avatar name={p.me.user.name} size={38} img={p.me.user.avatar} /></a>
     </header>
   );
 }
@@ -457,7 +513,7 @@ function TabBar(p: { createTask:()=>void; me: Me; route: string; chats: number; 
   const r = p.route; const role = p.me.user.role;
   const press=useCreatePress(
     p.createTask,p.createService);
-  const T = (path: string, ic: string, label: string, on: boolean, count?: number) => <a className={"tab" + (on ? " on" : "")} href={"#" + path} aria-label={label}><span className="ti"><Icon n={ic} s={21} /></span>{label}{count ? <span className="badge">{count}</span> : null}</a>;
+  const T = (path: string, ic: string, label: string, on: boolean, count?: number) => <a className={"tab" + (on ? " on" : "")} href={"#" + path} {...warmNavigation(path)} aria-label={label}><span className="ti"><Icon n={ic} s={21} /></span>{label}{count ? <span className="badge">{count}</span> : null}</a>;
   if (role === "parent") return <nav className="tabbar">
       <div className="tabbar-capsule">
         {T("/", "people", "Ребёнок", r === "/")}{T("/profile", "user", "Профиль", r === "/profile")}
@@ -2968,6 +3024,7 @@ function ModUsers() {
 }
 
 function App() {
+  useEffect(scheduleNavigation, []);
   const route = useRoute(); const { wide, desk } = useWide();
   useEffect(initTelegramWebApp, []);
   useEffect(() => syncTelegramBackButton(route), [route]);

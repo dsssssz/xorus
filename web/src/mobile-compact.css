@@ -74,7 +74,7 @@
     flex: none; margin: -5px 0 -7px auto; padding: 0 2px; min-height: 40px;
     background: transparent; border: 0; color: var(--xm-platinum);
   }
-  .xr-root .xr-compact button:hover { color: var(--xm-platinum-hover) }
+  @media (hover: hover) and (pointer: fine) { .xr-root .xr-compact button:hover{ color: var(--xm-platinum-hover) } }
   .xr-root .xr-compact button:active { color: var(--xm-platinum-pressed) }
 
   .app .profile-page { padding-top: 0; padding-bottom: calc(100px + var(--mobile-safe, 0px)) }

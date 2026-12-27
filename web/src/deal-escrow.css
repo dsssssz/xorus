@@ -197,7 +197,7 @@ dialog.deal-payout, dialog.deal-vault-lock {
 .payout-reference .eyebrow { color: #bbb; margin-bottom: 7px; }
 :is(.deal-payout,.deal-vault-lock) .btn { width: min(100%, 320px); min-height: 48px; color: #111; background: white; }
 :is(.deal-payout,.deal-vault-lock) .btn:focus-visible { outline-color: white; }
-.vault-receipt .btn:hover, :is(.deal-payout,.deal-vault-lock) .btn:hover { background: #ededed; }
+@media (hover: hover) and (pointer: fine) { .vault-receipt .btn:hover, :is(.deal-payout,.deal-vault-lock) .btn:hover{ background: #ededed; } }
 
 @media (prefers-reduced-motion: no-preference) {
   .payout-card {

@@ -31,7 +31,7 @@
 .applied-filters button svg{flex:none;color:var(--mut)}
 .applied-filters button span{white-space:nowrap;max-width:200px;text-overflow:ellipsis;overflow:hidden}
 .applied-filters .clear-all{background:none;color:var(--sub)}
-.applied-filters .clear-all:hover{text-decoration:underline}
+@media (hover: hover) and (pointer: fine) { .applied-filters .clear-all:hover{text-decoration:underline} }
 .task-tools{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 .task-tools .bookmark{margin-left:auto}
 .task-tools .share-task{background:none}
@@ -50,7 +50,7 @@
  .placeholder-card:after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,var(--bg) 50%,transparent 70%);opacity:.65;animation:sweep 1.65s ease infinite}
  @keyframes sweep{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
 }
-@media(hover:hover){
+@media(hover:hover) and (pointer: fine){
  .suggest [role=option]:hover,.task-tools .share-task:hover{background:var(--card)}
  .applied-filters button:not(.clear-all):hover,.clear-query:hover{background:var(--card2)}
 }
@@ -83,7 +83,7 @@
   font-size:12.5px;font-weight:600;white-space:nowrap;
   color:#141414;background:#f3f5f8;border:1px solid rgba(15,23,42,.12);
 }
-.finder .finder-ai:hover {border-color:#737a85}
+@media (hover: hover) and (pointer: fine) { .finder .finder-ai:hover{border-color:#737a85} }
 .finder .finder-ai[aria-pressed=true] {background:#141414;color:#fff;opacity:1}
 .finder:has(.finder-ai) .clear-query {margin:0;width:32px;height:32px}
 .feed-tools .mobile-finder > input {font-size:16px}

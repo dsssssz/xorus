@@ -369,13 +369,13 @@
   transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms ease;
 }
 
-.xcard-plaque-btn:hover,
-.xcard-plaque-btn.vx5-best-btn:hover {
+@media (hover: hover) and (pointer: fine) { .xcard-plaque-btn:hover,
+.xcard-plaque-btn.vx5-best-btn:hover{
   background: var(--xc-btn-hover-bg);
   border-color: var(--xc-btn-hover-border);
   color: var(--xc-btn-hover-text);
   transform: translateY(-0.5px);
-}
+} }
 
 
 .wallet-stage.xwallet-stage {

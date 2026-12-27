@@ -9,18 +9,3 @@
   .app :is(input,textarea,select):not([type=checkbox],[type=radio]) {font-size:16px}
 }
 :is(.btn,.iconbtn,.xbtn,.chip,.task-templates button) {min-height:44px;min-width:44px}
-@media(prefers-reduced-motion:no-preference) {
-  .view,.route-view {animation-duration:220ms;animation-timing-function:var(--ease-out)}
-  .drawer,.sheet,.sheet.task-sheet {transition:transform 240ms cubic-bezier(.32,.72,0,1),opacity 200ms var(--ease-out)!important}
-  body :is(.btn,.iconbtn,.xbtn,.chip,.task-templates button,.sort-pill) {
-    transition:transform 160ms var(--ease-out)!important;
-  }
-  body :is(.btn,.iconbtn,.xbtn,.chip,.task-templates button,.sort-pill):enabled:active {
-    transform:scale(.97)!important;
-  }
-}
-@media(prefers-reduced-motion:reduce) {
-  .view,.route-view {animation:none!important}
-  .drawer,.sheet,body :is(.btn,.iconbtn,.xbtn,.chip,.task-templates button,.sort-pill) {transition:none!important}
-  body :is(.btn,.iconbtn,.xbtn,.chip,.task-templates button,.sort-pill):is(:hover,:active) {transform:none!important}
-}

@@ -1,0 +1,79 @@
+/* Before the actions layer so press timing also applies to its important rules. */
+@layer motion {
+  :is(button, a.btn, .xbtn, .tcard-cta, .filters-button, .sort-reset, .kbd-btn, .filter-panel .deadline label, [role="button"], .tab, .chip, .sort-pill, summary, .iconbtn,
+      .plus, .navlink, .xm-secbar a, .market-switch a, .feed-modes a,
+      .market-tabs a, .discovery-tabs a, .seg a, .sidelink, .tcard, .sh-card, .xr-card):not(
+      .scrim, .sheet, .drawer, .brief-swipe, .mobile-top-deck, .income-plot,
+      .income-plot *, .mint-stage, .spin-zone, .payout-stage, .qr-tile,
+      .metal-hero, .wallet-stack, .xwallet-tilt, .xwallet-tilt *,
+      .vx5-scene, .vx5-card-tilt, .vx5-orbit-card, .xcard-plaque-btn) {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+
+    &:not(.ai-float, .magnetic, .tcard, .sh-card, .xr-card) {
+      transition: transform 180ms var(--ease-out), background-color 200ms var(--ease-out),
+        color 200ms var(--ease-out), border-color 200ms var(--ease-out),
+        opacity 180ms var(--ease-out), box-shadow 180ms var(--ease-out) !important;
+
+      @media (prefers-reduced-motion: no-preference) {
+        &:active:not(:disabled, [aria-disabled="true"]) {
+          transform: scale(.97) !important;
+          transition-duration: 110ms !important;
+        }
+
+        &:is(.iconbtn, .plus, .ai-controls button, .send, .bookmark):active:not(:disabled, [aria-disabled="true"]) {
+          transform: scale(.96) !important;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        transition: opacity 100ms, background-color 100ms, color 100ms, border-color 100ms !important;
+        &:active:not(:disabled, [aria-disabled="true"]) {
+          transform: none !important;
+          opacity: .8;
+        }
+      }
+    }
+  }
+
+  .ai-float {
+    transition: opacity 150ms var(--ease-out) !important;
+    &:active { opacity: .72; transition-duration: 110ms !important; }
+  }
+
+  .drawer, .sheet, .scrim {
+    --panel-time: 280ms;
+    --panel-ease: cubic-bezier(.32,.72,0,1);
+    transition: transform var(--panel-time) var(--panel-ease),
+      opacity var(--panel-time) var(--panel-ease) !important;
+
+    &.on { --panel-time: 360ms; }
+    &.unfolding { transition: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      transition: opacity 100ms !important;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .view, .route-view, .feed-swap, .ai-studio, .ai-answer, details[open] > :not(summary) {
+      animation: fade-in 100ms !important;
+    }
+    .route-view .view { animation: none !important; }
+  }
+}
+
+.sheet, .drawer, .ai-content, .chatlist, .msgs {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+details[open] > :not(summary) { animation: content-in 200ms var(--ease-out); }
+
+@keyframes content-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

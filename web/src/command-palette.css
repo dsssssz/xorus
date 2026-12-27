@@ -14,7 +14,8 @@ dialog.cmdk-dialog{margin:10dvh auto auto;width:min(620px,calc(100% - 24px));pad
 #cmdk-list{padding:8px;overflow:auto;overscroll-behavior:contain}
 .cmdk-group,.cmdk-foot,#cmdk-list p{font-size:12px;color:#666;padding:12px}
 #cmdk-list button{padding:9px 12px;min-height:46px;width:100%;border-radius:11px;text-align:left;font-size:15px;font-weight:550;gap:14px}
-#cmdk-list button[aria-selected=true],.app .nav-cmdk-btn:hover{background:#f2f2f2}
+#cmdk-list button[aria-selected=true]{background:#f2f2f2}
+@media (hover: hover) and (pointer: fine) { .app .nav-cmdk-btn:hover{background:#f2f2f2} }
 #cmdk-list span,#cmdk-list small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #cmdk-list small{font-weight:400;color:#666;margin-top:3px}
 #cmdk-list b{margin-left:auto;white-space:nowrap}

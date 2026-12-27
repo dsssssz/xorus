@@ -76,9 +76,9 @@
   border-color: #0c0d10;
   background: linear-gradient(180deg, #1f2229 0%, #101216 100%);
 }
-.btn.deal-positive:hover:not(:disabled), .cd button.cd-primary.deal-positive:hover:not(:disabled) { background: linear-gradient(180deg, #282c35 0%, #16181d 100%); }
+@media (hover: hover) and (pointer: fine) { .btn.deal-positive:hover:not(:disabled), .cd button.cd-primary.deal-positive:hover:not(:disabled){ background: linear-gradient(180deg, #282c35 0%, #16181d 100%); } }
 .btn.deal-negative, .o-act .btn.deal-negative, .cd button.deal-negative { color: #a32735; }
-.btn.deal-negative:hover:not(:disabled), .o-act .btn.deal-negative:hover:not(:disabled), .cd button.deal-negative:hover:not(:disabled) { background: #eeeef0; }
+@media (hover: hover) and (pointer: fine) { .btn.deal-negative:hover:not(:disabled), .o-act .btn.deal-negative:hover:not(:disabled), .cd button.deal-negative:hover:not(:disabled){ background: #eeeef0; } }
 
 .chat-file { display:flex; align-items:center; gap:10px; text-align:left; color:inherit; min-height:44px; max-width:100%; overflow-wrap:anywhere }
 .chat-file svg { flex:none }

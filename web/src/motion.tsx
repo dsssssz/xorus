@@ -19,6 +19,7 @@ export function MagneticButton({children,className,...props}:React.ButtonHTMLAtt
   </button>;
 }
 
+const panelEase = "cubic-bezier(.32,.72,0,1)";
 let restoreY:number | undefined;
 let origin: {id:number; rect:DOMRect; time:number; scroll:number} | undefined;
 export function rememberCard(id:number,card:HTMLElement){
@@ -55,7 +56,7 @@ export function useTaskOpening(id:number, drawer:boolean){
           Object.assign(copy.style,{position:"fixed",inset:"auto",top:r.top+"px",left:r.left+"px",width:r.width+"px",height:r.height+"px",pointerEvents:"none",zIndex:62,background:"white",transformOrigin:"top left"});
           document.body.append(copy);
           copy.scrollTop=panel.scrollTop;
-          const anim=copy.animate([{transform:"none",opacity:1},{transform:`translate(${to.x-r.x}px,${to.y-r.y}px) scale(${to.width/r.width},${to.height/r.height})`,opacity:0}],{duration:280,easing:"ease-out"});
+          const anim=copy.animate([{transform:"none",opacity:1},{transform:`translate(${to.x-r.x}px,${to.y-r.y}px) scale(${to.width/r.width},${to.height/r.height})`,opacity:0}],{duration:280,easing:panelEase});
           anim.onfinish=anim.oncancel=()=>copy.remove();
         }
       }
@@ -77,7 +78,7 @@ export function useTaskOpening(id:number, drawer:boolean){
     const reveal=panel.animate([
       {transform:`translate(${dx}px,${dy}px) scale(${card.width/dest.width},${card.height/dest.height})`,opacity:.45},
       {transform:"none",opacity:1}
-    ],{duration:drawer ? 420 : 340,easing:"cubic-bezier(.2,.82,.22,1)"});
+    ],{duration:360,easing:panelEase});
     const clear=()=>{
       panel.classList.remove("unfolding");
       if(panel.matches(".task-sheet")){

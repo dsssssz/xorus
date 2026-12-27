@@ -37,7 +37,7 @@
   text-decoration: none;
   transition: background 140ms ease, transform 120ms ease;
 }
-.s5-btn-pos:hover:not(:disabled) { background: linear-gradient(180deg, #282c35 0%, #16181d 100%); }
+@media (hover: hover) and (pointer: fine) { .s5-btn-pos:hover:not(:disabled){ background: linear-gradient(180deg, #282c35 0%, #16181d 100%); } }
 .s5-btn-pos:active:not(:disabled) { transform: scale(0.985); }
 .s5-btn-pos:disabled { opacity: 0.55; cursor: not-allowed; }
 
@@ -57,7 +57,7 @@
   cursor: pointer;
   transition: background 140ms ease;
 }
-.s5-btn-neg:hover:not(:disabled) { background: #fee2e2; border-color: #fca5a5; }
+@media (hover: hover) and (pointer: fine) { .s5-btn-neg:hover:not(:disabled){ background: #fee2e2; border-color: #fca5a5; } }
 .s5-btn-neg:disabled { opacity: 0.55; cursor: not-allowed; }
 
 .s5-btn-silver {
@@ -78,7 +78,7 @@
   text-decoration: none;
   transition: border-color 140ms ease, background 140ms ease;
 }
-.s5-btn-silver:hover:not(:disabled) { border-color: #a1a1aa; background: #f4f4f5; }
+@media (hover: hover) and (pointer: fine) { .s5-btn-silver:hover:not(:disabled){ border-color: #a1a1aa; background: #f4f4f5; } }
 
 .s5-empty {
   display: flex;
@@ -293,11 +293,11 @@
   background: linear-gradient(180deg, #1f2229 0%, #101216 100%) !important;
   color: #ffffff !important;
 }
-.xr-sheet .s5-btn-pos:hover:not(:disabled),
+@media (hover: hover) and (pointer: fine) { .xr-sheet .s5-btn-pos:hover:not(:disabled),
 .sh-popup .s5-btn-pos:hover:not(:disabled),
-.site-hub .s5-btn-pos:hover:not(:disabled) {
+.site-hub .s5-btn-pos:hover:not(:disabled){
   background: linear-gradient(180deg, #282c35 0%, #16181d 100%) !important;
-}
+} }
 .xr-sheet .s5-btn-neg,
 .sh-popup .s5-btn-neg,
 .site-hub .s5-btn-neg {
@@ -305,11 +305,11 @@
   background: #fef2f2 !important;
   color: #b91c1c !important;
 }
-.xr-sheet .s5-btn-neg:hover:not(:disabled),
+@media (hover: hover) and (pointer: fine) { .xr-sheet .s5-btn-neg:hover:not(:disabled),
 .sh-popup .s5-btn-neg:hover:not(:disabled),
-.site-hub .s5-btn-neg:hover:not(:disabled) {
+.site-hub .s5-btn-neg:hover:not(:disabled){
   background: #fee2e2 !important;
-}
+} }
 
 .site-hub.s5-sites {
   display: block;
@@ -390,10 +390,10 @@
   cursor: pointer;
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
-.s5-site-card:hover {
+@media (hover: hover) and (pointer: fine) { .s5-site-card:hover{
   border-color: #a1a1aa;
   box-shadow: 0 10px 28px rgba(10, 10, 12, 0.06);
-}
+} }
 .s5-site-card img {
   width: 100%;
   height: 186px;

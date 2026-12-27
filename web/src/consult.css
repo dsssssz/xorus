@@ -2,7 +2,7 @@
 .number-flip>span{display:block;height:1.16em;overflow:hidden}
 .number-flip .digit-drum{display:block;white-space:pre;line-height:1.16em;transition:transform .55s cubic-bezier(.22,.85,.23,1)}
 @media(max-width:768px){
-  body .sheet.on{transition:transform .42s cubic-bezier(.2,.87,.25,1.08),filter .3s;transform-origin:center top}
+  body .sheet.on{transform-origin:center top}
   body .sheet.task-sheet.unfolding{transform-origin:center}
   body .sheet.on.sheet-behind{transform:scale(.95) translateY(-10px)!important;filter:brightness(.92);border-radius:26px 26px 0 0}
 }
@@ -18,7 +18,7 @@
 .ai-input:after{inset:2px;background:white;border-radius:26px}
 .ai-input input{resize:none;flex:1;min-width:0;font:inherit;font-size:16px;line-height:1.4;border:none;background:none;outline:none;padding:2px 6px;color:#17181b}
 .ai-input button{border-radius:50%;font-size:24px}
-@keyframes ai-rise{from{transform:translateY(22px);opacity:0}}
+
 @keyframes ai-spin{to{transform:rotate(360deg)}}
 .ai-input.active:before{opacity:1}
 .ai-float{
@@ -35,6 +35,7 @@ body:has(.sheet.on:not(.task-sheet)) .ai-float{visibility:hidden}
 .companion-setting[aria-checked=true] i:after{transform:translateX(18px)}
 .ai-studio{
   position:fixed;inset:0;z-index:95;width:100%;height:100%;
+  animation:fade-in 180ms var(--ease-out);
   background:rgba(248,249,251,.97);-webkit-backdrop-filter:blur(28px);backdrop-filter:blur(28px);
   overflow:hidden
 }
@@ -46,9 +47,9 @@ body:has(.sheet.on:not(.task-sheet)) .ai-float{visibility:hidden}
   position:fixed;top:0;left:0;right:0;height:100dvh;
   padding:calc(18px + env(safe-area-inset-top)) 0 calc(24px + env(safe-area-inset-bottom));
   display:flex;flex-direction:column;align-items:center;color:#111215;text-align:center;overflow:hidden;
-  animation:ai-enter .36s cubic-bezier(.2,.8,.2,1);color-scheme:light
+  animation:ai-enter 260ms var(--ease-out);color-scheme:light
 }
-@keyframes ai-enter{from{opacity:0;transform:scale(.965)}}
+@keyframes ai-enter{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
 .ai-status{font-size:13px;font-weight:600;letter-spacing:.1em;color:#606773;padding:8px 14px}
 .ai-content{flex:1;min-height:0;width:min(100%,560px);overflow:auto;overscroll-behavior:contain;scrollbar-width:none;padding:0 16px}
 .ai-orbit{display:grid;place-items:center;height:264px;margin-top:max(0px,calc(50dvh - 260px));transition:height .62s,margin-top .62s}
@@ -63,7 +64,7 @@ body:has(.sheet.on:not(.task-sheet)) .ai-float{visibility:hidden}
   box-shadow:0 4px 18px #2a2d340a,0 1px 3px #2a2d340d
 }
 .ai-actions button{font-size:13px;font-weight:500;min-height:38px;padding:0 14px}
-.ai-answer{animation:ai-rise .5s .14s backwards;overflow-wrap:anywhere}
+.ai-answer{animation:content-in 220ms var(--ease-out);overflow-wrap:anywhere}
 .ai-answer p,.ai-transcript{font-size:16px;line-height:1.45;color:#2a2d34;margin:0 auto 16px;max-width:40ch}
 .ai-answer p{font-size:17px;line-height:1.5;color:#17181b;margin-top:12px;white-space:pre-line}
 .ai-priority{gap:14px;font-size:13px;margin:6px auto;max-width:400px}
@@ -90,7 +91,7 @@ body:has(.sheet.on:not(.task-sheet)) .ai-float{visibility:hidden}
 .ai-mic svg{width:27px;height:27px}
 .ai-mic[aria-pressed=true]{animation:ai-halo 1s ease-in-out infinite alternate}
 @keyframes ai-halo{to{box-shadow:0 0 0 12px #b4bbc64d,0 0 32px #7a828e66}}
-.ai-studio button:active{transform:scale(.95)}
+
 .ai-studio[data-kb="1"] .ai-viewport{padding:4px 0 8px}
 .ai-studio[data-kb="1"] .ai-status{padding:4px 14px;flex:none}
 .ai-studio[data-kb="1"] .ai-orbit{height:72px;margin:0;transition:none}

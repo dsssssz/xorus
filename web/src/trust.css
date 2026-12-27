@@ -19,12 +19,12 @@ body:has(.trust) { background:#fff; color-scheme:light }
 }
 .trust-actions a,.trust-actions button,.profile-page .trust-share { border:1px solid #ccc; padding:10px 20px; border-radius:24px; text-decoration:none }
 .trust-actions a { background:#111; color:white; border-color:#111 }
-.trust-actions :hover,.profile-page .trust-share:hover { border-color:#111; text-decoration:underline }
+@media (hover: hover) and (pointer: fine) { .trust-actions :hover,.profile-page .trust-share:hover{ border-color:#111; text-decoration:underline } }
 .profile-page .trust-share { font-size:14px }
 .trust-start { margin:14px 0; border:1px solid #ddd; background:white; color:#111; padding:6px 20px 12px; border-radius:20px; font-size:14px }
 .trust-start div { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #eee }
 .trust-start button,.trust-start span { display:flex; padding:6px 0; border:0; text-align:left; font-weight:500; line-height:1.4 }
-.trust-start button:hover { text-decoration:underline }
+@media (hover: hover) and (pointer: fine) { .trust-start button:hover{ text-decoration:underline } }
 .trust-start span { color:#666 }
 .feed-footer a { background:transparent; text-decoration:underline }
 @media(max-width:740px) {

@@ -494,7 +494,7 @@
   min-height:44px;padding:0 16px;border:1px solid var(--edge);
   background:var(--card);border-radius:24px;font-size:14px;font-weight:600;
 }
-.theme-switch:hover{background:var(--card2)}
+@media (hover: hover) and (pointer: fine) { .theme-switch:hover{background:var(--card2)} }
 @media(max-width:740px){
   /* Extend the hit area without moving the label or adjacent content. */
   .profile-phones a,.chat-safety :is(.show-history,.guard-open),.chead a.mut{position:relative}
@@ -514,7 +514,7 @@
   color:#a51d27;
   font-weight:620;
 }
-.profile-logout:hover {text-decoration:underline;text-underline-offset:3px}
+@media (hover: hover) and (pointer: fine) { .profile-logout:hover{text-decoration:underline;text-underline-offset:3px} }
 
 .profile-header[data-has-cover="false"] .profile-banner {
   background:

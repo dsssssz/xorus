@@ -128,14 +128,11 @@
     }
 
     &:not(:disabled, [aria-disabled="true"]) {
-      @media (hover: hover) {
+      @media (hover: hover) and (pointer: fine) {
         &:hover {
           background: var(--action-hover) !important;
           border-color: var(--action-hover-border) !important;
         }
-      }
-      &:active {
-        transform: scale(.97) !important;
       }
     }
 
@@ -144,9 +141,11 @@
         transition: background-color 150ms var(--btn-ease), border-color 150ms var(--btn-ease),
           color 150ms var(--btn-ease) !important;
       }
-      /* Doubled & outranks the :not(:disabled):active press rule so the press scale is removed too. */
-      &&:is(:hover, :active) {
+      &&:active {
         transform: none !important;
+      }
+      @media (hover: hover) and (pointer: fine) {
+        &&:hover { transform: none !important; }
       }
     }
   }
@@ -184,7 +183,7 @@
       cursor: not-allowed !important;
       transform: none !important;
     }
-    @media (hover: hover) {
+    @media (hover: hover) and (pointer: fine) {
       &:not(:disabled, [aria-disabled="true"])::file-selector-button:hover {
         background: var(--btn-secondary-hover) !important;
         border-color: var(--btn-secondary-border-hover) !important;

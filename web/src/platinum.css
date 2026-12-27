@@ -31,14 +31,13 @@ body .sheet{outline:none;transform-origin:center bottom}
 body .toast{z-index:150;width:max-content;transition:opacity .2s,transform .4s cubic-bezier(.2,1.4,.4,1)}
 .toast i{display:inline-block;vertical-align:middle;border:2px solid #fff5;border-top-color:white;border-radius:50%;width:16px;height:16px;margin-right:8px;animation:spin8 .7s linear infinite}
 @media(min-width:769px){body .toast{bottom:26px}body .sheet{transform-origin:center}}
-.app .tabbar .tab{transition:transform .35s cubic-bezier(.2,1.65,.45,1)}
-.app .tabbar .tab:active{transform:scale(.88);transition-duration:.1s}
 .empty .x-watermark,.portfolio-empty-icon{animation:float8 3s ease-in-out infinite alternate}
 .xr-root h1:before{content:"";display:inline-block;vertical-align:middle;margin-right:10px;width:36px;height:36px;border-radius:50%;background:repeating-radial-gradient(circle,#9da4b0 0 1px,transparent 1px 5px),conic-gradient(transparent 65%,#242c4177 99%,#171a22 100%);animation:spin8 4s linear infinite}
 .finder:focus-within:after,.finder:has(.finder-ai:disabled):after{content:"";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;animation:edge8 2s infinite alternate}
 .mobile-top-card:after{content:"";position:absolute;inset:-25% -60%;background:linear-gradient(90deg,transparent 35%,#fff4,transparent 65%);pointer-events:none}
 body .xcard-inner .xcard-sweep,.mobile-top-card:after{animation:sweep8 7.4s infinite}
-body .xcard-face:is(:hover,:active) .xcard-sweep,.mobile-top-deck:is(:hover,:active) .mobile-top-card:after{animation:flash8 .86s both}
+body .xcard-face:active .xcard-sweep,.mobile-top-deck:active .mobile-top-card:after{animation:flash8 .86s both}
+@media (hover: hover) and (pointer: fine) { body .xcard-face:hover .xcard-sweep,.mobile-top-deck:hover .mobile-top-card:after{animation:flash8 .86s both} }
 @keyframes edge8{0%,100%{box-shadow:-2px -1px 5px #9ba6b7aa}25%{box-shadow:2px -1px 5px #939dadbb}50%{box-shadow:2px 1px 5px #939dadbb}75%{box-shadow:-2px 1px 5px #9ba6b7aa}}
 @keyframes roll{from{opacity:0;transform:translateY(.55em)}}
 @keyframes arrive{from{opacity:.4;transform:translateY(14px) scale(.97)}}
