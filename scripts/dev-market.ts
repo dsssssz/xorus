@@ -134,7 +134,7 @@ const titles=["Обложка подкаста","Монтаж интервью",
 for(let i=0;i<30;i++){
   const at=now-i*86400000;
   const price=900+((17*i+7)%31)*150, fee=Math.round(price*.05);
-  const stage=i===0?"in_progress":i===1?"delivered":i===6?"refunded":"paid";
+  const stage=i===0?(process.env.XORUS_REVIEW==="1"?"held":"in_progress"):i===1?"delivered":i===6?"refunded":"paid";
   const task=api.run("INSERT INTO tasks(customer_id,title,price,days,status,created_at) VALUES(2,?,?,3,'closed',?)",titles[i%5],price,at-3600000);
   const chat=api.run("INSERT INTO chats(task_id,teen_id,customer_id,created_at,last_at) VALUES(?,1,2,?,?)",task,at-3000000+i*30000,at);
   const deal=api.run("INSERT INTO deals(task_id,chat_id,customer_id,teen_id,amount,fee,payout,stage,created_at,updated_at,due_at) VALUES(?,?,2,1,?,?,?,?,?,?,?)",task,chat,price,fee,price,stage,at,at,at+3*86400000);

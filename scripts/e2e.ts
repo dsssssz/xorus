@@ -119,12 +119,12 @@ const del = await call(teen, "/deals/" + deal + "/deliver", { note: "Сдал д
 const accp = await call(cust, "/deals/" + deal + "/accept", {}); ok(accp.deal?.stage === "paid", "заказчик принял работу");
 const tBal1 = (await call(teen, "/wallet")).balance;
 ok(tBal1 - tBal0 === 3450, "подростку выплачена вся цена: " + (tBal1 - tBal0) + " ₽ (комиссию оплатил заказчик)");
-// вывод: ровно 3% от суммы, без потолка; минимум 100 ₽
+// Вывод не уменьшает сумму заработка.
 ok((await call(teen, "/wallet/withdraw", { amount: 50 }))._status === 400, "вывод меньше 100 ₽ не проходит");
 ok((await call(teen, "/wallet/withdraw", { amount: 100.5 }))._status === 400, "Вывод без округления");
-const w1 = await call(teen, "/wallet/withdraw", { amount: 300 }); ok(w1.fee === 9 && w1.net === 291, "вывод 300 ₽: комиссия 3% = 9 ₽, придёт 291 ₽");
-const w2 = await call(teen, "/wallet/withdraw", { amount: 2500 }); ok(w2.fee === 75 && w2.net === 2425, "вывод 2500 ₽: комиссия ровно 3% = 75 ₽, потолка нет");
-ok((await call(teen, "/wallet")).withdraw?.rate === 0.03, "условия вывода приходят в кошелёк (для экрана)");
+const w1 = await call(teen, "/wallet/withdraw", { amount: 300 }); ok(w1.fee === 0 && w1.net === 300, "вывод 300 ₽ без комиссии");
+const w2 = await call(teen, "/wallet/withdraw", { amount: 2500 }); ok(w2.fee === 0 && w2.net === 2500, "вывод 2500 ₽ без комиссии");
+ok((await call(teen, "/wallet")).withdraw?.rate === 0, "условия вывода приходят в кошелёк (для экрана)");
 const w3 = await call(cust, "/wallet/withdraw", { amount: 100 }); ok(w3.fee === 0, "у заказчика комиссии за вывод нет");
 // спор по второй сделке
 const t2 = await call(cust, "/tasks", { title: "Субтитры к ролику " + sfx, desc: "Ролик на 2 минуты, аккуратные субтитры по примеру.", cat: "Монтаж", price: 2000, days: 2 });
@@ -430,10 +430,10 @@ ok((await call(par, "/parent/overview")).teens[0].payouts.some((x: any) => x.typ
 await call(tP, "/reports", { chatId: chP, reason: "Грубость или давление", note: "" });
 const csP = (await call(mod, "/mod/cases?chat=" + chP)).cases.find((c: any) => c.chatId === chP);
 ok((await call(par, "/parent/overview")).teens[0].cases.some((c: any) => c.id === csP.id), "родитель видит активные проверки");
-ok((await call(par, "/parent/cases/" + csP.id))._status === 404, "переписку родитель не видит, пока модератор не откроет");
+ok((await call(par, "/parent/cases/" + csP.id))._status === 404, "переписку родитель не видит");
 ok((await call(mod, "/mod/cases/" + csP.id)).case.teenHasParent, "модератор видит, что родитель подключён");
-ok((await call(mod, "/mod/cases/" + csP.id + "/share-parent", { reason: "Нужна помощь родителя" })).ok, "модератор открыл переписку родителю");
-ok((await call(par, "/parent/cases/" + csP.id)).messages?.some((x: any) => x.text.includes("Секретный текст")), "после этого родитель видит переписку по проверке");
+ok((await call(mod, "/mod/cases/" + csP.id + "/share-parent", { reason: "Нужна помощь родителя" }))._status === 404, "модератор не может передать личную переписку");
+ok((await call(par, "/parent/cases/" + csP.id))._status === 404, "переписка остаётся закрытой");
 ok((await call(par, "/parent/block", { teenId: tPid, days: 1 })).teens[0].blockedUntil > Date.now(), "родитель временно приостановил аккаунт");
 ok((await call(tP, "/me"))._status === 401, "при приостановке подростка разлогинивает");
 const tP2 = await login("e2etp" + sfx, "test-" + sfx);
@@ -742,7 +742,7 @@ ok((await call(cR, "/deals/" + dR2.dealId + "/accept", {}))._status === 400, "п
   ok(debits.map(x => x._status).sort().join() === "200,409" && (await call(c, "/wallet/withdraw", partial))._status === 409 && await balance(c) === 8900, "Повтор частичного вывода со старой версией не списывает деньги");
   ok((await call(c, "/wallet/withdraw", { amount: 100 }))._status === 409 && (await call(c, "/wallet/withdraw", { amount: 100, walletVersion: (await call(c, "/wallet")).items[0].id })).balance === 8800, "Новый вывод той же суммы доступен с актуальной версией");
   const wd = await race(t, "/wallet/withdraw", { amount: 20000 });
-  ok(once(wd) && wd.some(x => x.fee === 600 && x.net === 19400) && await balance(t) === 0, "Один вывод всего остатка, 3% без потолка");
+  ok(once(wd) && wd.some(x => x.fee === 0 && x.net === 20000) && await balance(t) === 0, "Один вывод всего остатка без комиссии");
   const own = await call(mod, "/support", { text: "Проверьте уведомления" });
   const review = "/mod/cases/" + own.id;
   ok((await call(mod, review))._status === 403 && (await call(mod, review + "/decide", { decision: "close", reason: "Проверено" }))._status === 403, "Модератор не решает своё обращение");
@@ -753,7 +753,7 @@ ok((await call(cR, "/deals/" + dR2.dealId + "/accept", {}))._status === 400, "п
   const joined = await call(mod, "/reports", { taskId: reported });
   const casePath = "/mod/cases/" + report.caseId;
   ok(joined.caseId === report.caseId && (await call(mod, casePath + "/decide", { decision: "close", reason: "Проверено" }))._status === 403, "Повторная жалоба тоже создаёт конфликт интересов");
-  ok((await call(mod, casePath + "/share-parent", { reason: "Нужна помощь родителя" }))._status === 403, "Участник не может открыть материалы родителю");
+  ok((await call(mod, casePath + "/share-parent", { reason: "Нужна помощь родителя" }))._status === 404, "Участник не может открыть материалы родителю");
   ok((await call(mod2, casePath + "/decide", { decision: "hide_profile", reason: "Нужна проверка" })).ok, "Другой модератор принимает решение");
   const appeal = await call(stranger, "/appeals", { caseId: report.caseId, text: "Прошу ещё раз проверить эту задачу" });
   const appealPath = "/mod/appeals/" + appeal.appeal.id;
