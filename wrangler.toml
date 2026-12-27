@@ -1,0 +1,23 @@
+[env.staging]
+name = "xorus-api-staging"
+main = "worker/src/index.ts"
+compatibility_date = "2026-09-01"
+
+[[env.staging.durable_objects.bindings]]
+name = "DB"
+class_name = "XorusDB"
+
+[[env.staging.migrations]]
+tag = "v1"
+new_sqlite_classes = ["XorusDB"]
+
+# Provision a separate staging namespace.
+[[env.staging.kv_namespaces]]
+binding = "PRIV"
+
+[env.staging.vars]
+DEMO_LOGIN = "1"
+PAYMENTS_MODE = "test"
+XORUS_ENV = "staging"
+XORUS_TEST_STAND = "1"
+ALLOWED_ORIGINS = "http://localhost:3487,http://127.0.0.1:3487,https://xorus-staging.pages.dev"

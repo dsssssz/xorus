@@ -26,6 +26,7 @@ async function req(path:string,token="",body?:object,status=200,method=body?"POS
 }
 const login=async(role:string)=>(await req("/auth/demo","",{role})).token;
 const teen=await login("teen14"), customer=await login("customer"),mod=moderatorSession(db);
+db.env.XORUS_OWNER_ID=String(db.one("SELECT user_id FROM sessions WHERE token=?",mod).user_id);
 db.run("UPDATE sessions SET confirmed=1 WHERE token=?",mod);
 db.ledgerAdd(2,null,"topup",30000,"Тест");
 const item={title:"Подготовить афишу",desc:"Подготовить два варианта для конкурса",price:1700,days:3,cat:"Превью и дизайн"};

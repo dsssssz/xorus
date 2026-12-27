@@ -162,6 +162,57 @@ export function Quarantine({c,refresh}:{c:any;refresh:()=>void}){
   </details>;
 }
 const kinds:Record<string,string>={quiet:"Тихие проверки",report:"Жалобы на чат",kupol:"Сигналы Купола",repeat:"Повторные регистрации",dispute:"Споры",support:"Поддержка",task_report:"Жалобы на задачи",spam:"Спам",avatar:"Фото профиля",image:"Фото",selfharm:"Помощь",manual:"Проверки аккаунтов",no_response:"Нет ответа",intervention:"Вмешательства",hold_ban:"Проверки выплат",hold_ban_teen:"Проверки выплат исполнителям"};
+const roles={owner:"Владелец",arbiter:"Арбитр",support:"Поддержка"};
+type Staff={id:number;name:string;role:keyof typeof roles;locked:boolean};
+
+function PilotStats({metrics:m}:{metrics:Record<string,number|null>}) {
+  const minutes=(n:number|null)=>n==null ? "—" : n.toLocaleString("ru")+" мин";
+  const share=(key:string)=>m[key+"_count"]+" · "+m[key+"_rate_pct"]+"%";
+  const stats=[
+    ["Первый отклик · среднее",minutes(m.avg_first_response_min)],
+    ["Первый отклик · медиана",minutes(m.median_first_response_min)],
+    ["Завершено",m.completed_deals+" из "+m.total_deals+" · "+m.completion_rate_pct+"%"],
+    ["Полные возвраты",share("refunds")],["Жалобы",m.complaints_count],
+    ["Повторные заказы",share("repeat_orders")],["Вернулись",share("repeat_clients")]
+  ];
+  return <section>
+    <h2 className="h2">Пилот · за всё время</h2>
+    <div className="ops-stats">{stats.map(([label,value])=>
+      <div className="card" key={label}><strong className="num" style={{fontSize:20}}>{value}</strong>{label}</div>)}</div>
+    <p className="mut">Завершения и возвраты — от всех закрытых оплаченных сделок, включая разделённые выплаты.
+      Повторные заказы — со второго завершённого заказа. Доля вернувшихся — среди клиентов с завершёнными заказами.</p>
+  </section>;
+}
+
+type GuestTicket={id:number;guest_contact:string;topic:string;lastMessage:string;status:string};
+function GuestQueue(){
+  const [tickets,set]=useState<GuestTicket[]>([]);
+  const [error,fail]=useState("");
+  async function load(){
+    try {
+      const data=await call<{tickets:GuestTicket[]}>("/mod/support?guest=1");
+      set(data.tickets);
+      fail("");
+    } catch(e){fail((e as Error).message);}
+  }
+  usePoll(load,30000,[]);
+  async function close(id:number){
+    try {
+      await call("/mod/support/"+id+"/reply",{text:"Ответ отправлен по контакту гостя",status:"closed"});
+      await load();
+    } catch(e){fail((e as Error).message);}
+  }
+  return <details className="card">
+    <summary style={{lineHeight:"44px",cursor:"pointer"}}>Обращения гостей · {tickets.length}</summary>
+    {error && <p role="alert">{error}</p>}
+    {tickets.map(t=><article key={t.id} style={{overflowWrap:"anywhere"}}>
+      <b>№{t.id} · {t.topic}</b><p>{t.guest_contact}</p>
+      <p style={{whiteSpace:"pre-wrap"}}>{t.lastMessage}</p>
+      <button className="btn black" style={{minHeight:44}} onClick={()=>close(t.id)}>Я ответил, закрыть</button>
+    </article>)}
+  </details>;
+}
+
 export function Dashboard(){
   const [d,set]=useState<any>(),[error,fail]=useState(""),[ms,latency]=useState(0);
   const [edit,setEdit]=useState<Platform>(),[cats,change]=useState(""),[busy,wait]=useState(false);
@@ -186,6 +237,25 @@ export function Dashboard(){
       <div className="ops-state"><span>{error?"Нет связи":"API · "+ms+" мс"}</span><span>{d.rules?(d.fresh?"Правила загружены":"Правила из памяти"):"Нет правил!"}</span>
         <span>Ошибки API за сутки · {d.errors}</span><span>{d.ws?"WebSocket доступен":"Опрос сервера"}</span><button onClick={load}>Обновить</button></div>
       <p className="mut">Данные на {dateTime(d.now)} · обновление каждые 15 секунд</p>
+      <p>Твоя роль · {roles[d.mod_role as keyof typeof roles]}</p>
+      {d.owner && <details className="card">
+        <summary style={{lineHeight:"44px",cursor:"pointer"}}>Роли модераторов</summary>
+        {d.moderators.map((u:Staff)=><label className="field" key={u.id}>
+          <span>{u.name} · №{u.id}</span>
+          <select className="input" style={{fontSize:16,minHeight:44}} disabled={busy||u.locked} value={u.role}
+            onChange={async e=>{
+              const role=e.target.value as keyof typeof roles;
+              if(!confirm("Назначить роль «"+roles[role]+"» для "+u.name+"?"))return;
+              wait(true);
+              try {await call("/mod/role",{userId:u.id,role});await load();}
+              catch(e){toast((e as Error).message);}finally{wait(false);}
+            }}>
+            {Object.entries(roles).map(([key,title])=><option key={key} value={key}>{title}</option>)}
+          </select>
+        </label>)}
+      </details>}
+      <GuestQueue/>
+      <PilotStats metrics={d.pilot_metrics}/>
       {d.owner && <Suspense fallback={null}><ReleasePanel/></Suspense>}
       <div className="ops-stats">{[["Активны за 2 мин",d.online],["За сутки¹",d.daily],["Аккаунты",d.users],["Открытые задачи",d.tasks],["Сообщения за сутки",d.messages],["Выплаты за сутки",d.deals],["Критические дела",d.critical],["Карантин",d.quarantine]].map(([label,n])=>
         <div className="card" key={label}><strong className="num">{n}</strong>{label}</div>)}</div>
@@ -204,7 +274,7 @@ export function Dashboard(){
         {!edit?<><p>Комиссия заказчика · {d.platform.fee}%</p><p>Вывод исполнителя · {d.platform.withdraw}%</p>
           <p>Новые сделки · {d.platform.new_deals_paused?"на паузе":"открыты"}</p>
           <p>{d.platform.cats.join(" · ")}</p><p>Объявление · {d.platform.notice||"не опубликовано"}</p>
-          {!d.editable&&<p className="mut">Для изменений войди с паролем и подтверди вход кодом модератора.</p>}</>:
+          {!d.editable&&d.mod_role==="owner"&&<p className="mut">Для изменений войди с паролем и подтверди вход кодом модератора.</p>}</>:
           <><label className="field"><span>Категории через запятую</span><textarea rows={3} className="input" value={cats} onChange={e=>change(e.target.value)}/></label>
           <p className="mut">Изменения применяются к новым публикациям. Старые задачи сохранят категории.</p>
           {(["fee","withdraw"] as const).map(k=><label key={k} className="field"><span>{k==="fee"?"Комиссия заказчика, %":"Комиссия за вывод, %"}</span>

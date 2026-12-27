@@ -1505,7 +1505,7 @@ function HelpScreen(p: { help: any; onQuestions?: () => void; hasQuestions?: boo
     <div className="help" role="region" aria-label="Помощь">
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}><span className="iconbtn" style={{ background: "#111", color: "#fff" }}><Icon n="shield" /></span><div><div className="eyebrow">Купол</div><b style={{ fontSize: 19 }}>{p.help.title}</b></div></div>
       <p style={{ margin: "12px 0 4px", fontSize: 15.5, lineHeight: 1.5 }}>{p.help.text}</p>
-      <div className="mut">Если тебе страшно или неприятно — расскажи родителям или взрослому, которому доверяешь. Позвонить можно прямо сейчас:</div>
+      <div className="mut">Экстренные номера и линии поддержки:</div>
       {p.help.phones.map((x: any) => <a key={x.n} className="phone" href={"tel:" + x.n.replace(/-/g, "")}><b className="num">{x.n}</b><span>{x.d}</span></a>)}
       {p.hasQuestions && <button className="btn line wide" style={{ marginTop: 12 }} onClick={p.onQuestions}>Хочу рассказать, что случилось</button>}
     </div>

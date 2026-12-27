@@ -33,6 +33,7 @@ const config={...d.platform,fee:8,withdraw:4,cats:["Рисование","Диз�
 await route("/mod/platform",mod,config,403);
 await route("/mod/quarantine",mod,{},403);
 // Simulate completed second factor on this isolated session.
+api.env.XORUS_OWNER_ID=String(api.one("SELECT user_id FROM sessions WHERE token=?",mod).user_id);
 api.run("UPDATE sessions SET confirmed=1 WHERE token=?",mod);
 await route("/mod/platform",mod,{...config,fee:-1},400);
 const next=await route("/mod/platform",mod,config);

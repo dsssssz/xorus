@@ -116,3 +116,10 @@ Read-only запрос `GET https://xorus-api.pitlane-taksimaga.workers.dev/api/
    - Запустить восстановление на стенде: `POST /api/mod/backups/restore` с `{"backupId":"<backupId>","confirm":"RESTORE"}`.
    - Убедиться в `restoredRows`, `restoredFiles`, `verifiedChunks` и прогнать smoke-проверку.
 2. Только после успешной проверки на изолированном стенде выполнять перенос на целевой экземпляр.
+
+## Разделение staging и production
+
+- Локально после `bun run build` запусти `bun run dev:staging` и открой `http://127.0.0.1:3487`. Данные живут в памяти до остановки процесса.
+- Для облачного стенда используй Wrangler 4 с автоматическим созданием KV и `bun run deploy:api:staging`. Цель — только `xorus-api-staging`, собственные SQLite DO и KV PRIV. Задай отдельные тестовые правила kupol-rules, SEED_JSON, владельца и секреты. Проверь ALLOWED_ORIGINS перед запуском. Используй только вымышленные данные и тестовые платежи.
+- Production — `xorus-api`, отдельный процесс через `scripts/deploy-worker.ts`. Не переноси в production привязки, секреты, демовход и флаги стенда. До запуска проверь XORUS_OWNER_ID и роли команды.
+- В пилоте без демовхода сделки учитываются при наличии реальной проводки. Знаменатель завершений и полных возвратов — сумма paid, refunded, split и cancelled_after_pay. Жалобы считаются по делам report и task_report.

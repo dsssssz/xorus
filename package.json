@@ -5,6 +5,8 @@
   "scripts": {
     "build": "bun run scripts/build-web.ts",
     "deploy:api": "bun run scripts/deploy-worker.ts",
+    "dev:staging": "bun run scripts/dev-market.ts",
+    "deploy:api:staging": "wrangler deploy --env staging --name xorus-api-staging",
     "e2e": "bun run scripts/e2e.ts",
     "typecheck": "tsc --noEmit -p ."
   },

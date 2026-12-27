@@ -44,7 +44,7 @@ export async function call<T = any>(path: string, body?: unknown, method?: "GET"
 async function requestJSON<T>(path: string, body: unknown, signal: AbortSignal, explicitMethod?: string): Promise<T> {
   const method = explicitMethod || (body === undefined ? "GET" : "POST");
   const reading = method === "GET" || (method === "DELETE" && body === undefined);
-  const isPublic = reading && (path === "/health" || path.startsWith("/public/"));
+  const isPublic = (reading && path === "/health") || path.startsWith("/public/");
   // Avoid a CORS preflight on anonymous reads. Never send a session to public routes.
   const headers: Record<string,string> = {};
   if (!reading) headers["Content-Type"] = "application/json";

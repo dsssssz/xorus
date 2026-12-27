@@ -472,6 +472,40 @@ const TICKET_STATUS: Record<string, { label: string; cls: string }> = {
   closed: { label: "Закрыто · можно продолжить", cls: "" },
 };
 
+function GuestSupport() {
+  const [sent,setSent]=useState<number>();
+  const [error,setError]=useState("");
+  const [busy,setBusy]=useState(false);
+  async function send(event:React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const data=new FormData(event.currentTarget);
+    setBusy(true);
+    setError("");
+    try {
+      const result=await call<{ticketId:number}>("/public/support",Object.fromEntries(data));
+      setSent(result.ticketId);
+    } catch (e) { setError(errMsg(e)); }
+    finally { setBusy(false); }
+  }
+  const input={fontSize:16,minHeight:44};
+  return <section className="xpanel s3-support">
+    <h3 className="xpanel-title">Написать в поддержку</h3>
+    {sent ? <p role="status">Обращение №{sent} отправлено</p> :
+      <form onSubmit={send}>
+        <label className="field"><span>Email или @telegram</span>
+          <input name="contact" className="input" style={input} required maxLength={254} autoCapitalize="none" spellCheck={false}/>
+        </label>
+        <label className="field"><span>Твой вопрос</span>
+          <textarea name="message" className="input" style={input} required minLength={10} maxLength={2000} rows={4}/>
+        </label>
+        <input name="website" style={{display:"none"}} aria-hidden="true" tabIndex={-1} autoComplete="off"/>
+        {error && <p className="err" role="alert">{error}</p>}
+        <button className="btn black" style={{minHeight:44}} disabled={busy}>Отправить</button>
+      </form>}
+  </section>;
+}
+
 export function SupportCenter(p: { loggedIn: boolean; initialDealId?: number | null; initialTicketId?: number | null }) {
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(p.initialTicketId ?? null);
@@ -528,14 +562,7 @@ export function SupportCenter(p: { loggedIn: boolean; initialDealId?: number | n
     finally { setBusy(false); }
   };
 
-  if (!p.loggedIn) {
-    return (
-      <div className="xpanel">
-        <h3 className="xpanel-title">Обращения в поддержку</h3>
-        <p className="mut">Войди в аккаунт, чтобы написать в поддержку и видеть историю ответов по своим сделкам.</p>
-      </div>
-    );
-  }
+  if (!p.loggedIn) return <GuestSupport/>;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
