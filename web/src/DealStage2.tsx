@@ -1,3 +1,4 @@
+import { WalletPanel } from "./WalletPanel";
 import {useMoney} from "./Money";
 import { MobileSegmentBubble } from "./SilverBubble";
 import React, { useState, useEffect, useCallback, useRef } from "react";
@@ -543,64 +544,64 @@ export function WalletHistorySection(p: { role: string; refreshKey?: number }) {
 
   return (
     <section className="card bento-card profile-ledger" aria-label="История операций кошелька">
-      <div className="bento-head">
+      <WalletPanel id="history" title="История кошелька" summary={<span>Операций: {data.total}</span>}
+        header={<div className="bento-head">
         <h2 className="h2">История кошелька</h2>
         <span className="ledger-total-pill num">Операций: {data.total}</span>
-      </div>
-
-      <div className="s2-wallet-filters">
-        <select aria-label="Фильтр по сделке" value={dealId} onChange={(e) => { setDealId(e.target.value); setPage(1); }}>
-          <option value="">Все сделки</option>
-          {(data.deals || []).map((d: any) => (
-            <option key={d.id} value={String(d.id)}>Сделка №{d.id} · {d.title}</option>
-          ))}
-        </select>
-        <select aria-label="Фильтр по типу операции" value={type} onChange={(e) => { setType(e.target.value); setPage(1); }}>
-          <option value="">Все типы операций</option>
-          <option value="topup">Пополнение</option>
-          <option value="hold">Оплата на удержание</option>
-          <option value="release">Выплата за сделку</option>
-          <option value="refund">Возврат средств</option>
-          <option value="withdraw">Вывод через СБП</option>
-          <option value="appeal_adjust">Корректировка по апелляции</option>
-          <option value="account_close_forfeit">Аннулирование остатка</option>
-        </select>
-      </div>
-
-      {data.items?.length ? (
-        <>
-          <div className="ledger-list">
-            {data.items.map((l: any) => (
-              <div key={l.id} className="logi" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-                <span style={{ minWidth: 0 }}>
-                  <b>{l.typeLabel}</b>{l.title ? " · " + l.title : ""}
-                  <br />
-                  <span className="mut">{l.receiptNo} · {dateTime(l.at)}</span>
-                </span>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-                  <b className="num" style={{ whiteSpace: "nowrap" }}>{l.amount > 0 ? "+" : "−"}{money(Math.abs(l.amount))}</b>
-                  <button type="button" className="btn line sm" style={{ minHeight: 36 }} onClick={() => openReceipt(l.id)}>
-                    Квитанция
-                  </button>
-                </div>
-              </div>
+      </div>}>
+        <div className="s2-wallet-filters">
+          <select aria-label="Фильтр по сделке" value={dealId} onChange={(e) => { setDealId(e.target.value); setPage(1); }}>
+            <option value="">Все сделки</option>
+            {(data.deals || []).map((d: any) => (
+              <option key={d.id} value={String(d.id)}>Сделка №{d.id} · {d.title}</option>
             ))}
-          </div>
+          </select>
+          <select aria-label="Фильтр по типу операции" value={type} onChange={(e) => { setType(e.target.value); setPage(1); }}>
+            <option value="">Все типы</option>
+            <option value="topup">Пополнение</option>
+            <option value="hold">Оплата на удержание</option>
+            <option value="release">Выплата за сделку</option>
+            <option value="refund">Возврат средств</option>
+            <option value="withdraw">Вывод через СБП</option>
+            <option value="appeal_adjust">Корректировка по апелляции</option>
+            <option value="account_close_forfeit">Аннулирование остатка</option>
+          </select>
+        </div>
 
-          <div className="s2-pager">
-            <button type="button" className="btn line sm" style={{ minHeight: 40 }} disabled={data.page <= 1} onClick={() => setPage((x) => Math.max(1, x - 1))}>
-              ← Назад
-            </button>
-            <span className="mut" style={{ fontSize: 13 }}>Стр. {data.page} из {data.totalPages}</span>
-            <button type="button" className="btn line sm" style={{ minHeight: 40 }} disabled={!data.hasMore} onClick={() => setPage((x) => x + 1)}>
-              Вперёд →
-            </button>
-          </div>
-        </>
-      ) : (
-        <div className="note">Операций по выбранному фильтру пока нет.</div>
-      )}
+        {data.items?.length ? (
+          <>
+            <div className="ledger-list">
+              {data.items.map((l: any) => (
+                <div key={l.id} className="logi" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+                  <span style={{ minWidth: 0 }}>
+                    <b>{l.typeLabel}</b>{l.title ? " · " + l.title : ""}
+                    <br />
+                    <span className="mut">{l.receiptNo} · {dateTime(l.at)}</span>
+                  </span>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+                    <b className="num" style={{ whiteSpace: "nowrap" }}>{l.amount > 0 ? "+" : "−"}{money(Math.abs(l.amount))}</b>
+                    <button type="button" className="btn line sm" style={{ minHeight: 36 }} onClick={() => openReceipt(l.id)}>
+                      Квитанция
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
 
+            <div className="s2-pager">
+              <button type="button" className="btn line sm" style={{ minHeight: 40 }} disabled={data.page <= 1} onClick={() => setPage((x) => Math.max(1, x - 1))}>
+                ← Назад
+              </button>
+              <span className="mut" style={{ fontSize: 13 }}>Стр. {data.page} из {data.totalPages}</span>
+              <button type="button" className="btn line sm" style={{ minHeight: 40 }} disabled={!data.hasMore} onClick={() => setPage((x) => x + 1)}>
+                Вперёд →
+              </button>
+            </div>
+          </>
+        ) : (
+          <div className="note">Операций по выбранному фильтру пока нет.</div>
+        )}
+      </WalletPanel>
       <Sheet open={!!receipt} onClose={() => setReceipt(null)} label="Квитанция операции">
         {receipt && (
           <div>

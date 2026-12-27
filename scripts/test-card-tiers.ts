@@ -35,7 +35,12 @@ assert.ok(login.token);
 const me = async () => (await request("/me", login.token)).data.card;
 const select = (skin: string) => request("/profile/card-skin", login.token, { skin });
 
-assert.deepEqual(await me(), cardProgress(0, "obsidian"));
+assert.deepEqual(await me(), cardProgress(0, undefined));
+assert.equal((await me()).selected, "centurion");
+assert.equal((await select("obsidian")).status, 200);
+assert.equal((await me()).selected, "obsidian");
+assert.equal((await select("centurion")).status, 200);
+assert.equal((await me()).selected, "centurion");
 assert.equal((await select("rose")).status, 403);
 assert.equal((await select("__proto__")).status, 400);
 assert.equal((await request("/profile/card-skin", undefined, { skin: "obsidian" })).status, 401);
@@ -46,8 +51,9 @@ credit(performer, deal("held", 750_000), "release", 750_000, 0);
 credit(performer, deal("refunded", 750_000), "release", 750_000, 0);
 credit(performer, deal("paid", 750_000, secondPerformer), "release", 750_000, 0);
 credit(performer, deal("paid", 750_000), "release", 750_000, 1);
-assert.deepEqual(await me(), cardProgress(0, "obsidian"));
+assert.deepEqual(await me(), cardProgress(0, undefined));
 
+assert.equal((await select("obsidian")).status, 200);
 const split = deal("split", 30_000);
 credit(performer, split, "release", 15_000, 0);
 credit(performer, split, "release", 15_000, 0);
@@ -70,6 +76,8 @@ assert.equal((await select("platinum")).status, 403);
 
 credit(performer, deal("paid", 450_000), "release", 450_000, 0);
 assert.deepEqual(await me(), cardProgress(500_000, "rose"));
+assert.equal((await select("platinum")).status, 200);
+assert.equal((await me()).selected, "platinum");
 assert.equal((await select("centurion")).status, 200);
 assert.equal((await me()).next, null);
 
@@ -78,5 +86,5 @@ for (const [index, tier] of CARD_TIERS.entries()) {
   if (index > 0) assert.deepEqual(cardProgress(tier.threshold - 1, tier.id).next, { level: tier.name, remaining: 1 });
 }
 const { data: other } = await request("/auth/demo", undefined, { role: "teen16" });
-assert.deepEqual((await request("/me", other.token)).data.card, cardProgress(0, "obsidian"));
+assert.deepEqual((await request("/me", other.token)).data.card, cardProgress(0, undefined));
 console.log("Card tiers, lifetime credits, split, deduplication and account-scoped selection OK");

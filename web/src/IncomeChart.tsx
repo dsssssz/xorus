@@ -1,3 +1,4 @@
+import { WalletPanel } from "./WalletPanel";
 import {useMoney,Digits} from "./Money";
 import { useCompactLayout } from "./useCompactLayout";
 import { SilverBubble } from "./SilverBubble";
@@ -83,34 +84,36 @@ function MobileIncome({ items, held }: IncomeProps) {
   const line = monotone(points);
   const ink = count ? "#0B0C0E" : "#B8BEC7";
   return <section className="income-kpi num" aria-label="Доход">
-    <div className="kpi-head"><h2>Доход</h2>За {days ? days + " дней" : "всё время"}</div>
-    <div className="kpi-summary" aria-live="polite">
-      <div>
-        <strong><Digits key={days} value={money(total)}/></strong>
-        <b>{count} {plural(count, "сделка", "сделки", "сделок")}</b>
-        {count > 0 && <> · ср. чек {money(Math.round(total / count))}</>}
+    <WalletPanel id="income" title="Доход" summary={<><strong><Digits key={days} value={money(total)}/></strong><span>За {days ? days + " дней" : "всё время"}</span></>}
+      header={<div className="kpi-head"><h2>Доход</h2>За {days ? days + " дней" : "всё время"}</div>}>
+      <div className="kpi-summary" aria-live="polite">
+        <div>
+          <strong><Digits key={days} value={money(total)}/></strong>
+          <b>{count} {plural(count, "сделка", "сделки", "сделок")}</b>
+          {count > 0 && <> · ср. чек {money(Math.round(total / count))}</>}
+        </div>
+        <svg width="104" height="48" viewBox="0 0 104 48" aria-hidden="true">
+          {count > 0 && <>
+            <defs><linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1">
+              <stop stopColor="#8E959F" stopOpacity=".32"/>
+              <stop offset="1" stopColor="#8E959F" stopOpacity="0"/>
+            </linearGradient></defs>
+            <path d={line + "V48H2Z"} fill={`url(#${gradient})`}/>
+          </>}
+          <path d={line} fill="none" stroke={ink} strokeWidth="2.2" strokeLinecap="round"/>
+          <circle cx="99" cy={end} r={count ? 4 : 3} fill={ink} stroke="white" strokeWidth="1.5"/>
+        </svg>
       </div>
-      <svg width="104" height="48" viewBox="0 0 104 48" aria-hidden="true">
-        {count > 0 && <>
-          <defs><linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1">
-            <stop stopColor="#8E959F" stopOpacity=".32"/>
-            <stop offset="1" stopColor="#8E959F" stopOpacity="0"/>
-          </linearGradient></defs>
-          <path d={line + "V48H2Z"} fill={`url(#${gradient})`}/>
-        </>}
-        <path d={line} fill="none" stroke={ink} strokeWidth="2.2" strokeLinecap="round"/>
-        <circle cx="99" cy={end} r={count ? 4 : 3} fill={ink} stroke="white" strokeWidth="1.5"/>
-      </svg>
-    </div>
-    <div className="kpi-period" role="group" aria-label="Период">
-      {[7,30,0].map(n => <button key={n} type="button" aria-pressed={days === n}
-        onClick={() => setDays(n)}>{n ? n + " дней" : "Всё время"}</button>)}
-    </div>
-    <div className="kpi-chips">
-      <span>Последняя<b>{latest ? "+" + money(latest.amount) : "—"}</b></span>
-      <span>В резерве<b>{held == null ? "—" : money(held)}</b></span>
-      <span>Выведено<b>{money(withdrawn)}</b></span>
-    </div>
+      <div className="kpi-period" role="group" aria-label="Период">
+        {[7,30,0].map(n => <button key={n} type="button" aria-pressed={days === n}
+          onClick={() => setDays(n)}>{n ? n + " дней" : "Всё время"}</button>)}
+      </div>
+      <div className="kpi-chips">
+        <span>Последняя<b>{latest ? "+" + money(latest.amount) : "—"}</b></span>
+        <span>В резерве<b>{held == null ? "—" : money(held)}</b></span>
+        <span>Выведено<b>{money(withdrawn)}</b></span>
+      </div>
+    </WalletPanel>
   </section>;
 }
 

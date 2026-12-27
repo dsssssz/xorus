@@ -1,14 +1,14 @@
 .wallet-card,.metal-hero{position:relative;width:min(100%,382px);aspect-ratio:318/188;margin:auto;cursor:pointer}
-.metal-under,.metal-slide,.metal-face,.metal-tilt{position:absolute;inset:0}
+.metal-slide,.metal-face,.metal-tilt{position:absolute;inset:0}
 .metal-face,.metal-tilt{transform-style:preserve-3d;transition:transform .45s cubic-bezier(.2,.8,.25,1)}
 .metal-tilt{transition-duration:.17s}
 .metal-face.turned{transform:rotateY(180deg)}
 .metal-tilt .xcard-sheen{translate:var(--light,0) 0}
 .finance-mask{position:fixed;inset:0;background:#fff;z-index:59;display:flex;align-items:end;justify-content:center}
 .finance{width:100%;height:100dvh;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;padding-top:max(22px,env(safe-area-inset-top));}
-.metal-hero{width:min(82%,410px);aspect-ratio:318/201;transform-origin:top left;margin-bottom:19px;touch-action:pan-y}
+.metal-hero{width:min(82%,410px);aspect-ratio:318/188;transform-origin:top left;margin-bottom:19px;touch-action:pan-y}
 .metal-slide{transition:transform .48s cubic-bezier(.21,.98,.28,1.08)}
-.finance-body{max-width:500px;margin:auto;background:#fff;padding:9px 16px calc(34px + env(safe-area-inset-bottom));min-height:64dvh;text-align:center}
+.finance-body{max-width:500px;margin:auto;background:#fff;padding:9px 16px calc(34px + env(safe-area-inset-bottom));;text-align:center}
 .finance-body .profile-ledger,.finance-body .income-kpi{text-align:left;margin-top:16px}
 .finance>header,.qr-profile header{display:flex;align-items:center;justify-content:space-between;font-size:18px}
 .finance-body button{font-family:inherit;cursor:pointer}
@@ -63,15 +63,7 @@ body .xcard-face:is(:hover,:active) .xcard-sweep,.mobile-top-deck:is(:hover,:act
   .finance .metal-slide{transition-timing-function:linear(0,.15 7%,.5 18%,.8 30%,.97 42%,1.023 54%,1.018 64%,1 85%,1)}
 }
 
-.wallet-stack{position:relative;width:min(92%,382px);height:62px;overflow:clip;margin:auto;cursor:pointer;padding-top:16px}
-.wallet-card,.metal-under{width:96%;aspect-ratio:318/201}
-.metal-under{inset:10px 0 auto;margin:auto;width:91%;transform:rotate(-2deg)}
-.wallet-stack .xcard-face-front,.finance .xcard-face-front{border-radius:15px;box-shadow:0 2px 9px #08080b42}
-:is(.wallet-stack,.finance) .xcard-face-front[data-skin=obsidian]{background:linear-gradient(165deg,#262428,#151417)}
-:is(.wallet-stack,.finance) .xcard-metal{opacity:.18}
-.metal-lines{position:absolute;inset:0;width:100%;height:100%;color:#ffffff52;stroke-width:.85}
-.metal-badge{position:absolute;top:11px;left:11px;border:1px solid #ffffff50;border-radius:20px;background:#ffffff0d;color:#fff;font:500 11px/19px system-ui;padding:0 7px}
-[data-light=true] .metal-badge{color:#19191b;border-color:#19191b44}
+.wallet-stack{position:relative;width:min(92%,382px);height:78px;overflow:clip;margin:auto;cursor:pointer;padding-top:16px}
 .finance>header{width:min(calc(100% - 14px),486px);margin:0 auto 17px}
 .finance>header button{width:44px;height:44px;background:none;cursor:pointer}
 .metal-slide.previous{opacity:0;pointer-events:none}
@@ -101,3 +93,22 @@ dialog.qr-profile{position:fixed;inset:0;margin:0;width:100%;max-width:none;heig
 .qr-profile .qr-copy{background:#29292b;border-radius:50px;padding:0 26px;font-size:16px;font-weight:600}
 .qr-row{animation:qr-wave .38s ease-out}
 @keyframes qr-wave{0%,100%{opacity:1;transform:none}45%{opacity:.48;transform:translateX(.35px)}}
+.finance-body :is(.income-kpi,.profile-ledger):has(.wallet-toggle){
+  padding:0 16px;margin-top:12px;border:1px solid #e6e8ec;border-radius:20px;
+  background:white;box-shadow:0 3px 14px #10141c08;display:block
+}
+.wallet-toggle{
+  display:flex;align-items:center;width:100%;min-height:66px;gap:8px;
+  background:none;border:0;padding:0;text-align:left;color:#626974;font-size:13px;font-weight:500
+}
+.wallet-toggle b,.wallet-toggle strong{font-size:16px;letter-spacing:-.02em;color:#101114}
+.wallet-toggle>span{margin-left:auto;white-space:nowrap;font-size:13px}
+.wallet-toggle svg{flex:none;transition:transform .35s cubic-bezier(.22,1,.36,1)}
+.wallet-toggle[aria-expanded=true] svg{transform:rotate(180deg)}
+.wallet-details{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .4s cubic-bezier(.22,1,.36,1),opacity .24s}
+.wallet-details:not([inert]){grid-template-rows:1fr;opacity:1}
+.wallet-details>div{min-height:0;overflow:hidden}
+.wallet-details>div>:last-child{margin-bottom:16px}
+.finance .wallet-details .kpi-summary strong{display:none}
+.finance .s2-wallet-filters{flex-wrap:nowrap}
+.finance .s2-wallet-filters select{flex:1 1 0;min-width:0;padding:0 32px 0 10px;text-overflow:ellipsis}

@@ -19,6 +19,8 @@ export function isCardSkinId(value: unknown): value is CardSkinId {
 }
 
 export function skinThreshold(id: CardSkinId): number {
+  // The default finish remains selectable independently of the earned level.
+  if (id === "centurion") return 0;
   return CARD_TIERS.find(tier => tier.id === skinTiers[id])!.threshold;
 }
 
@@ -26,7 +28,7 @@ export function cardProgress(earned: number, stored: unknown) {
   const nextIndex = CARD_TIERS.findIndex(tier => tier.threshold > earned);
   const next = nextIndex === -1 ? null : CARD_TIERS[nextIndex];
   const level = nextIndex === -1 ? CARD_TIERS[CARD_TIERS.length - 1] : CARD_TIERS[nextIndex - 1];
-  const selected: CardSkinId = isCardSkinId(stored) && skinThreshold(stored) <= earned ? stored : "obsidian";
+  const selected: CardSkinId = isCardSkinId(stored) && skinThreshold(stored) <= earned ? stored : "centurion";
   return { earned, selected, level: level.name, next: next && { level: next.name, remaining: next.threshold - earned } };
 }
 

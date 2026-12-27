@@ -1,6 +1,7 @@
-import { skinThreshold, type CardProgress } from "../../shared/card-tiers";
+import { skinThreshold, isCardSkinId, type CardProgress } from "../../shared/card-tiers";
 import React, { useEffect, useId, useRef, useState, useLayoutEffect } from "react";
-import { CARD_SKINS, useCardSkin, type CardSkin } from "./cardSkins";
+import { WalletAccordion } from "./WalletPanel";
+import { CARD_SKIN_ORDER as styles, CARD_SKINS, useCardSkin, type CardSkin } from "./cardSkins";
 import { createPortal } from "react-dom";
 import { Privacy, Digits } from "./Money";
 import type { CardSkinId } from "../../shared/card-tiers";
@@ -156,7 +157,6 @@ export type XorusCardVisualProps = {
   serial?: string;
   backAction?: { label: React.ReactNode; onClick: () => void };
   showFilament?: boolean;
-  badge?: string;
   valKey?: string | number;
 };
 
@@ -173,7 +173,6 @@ export function XorusCardVisual({
   serial,
   backAction,
   showFilament,
-  badge,
   valKey,
 }: XorusCardVisualProps) {
   const rawId = useId();
@@ -207,15 +206,6 @@ export function XorusCardVisual({
             </>
           )}
           <AmexMetalSurfaceSvg id={uid + "metalFront"} />
-          {badge&&<>
-            <svg className="metal-lines" viewBox="0 0 318 188" fill="none" stroke="currentColor" aria-hidden>
-              <path d="M118 -4L268 192M158 -4L290 192M194 -4L306 192"/>
-              <path d="M102 192Q190 66 322 27" strokeDasharray="13 12"/>
-              <circle cx="211" cy="72" r="11"/>
-            </svg>
-            <span className="metal-badge">{badge}</span>
-          </>}
-          {!badge&&<>
           {showFilament && <div className="vx5-filament" aria-hidden="true" />}
           <CardFrameSvg id={uid + "gf"} skin={skin} />
           <div className="xcard-sheen" aria-hidden="true" />
@@ -296,7 +286,6 @@ export function XorusCardVisual({
             </svg>
           </div>
 
-          </>}
           {/* Bottom left: Balance / Budget + Holder */}
           <div key={valKey ?? "base"} className={"xcard-holder" + (valKey !== undefined ? " hero-pass-val-fade" : "")}>
             <strong className="xcard-val num" data-long={isLongValue ? "true" : "false"} aria-live="polite">
@@ -372,11 +361,11 @@ type WalletCardProps = {
   children: React.ReactNode;
 };
 
-const styles:CardSkinId[]=["obsidian","platinum","gold","centurion"];
 const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
 type OrientationApi=typeof DeviceOrientationEvent & {requestPermission?:()=>Promise<string>};
 const orientation=typeof window==="undefined"?undefined:window.DeviceOrientationEvent as OrientationApi|undefined;
 const privacyKey="xorus-private-money";
+const displayKey="xorus-card-display";
 
 function useTilt(ref:React.RefObject<HTMLDivElement|null>){
   useEffect(()=>{
@@ -422,7 +411,9 @@ function Tilt({children}:{children:React.ReactNode}){
 
 export function XorusWalletCard({balance,held,holderName,progress,action,children}:WalletCardProps){
   const [active,save]=useCardSkin();
-  const [preview,setPreview]=useState<CardSkinId>(active);
+  // Last finish the user picked on the card screen, including locked previews, so the pocket matches it.
+  const [display,setDisplay]=useState<CardSkinId>(()=>{try{const v=localStorage.getItem(displayKey);if(isCardSkinId(v))return v}catch{}return active});
+  const [preview,setPreview]=useState<CardSkinId>(display);
   const [open,setOpen]=useState(false);
   const [back,flip]=useState(false);
   const [picker,customize]=useState(false);
@@ -439,10 +430,12 @@ export function XorusWalletCard({balance,held,holderName,progress,action,childre
     if(saving)return;
     flip(false);
     setPreview(id);
+    setDisplay(id);
+    try{localStorage.setItem(displayKey,id)}catch{}
     if(id===active||skinThreshold(id)>progress.earned)return;
     setSaving(true);
     try{await save(id)}
-    catch{setPreview(active);toast("Не удалось сохранить оформление")}
+    catch{setPreview(active);setDisplay(active);try{localStorage.setItem(displayKey,active)}catch{};toast("Не удалось сохранить оформление")}
     finally{setSaving(false)}
   }
   function morph(reverse=false){
@@ -466,7 +459,7 @@ export function XorusWalletCard({balance,held,holderName,progress,action,childre
     if(closing.current)return;
     closing.current=true;
     flip(false);
-    setPreview(active);
+    setPreview(display);
     void morph(true).then(()=>setOpen(false));
   }
   useLayoutEffect(()=>{
@@ -484,9 +477,9 @@ export function XorusWalletCard({balance,held,holderName,progress,action,childre
       pocket.current?.focus({preventScroll:true});
     };
   },[open]);
-  function card(id:CardSkinId,front=true,label=id){
+  function card(id:CardSkinId,front=true){
     return <div className={"metal-face"+(!front?" turned":"")}>
-      <XorusCardVisual variant="wallet" badge={CARD_SKINS[label].name} skin={CARD_SKINS[id]} primaryValue={<Digits value={balance==null?"—":money(balance)}/>}
+      <XorusCardVisual variant="wallet" skin={CARD_SKINS[id]} primaryValue={<Digits value={balance==null?"—":money(balance)}/>}
         secondaryLine={holderName.toUpperCase().slice(0,18)} isLongValue={(balance??0)>=1000000}
         ribbonTop="В РЕЗЕРВЕ" ribbonBottom={held==null?"—":money(held)} progress={progress}/>
     </div>;
@@ -495,13 +488,12 @@ export function XorusWalletCard({balance,held,holderName,progress,action,childre
     hero.current?.style.removeProperty("--drag");
     hero.current?.classList.remove("dragging");
   }
-  function show(){setPreview(active);customize(false);setOpen(true)}
+  function show(){setPreview(display);customize(false);setOpen(true)}
   return <Privacy.Provider value={hidden}>
     <div className="wallet-stack" role="button" ref={pocket} tabIndex={0} aria-label="Карта и финансы"
       onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();show()}}} onClick={show}>
-      <div className="metal-under" aria-hidden>{card("platinum")}</div>
       <div className="wallet-card" ref={stack}>
-        {card("obsidian",true,active)}
+        {card(display)}
       </div>
     </div>
     {open&&createPortal(<div className="finance-mask" onClick={e=>{if(e.target===e.currentTarget)close()}}>
@@ -510,7 +502,7 @@ export function XorusWalletCard({balance,held,holderName,progress,action,childre
           if(!(e.currentTarget.contains(e.target as Node)))return;
           if(e.key==="Escape"){e.stopPropagation();close()}
           if(e.key==="Tab"){
-            const nodes=Array.from(e.currentTarget.querySelectorAll<HTMLElement>("button:not(:disabled),a[href],input:not(:disabled)")).filter(n=>n.offsetWidth);
+            const nodes=Array.from(e.currentTarget.querySelectorAll<HTMLElement>("button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled)")).filter(n=>n.offsetWidth&&!n.closest("[inert]"));
             if(document.activeElement===nodes[e.shiftKey?0:nodes.length-1]){
               e.preventDefault();nodes[e.shiftKey?nodes.length-1:0]?.focus();
             }
@@ -531,7 +523,7 @@ export function XorusWalletCard({balance,held,holderName,progress,action,childre
           if(!e.currentTarget.contains(e.target as Node))return;
           const {x,y}=start.current,dx=e.changedTouches[0].clientX-x,dy=e.changedTouches[0].clientY-y;
           if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)*1.4&&hero.current?.contains(e.target as Node))
-            void pick(styles[(index+(dx<0?1:3))%4]);
+            void pick(styles[(index+styles.length+(dx<0?1:-1))%styles.length]);
         }}>
         <header>
           <button aria-label="Закрыть" onClick={close}><Icon n="x" s={21}/></button>
@@ -542,11 +534,11 @@ export function XorusWalletCard({balance,held,holderName,progress,action,childre
         </header>
         <div className="metal-hero" ref={hero}>
           {styles.map((id,i)=>{
-            const delta=(i-index+5)%4-1;
-            return <div key={id} className={"metal-slide"+(delta===-1?" previous":delta===2?" offscreen":"")} aria-hidden={!!delta}
+            const delta=(i-index+styles.length+1)%styles.length-1;
+            return <div key={id} className={"metal-slide"+(delta===-1?" previous":delta>1?" offscreen":"")} aria-hidden={!!delta}
               style={{transform:`translateX(calc(${delta*105}% + var(--drag, 0px)))`,visibility:Math.abs(delta)>1?"hidden":"visible"}}
               onClick={()=>delta?pick(id):flip(!back)}>
-              <Tilt>{card(!delta?preview:id,!!delta||!back)}</Tilt>
+              <Tilt>{card(id,!!delta||!back)}</Tilt>
             </div>;
           })}
         </div>
@@ -563,7 +555,7 @@ export function XorusWalletCard({balance,held,holderName,progress,action,childre
             <button onClick={()=>flip(!back)}><Icon n="rotate"/>{back?"Лицевая":"Оборот"}</button>
             <button aria-expanded={picker} onClick={()=>customize(!picker)}><Icon n="grid"/>{picker?"Готово":"Изменить"}</button>
           </div>
-          {children}
+          <WalletAccordion>{children}</WalletAccordion>
         </div>
       </div>
     </div>,document.body)}
