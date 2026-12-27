@@ -418,11 +418,9 @@ export function XorusWalletCard({balance,held,holderName,progress,action,childre
   const [saving,setSaving]=useState(false);
   const [hidden,hide]=useState(()=>{try{return localStorage.getItem(privacyKey)==="1"}catch{return false}});
   const pocket=useRef<HTMLDivElement>(null),stack=useRef<HTMLDivElement>(null),hero=useRef<HTMLDivElement>(null),sheet=useRef<HTMLDivElement>(null);
-  const start=useRef({x:0,y:0});
   const closing=useRef(false);
   const money=hidden?()=>"•••• ₽":rub;
   const left=skinThreshold(preview)-progress.earned;
-  const index=Math.max(0,styles.indexOf(preview));
   async function pick(id:CardSkinId){
     if(saving)return;
     flip(false);
@@ -479,10 +477,6 @@ export function XorusWalletCard({balance,held,holderName,progress,action,childre
         ribbonTop="В РЕЗЕРВЕ" ribbonBottom={held==null?"—":money(held)} progress={progress}/>
     </div>;
   }
-  function resetDrag(){
-    hero.current?.style.removeProperty("--drag");
-    hero.current?.classList.remove("dragging");
-  }
   function show(){setPreview(active);customize(false);setOpen(true)}
   return <Privacy.Provider value={hidden}>
     <div className="wallet-stack" role="button" ref={pocket} tabIndex={0} aria-label="Карта и финансы"
@@ -503,23 +497,7 @@ export function XorusWalletCard({balance,held,holderName,progress,action,childre
             }
           }
         }}
-        onTouchStart={e=>{if(!e.currentTarget.contains(e.target as Node))return;start.current={x:e.touches[0].clientX,y:e.touches[0].clientY}}}
-        onTouchMove={e=>{
-          const el=hero.current;
-          if(!el?.contains(e.target as Node)||e.touches.length!==1)return;
-          const dx=e.touches[0].clientX-start.current.x,dy=e.touches[0].clientY-start.current.y;
-          if(Math.abs(dx)<Math.abs(dy)*1.4||reduced())return;
-          el.classList.add("dragging");
-          el.style.setProperty("--drag",Math.max(-180,Math.min(180,dx*.8))+"px");
-        }}
-        onTouchCancel={resetDrag}
-        onTouchEnd={e=>{
-          resetDrag();
-          if(!e.currentTarget.contains(e.target as Node))return;
-          const {x,y}=start.current,dx=e.changedTouches[0].clientX-x,dy=e.changedTouches[0].clientY-y;
-          if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)*1.4&&hero.current?.contains(e.target as Node))
-            void pick(styles[(index+styles.length+(dx<0?1:-1))%styles.length]);
-        }}>
+      >
         <header>
           <button aria-label="Закрыть" onClick={close}><Icon n="x" s={21}/></button>
           <b>Карта XORUS</b>
@@ -527,15 +505,8 @@ export function XorusWalletCard({balance,held,holderName,progress,action,childre
             hide(!hidden);try{localStorage.setItem(privacyKey,hidden?"0":"1")}catch{}
           }}><svg width="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>{hidden&&<path d="M3 3L21 21"/>}</svg></button>
         </header>
-        <div className="metal-hero" ref={hero}>
-          {styles.map((id,i)=>{
-            const delta=(i-index+styles.length+1)%styles.length-1;
-            return <div key={id} className={"metal-slide"+(delta===-1?" previous":delta>1?" offscreen":"")} aria-hidden={!!delta}
-              style={{transform:`translateX(calc(${delta*105}% + var(--drag, 0px)))`,visibility:Math.abs(delta)>1?"hidden":"visible"}}
-              onClick={()=>delta?pick(id):flip(!back)}>
-              <Tilt>{card(id,!!delta||!back)}</Tilt>
-            </div>;
-          })}
+        <div className="metal-hero" ref={hero} onClick={()=>flip(!back)}>
+          <Tilt>{card(preview,!back)}</Tilt>
         </div>
         <div className="finance-body" ref={sheet}>
           {picker&&<div className="metal-choice">{styles.map(id=><button key={id} aria-label={CARD_SKINS[id].name} disabled={saving} aria-pressed={id===preview} onClick={()=>pick(id)}>{CARD_SKINS[id].name}</button>)}</div>}
@@ -548,7 +519,7 @@ export function XorusWalletCard({balance,held,holderName,progress,action,childre
           {left>0&&<div className="mut"><Icon n="lock" s={13}/> {CARD_SKINS[preview].name} · осталось заработать {money(left)}</div>}
           <div className="metal-actions">{action}
             <button onClick={()=>flip(!back)}><Icon n="rotate"/>{back?"Лицевая":"Оборот"}</button>
-            <button aria-expanded={picker} onClick={()=>customize(!picker)}><Icon n="grid"/>{picker?"Готово":"Изменить"}</button>
+            <button aria-expanded={picker} onClick={()=>{if(picker)setPreview(active);customize(!picker)}}><Icon n="grid"/>{picker?"Готово":"Изменить"}</button>
           </div>
           <WalletAccordion>{children}</WalletAccordion>
         </div>

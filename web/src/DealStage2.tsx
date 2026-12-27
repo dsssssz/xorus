@@ -1,4 +1,4 @@
-import { WalletPanel } from "./WalletPanel";
+import { WalletAmount, WalletPanel } from "./WalletPanel";
 import {useMoney} from "./Money";
 import { MobileSegmentBubble } from "./SilverBubble";
 import React, { useState, useEffect, useCallback, useRef } from "react";
@@ -498,11 +498,15 @@ export function WalletHistorySection(p: { role: string; refreshKey?: number }) {
   const [data, setData] = useState<any>(null);
   const [receipt, setReceipt] = useState<any>(null);
 
+  const [latest, setLatest] = useState<{ typeLabel: string; amount: number; at: number }>();
   const load = useCallback(() => {
     const qs = new URLSearchParams({ page: String(page), limit: "10" });
     if (dealId) qs.set("dealId", dealId);
     if (type) qs.set("type", type);
-    call("/wallet?" + qs.toString()).then(setData).catch(() => {});
+    call("/wallet?" + qs.toString()).then((result: any) => {
+      setData(result);
+      if (page === 1 && !dealId && !type) setLatest(result.items?.[0]);
+    }).catch(() => {});
   }, [page, dealId, type, p.refreshKey]);
 
   useEffect(load, [load]);
@@ -544,7 +548,11 @@ export function WalletHistorySection(p: { role: string; refreshKey?: number }) {
 
   return (
     <section className="card bento-card profile-ledger" aria-label="История операций кошелька">
-      <WalletPanel id="history" title="История кошелька" summary={<span>Операций: {data.total}</span>}
+      <WalletPanel id="history" title="История кошелька" summary={latest ? <>
+        <WalletAmount value={(latest.amount > 0 ? "+" : "−") + money(Math.abs(latest.amount))}/>
+        <span className="wallet-operation">{latest.typeLabel}</span>
+        <span>{new Date(latest.at).toLocaleDateString("ru-RU", { timeZone: "Europe/Moscow" })}</span>
+      </> : <><strong>0</strong><span>Операций</span><span>За всё время</span></>}
         header={<div className="bento-head">
         <h2 className="h2">История кошелька</h2>
         <span className="ledger-total-pill num">Операций: {data.total}</span>

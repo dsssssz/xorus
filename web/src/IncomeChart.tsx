@@ -1,4 +1,4 @@
-import { WalletPanel } from "./WalletPanel";
+import { WalletAmount, WalletPanel } from "./WalletPanel";
 import {useMoney,Digits} from "./Money";
 import { useCompactLayout } from "./useCompactLayout";
 import { SilverBubble } from "./SilverBubble";
@@ -84,7 +84,14 @@ function MobileIncome({ items, held }: IncomeProps) {
   const line = monotone(points);
   const ink = count ? "#0B0C0E" : "#B8BEC7";
   return <section className="income-kpi num" aria-label="Доход">
-    <WalletPanel id="income" title="Доход" summary={<><strong><Digits key={days} value={money(total)}/></strong><span>За {days ? days + " дней" : "всё время"}</span></>}
+    <WalletPanel id="income" title="Доход" summary={<>
+      <WalletAmount value={money(total)}/>
+      <svg className="wallet-spark" viewBox="0 0 104 48" preserveAspectRatio="none" aria-hidden="true">
+        <path d={line} fill="none" stroke="#828b98" strokeWidth="1.5" vectorEffect="non-scaling-stroke"/>
+        <ellipse cx="99" cy={end} rx="2" ry="5" fill="#525b68"/>
+      </svg>
+      <span>В резерве {held == null ? "—" : money(held)}</span>
+    </>}
       header={<div className="kpi-head"><h2>Доход</h2>За {days ? days + " дней" : "всё время"}</div>}>
       <div className="kpi-summary" aria-live="polite">
         <div>
