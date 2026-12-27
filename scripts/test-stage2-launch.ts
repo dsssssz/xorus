@@ -126,7 +126,6 @@ await req(decision,staff,{decision:"refund",reason});
 assert.equal(db.one("SELECT stage FROM deals WHERE id=?",disputed).stage,"refunded");
 await req(appeal,staff,outcome);
 await req(age,owner,{approved:true});
-await req("/mod/platform",owner,settings);
 await assign("owner");
 assert.equal((await dashboard(staff)).owner,true);
 
@@ -146,4 +145,36 @@ assert.match(scripts["deploy:api:staging"],/--env staging --name xorus-api-stagi
 assert(scripts["dev:staging"]);
 assert.equal(scripts["deploy:api"],"bun run scripts/deploy-worker.ts");
 assert.match(await Bun.file("scripts/deploy-worker.ts").text(),/const NAME = "xorus-api"/);
+assert.equal((await dashboard()).platform.terms_version,1);
+db.env.DEMO_LOGIN="1";
+const buyer=(await req("/auth/demo","",{role:"customer"})).token;
+const seller=(await req("/auth/demo","",{role:"teen16"})).token;
+async function makeOffer(title:string,feePercent:number){
+  const item={title,desc:"Подготовлю два варианта для конкурса",price:"1000",days:"3",cat:"Превью и дизайн"};
+  const {id}=await req("/tasks",buyer,item);
+  const {chatId}=await req("/tasks/"+id+"/respond",seller,{text:"Подготовлю в срок"});
+  const chat="/chats/"+chatId;
+  const {offerId}=await req(chat+"/offers",buyer,{amount:1000,days:3,doneText:"Два макета",feePercent});
+  return {chat,offerId};
+}
+const first=await makeOffer("Макет афиши",5);
+const {dealId}=await req("/offers/"+first.offerId+"/accept",seller,{});
+const changed=await req("/mod/platform",owner,{...settings,new_deals_paused:false});
+assert.equal(changed.terms_version,2);
+assert.match(db.one("SELECT detail FROM case_log WHERE action='platform' ORDER BY id DESC LIMIT 1").detail,/Версия условий 1 → 2/);
+const announced=await req("/mod/platform",owner,{revision:changed.revision,notice:"Обновили категории"});
+assert.equal(announced.terms_version,2);
+assert.deepEqual(db.one("SELECT terms_version,fee_percent FROM offers WHERE id=?",first.offerId),{terms_version:1,fee_percent:5});
+assert.deepEqual(db.one("SELECT terms_version,fee FROM deals WHERE id=?",dealId),{terms_version:1,fee:50});
+assert.equal((await req(first.chat,buyer)).offers[0].termsVersion,1);
+assert.equal((await req("/deals/"+dealId,buyer)).deal.termsVersion,1);
+const second=await makeOffer("Макет обложки",8);
+assert.deepEqual(db.one("SELECT terms_version,fee_percent FROM offers WHERE id=?",second.offerId),{terms_version:2,fee_percent:8});
+assert.equal((await req(second.chat,buyer)).offers[0].termsVersion,2);
+const nextDeal=await req("/offers/"+second.offerId+"/accept",seller,{});
+assert.equal((await req("/deals/"+nextDeal.dealId,buyer)).deal.termsVersion,2);
+db.ledgerAdd(2,null,"topup",1080,"Тест");
+await req("/deals/"+nextDeal.dealId+"/pay",buyer,{});
+const hold=db.one("SELECT id FROM ledger WHERE deal_id=? AND type='hold'",nextDeal.dealId);
+assert.equal((await req("/wallet/receipt/"+hold.id,buyer)).receipt.termsVersion,2);
 console.log("OK — метрики пилота, поддержка гостей, роли и staging");

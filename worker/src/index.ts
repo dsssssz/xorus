@@ -757,6 +757,7 @@ export class XorusDB {
           const legacyColumns=Object.hasOwn(addedSnapshotColumns,part.table) ? addedSnapshotColumns[part.table] : [];
           const optional=legacy ? [...legacyColumns] : [];
           if(part.table==="platform")optional.push("new_deals_paused");
+          if(["platform","offers","deals"].includes(part.table))optional.push("terms_version");
           if (part.table==="users" && !cols.some(c=>c==="tg_user_id" || c.startsWith("cloud_pw_")))
             optional.push("tg_user_id","cloud_pw_hash","cloud_pw_salt","cloud_pw_hint");
           if (missing.some(column=>!optional.includes(column)) || cols.some(key=>!allowed.has(key) || !/^[a-z_0-9]+$/.test(key)))
@@ -889,6 +890,9 @@ export class XorusDB {
     this.sql.exec("DELETE FROM consult_profiles");
     this.sql.exec("CREATE TABLE IF NOT EXISTS schema_v17(version INTEGER)");
     add("platform","new_deals_paused","INTEGER NOT NULL DEFAULT 0");
+    add("platform","terms_version","INTEGER NOT NULL DEFAULT 1");
+    add("offers","terms_version","INTEGER DEFAULT 1");
+    add("deals","terms_version","INTEGER DEFAULT 1");
     add("cases","quarantine_user","INTEGER");
     add("cases","quarantine_until","INTEGER");
     this.sql.exec("CREATE INDEX IF NOT EXISTS case_quarantine ON cases(quarantine_user,status,quarantine_until)");
@@ -1123,7 +1127,7 @@ export class XorusDB {
   platform(){
     const row=this.one("SELECT * FROM platform WHERE id=1");
     return row?{cats:JSON.parse(row.cats) as string[],fee:row.fee as number,withdraw:row.withdraw as number,
-      new_deals_paused:!!row.new_deals_paused,notice:String(row.notice),revision:row.revision as number}:{cats:CATS,fee:5,withdraw:3,notice:"",revision:0,new_deals_paused:false};
+      terms_version:row.terms_version ?? 1,new_deals_paused:!!row.new_deals_paused,notice:String(row.notice),revision:row.revision as number}:{cats:CATS,fee:5,withdraw:3,notice:"",revision:0,terms_version:1,new_deals_paused:false};
   }
   economy(){
     const pl = this.platform();
@@ -1240,10 +1244,12 @@ export class XorusDB {
        new Set(b.cats.map((x:string)=>x.toLowerCase())).size!==b.cats.length)throw bad("Укажи от 1 до 24 разных категорий, по 2–28 символов");
     if(![b.fee,b.withdraw].every(x=>Number.isInteger(x)&&x>=0&&x<=100))throw bad("Укажи целые проценты от 0 до 100");
     if(!validRules(this.rules)||typeof b.notice!=="string"||b.notice.length>240||[b.notice,...b.cats].some(t=>t&&(listingWarning(t)||check(t,this.rules).severity)))throw bad("Проверь текст. До 240 символов, без контактов и ссылок.");
+    const oldV=old.terms_version ?? 1;
+    const newV=b.fee!==old.fee || b.withdraw!==old.withdraw ? oldV+1 : oldV;
     this.tx(()=>{
-      this.run("INSERT OR REPLACE INTO platform(id,cats,fee,withdraw,notice,revision,new_deals_paused) VALUES(1,?,?,?,?,?,?)",JSON.stringify(b.cats),b.fee,b.withdraw,b.notice.trim(),old.revision+1,Number(b.new_deals_paused));
+      this.run("INSERT OR REPLACE INTO platform(id,cats,fee,withdraw,notice,revision,new_deals_paused,terms_version) VALUES(1,?,?,?,?,?,?,?)",JSON.stringify(b.cats),b.fee,b.withdraw,b.notice.trim(),old.revision+1,Number(b.new_deals_paused),newV);
       this.run("INSERT INTO case_log(actor_id,action,detail,created_at) VALUES(?,'platform',?,?)",me.id,
-        "Настройки № "+(old.revision+1)+". Новые сделки: "+(b.new_deals_paused?"на паузе":"открыты")+". Комиссии "+old.fee+"% / "+old.withdraw+"% → "+b.fee+"% / "+b.withdraw+"%. Категории: "+b.cats.join(", ")+". Объявление: "+(b.notice.trim()||"снято"),Date.now());
+        "Настройки № "+(old.revision+1)+". Новые сделки: "+(b.new_deals_paused?"на паузе":"открыты")+". Комиссии "+old.fee+"% / "+old.withdraw+"% → "+b.fee+"% / "+b.withdraw+"%."+(newV!==oldV?" Версия условий "+oldV+" → "+newV+".":"")+" Категории: "+b.cats.join(", ")+". Объявление: "+(b.notice.trim()||"снято"),Date.now());
     });
     return this.platform();
   }
@@ -3165,7 +3171,7 @@ export class XorusDB {
       if (this.one("SELECT id FROM offers WHERE chat_id=? AND status='sent'", c.id)) throw bad("Уже есть активное предложение. Отзови его, чтобы отправить новое.");
       if (this.one("SELECT id FROM deals WHERE chat_id=? AND stage NOT IN ('paid','refunded','cancelled','split')", c.id)) throw bad("По этому чату уже идёт сделка");
       const t = this.one("SELECT * FROM tasks WHERE id=?", c.task_id);
-      const pct=this.platform().fee;
+      const {fee:pct,terms_version}=this.platform();
       if((b.feePercent??5)!==pct)throw new HttpError(409,"Комиссия изменилась. Открой оффер заново.");
       const amount = b.amount === undefined ? t.price : integer(b.amount); const days = b.days === undefined ? t.days : integer(b.days);
       if (!(amount >= TASK_MIN && amount <= 50000)) throw bad("Сумма от " + TASK_MIN + " до 50 000 ₽");
@@ -3179,7 +3185,7 @@ export class XorusDB {
       if (kv.severity) throw bad("В предложении не должно быть контактов, ссылок и личных просьб");
       const now = Date.now();
       const id = this.tx(() => {
-        const o = this.run("INSERT INTO offers(chat_id,task_id,customer_id,teen_id,amount,days,done_text,created_at,fee_percent) VALUES(?,?,?,?,?,?,?,?,?)", c.id, c.task_id, c.customer_id, c.teen_id, amount, days, done, now,pct);
+        const o = this.run("INSERT INTO offers(chat_id,task_id,customer_id,teen_id,amount,days,done_text,created_at,fee_percent,terms_version) VALUES(?,?,?,?,?,?,?,?,?,?)", c.id, c.task_id, c.customer_id, c.teen_id, amount, days, done, now,pct,terms_version);
         this.run("INSERT INTO messages(chat_id,sender_id,kind,body,shown,offer_id,created_at) VALUES(?,?,?,?,?,?,?)", c.id, me.id, "offer", "Предложение сделки", "Предложение сделки", o, now);
         this.run("UPDATE chats SET last_at=?1 WHERE id=?2 AND last_at IS NOT ?1", now, c.id);
         return o;
@@ -3212,7 +3218,7 @@ export class XorusDB {
       const dealId = this.tx(() => {
         const fee = Math.round(o.amount*(o.fee_percent??5)/100);
         const payDueAt = now + this.economy().paymentWindowMinutes * MINUTE;
-        const d = this.run("INSERT INTO deals(offer_id,chat_id,task_id,customer_id,teen_id,amount,fee,payout,days,done_text,stage,created_at,updated_at,due_at,pay_due_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", o.id, o.chat_id, o.task_id, o.customer_id, o.teen_id, o.amount, fee, o.amount, o.days, o.done_text, "accepted", now, now, now + o.days * DAY, payDueAt);
+        const d = this.run("INSERT INTO deals(offer_id,chat_id,task_id,customer_id,teen_id,amount,fee,payout,days,done_text,stage,created_at,updated_at,due_at,pay_due_at,terms_version) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", o.id, o.chat_id, o.task_id, o.customer_id, o.teen_id, o.amount, fee, o.amount, o.days, o.done_text, "accepted", now, now, now + o.days * DAY, payDueAt, o.terms_version ?? 1);
         if (terms?.confirmedAt) this.run("UPDATE deals SET terms_json=? WHERE id=?",c.terms_json,d);
         this.sql.exec("UPDATE offers SET status='accepted', decided_at=?, deal_id=? WHERE id=? AND status='sent'", now, d, o.id);
         if (this.one("SELECT changes() AS n").n !== 1) throw new HttpError(409, "Предложение уже неактивно");
@@ -3535,7 +3541,7 @@ export class XorusDB {
       const totalPages = Math.max(1, Math.ceil(total / limit));
       const offset = (page - 1) * limit;
       const rows = this.q(
-        "SELECT l.*, t.title, d.fee AS deal_fee, d.amount AS deal_amount FROM ledger l LEFT JOIN deals d ON d.id=l.deal_id LEFT JOIN tasks t ON t.id=d.task_id WHERE " + where.join(" AND ") + " ORDER BY l.id DESC LIMIT ? OFFSET ?",
+        "SELECT l.*, t.title, d.terms_version, d.fee AS deal_fee, d.amount AS deal_amount FROM ledger l LEFT JOIN deals d ON d.id=l.deal_id LEFT JOIN tasks t ON t.id=d.task_id WHERE " + where.join(" AND ") + " ORDER BY l.id DESC LIMIT ? OFFSET ?",
         ...params, limit, offset
       );
       const heldIn = this.one("SELECT COALESCE(SUM(payout),0) AS s FROM deals WHERE teen_id=? AND stage IN ('held','delivered','dispute')", me.id).s;
@@ -3551,7 +3557,7 @@ export class XorusDB {
       };
     }
     if ((r = m(/^\/wallet\/receipt\/(\d+)$/)) && M === "GET") {
-      const row = this.one("SELECT l.*, t.title, d.fee AS deal_fee, d.amount AS deal_amount, d.stage AS deal_stage FROM ledger l LEFT JOIN deals d ON d.id=l.deal_id LEFT JOIN tasks t ON t.id=d.task_id WHERE l.id=?", +r[1]);
+      const row = this.one("SELECT l.*, t.title, d.terms_version, d.fee AS deal_fee, d.amount AS deal_amount, d.stage AS deal_stage FROM ledger l LEFT JOIN deals d ON d.id=l.deal_id LEFT JOIN tasks t ON t.id=d.task_id WHERE l.id=?", +r[1]);
       if (!row) throw new HttpError(404, "Квитанция не найдена");
       if (row.user_id !== me.id && me.role !== "moderator") throw new HttpError(403, "Нет доступа к чужой квитанции");
       const owner = this.one("SELECT name, login FROM users WHERE id=?", row.user_id);
@@ -4158,16 +4164,16 @@ export class XorusDB {
           "INSERT INTO chats(task_id,teen_id,customer_id,created_at,last_at) VALUES(?,?,?,?,?)",
           taskId, teenId, customerId, nowS, nowS
         );
-        const feePct = this.economy().feePercent;
+        const {fee:feePct, terms_version} = this.platform();
         const fee = Math.round(bk.price * feePct / 100);
         const payDueAt = nowS + this.economy().paymentWindowMinutes * MINUTE;
         const offerId = this.run(
-          "INSERT INTO offers(chat_id,task_id,customer_id,teen_id,amount,days,done_text,status,created_at,decided_at,fee_percent) VALUES(?,?,?,?,?,?,?,'accepted',?,?,?)",
-          chatId, taskId, customerId, teenId, bk.price, bk.days, doneText, nowS, nowS, feePct
+          "INSERT INTO offers(chat_id,task_id,customer_id,teen_id,amount,days,done_text,status,created_at,decided_at,fee_percent,terms_version) VALUES(?,?,?,?,?,?,?,'accepted',?,?,?,?)",
+          chatId, taskId, customerId, teenId, bk.price, bk.days, doneText, nowS, nowS, feePct, terms_version
         );
         const dealId = this.run(
-          "INSERT INTO deals(offer_id,chat_id,task_id,customer_id,teen_id,amount,fee,payout,days,done_text,stage,created_at,updated_at,due_at,pay_due_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-          offerId, chatId, taskId, customerId, teenId, bk.price, fee, bk.price, bk.days, doneText, "accepted", nowS, nowS, nowS + bk.days * DAY, payDueAt
+          "INSERT INTO deals(offer_id,chat_id,task_id,customer_id,teen_id,amount,fee,payout,days,done_text,stage,created_at,updated_at,due_at,pay_due_at,terms_version) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+          offerId, chatId, taskId, customerId, teenId, bk.price, fee, bk.price, bk.days, doneText, "accepted", nowS, nowS, nowS + bk.days * DAY, payDueAt, terms_version
         );
         this.run("UPDATE offers SET deal_id=? WHERE id=?", dealId, offerId);
         this.run("INSERT INTO deal_events(deal_id,actor_id,type,note,created_at) VALUES(?,?,?,?,?)", dealId, me.id, "accepted", "Бронирование в разделе «Сайты» подтверждено — создана сделка XORUS", nowS);
@@ -4590,7 +4596,7 @@ export class XorusDB {
   }
   offerOut(o: any) {
     const fee = Math.round(o.amount*(o.fee_percent??5)/100); const d = o.deal_id ? this.one("SELECT * FROM deals WHERE id=?", o.deal_id) : null;
-    return { id: o.id, settlement: this.settlement(d),feePercent:o.fee_percent??5, amount: o.amount, fee, total: o.amount + fee, payout: o.amount, days: o.days, doneText: o.done_text, status: o.status, createdAt: o.created_at, decidedAt: o.decided_at, dealId: o.deal_id, dealStage: d?.stage ?? null, dueAt: d?.due_at ?? null, deliveryNote: d?.delivery_note ?? null };
+    return { id: o.id, settlement: this.settlement(d),feePercent:o.fee_percent??5, termsVersion:o.terms_version ?? 1, amount: o.amount, fee, total: o.amount + fee, payout: o.amount, days: o.days, doneText: o.done_text, status: o.status, createdAt: o.created_at, decidedAt: o.decided_at, dealId: o.deal_id, dealStage: d?.stage ?? null, dueAt: d?.due_at ?? null, deliveryNote: d?.delivery_note ?? null };
   }
   deliveredAt(d: any): number { return d.delivered_at || this.one("SELECT created_at FROM deal_events WHERE deal_id=? AND type='delivered' ORDER BY id DESC", d.id)?.created_at || d.updated_at; }
   autoAcceptIfDue(d: any) {
@@ -4654,6 +4660,7 @@ export class XorusDB {
     return {
       id: l.id,
       receiptNo,
+      termsVersion: l.deal_id == null ? null : l.terms_version ?? 1,
       dealId: l.deal_id ?? null,
       type: l.type,
       typeLabel: labels[l.type] || l.type,
@@ -4836,7 +4843,7 @@ export class XorusDB {
       lastRevisionNote: d.last_revision_note ?? null,
       payDueAt: d.pay_due_at ?? null,
       settlement: this.settlement(d),
-      id: d.id, title: d.title, amount: d.amount, fee: d.fee, total: d.amount + d.fee, payout: d.payout,
+      id: d.id, termsVersion: d.terms_version ?? 1, title: d.title, amount: d.amount, fee: d.fee, total: d.amount + d.fee, payout: d.payout,
       days: d.days, doneText: d.done_text, stage: d.stage, chatId: d.chat_id, offerId: d.offer_id,
       role: me.id === d.teen_id ? "teen" : "customer", other: other?.name, otherRole: other?.role,
       hold, photos: this.q("SELECT id, created_at FROM files WHERE kind='deal' AND ref_id=? ORDER BY id", d.id).map((f) => ({ id: f.id, at: f.created_at })),
