@@ -1,0 +1,172 @@
+/* Unified XORUS selection system.
+   Inactive choice/filter/tab: white pill, thin border, soft shadow, dark text.
+   Active choice/filter/tab: liquid silver (same finish as the active category "Все").
+   Mobile feed sub-tabs (Все / Для тебя / Избранное) and mobile sort stay plain text. */
+
+:root {
+  --xp-inactive-bg: #fff;
+  --xp-inactive-border: 1px solid rgba(15, 23, 42, 0.11);
+  --xp-inactive-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 2px 6px rgba(15, 23, 42, 0.04);
+  --xp-inactive-fg: #18181b;
+  --xp-active-bg:
+    radial-gradient(ellipse 52% 24% at 40% 8%, #fff 5%, #ffffffe6 35%, transparent 100%) padding-box,
+    radial-gradient(ellipse 53% 10% at 57% 92%, #fff9, transparent) padding-box,
+    linear-gradient(112deg, transparent 9%, #fff8 23%, transparent 42%, #535f721f 64%, #fff9 78%, transparent 93%) padding-box,
+    linear-gradient(#9da5af 0%, #fdfefe 15%, #f1f3f6 37%, #c4cbd2 64%, #e0e5e9 83%, #a7afb8 94%, #6f7781) padding-box,
+    linear-gradient(165deg, #777f89, #fdfefe 19%, #818995 43%, #fff 63%, #646e7b 89%, #b5bdc6) border-box;
+  --xp-active-shadow: inset 0 1px #fff, 0 2px 2px #1a25301a, 0 3px 6px #1a253009;
+  --xp-active-fg: #13161b;
+}
+
+@layer actions {
+  /* Tracks: no grey capsules behind the pills. */
+  #root .app :is(.market-switch, .market-tabs, .s5-sites-tabs, .xsilver-seg, .xr-row, .discovery-tabs, .xref-sort, .category-track),
+  #root .app .topnav nav,
+  #root .filter-panel :is(.seg, .has-bubble, .dock-budget > *) {
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+  }
+  #root .app :is(.s5-sites-tabs, .xsilver-seg) {
+    padding: 0 !important;
+    gap: 8px !important;
+    border: 0 !important;
+  }
+  #root .app .xsilver-seg { display: inline-flex; align-items: center; }
+
+  /* The sliding indicator is replaced by the pill's own finish. */
+  #root .app :is(.market-switch, .market-tabs, .s5-sites-tabs, .xsilver-seg, .xr-row, .discovery-tabs, .xref-sort, .category-track) > .sliding-bubble,
+  #root .app .topnav nav > .sliding-bubble,
+  #root .filter-panel .sliding-bubble {
+    display: none !important;
+  }
+
+  /* Inactive pills */
+  #root .app :is(
+    .market-switch a,
+    .category-track button.chip,
+    .discovery-tabs button,
+    .xref-sort-btn,
+    .market-tabs button:not(.btn),
+    .s5-sites-tabs button,
+    .xsilver-seg button,
+    .xr-row button,
+    .topnav .navlink
+  ),
+  #root .filter-panel :is(.seg, .has-bubble) :is(button, label) {
+    border-radius: 999px !important;
+    background: var(--xp-inactive-bg) !important;
+    background-image: none !important;
+    border: var(--xp-inactive-border) !important;
+    box-shadow: var(--xp-inactive-shadow) !important;
+    color: var(--xp-inactive-fg) !important;
+    font-weight: 560;
+    text-decoration: none;
+  }
+  #root .app :is(.market-switch a, .category-track button.chip, .discovery-tabs button, .xref-sort-btn,
+    .market-tabs button:not(.btn), .s5-sites-tabs button, .xsilver-seg button, .xr-row button, .topnav .navlink)::before,
+  #root .app :is(.market-switch a, .category-track button.chip, .discovery-tabs button, .xref-sort-btn,
+    .market-tabs button:not(.btn), .s5-sites-tabs button, .xsilver-seg button, .xr-row button, .topnav .navlink)::after {
+    content: none !important;
+  }
+
+  /* Active pills: liquid silver */
+  #root .app :is(
+    .market-switch a[aria-current],
+    .category-track button.chip.on,
+    .category-track button.chip[aria-pressed="true"],
+    .discovery-tabs button[aria-pressed="true"],
+    .discovery-tabs button.on,
+    .xref-sort-btn.on,
+    .xref-sort-btn[aria-pressed="true"],
+    .market-tabs button:not(.btn)[aria-pressed="true"],
+    .market-tabs button.on,
+    .s5-sites-tabs button[aria-pressed="true"],
+    .xsilver-seg button.on,
+    .xsilver-seg button[aria-selected="true"],
+    .xr-row button[aria-pressed="true"],
+    .xr-row button.on,
+    .topnav .navlink.on,
+    .topnav .navlink[aria-current="page"]
+  ),
+  #root .filter-panel :is(.seg, .has-bubble) :is(button, label):is(.on, [aria-pressed="true"], :has(input:checked)) {
+    background: var(--xp-active-bg) !important;
+    border: 1px solid transparent !important;
+    box-shadow: var(--xp-active-shadow) !important;
+    color: var(--xp-active-fg) !important;
+    font-weight: 650 !important;
+  }
+  #root .app .xr-row button[aria-pressed="true"] span,
+  #root .app .category-track button.chip.on span { color: inherit !important; opacity: .72; }
+
+  /* Consistent pill sizing inside each context */
+  #root .app :is(.market-tabs button:not(.btn), .s5-sites-tabs button, .xsilver-seg button, .xr-row button) {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px;
+    white-space: nowrap;
+    padding: 0 14px !important;
+    min-height: 36px !important;
+    font-size: 13.5px !important;
+  }
+  #root .app .xsilver-seg button { min-width: 0 !important; }
+  #root .app .s5-sites-tabs button { flex: 0 0 auto !important; }
+
+  @media (max-width: 768px) {
+    #root .app :is(.market-tabs button:not(.btn), .s5-sites-tabs button, .xr-row button) {
+      min-height: 40px !important;
+    }
+    #root .app .xsilver-seg button { min-height: 36px !important; height: auto !important; }
+    #root .app .s5-sites-tabs { width: auto !important; max-width: 100%; overflow-x: auto; flex-wrap: nowrap; }
+    #root .app .s5-sites-tabs button { padding: 0 14px !important; font-size: 13.5px !important; }
+
+    /* Exceptions: plain text sub-tabs and sort on the mobile feed */
+    #root .app .feed .xm-feed-modes button,
+    #root .app .feed button.xm-sort-btn {
+      background: transparent !important;
+      border: 0 !important;
+      box-shadow: none !important;
+      border-radius: 0 !important;
+    }
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    #root .app :is(.market-switch a, .category-track button.chip, .discovery-tabs button, .xref-sort-btn,
+      .market-tabs button:not(.btn), .s5-sites-tabs button, .xsilver-seg button, .xr-row button, .topnav .navlink)
+      :not(.on, [aria-current], [aria-pressed="true"], [aria-selected="true"]):hover {
+      background: #f4f4f6 !important;
+    }
+  }
+}
+
+/* Mobile services tabs used to be forced black by the old regression fix; keep them in the same pill system. */
+@layer actions {
+  @media (max-width: 768px) {
+    #root .app .feed .market-tabs-row .market-tabs button:not(.btn) {
+      border-radius: 999px !important;
+      padding: 0 14px !important;
+      background: var(--xp-inactive-bg) !important;
+      border: var(--xp-inactive-border) !important;
+      box-shadow: var(--xp-inactive-shadow) !important;
+      color: var(--xp-inactive-fg) !important;
+    }
+    #root .app .feed .market-tabs-row .market-tabs button:not(.btn)[aria-pressed="true"] {
+      background: var(--xp-active-bg) !important;
+      border-color: transparent !important;
+      box-shadow: var(--xp-active-shadow) !important;
+      color: var(--xp-active-fg) !important;
+    }
+    #root .app .feed .market-tabs-row .market-tabs button::after { content: none !important; }
+    #root .app .feed .market-tabs-row .market-tabs { gap: 8px !important; }
+
+    /* Sites switch: three separate pills that fit the 390px row */
+    #root .app .site-hub .s5-sites-tabs { display: flex !important; width: 100% !important; gap: 8px !important; overflow: visible !important; }
+    #root .app .site-hub .s5-sites-tabs button {
+      flex: 1 1 0 !important;
+      min-width: 0 !important;
+      padding: 0 8px !important;
+      font-size: 13px !important;
+    }
+  }
+}

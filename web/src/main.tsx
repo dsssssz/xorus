@@ -89,6 +89,7 @@ import {CompanionSwitch,Consultant,consult,consumeService,usePress} from "./Cons
 import "./auth.css";
 import "./feed-pills.css";
 import "./studio.css";
+import "./unified-pills.css";
 import { useCompactLayout } from "./useCompactLayout";
 import { HowItWorks, PublicProfile, ShareProfile, ProfileQr } from "./Trust";
 
