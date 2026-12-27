@@ -1,4 +1,5 @@
 import React,{useEffect,useSyncExternalStore,useRef,useState} from "react";
+import {createPortal} from "react-dom";
 import {ParticleSphere} from "./ParticleSphere";
 import {ApiError,call} from "./api";
 import {Sheet,rub,useSheetLock} from "./ui";
@@ -180,7 +181,7 @@ function ConsultForm({query,context,close}:{query:string;context:ReturnType<type
   const [result,set]=useState<Result>();
   const [error,setError]=useState("");
   const panel=useSheetLock(true);
-  const dialog=useRef<HTMLDialogElement>(null);
+  const dialog=useRef<HTMLDivElement>(null);
   const content=useRef<HTMLDivElement>(null);
   const seq=useRef(0),last=useRef<{value:string;mode:Mode}>({value:"",mode:"analyze"});
   const history=useRef<Turn[]>([]);
@@ -209,29 +210,43 @@ function ConsultForm({query,context,close}:{query:string;context:ReturnType<type
   const voice=useVoice(message=>void submit(message),()=>toggleKeyboard(true));
   useEffect(()=>{
     const el=dialog.current!;
-    el.showModal();
     const viewport=window.visualViewport;
     const frame=panel.current!;
+    let t1=0,t2=0;
     function syncViewport(){
-      const focused=document.activeElement?.matches(".ai-input input");
-      el.dataset.kb=focused||(viewport&&viewport.height<window.innerHeight*.78)?"1":"0";
-      if(!viewport)return;
-      // The panel is absolute within the fixed dialog. Subtract any Safari pan already applied.
-      frame.style.top=viewport.offsetTop-el.getBoundingClientRect().top+"px";
-      frame.style.height=viewport.height+"px";
+      const focused=!!document.activeElement?.matches(".ai-input input");
+      const shrunk=!!(viewport&&viewport.height<window.innerHeight*.8);
+      const kb=focused||shrunk;
+      el.dataset.kb=kb?"1":"0";
+      if(viewport&&kb){
+        frame.style.height=Math.round(viewport.height)+"px";
+        if(viewport.offsetTop>0)window.scrollTo(0,0);
+      }else{
+        frame.style.height="";
+      }
     }
+    function onFocus(){
+      syncViewport();
+      window.clearTimeout(t1);window.clearTimeout(t2);
+      t1=window.setTimeout(syncViewport,80);
+      t2=window.setTimeout(syncViewport,280);
+    }
+    function onKey(e:KeyboardEvent){if(e.key==="Escape"){e.preventDefault();close()}}
     syncViewport();
     viewport?.addEventListener("resize",syncViewport);
     viewport?.addEventListener("scroll",syncViewport);
-    el.addEventListener("focusin",syncViewport);
-    el.addEventListener("focusout",syncViewport);
+    el.addEventListener("focusin",onFocus);
+    el.addEventListener("focusout",onFocus);
+    window.addEventListener("keydown",onKey);
     void submit(query,"work");
     return ()=>{
-      seq.current++;el.close();
+      seq.current++;
+      window.clearTimeout(t1);window.clearTimeout(t2);
       viewport?.removeEventListener("resize",syncViewport);
       viewport?.removeEventListener("scroll",syncViewport);
-      el.removeEventListener("focusin",syncViewport);
-      el.removeEventListener("focusout",syncViewport);
+      el.removeEventListener("focusin",onFocus);
+      el.removeEventListener("focusout",onFocus);
+      window.removeEventListener("keydown",onKey);
     };
   },[]);
   const chips=context.taskId?["Оценить бюджет","Проверить риски","Разбери задачу"]:
@@ -244,8 +259,7 @@ function ConsultForm({query,context,close}:{query:string;context:ReturnType<type
     close();location.hash=item.kind==="task"?"/task/"+item.id:"/services";
     window.dispatchEvent(new Event("consultSelection"));
   }
-  return <dialog ref={dialog} className="ai-studio" aria-label="XORUS" onCancel={close}
-    onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();close()}}}>
+  return createPortal(<div ref={dialog} className="ai-studio" role="dialog" aria-modal="true" aria-label="XORUS">
     <div ref={panel} className="ai-viewport">
       <div className="ai-status" role="status">{voice.listening?"Слушаю…":busy?"Анализирую…":"XORUS"}</div>
       <div className={"ai-content"+(answer||error?" answered":"")} ref={content}>
@@ -285,5 +299,5 @@ function ConsultForm({query,context,close}:{query:string;context:ReturnType<type
         <button aria-label="Закрыть" onClick={close}><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </div>
     </div>
-  </dialog>;
+  </div>,document.body);
 }
