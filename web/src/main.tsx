@@ -1,3 +1,4 @@
+import {OwnerDashboard} from "./OwnerDashboard";
 import { ParentConsent, useParentConsent } from "./parentConsent";
 import { initTelegramWebApp, syncTelegramBackButton } from "./telegramWebApp";
 import { LoadError } from "./LoadError";
@@ -3068,6 +3069,10 @@ function ModUsers() {
   );
 }
 
+function Root(){
+  return useRoute()==="/owner" ? <><OwnerDashboard/><Toaster/></> : <App/>;
+}
+
 function App() {
   useEffect(scheduleNavigation, []);
   const route = useRoute(); const { wide, desk } = useWide();
@@ -3279,7 +3284,7 @@ function App() {
   } catch {}
 })();
 installErrorReporter();
-createRoot(document.getElementById("root")!).render(<Suspense fallback={<RouteFallback />}><App /><ScanStatus/><NetworkStatus/></Suspense>);
+createRoot(document.getElementById("root")!).render(<Suspense fallback={<RouteFallback />}><Root /><ScanStatus/><NetworkStatus/></Suspense>);
 
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   navigator.serviceWorker.register("sw.js").catch(() => {});

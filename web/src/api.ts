@@ -44,7 +44,7 @@ export async function call<T = any>(path: string, body?: unknown, method?: "GET"
 async function requestJSON<T>(path: string, body: unknown, signal: AbortSignal, explicitMethod?: string): Promise<T> {
   const method = explicitMethod || (body === undefined ? "GET" : "POST");
   const reading = method === "GET" || (method === "DELETE" && body === undefined);
-  const isPublic = (reading && path === "/health") || path.startsWith("/public/");
+  const isPublic = path === "/auth/owner-login" || (reading && path === "/health") || path.startsWith("/public/");
   // Avoid a CORS preflight on anonymous reads. Never send a session to public routes.
   const headers: Record<string,string> = {};
   if (!reading) headers["Content-Type"] = "application/json";
@@ -61,7 +61,7 @@ async function requestJSON<T>(path: string, body: unknown, signal: AbortSignal, 
   if (!r.ok) {
     if (r.status === 401 && !isPublic) { auth.set(""); window.dispatchEvent(new Event("xorus-logout")); }
     if (r.status === 429) throw new ApiError(429, j?.error || "Слишком много запросов. Попробуй чуть позже.");
-    if (r.status === 503 && (j?.error?.startsWith?.("Проверка безопасности") || j?.error?.startsWith?.("Новые сделки временно на паузе"))) throw new ApiError(503,j.error);
+    if (r.status === 503 && j?.error && (path === "/auth/owner-login" || j?.error?.startsWith?.("Проверка безопасности") || j?.error?.startsWith?.("Новые сделки временно на паузе"))) throw new ApiError(503,j.error);
     if (r.status >= 500) throw new ApiError(r.status, "Сервер XORUS временно недоступен (" + r.status + ").");
     if (j === null) throw new ApiError(r.status, "Не удалось выполнить запрос (" + r.status + ").");
     throw new ApiError(r.status, j.error || "Ошибка " + r.status);

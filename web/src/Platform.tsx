@@ -234,6 +234,7 @@ export function Dashboard(){
     <div className="sect"><h1 className="h1">Обзор платформы</h1><a className="btn ghost sm" href="#/mod">К делам</a></div>
     {error&&<p className="err">Не удалось обновить данные. {error}</p>}
     {d&&<>
+      {d.mod_role==="owner" && <a className="btn black" href="#/owner">Кабинет владельца</a>}
       <div className="ops-state"><span>{error?"Нет связи":"API · "+ms+" мс"}</span><span>{d.rules?(d.fresh?"Правила загружены":"Правила из памяти"):"Нет правил!"}</span>
         <span>Ошибки API за сутки · {d.errors}</span><span>{d.ws?"WebSocket доступен":"Опрос сервера"}</span><button onClick={load}>Обновить</button></div>
       <p className="mut">Данные на {dateTime(d.now)} · обновление каждые 15 секунд</p>
@@ -298,7 +299,7 @@ async function copyText(value:string){
   catch{toast("Не удалось скопировать");}
 }
 
-function TwoFactor({enabled,remaining,refresh}:{enabled:boolean;remaining:number;refresh:()=>Promise<void>}){
+export function TwoFactor({enabled,remaining,refresh}:{enabled:boolean;remaining:number;refresh:()=>Promise<void>}){
   const [setup,setSetup]=useState<{secret:string;otpauthUri:string}>();
   const [codes,setCodes]=useState<string[]>([]);
   const [code,setCode]=useState(""), [busy,setBusy]=useState(false);
@@ -337,7 +338,7 @@ function TwoFactor({enabled,remaining,refresh}:{enabled:boolean;remaining:number
   </section>;
 }
 
-function Reconciliation(){
+export function Reconciliation(){
   const [summary,setSummary]=useState<any>(),[result,setResult]=useState<any>();
   const [raw,setRaw]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
   const path="/mod/finance/reconcile";

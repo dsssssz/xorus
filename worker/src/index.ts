@@ -30,6 +30,8 @@ export interface Env extends MailSettings, AiEnv, PaymentEnv {
   XORUS_OPERATOR_ADDRESS?: string;
   XORUS_SUPPORT_EMAIL?: string;
   XORUS_OWNER_ID?: string;
+  XORUS_OWNER_LOGIN?: string;
+  XORUS_OWNER_PASSWORD_HASH?: string;
   ISOLATED_TEST?: string;
   XORUS_TEST_STAND?: string;
   XORUS_ALLOW_PUBLIC_REGISTRATION?: string;
@@ -166,7 +168,9 @@ export default {
       const res: Response = await stub.fetch(req);
       if (res.status===101)return res;
       if (res.status===500) await sendOwnerAlert(env,"worker_unavailable");
-      if (res.status >= 500 && !res.headers.has("X-Xorus-Paused") && !(res.status === 502 && res.headers.get("Content-Type")?.startsWith("application/json"))) return unavailable(sec);
+      const ownerUnavailable=url.pathname==="/api/auth/owner-login" && res.status===503 &&
+        res.headers.get("Content-Type")?.startsWith("application/json");
+      if (res.status >= 500 && !ownerUnavailable && !res.headers.has("X-Xorus-Paused") && !(res.status === 502 && res.headers.get("Content-Type")?.startsWith("application/json"))) return unavailable(sec);
       const h = new Headers(res.headers);
       for (const [k, v] of Object.entries(sec)) h.set(k, v as string);
       if (!h.has("Content-Security-Policy")) h.set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
@@ -491,6 +495,21 @@ async function derivePw(pw: string, iterations: number, saltB64?: string) {
   const b64 = (u: Uint8Array) => btoa(String.fromCharCode(...u));
   return { hash: b64(new Uint8Array(bits)), salt: b64(salt) };
 }
+// Both formats use a literal UTF-8 salt. sha256$salt$hex hashes salt + ":" + password.
+async function verifyOwnerPassword(password:string,stored:string){
+  const [scheme,salt,hex,...extra]=stored.split("$");
+  if(!salt || extra.length || !/^[\da-f]{64}$/i.test(hex)) return false;
+  const encode=(s:string)=>new TextEncoder().encode(s);
+  let bytes:Uint8Array;
+  if(scheme==="pbkdf2"){
+    const derived=await derivePw(password,100000,btoa(String.fromCharCode(...encode(salt))));
+    bytes=Uint8Array.from(atob(derived.hash),c=>c.charCodeAt(0));
+  }else if(scheme==="sha256"){
+    bytes=new Uint8Array(await crypto.subtle.digest("SHA-256",encode(salt+":"+password)));
+  }else return false;
+  return safeEq(Array.from(bytes,x=>x.toString(16).padStart(2,"0")).join(""),hex.toLowerCase());
+}
+
 async function hashPw(pw: string) {
   const { hash, salt } = await derivePw(pw, 100000);
   return { hash: "pbkdf2:100000:" + hash, salt };
@@ -576,7 +595,7 @@ export class XorusDB {
     if (this.one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_v12'") &&
         this.one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_v17'") &&
         this.one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_v19'") &&
-        this.one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_v20'")) return;
+        this.one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_v21'")) return;
     this.tx(() => {
       for (const stmt of SCHEMA) this.sql.exec(stmt);
       this.migrate();
@@ -911,6 +930,7 @@ export class XorusDB {
     this.sql.exec("CREATE INDEX IF NOT EXISTS payment_status ON payment_ops(status)");
     this.sql.exec(`CREATE TABLE IF NOT EXISTS payment_webhooks(event_id TEXT PRIMARY KEY, event_type TEXT NOT NULL,
       provider_ref TEXT NOT NULL DEFAULT '', payload_hash TEXT NOT NULL, processed_at INTEGER NOT NULL)`);
+    this.sql.exec("CREATE TABLE IF NOT EXISTS schema_v21(version INTEGER)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS schema_v20(version INTEGER)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS schema_v19(version INTEGER)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS consult_profiles(user_id INTEGER PRIMARY KEY, query TEXT)");
@@ -945,6 +965,7 @@ export class XorusDB {
     add("sessions","revoke_id","TEXT");
     this.sql.exec("CREATE UNIQUE INDEX IF NOT EXISTS session_revoke ON sessions(revoke_id)");
     add("sessions","seen_at","INTEGER");
+    add("sessions","mod_verified","INTEGER DEFAULT 0");
     add("sessions","confirmed","INTEGER DEFAULT 0");
     add("sessions","live_id","TEXT");
     add("sessions","push_url","TEXT");
@@ -1281,7 +1302,9 @@ export class XorusDB {
     if(![b.fee,b.withdraw].every(x=>Number.isInteger(x)&&x>=0&&x<=100))throw bad("Укажи целые проценты от 0 до 100");
     if(!validRules(this.rules)||typeof b.notice!=="string"||b.notice.length>240||[b.notice,...b.cats].some(t=>t&&(listingWarning(t)||check(t,this.rules).severity)))throw bad("Проверь текст. До 240 символов, без контактов и ссылок.");
     const oldV=old.terms_version ?? 1;
-    const newV=b.fee!==old.fee || b.withdraw!==old.withdraw ? oldV+1 : oldV;
+    if(b.terms_version!==undefined && b.terms_version!==oldV && b.terms_version!==oldV+1)
+      throw bad("Версию условий можно увеличить на один");
+    const newV=b.fee!==old.fee || b.withdraw!==old.withdraw || b.terms_version===oldV+1 ? oldV+1 : oldV;
     this.tx(()=>{
       this.run("INSERT OR REPLACE INTO platform(id,cats,fee,withdraw,notice,revision,new_deals_paused,terms_version) VALUES(1,?,?,?,?,?,?,?)",JSON.stringify(b.cats),b.fee,b.withdraw,b.notice.trim(),old.revision+1,Number(b.new_deals_paused),newV);
       this.run("INSERT INTO case_log(actor_id,action,detail,created_at) VALUES(?,'platform',?,?)",me.id,
@@ -1644,12 +1667,49 @@ export class XorusDB {
     });
   }
 
+  async ownerLogin(req:Request,b:{login?:string,password?:string,totpCode?:string}) {
+    const login=this.env.XORUS_OWNER_LOGIN?.trim(), hash=this.env.XORUS_OWNER_PASSWORD_HASH?.trim();
+    const demo=this.env.DEMO_LOGIN==="1" && !(login && hash);
+    if(!demo && (!login || !hash)) throw new HttpError(503,"Вход владельца не настроен на сервере");
+    this.limit("owner-login:"+this.ipOf(req),5,15*MINUTE);
+    const validLogin=safeEq(b.login??"",demo?"owner":login!);
+    const validPassword=demo?safeEq(b.password??"","xorus-owner-demo"):await verifyOwnerPassword(b.password??"",hash!);
+    if(!validLogin || !validPassword) throw new HttpError(401,"Неверный логин или пароль");
+
+    const id=Number(this.env.XORUS_OWNER_ID);
+    let owner=(id && this.one("SELECT * FROM users WHERE id=?",id)) ||
+      this.one("SELECT * FROM users WHERE role='moderator' ORDER BY CASE WHEN mod_role='owner' THEN 0 ELSE 1 END,id LIMIT 1");
+    if(!owner){
+      const uid=this.run("INSERT INTO users(login,name,role,mod_role,status,demo,created_at) VALUES(?,'Владелец XORUS','moderator','owner','active',0,?)","owner-"+crypto.randomUUID(),Date.now());
+      owner=this.one("SELECT * FROM users WHERE id=?",uid);
+    }
+    if(owner.status!=="active" || owner.locked_until>Date.now()) throw new HttpError(403,"Вход временно недоступен");
+    if(this.totpStatus(owner.id).totp_enabled){
+      if(!b.totpCode) return {ok:false,needsTotp:true};
+      await this.verifyFactor(owner,req,b.totpCode,"owner");
+      const current=this.one("SELECT * FROM users WHERE id=?",owner.id);
+      if(!current || current.status!=="active" || current.locked_until>Date.now() ||
+        current.role!==owner.role || current.mod_role!==owner.mod_role) throw new HttpError(403,"Вход временно недоступен");
+    }
+    return this.tx(()=>{
+      if(owner.role!=="moderator" || this.modRole(owner)!=="owner")
+        this.run("DELETE FROM sessions WHERE user_id=?",owner.id);
+      this.run("UPDATE users SET role='moderator',mod_role='owner' WHERE id=?",owner.id);
+      const token=this.startSession(req,owner.id,12*3600000);
+      this.run("UPDATE sessions SET confirmed=1,mod_verified=1 WHERE token=?",token);
+      const now=Date.now();
+      this.run("INSERT INTO case_log(actor_id,action,detail,created_at) VALUES(?,'owner_login','Вход владельца',?)",owner.id,now);
+      this.recordOps({level:"info",category:"security",event:"owner_login",message:"Вход владельца",meta:{actorId:owner.id}});
+      return {ok:true,token,user:this.pub({...owner,role:"moderator",mod_role:"owner"})};
+    });
+  }
+
   totpStatus(uid:number){
     const row=this.one("SELECT enabled,recovery_hashes_json FROM mod_totp WHERE user_id=?",uid);
     return {totp_enabled:!!row?.enabled,recovery_remaining:row?.enabled?JSON.parse(row.recovery_hashes_json).length:0};
   }
 
-  async verifyFactor(me:any,req:Request,input:unknown,action:"confirm"|"login"|"disable"){
+  async verifyFactor(me:any,req:Request,input:unknown,action:"confirm"|"login"|"disable"|"owner"){
     const confirm=action==="confirm";
     const field=confirm?"pending_secret":"secret";
     const read=()=>this.one("SELECT * FROM mod_totp WHERE user_id=?",me.id);
@@ -1667,18 +1727,19 @@ export class XorusDB {
       const now=Date.now(), row=read();
       if(row?.[field]!==initial[field]) throw bad("Состояние 2FA изменилось");
       if(row.locked_until>now) throw locked;
-      if(!this.one("SELECT 1 FROM sessions WHERE user_id=? AND token=? AND expires_at>?",me.id,me.s_token,now))
+      if(action!=="owner" && !this.one("SELECT 1 FROM sessions WHERE user_id=? AND token=? AND expires_at>?",me.id,me.s_token,now))
         throw new HttpError(401,"Войди снова");
       const hashes:string[]=JSON.parse(row.recovery_hashes_json);
       const index=confirm?-1:recoveryIndex(hashes,digest);
       if(!valid && index<0){
         const attempts=(row.locked_until?0:row.failed_attempts)+1;
         this.run("UPDATE mod_totp SET failed_attempts=?,locked_until=? WHERE user_id=?",attempts,attempts>=5?now+15*MINUTE:0,me.id);
-        return attempts>=5?locked:bad("Неверный код");
+        return attempts>=5?locked:action==="owner"?new HttpError(401,"Неверный код"):bad("Неверный код");
       }
-      if(action==="login"){
+      if(action==="login" || action==="owner"){
         if(index>=0) hashes.splice(index,1);
         this.run("UPDATE mod_totp SET recovery_hashes_json=?,failed_attempts=0,locked_until=0 WHERE user_id=?",JSON.stringify(hashes),me.id);
+        if(action==="owner") return {ok:true};
         this.run("UPDATE sessions SET mfa=1,confirmed=1 WHERE token=?",me.s_token);
         this.recordLogin(me.id,deviceName(req));
         return {ok:true};
@@ -1695,6 +1756,103 @@ export class XorusDB {
     return result;
   }
 
+  async ownerOverview(me:any,days:number){
+    const backup=await this.metaGet("backup-status");
+    const demo=this.env.DEMO_LOGIN==="1", now=Date.now(), mode=this.paymentMode();
+    const since=(n:number)=>now-n*DAY;
+    const start=Math.floor(now/DAY)*DAY-(days-1)*DAY;
+    const active="stage IN ('held','in_progress','revision','delivered','dispute')";
+    const overdue=`stage IN ('accepted','awaiting_pay') AND pay_due_at>0 AND pay_due_at<=${now}
+      AND NOT EXISTS(SELECT 1 FROM payment_ops op WHERE op.deal_id=orders.id AND op.kind='hold' AND op.status='pending')`;
+    // GMV counts the face value once per funded deal, excluding the customer fee.
+    const scope=`WITH people AS (SELECT id,name,role,mod_role,age_band,age_verified_at,consent,status,created_at FROM users WHERE ${demo?"1":"demo=0"}),
+      orders AS (SELECT d.*,c.name customerName,p.name performerName,t.title taskTitle,
+        CASE WHEN d.stage IN ('held','in_progress','revision','delivered','dispute','paid','split','refunded','cancelled_after_pay') THEN d.amount ELSE 0 END gmv
+        FROM deals d JOIN people c ON c.id=d.customer_id JOIN people p ON p.id=d.teen_id LEFT JOIN tasks t ON t.id=d.task_id
+        ${demo?"":`WHERE d.stage IN ('accepted','awaiting_pay','cancelled') OR EXISTS
+          (SELECT 1 FROM ledger l WHERE l.deal_id=d.id AND l.test=0 AND l.type IN ('hold','escrow_in','release','refund'))`}),
+      entries AS (SELECT l.*,u.name userName,d.terms_version FROM ledger l LEFT JOIN people u ON u.id=l.user_id
+        LEFT JOIN orders d ON d.id=l.deal_id WHERE (l.user_id<=0 OR u.id IS NOT NULL)
+        AND (l.deal_id IS NULL OR d.id IS NOT NULL) ${demo?"":"AND l.test=0"}),
+      ops AS (SELECT o.*,u.name userName FROM payment_ops o LEFT JOIN people u ON u.id=o.user_id
+        WHERE (o.user_id=0 OR u.id IS NOT NULL) AND (o.deal_id IS NULL OR o.deal_id IN (SELECT id FROM orders))
+        ${demo?"":"AND o.provider_ref NOT LIKE 'test-%' AND o.idempotency_key NOT LIKE 'payout:test:%'"}),
+      flows AS (
+        SELECT created_at,gmv,0 revenue,1 deals,0 users,0 payouts,0 refunds,0 refundCount FROM orders
+        UNION ALL SELECT created_at,0,0,0,1,0,0,0 FROM people WHERE status<>'deleted'
+        UNION ALL SELECT created_at,0,amount,0,0,0,0,0 FROM entries
+          WHERE type IN ('fee','withdraw_fee','withdraw_fee_refund') OR (user_id=-1 AND type='appeal_adjust')
+        UNION ALL SELECT created_at,0,0,0,0,CASE WHEN kind='payout' THEN amount ELSE 0 END,
+          CASE WHEN kind='refund' THEN amount ELSE 0 END,kind='refund' FROM ops WHERE status='succeeded'
+        UNION ALL SELECT created_at,0,0,0,0,0,amount,1 FROM entries e WHERE type='refund'
+          AND NOT EXISTS(SELECT 1 FROM ops o WHERE o.kind='refund' AND o.deal_id=e.deal_id AND o.status='succeeded')
+      ) `;
+    const one=(sql:string)=>this.one(scope+sql);
+    const rows=(sql:string)=>this.q(scope+sql);
+    const totals=one(`SELECT TOTAL(gmv) gmvTotal,TOTAL(gmv) FILTER(WHERE created_at>=${since(1)}) gmv24h,
+      TOTAL(gmv) FILTER(WHERE created_at>=${since(7)}) gmv7d,TOTAL(gmv) FILTER(WHERE created_at>=${since(30)}) gmv30d,
+      TOTAL(revenue) platformRevenueTotal,TOTAL(revenue) FILTER(WHERE created_at>=${since(30)}) platformRevenue30d,
+      TOTAL(payouts) payoutsTotal,TOTAL(refunds) refundsTotal,TOTAL(refundCount) refundsCount FROM flows`);
+    const pending=one("SELECT COUNT(*) payoutsPendingCount,TOTAL(amount) payoutsPendingAmount FROM ops WHERE kind='payout' AND status='pending'");
+    const inEscrowNow=one(`SELECT TOTAL(amount+COALESCE(fee,0)) n FROM orders WHERE ${active}`).n;
+    const daily=rows(`SELECT date(created_at/1000,'unixepoch') day,TOTAL(gmv) gmv,TOTAL(revenue) revenue,TOTAL(deals) deals,
+      TOTAL(users) users,TOTAL(payouts) payouts,TOTAL(refunds) refunds FROM flows WHERE created_at>=${start} GROUP BY day`);
+    const dailySeries=Array.from({length:days},(_,i)=>{
+      const day=new Date(start+i*DAY).toISOString().slice(0,10);
+      return daily.find(r=>r.day===day)??{day,gmv:0,revenue:0,deals:0,users:0,payouts:0,refunds:0};
+    });
+    const types:Record<string,string>={hold:"hold",escrow_in:"hold",escrow_out:"release",release:"release",split:"release",
+      fee:"fee",withdraw_fee:"fee",withdraw_fee_refund:"fee",withdraw:"payout",payout:"payout",refund:"refund",payout_refund:"refund",topup:"topup"};
+    const transactions=rows(`SELECT id,'ledger' source,amount,type,'succeeded' status,deal_id dealId,user_id userId,userName,
+        printf('XOR-%s-%06d',strftime('%Y',created_at/1000,'unixepoch'),id) receiptCode,terms_version termsVersion,created_at createdAt,test isTest,note FROM entries
+      UNION ALL SELECT id,'payment_ops',amount,kind,status,deal_id,user_id,userName,provider_ref,terms_version,created_at,
+        provider_ref LIKE 'test-%' OR idempotency_key LIKE 'payout:test:%',error_code FROM ops
+      ORDER BY createdAt DESC,id DESC LIMIT 100`).map(r=>({...r,type:types[r.type]??"other",isTest:!!r.isTest}));
+    const money={...totals,...pending,inEscrowNow,recommendedReserve:this.reserve(inEscrowNow),transactions,dailySeries};
+    const funnel=one(`SELECT TOTAL(stage IN ('held','in_progress','revision')) activeInWork,TOTAL(stage='delivered') submitted,
+      TOTAL(stage='paid') completed,TOTAL(stage='dispute') disputed,TOTAL(stage IN ('cancelled','cancelled_after_pay','refunded')) canceled,
+      TOTAL(${overdue}) overdueUnpaid FROM orders`);
+    Object.assign(funnel,one("SELECT COUNT(*) tasksTotal,TOTAL(status='open') tasksOpen FROM tasks WHERE customer_id IN (SELECT id FROM people)"),
+      one("SELECT COUNT(*) offersTotal FROM offers WHERE customer_id IN (SELECT id FROM people) AND teen_id IN (SELECT id FROM people)"));
+    const recentDeals=rows(`SELECT id,task_id taskId,taskTitle,customer_id customerId,customerName,teen_id performerId,performerName,
+      amount,fee,stage,pay_due_at payDueAt,due_at dueAt,terms_version termsVersion,created_at createdAt,
+      (${overdue}) OR (${active} AND due_at>0 AND due_at<${now}) overdue FROM orders ORDER BY created_at DESC,id DESC LIMIT 50`)
+      .map(d=>({...d,disputed:d.stage==="dispute",overdue:!!d.overdue}));
+    const p=this.pilotMetrics();
+    const deals={funnel,recentDeals,pilotMetrics:{avgFirstResponseMin:p.avg_first_response_min,medianFirstResponseMin:p.median_first_response_min,
+      completionRatePct:p.completion_rate_pct,repeatClientsCount:p.repeat_clients_count,repeatOrdersRatePct:p.repeat_orders_rate_pct,refundsRatePct:p.refunds_rate_pct}};
+    const minor="age_band IN ('under18','14-15','16-17')";
+    const users=one(`SELECT COUNT(*) total,TOTAL(created_at>=${since(1)}) new24h,TOTAL(created_at>=${since(7)}) new7d,
+      TOTAL(created_at>=${since(30)}) new30d,TOTAL(${minor}) minorsTotal,TOTAL(${minor} AND NOT COALESCE(age_verified_at,0)) minorsPendingAge,
+      TOTAL(${minor} AND consent=1) minorsWithConsent,TOTAL(status='banned') bannedTotal,TOTAL(role='moderator') moderatorsCount
+      FROM people WHERE status<>'deleted'`);
+    users.recentUsers=rows(`SELECT u.id,u.name,u.role,u.mod_role,u.consent,u.status,u.created_at createdAt,
+      CASE WHEN age_verified_at THEN 'verified' WHEN ${minor} THEN 'pending' ELSE 'unknown' END ageStatus,
+      (SELECT COUNT(*) FROM orders WHERE u.id IN (customer_id,teen_id)) dealsCount,
+      (SELECT TOTAL(amount) FROM entries WHERE user_id=u.id AND test=${Number(demo && mode==="test")}) balance
+      FROM people u WHERE status<>'deleted' ORDER BY created_at DESC,id DESC LIMIT 50`)
+      .map(({status,...u})=>({...u,modRole:this.modRole(u),banned:status==="banned",consent:!!u.consent}));
+    const settings=this.platform(), factor=this.totpStatus(me.id);
+    const moderators=rows("SELECT id,name,role,mod_role FROM people WHERE role='moderator' ORDER BY id")
+      .map(u=>({id:u.id,name:u.name,role:this.modRole(u),locked:u.id===me.id || String(u.id)===this.env.XORUS_OWNER_ID}));
+    const control={...one(`SELECT COUNT(*) openTickets,TOTAL(guest_contact IS NOT NULL) guestTickets FROM support_tickets
+        WHERE status='open' AND (guest_contact IS NOT NULL OR user_id IN (SELECT id FROM people))`),
+      openComplaints:one(`SELECT COUNT(*) n FROM cases WHERE type IN ('report','task_report') AND status='open'
+        AND NOT EXISTS(SELECT 1 FROM users WHERE demo=1 AND ${demo?0:1} AND id IN (reporter_id,adult_id,teen_id))`).n,
+      openAppeals:one("SELECT COUNT(*) n FROM appeals WHERE status='open' AND user_id IN (SELECT id FROM people)").n,
+      errors24h:this.one("SELECT COUNT(*) n FROM errlog WHERE src='api' AND created_at>=?",since(1)).n,
+      newDealsPaused:settings.new_deals_paused,paymentsMode:mode,paymentsConfigured:mode==="test" || new LiveMoneyProvider(this.env).isConfigured(),
+      feePercent:settings.fee,withdrawFeePercent:settings.withdraw,termsVersion:settings.terms_version,revision:settings.revision,
+      lastBackupAt:backup?.ok?backup.at:null,aiEnabled:getPublicAiStatus(this.env).enabled,totpEnabled:factor.totp_enabled,
+      recoveryRemaining:factor.recovery_remaining,moderators,recentEvents:{
+        ops:this.q("SELECT id,level severity,event kind,message,created_at createdAt FROM ops_events ORDER BY created_at DESC,id DESC LIMIT 30"),
+        cases:rows("SELECT id,actor_id actorId,action,detail,created_at createdAt FROM case_log WHERE actor_id IS NULL OR actor_id<=0 OR actor_id IN (SELECT id FROM people) ORDER BY created_at DESC,id DESC LIMIT 30")
+      }};
+    return {money,deals,users,control};
+  }
+
+  reserve(amount:number){return Math.max(this.paymentMode()==="live"?5000:0,Math.round(amount*0.1));}
+
   financeSummary() {
     const mode=this.paymentMode();
     // In this schema accepted means the offer was accepted, before funding.
@@ -1707,7 +1865,7 @@ export class XorusDB {
       items:this.q("SELECT id,kind,deal_id,user_id,provider_ref,amount,fee,created_at,updated_at FROM payment_ops WHERE status='pending' ORDER BY created_at,id LIMIT 100")};
     return {mode,activeEscrowRub,activeTurnoverRub,localEscrowLedgerRub,escrowDiffRub:localEscrowLedgerRub-activeEscrowRub,
       pendingOps,opsByStatus,failedOrCanceledCount:opsByStatus.failed+opsByStatus.canceled,
-      recommendedReserveRub:Math.max(mode==="live"?5000:0,Math.round(activeTurnoverRub*0.1))};
+      recommendedReserveRub:this.reserve(activeTurnoverRub)};
   }
 
   reconcile(records:unknown) {
@@ -2446,6 +2604,14 @@ export class XorusDB {
         this.sql.exec("DELETE FROM sessions WHERE token=?", token);
       });
       return { ok: true };
+    }
+
+    if(p==="/auth/owner-login" && M==="POST") return this.ownerLogin(req,b);
+    if(p==="/mod/owner/overview" && M==="GET"){
+      const viewer=this.auth(req,false);
+      if(!viewer || viewer.role!=="moderator" || this.modRole(viewer)!=="owner") throw new HttpError(403,"Только для владельца");
+      const days=Number(url.searchParams.get("days"));
+      return this.ownerOverview(viewer,[7,14,30].includes(days)?days:14);
     }
 
     if (p === "/tg/webhook" && M === "POST") {

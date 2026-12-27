@@ -2,6 +2,7 @@ import {appendFile, mkdir} from "node:fs/promises";
 
 // Each suite starts its own disposable SQLite database, with synthetic rules and no deploy credentials.
 const groups = [
+  ["Кабинет владельца", "owner-dashboard"],
   ["Платёжный фундамент и сверка", "payment-foundation"],
   ["Готовность к запуску", "stage1-launch"],
   ["Метрики, поддержка и роли", "stage2-launch"],

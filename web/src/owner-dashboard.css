@@ -1,0 +1,101 @@
+.oc{background:#f5f5f7;color:#0a0a0a;min-height:100dvh;padding-top:var(--safe-t);padding-bottom:var(--safe-b);font-size:15px;line-height:1.45;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.oc *{box-sizing:border-box;min-width:0}
+.oc-shell{max-width:1280px;margin:auto;padding:20px 36px 80px;display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+.oc h1,.oc h2,.oc h3,.oc p{margin:0}
+.oc h1{font-size:clamp(26px,3vw,40px);line-height:1.14;letter-spacing:-.05em;font-weight:700}
+.oc h2{font-size:21px;letter-spacing:-.035em;margin-bottom:16px}
+.oc h3{font-size:18px;letter-spacing:-.03em;margin:10px 0}
+.oc p{margin:10px 0}
+.oc small,.oc-stats span,.oc-chart>span{display:block;color:#575e69;font-size:13px;font-weight:450}
+.oc button,.oc summary,.oc .wm{min-height:44px;cursor:pointer}
+.oc button{background:transparent;color:inherit;font:inherit;border:0;padding:0 12px;min-width:44px;font-weight:550;transition:opacity .2s,background-color .2s}
+.oc button:disabled{opacity:.55;cursor:default}
+.oc button:active{opacity:.68}
+.oc :focus-visible{outline:2px solid #8a8f98;outline-offset:-2px}
+.oc input,.oc select,.oc textarea,.oc .input{font:inherit;font-size:16px;min-height:46px;background:#f5f5f7;color:#0a0a0a;border:1px solid #d8dbe0;border-radius:13px;padding:10px 13px;width:100%;max-width:100%}
+.oc select{width:auto;flex-shrink:0}
+.oc label{font-size:14px;font-weight:550}
+.oc label input{margin-top:5px}
+.oc .oc-primary,.oc .btn.black{border-radius:14px;background:#111;color:#fff;min-height:48px;width:100%}
+.oc .oc-alert,.oc [role=alert]{color:#b91c1c}
+.oc-row,.oc-tools,.oc-tags{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.oc-tags{gap:6px;flex-wrap:wrap;justify-content:flex-start}
+.oc-tag{border-radius:30px;background:#ebedf0;padding:6px 11px;font-size:12px;font-weight:600;white-space:nowrap}
+.oc-top{border-bottom:1px solid #d8dbe0;padding-bottom:10px;margin-bottom:8px}
+.oc-top button{font-size:14px;padding-right:2px}
+.oc header .oc-tags{margin-left:auto}
+.oc header .oc-tag{background:#fff}
+.oc .oc-refresh{border-radius:50%;background:#111;color:white;display:grid;place-items:center}
+.oc .oc-refresh:disabled svg{animation:oc-spin .75s linear infinite}
+@keyframes oc-spin{to{transform:rotate(360deg)}}
+.oc-scroll,.oc-stats{overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity}
+.oc-scroll::-webkit-scrollbar,.oc-stats::-webkit-scrollbar{display:none}
+.oc-pills{display:flex;position:relative;isolation:isolate;width:max-content;background:#f0f1f3;border-radius:40px;padding:3px}
+.oc-pills:before{content:"";position:absolute;inset:3px auto 3px 0;transform:translateX(var(--x));width:var(--w);background:#111;border-radius:40px;transition:transform .42s cubic-bezier(.22,1,.36,1),width .42s cubic-bezier(.22,1,.36,1);z-index:-1}
+.oc-pills button{border-radius:40px;font-size:14px;white-space:nowrap;scroll-snap-align:center;transition:color .25s}
+.oc-pills button[aria-pressed=true]{color:white}
+.oc nav .oc-pills,.oc-tools .oc-pills{background:#e5e7eb}
+.oc nav .oc-pills button{padding:0 24px;font-size:15px}
+.oc-panel,.oc .card,.oc-stats article{background:#fff;border:1px solid #e8e9eb;border-radius:24px;padding:24px;box-shadow:0 2px 5px #11111103;margin:0}
+.oc .card{align-content:start;grid-template-columns:minmax(0,1fr)}
+.oc .oc-login{grid-template-columns:minmax(0,1fr);width:min(100%,410px);margin:clamp(34px,14vh,150px) auto 0;padding:32px;display:grid;gap:20px}
+.oc-login h1{font-size:30px}
+.oc-factor{animation:oc-enter .32s ease-out}
+@keyframes oc-enter{from{opacity:0;transform:translateY(-8px)}}
+.oc-stats{display:flex;gap:10px}
+.oc-stats article{flex:1;padding:18px;border-radius:19px;scroll-snap-align:start}
+.oc strong{display:block;font-size:clamp(22px,1.9vw,29px);letter-spacing:-.05em;line-height:1.2;margin:7px 0}
+.oc-stats article:first-child{background:#111;color:#fff}
+.oc-stats article:first-child :is(span,small){color:#d8dbe0}
+.oc-columns,.oc-grid,.oc-stack{display:grid;gap:18px;align-items:start}
+.oc-columns{grid-template-columns:1.85fr 1fr;align-items:stretch}
+.oc-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.oc-grid .oc-tags{margin-top:16px}
+.oc-chart strong{font-size:36px;margin-top:20px}
+.oc-plot{height:210px;touch-action:pan-y;position:relative;cursor:crosshair;margin:10px 5px}
+.oc-plot svg{width:100%;height:100%;overflow:visible}
+.oc-plot i{position:absolute;background:#111;border:2px solid white;width:13px;height:13px;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 4px #1111}
+.oc-step{margin-top:24px}
+.oc-step>div+div{margin-top:9px;height:8px;border-radius:10px;background:#eeeff2;overflow:hidden}
+.oc-step i{display:block;height:100%;border-radius:10px;background:#343840}
+.oc-step:first-of-type i{background:#111}
+.oc-metrics{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.oc-line{border-top:1px solid #e6e7ea;padding:12px 0}
+.oc .oc-operation{width:100%;text-align:left;padding:0}
+.oc-operation b{white-space:nowrap;flex-shrink:0}
+.oc-expand{display:grid;grid-template-rows:0fr;transition:grid-template-rows .35s cubic-bezier(.22,1,.36,1);color:#545a64}
+.oc-expand>div{overflow:hidden}
+.oc-expand[aria-hidden=false]{grid-template-rows:1fr}
+.oc-tools input{max-width:410px;background:white}
+.oc-settings{display:grid;gap:12px;margin-top:16px}
+@media(max-width:1100px){
+  .oc-stats article{flex:1 0 177px}
+  .oc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .oc-shell{padding-inline:20px}
+  .oc-columns{grid-template-columns:1.6fr 1fr}
+}
+@media(max-width:820px){
+  .oc-columns,.oc-grid{grid-template-columns:minmax(0,1fr)}
+  .oc-tools{align-items:stretch;flex-direction:column}
+  .oc-tools input{max-width:none}
+  .oc header{flex-wrap:wrap}
+  .oc header .oc-tags{order:3;margin:0;width:100%}
+}
+@media(max-width:560px){
+  .oc-shell{padding:10px 14px 56px;gap:13px}
+  .oc-panel,.oc .card{padding:17px;border-radius:19px}
+  .oc .oc-login{padding:24px}
+  .oc-top{margin:0;padding-bottom:4px}
+  .oc header{gap:9px}
+  .oc h1{font-size:clamp(22px,6.6vw,29px)}
+  .oc nav .oc-pills{width:100%}
+  .oc nav .oc-pills button{font-size:12px;padding:0 3px;flex:1 0 auto}
+  .oc-chart .oc-pills button{font-size:12px;padding:0 6px}
+  .oc-chart .oc-row{gap:4px;flex-wrap:wrap}
+  .oc-chart strong{font-size:30px}
+  .oc-plot{height:170px}
+  .oc-chart small{font-size:11px}
+  .oc-stats article{flex-basis:165px;padding:14px}
+  .oc-step{margin-top:16px}
+}
+@media(prefers-reduced-motion:reduce){.oc *,.oc *:before{animation:none!important;transition:none!important}}
