@@ -67,3 +67,25 @@ await request(base,a,undefined,200,"DELETE");
 assert.equal((await raw("/preview/"+last.token)).status,404);
 assert.equal(db.one("SELECT count(*) n FROM studio_assets").n,0);
 console.log("OK studio, legacy, isolation, images, 8 formats, conflicts, snapshot, TTL, revoke, deletion");
+
+// Simulate pre-studio v12 copies using only the ephemeral SQLite test fixture.
+const kv=new Map<string,string>();
+db.env.PRIV={get:async(k:string)=>kv.get(k)??null,put:async(k:string,v:string)=>{kv.set(k,v)}};
+db.env.ISOLATED_TEST="1";
+const prev=(await request(other.replace("/studio","/previews"),b,{})).preview.token;
+db.sql.exec("ALTER TABLE radar_previews DROP COLUMN public_name");
+for(const t of ["studio_links","studio_versions","studio_assets","studio_projects"])db.sql.exec("DROP TABLE "+t);
+const {key}=await db.backup();
+const {buildChunkedBackup}=await import("../worker/src/backup-chunks");
+const v3=await buildChunkedBackup(db,{schemaVersion:12});
+kv.set(key,JSON.stringify({...JSON.parse(kv.get(key)!),schema:12}));
+db.recreateSchema();
+for(const restore of [()=>db.restore(key),()=>db.restoreChunked(v3)]){
+  await restore();
+  db.run("UPDATE radar_companies SET name='Другой бренд'");
+  const restored=await raw("/preview/"+prev);
+  assert.equal(restored.status,200);
+  const html=await restored.text();
+  assert(html.includes("Правка")&&!/Другой бренд|ТАЙНА|Скрыто/.test(html));
+}
+console.log("OK pre-studio legacy and chunked copies retain frozen links");

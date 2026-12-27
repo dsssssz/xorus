@@ -50,6 +50,7 @@ export interface ChunkedBackupDb {
   backupTables(): string[];
   attachmentsComplete(): boolean;
   recreateSchema(): void;
+  freezeLegacyPreviews?(): void;
 }
 
 const DEFAULT_CHUNK_BYTES = 2 * 1024 * 1024; // 2 MB safe chunk size (no 48 MB total cap)
@@ -440,6 +441,7 @@ export async function restoreChunkedBackup(
       }
     }
 
+    db.freezeLegacyPreviews?.();
     for (const vf of verifiedFiles) {
       let idx = 0;
       for (let off = 0; off < vf.bytes.byteLength; off += FILE_CHUNK_DB_SLICE) {

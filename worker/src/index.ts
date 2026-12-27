@@ -63,7 +63,7 @@ const VERSION = "1.3.0";
 
 const DAY = 86400000;
 const SESSION_TTL=7*DAY;
-const snapshotSchema=12;
+const snapshotSchema=13;
 const addedSnapshotColumns:Record<string,readonly string[]>={
   users:["verified_email","age_verified_at"],
   parent_links:["guardian_verified_at"],
@@ -276,7 +276,7 @@ function isAdmin(req: Request, env: Env) {
 const json = (d: unknown, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { "Content-Type": "application/json; charset=utf-8" } });
 
 const SCHEMA = [
-  
+
   "CREATE TABLE IF NOT EXISTS platform(id INTEGER PRIMARY KEY,cats TEXT,fee INTEGER,withdraw INTEGER,notice TEXT,revision INTEGER)",
   "CREATE TABLE IF NOT EXISTS blocks(owner INTEGER,peer INTEGER,chat_id INTEGER,created_at INTEGER,PRIMARY KEY(owner,peer))",
   "CREATE TABLE IF NOT EXISTS browser_keys(digest TEXT,user_id INTEGER,expires_at INTEGER,PRIMARY KEY(digest,user_id))",
@@ -676,6 +676,10 @@ export class XorusDB {
   recordOps(input: OpsEventInput) {
     recordOpsEvent(this, input);
   }
+  freezeLegacyPreviews(){
+    this.sql.exec("UPDATE radar_previews SET public_name=COALESCE((SELECT name FROM radar_companies c WHERE c.user_id=radar_previews.user_id AND c.id=radar_previews.company_id),'') WHERE public_name IS NULL");
+  }
+
   backupTables() {
     const skip = new Set(["mod_totp","product_counts","email_challenges","security_events","browser_keys","sessions","mfa_codes","rl","tg_auth","tg_tokens","demo_logins","pw_resets","errlog","ops_events"]);
     return this.q("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")
@@ -756,7 +760,7 @@ export class XorusDB {
     if (manifest.v !== 2 || manifest.withFiles !== true || !Array.isArray(manifest.chunks)
       || manifest.chunks.length > 200) throw bad("Нужен полный снимок актуального формата");
     const legacy = manifest.schema === undefined || manifest.schema === 10;
-    if (!legacy && manifest.schema!==11 && manifest.schema !== snapshotSchema) throw bad("Неподдерживаемая версия схемы снимка");
+    if (!legacy && manifest.schema!==11 && manifest.schema!==12 && manifest.schema !== snapshotSchema) throw bad("Неподдерживаемая версия схемы снимка");
     const tables = new Set(this.backupTables());
     const parts: {table:string; rows:Record<string,unknown>[]}[] = [];
     const seen = new Set<string>();
@@ -773,7 +777,10 @@ export class XorusDB {
       parts.push({table:part.table,rows});
       seen.add(part.key);
     }
-    if (manifest.schema!==snapshotSchema && !parts.some(p=>p.table==="payment_ops" || p.table==="payment_webhooks")) {
+    if ((legacy||manifest.schema<13) && !parts.some(p=>p.table.startsWith("studio_"))) {
+      for(const table of tables)if(table.startsWith("studio_"))tables.delete(table);
+    }
+    if ((legacy||manifest.schema===11) && !parts.some(p=>p.table==="payment_ops" || p.table==="payment_webhooks")) {
       tables.delete("payment_ops");
       tables.delete("payment_webhooks");
     }
@@ -797,6 +804,7 @@ export class XorusDB {
           const missing = [...allowed].filter(column=>!Object.hasOwn(saved,column));
           const legacyColumns=Object.hasOwn(addedSnapshotColumns,part.table) ? addedSnapshotColumns[part.table] : [];
           const optional=legacy ? [...legacyColumns] : [];
+          if((legacy||manifest.schema<13) && part.table==="radar_previews")optional.push("public_name");
           if(part.table==="platform")optional.push("new_deals_paused");
           if(["platform","offers","deals"].includes(part.table))optional.push("terms_version");
           if (part.table==="users" && !cols.some(c=>c==="tg_user_id" || c.startsWith("cloud_pw_")))
@@ -815,6 +823,7 @@ export class XorusDB {
           count++;
         }
       }
+      this.freezeLegacyPreviews();
       this.run("DELETE FROM consult_profiles");
       if (!this.attachmentsComplete()) throw bad("Размер вложений не совпадает. Восстановление отменено");
       return count;
@@ -895,7 +904,7 @@ export class XorusDB {
       throw bad("Укажи backupId или передай manifest + chunks");
     }
     try {
-      const result = await restoreChunkedBackup(this, bundle, bundle.manifest.schemaVersion===11 ? 11 : snapshotSchema);
+      const result = await restoreChunkedBackup(this, bundle, [11,12].includes(bundle.manifest.schemaVersion) ? bundle.manifest.schemaVersion : snapshotSchema);
       await this.scheduleAlarm();
       this.hits.clear();
       this.recordOps({
@@ -943,7 +952,7 @@ export class XorusDB {
     this.sql.exec("CREATE TABLE IF NOT EXISTS schema_v16(version INTEGER)");
     const add = (t: string, c: string, def: string) => { if (!this.one("SELECT 1 AS x FROM pragma_table_info('" + t + "') WHERE name=?", c)) { this.sql.exec("ALTER TABLE " + t + " ADD COLUMN " + c + " " + def); return true; } return false; };
     add("radar_previews","public_name","TEXT");
-    this.sql.exec("UPDATE radar_previews SET public_name=COALESCE((SELECT name FROM radar_companies c WHERE c.user_id=radar_previews.user_id AND c.id=radar_previews.company_id),'') WHERE public_name IS NULL");
+    this.freezeLegacyPreviews();
     this.sql.exec("CREATE TABLE IF NOT EXISTS schema_v22(version INTEGER)");
     this.sql.exec("DELETE FROM consult_profiles");
     this.sql.exec("CREATE TABLE IF NOT EXISTS schema_v17(version INTEGER)");
