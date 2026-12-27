@@ -207,12 +207,6 @@ export function renderRadarPreviewPage(data: PublicRadarPreviewData): Response {
     : `<div class="svc"><span>Основной пакет услуг</span><strong>По запросу</strong></div>
        <div class="svc"><span>Онлайн-запись и расчёт стоимости</span><strong>Включено в концепт</strong></div>`;
 
-  const issuesHtml = data.issues.length
-    ? `<section class="card"><h3>Что улучшит новый сайт</h3><div class="chips">${data.issues
-        .map((i) => `<span class="chip">${escHtml(i)}</span>`)
-        .join("")}</div></section>`
-    : "";
-
   const html = `<!doctype html>
 <html lang="ru">
 <head>
@@ -276,7 +270,7 @@ export function renderRadarPreviewPage(data: PublicRadarPreviewData): Response {
       ${servicesHtml}
     </section>
 
-    ${issuesHtml}
+
 
     <div class="grid">
       <div class="ph"><strong>Отзывы клиентов</strong>Блок реальных отзывов после запуска сайта</div>

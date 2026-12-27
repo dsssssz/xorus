@@ -1,3 +1,4 @@
+import {studioSchema,studioRoute,publicStudio,removeStudio} from "./studio";
 import {setupTotp,verifyTotp,recoverySet,recoveryHash,recoveryIndex} from "./totp";
 import {inspectChatFile} from "./chat-files";
 import {publicTaskAddress,publicTaskPage,publicUserPage} from "./public-task-page";
@@ -25,6 +26,8 @@ import { buildChunkedBackup, saveChunkedBackupToKV, loadChunkedBackupFromKV, res
 export interface Env extends MailSettings, AiEnv, PaymentEnv {
   XORUS_PILOT?: string;
   XORUS_STUDIO?:string;
+  XORUS_GALLERY_LIMIT?:string;
+  studioImage?:(bytes:Uint8Array,mime:string)=>Promise<{full:string;small:string}>;
   XORUS_OPERATOR_NAME?: string;
   XORUS_OPERATOR_INN?: string;
   XORUS_OPERATOR_OGRN?: string;
@@ -214,7 +217,7 @@ async function readBody(req: Request, path: string) {
     for (const c of chunks) { out.set(c, off); off += c.length; }
     return { _rawBytes: out };
   }
-  const max = path==="/api/mod/finance/reconcile" ? 2*1024*1024 : isDealFile ? 36 * 1024 * 1024 : path.startsWith("/api/mod/backups/") ? 6 * 1024 * 1024 : /^\/api\/deals\/\d+\/deliver$/.test(path) ? 768 * 1024 : path === "/api/files" ? 2 * 1024 * 1024 : path === "/api/me/sync" ? 256 * 1024 : 64 * 1024;
+  const max = /^\/api\/radar\/companies\/\d+\/studio\/asset$/.test(path)?12*1024*1024:path==="/api/mod/finance/reconcile" ? 2*1024*1024 : isDealFile ? 36 * 1024 * 1024 : path.startsWith("/api/mod/backups/") ? 6 * 1024 * 1024 : /^\/api\/deals\/\d+\/deliver$/.test(path) ? 768 * 1024 : path === "/api/files" ? 2 * 1024 * 1024 : path === "/api/me/sync" ? 256 * 1024 : 64 * 1024;
   const tooLarge = new HttpError(413, "Слишком много данных");
   if (Number(req.headers.get("Content-Length")) > max) throw tooLarge;
   const reader = req.body.getReader();
@@ -273,6 +276,7 @@ function isAdmin(req: Request, env: Env) {
 const json = (d: unknown, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { "Content-Type": "application/json; charset=utf-8" } });
 
 const SCHEMA = [
+  
   "CREATE TABLE IF NOT EXISTS platform(id INTEGER PRIMARY KEY,cats TEXT,fee INTEGER,withdraw INTEGER,notice TEXT,revision INTEGER)",
   "CREATE TABLE IF NOT EXISTS blocks(owner INTEGER,peer INTEGER,chat_id INTEGER,created_at INTEGER,PRIMARY KEY(owner,peer))",
   "CREATE TABLE IF NOT EXISTS browser_keys(digest TEXT,user_id INTEGER,expires_at INTEGER,PRIMARY KEY(digest,user_id))",
@@ -340,6 +344,7 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS radar_companies(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, name TEXT NOT NULL, city TEXT NOT NULL, address TEXT NOT NULL DEFAULT '', niche TEXT NOT NULL, site_status TEXT NOT NULL DEFAULT 'Нет сайта', website_url TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', contact_name TEXT NOT NULL DEFAULT '', stage TEXT NOT NULL DEFAULT 'saved', issues TEXT NOT NULL DEFAULT '[]', notes TEXT NOT NULL DEFAULT '', hours TEXT NOT NULL DEFAULT '', services_json TEXT NOT NULL DEFAULT '[]', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)",
   "CREATE INDEX IF NOT EXISTS idx_radar_companies_user ON radar_companies(user_id, updated_at DESC)",
   "CREATE TABLE IF NOT EXISTS radar_previews(id INTEGER PRIMARY KEY, token TEXT UNIQUE NOT NULL, company_id INTEGER NOT NULL, user_id INTEGER NOT NULL, theme TEXT NOT NULL DEFAULT 'white', accent TEXT NOT NULL DEFAULT 'monochrome', format TEXT NOT NULL DEFAULT 'demo', headline TEXT NOT NULL DEFAULT '', expires_at INTEGER NOT NULL, revoked_at INTEGER, views INTEGER NOT NULL DEFAULT 0, last_viewed_at INTEGER, created_at INTEGER NOT NULL)",
+  ...studioSchema,
   "CREATE INDEX IF NOT EXISTS idx_radar_previews_company ON radar_previews(company_id, created_at DESC)",
   "CREATE TABLE IF NOT EXISTS site_listings(id INTEGER PRIMARY KEY, owner_id INTEGER NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, niche TEXT NOT NULL, city TEXT NOT NULL, price INTEGER NOT NULL, days INTEGER NOT NULL DEFAULT 7, revenue INTEGER NOT NULL DEFAULT 0, leads TEXT NOT NULL DEFAULT '', base_info TEXT NOT NULL DEFAULT '', bundle TEXT NOT NULL DEFAULT '', stack TEXT NOT NULL DEFAULT '', sources TEXT NOT NULL DEFAULT '', description TEXT NOT NULL, cover TEXT NOT NULL DEFAULT 'detailing', status TEXT NOT NULL DEFAULT 'open', booked_deal_id INTEGER, booked_by INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)",
   "CREATE INDEX IF NOT EXISTS idx_site_listings_status ON site_listings(status, kind, created_at DESC)",
@@ -596,7 +601,7 @@ export class XorusDB {
     if (this.one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_v12'") &&
         this.one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_v17'") &&
         this.one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_v19'") &&
-        this.one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_v21'")) return;
+        this.one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_v22'")) return;
     this.tx(() => {
       for (const stmt of SCHEMA) this.sql.exec(stmt);
       this.migrate();
@@ -937,6 +942,9 @@ export class XorusDB {
     this.sql.exec("CREATE TABLE IF NOT EXISTS consult_profiles(user_id INTEGER PRIMARY KEY, query TEXT)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS schema_v16(version INTEGER)");
     const add = (t: string, c: string, def: string) => { if (!this.one("SELECT 1 AS x FROM pragma_table_info('" + t + "') WHERE name=?", c)) { this.sql.exec("ALTER TABLE " + t + " ADD COLUMN " + c + " " + def); return true; } return false; };
+    add("radar_previews","public_name","TEXT");
+    this.sql.exec("UPDATE radar_previews SET public_name=COALESCE((SELECT name FROM radar_companies c WHERE c.user_id=radar_previews.user_id AND c.id=radar_previews.company_id),'') WHERE public_name IS NULL");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS schema_v22(version INTEGER)");
     this.sql.exec("DELETE FROM consult_profiles");
     this.sql.exec("CREATE TABLE IF NOT EXISTS schema_v17(version INTEGER)");
     add("platform","new_deals_paused","INTEGER NOT NULL DEFAULT 0");
@@ -1168,7 +1176,7 @@ export class XorusDB {
       return out instanceof Response ? out : json(out);
     } catch (e: any) {
       if (e instanceof HttpError) return json({ error: e.message, ...(e.extra || {}) }, e.status);
-      const safePath = new URL(req.url).pathname.replace(/(\/parent\/invite\/).*/, "$1…").slice(0, 120);
+      const safePath = new URL(req.url).pathname.replace(/(\/(?:parent\/invite|preview|studio-media)\/).*/, "$1…").slice(0, 120);
       const safeErr = sanitizeForLog(e?.stack || e, 800);
       try { this.run("INSERT INTO errlog(src,msg,path,created_at) VALUES('api',?,?,?)", safeErr, safePath, Date.now()); this.run("DELETE FROM errlog WHERE id < (SELECT MAX(id) - 500 FROM errlog)"); } catch {}
       this.recordOps({ level: "error", category: "api_error", event: "unhandled_5xx", message: safeErr, path: safePath, meta: { method: req.method } });
@@ -1993,8 +2001,10 @@ export class XorusDB {
     }
     if (M === "GET" && (r = p.match(/^\/preview\/([a-zA-Z0-9_-]{4,128})$/))) {
       this.guestLimit(req, "radar-preview", 120);
+      const page=publicStudio(this,r[1]);
+      if(page)return page;
       const token = r[1];
-      const pv = this.one("SELECT p.*, c.name AS c_name, c.city AS c_city, c.address AS c_address, c.niche AS c_niche, c.site_status AS c_site_status, c.hours AS c_hours, c.issues AS c_issues, c.services_json AS c_services FROM radar_previews p LEFT JOIN radar_companies c ON c.id=p.company_id WHERE p.token=?", token);
+      const pv = this.one("SELECT *,public_name c_name,'' c_city,'' c_niche,'' c_site_status FROM radar_previews WHERE token=?",token);
       if (!pv || !pv.c_name) return renderInvalidPreviewPage(404, "Ссылка не найдена или содержит ошибку.");
       if (pv.revoked_at) return renderInvalidPreviewPage(410, "Автор отозвал доступ к этому демо-превью.");
       const nowPv = Date.now();
@@ -2007,8 +2017,8 @@ export class XorusDB {
         niche: pv.c_niche,
         siteStatus: pv.c_site_status,
         hours: pv.c_hours || "",
-        issues: safeJsonArray<string>(pv.c_issues),
-        services: safeJsonArray<{ service: string; price: number }>(pv.c_services),
+        issues: [],
+        services: [],
         theme: pv.theme,
         accent: pv.accent,
         format: pv.format,
@@ -2019,7 +2029,7 @@ export class XorusDB {
     if (M === "GET" && (r = p.match(/^\/radar\/preview\/([a-zA-Z0-9_-]{4,128})$/))) {
       this.guestLimit(req, "radar-preview-json", 120);
       const token = r[1];
-      const pv = this.one("SELECT p.*, c.name AS c_name, c.city AS c_city, c.address AS c_address, c.niche AS c_niche, c.site_status AS c_site_status, c.hours AS c_hours, c.issues AS c_issues, c.services_json AS c_services FROM radar_previews p LEFT JOIN radar_companies c ON c.id=p.company_id WHERE p.token=?", token);
+      const pv = this.one("SELECT *,public_name c_name,'' c_city,'' c_niche,'' c_site_status FROM radar_previews WHERE token=?",token);
       if (!pv || !pv.c_name) {
         return Response.json({ error: "Ссылка недействительна", reason: "not_found" }, { status: 404, headers: PREVIEW_SEC_HEADERS });
       }
@@ -2039,8 +2049,8 @@ export class XorusDB {
           niche: pv.c_niche,
           siteStatus: pv.c_site_status,
           hours: pv.c_hours || "",
-          issues: safeJsonArray<string>(pv.c_issues),
-          services: safeJsonArray<{ service: string; price: number }>(pv.c_services),
+          issues: [],
+          services: [],
           theme: pv.theme,
           accent: pv.accent,
           format: pv.format,
@@ -2051,6 +2061,12 @@ export class XorusDB {
       }, { status: 200, headers: PREVIEW_SEC_HEADERS });
     }
 
+    if(M==="GET"&&(r=m(/^\/studio-media\/([a-f0-9]{48})\/(\d+)$/))){
+      this.guestLimit(req,"studio-media",600);
+      const image=publicStudio(this,r[1],+r[2],url.searchParams.get("small")==="1");
+      if(!image)throw new HttpError(404,"Нет изображения");
+      return image;
+    }
     if (p === "/sites" && M === "GET") {
       this.guestLimit(req, "sites-list", 120);
       const viewer = this.auth(req, false);
@@ -4266,6 +4282,10 @@ export class XorusDB {
       return await handleAiArbitration(this.env, ctx);
     }
 
+    if((r=m(/^\/radar\/companies\/(\d+)\/studio(?:\/(save|publish|revoke|asset(?:\/\d+)?))?$/))){
+      if(!["customer","teen"].includes(me.role)||me.status!=="active")throw new HttpError(403,"Нет доступа");
+      return studioRoute(this,me.id,+r[1],r[2]||"",M,b);
+    }
     if (p === "/radar/companies" && M === "GET") {
       if (me.role === "parent") throw new HttpError(403, "Радар недоступен в режиме родителя");
       const city = (url.searchParams.get("city") || "").trim().toLowerCase();
@@ -4417,6 +4437,7 @@ export class XorusDB {
       const existing = this.one("SELECT id FROM radar_companies WHERE id=? AND user_id=?", id, me.id);
       if (!existing) throw new HttpError(404, "Компания не найдена");
       this.tx(() => {
+        removeStudio(this,me.id,id);
         this.run("DELETE FROM radar_previews WHERE company_id=? AND user_id=?", id, me.id);
         this.run("DELETE FROM radar_companies WHERE id=? AND user_id=?", id, me.id);
       });
@@ -4442,8 +4463,8 @@ export class XorusDB {
           this.run("UPDATE radar_previews SET revoked_at=? WHERE company_id=? AND user_id=? AND revoked_at IS NULL", nowR, companyId, me.id);
         }
         return this.run(
-          "INSERT INTO radar_previews(token,company_id,user_id,theme,accent,format,headline,expires_at,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
-          token, companyId, me.id, theme, accent, format, headline, expiresAt, nowR
+          "INSERT INTO radar_previews(token,company_id,user_id,theme,accent,format,headline,expires_at,created_at,public_name) VALUES(?,?,?,?,?,?,?,?,?,?)",
+          token, companyId, me.id, theme, accent, format, headline, expiresAt, nowR, company.name
         );
       });
       return {
