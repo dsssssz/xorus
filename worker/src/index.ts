@@ -1684,17 +1684,36 @@ export class XorusDB {
       const viewer = this.auth(req,false);
       this.limit("consult:"+(viewer ? "user:"+viewer.id : "ip:"+this.ipOf(req)),viewer ? 15 : 6,3600000);
       const mode = b.mode;
-      if (!["work","hire","help"].includes(mode)) throw bad("Выбери режим подбора");
+      if (!["work","hire","help","analyze"].includes(mode)) throw bad("Выбери режим подбора");
+      const context=b.context ?? {};
+      if(typeof context!=="object" || Array.isArray(context) ||
+        [context.screen,context.tab].some(x=>x!==undefined && (typeof x!=="string" || x.length>64)) ||
+        (context.taskId!==undefined && (!["number","string"].includes(typeof context.taskId) ||
+          !/^[1-9]\d*$/.test(String(context.taskId)) || !Number.isSafeInteger(+context.taskId)))) throw bad("Неверный контекст");
       const query = String(b.query || b.text || b.message || "").trim().slice(0,500);
       const result = await handleConsult(this.env, mode, query, Number(b.priority), () =>
-        mode === "work" ? this.q(`SELECT t.id,t.title,t.descr,t.cat,t.price,t.days,u.name FROM tasks t
+        mode === "work" || mode==="analyze" ? this.q(`SELECT t.id,t.title,t.descr,t.cat,t.price,t.days,u.name FROM tasks t
           JOIN users u ON u.id=t.customer_id WHERE t.private_teen IS NULL AND t.status='open'
           AND (t.expires_at IS NULL OR t.expires_at>?) AND u.status='active' AND u.role='customer'
           AND u.id<>? ORDER BY t.id DESC LIMIT 500`,Date.now(),viewer?.id ?? 0)
           .map(t=>({...t,name:check(t.name,this.rules).masked}))
         : this.services(0,true)
           .filter(s=>s.teen_id!==viewer?.id && (viewer?.role!=="customer" || !this.blockedPair(viewer.id,s.teen_id)))
-          .map(s=>viewer?.role==="customer" ? s : {...s,teen_id:undefined,name:s.cat}));
+          .map(s=>viewer?.role==="customer" ? s : {...s,teen_id:undefined,name:s.cat}), {
+          screen:context.screen || context.tab,
+          categories:()=>viewer ? this.q("SELECT DISTINCT cat FROM services WHERE teen_id=? AND active=1",viewer.id).map(r=>r.cat) : [],
+          task:context.taskId ? ()=>{
+            const now=Date.now();
+            const t=this.one(TASK_SELECT+" WHERE t.id=?"+(viewer ? "" :
+              " AND t.private_teen IS NULL AND t.status='open' AND (t.expires_at IS NULL OR t.expires_at>?) AND u.status='active' AND u.role='customer'"),
+              now,+context.taskId,...(viewer ? [] : [now]));
+            if(!t || (viewer && !this.canReadTask(viewer,t)))throw new HttpError(404,"Задача не найдена");
+            const {avg}=this.one(`SELECT AVG(t.price) avg FROM tasks t JOIN users u ON u.id=t.customer_id
+              WHERE t.cat=? AND t.id<>? AND t.private_teen IS NULL AND t.status='open'
+              AND (t.expires_at IS NULL OR t.expires_at>?) AND u.status='active' AND u.role='customer'`,t.cat,t.id,now);
+            return {price:t.price,days:t.days,responses:t.active_responses,avg};
+          } : undefined
+        });
       if (viewer && mode==="work" && !result.refused && b.saveProfile!==false)
         this.run("INSERT OR REPLACE INTO consult_profiles(user_id,query) VALUES(?,?)",viewer.id,query);
       return result;

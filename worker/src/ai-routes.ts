@@ -751,15 +751,57 @@ const helpRules = {
   deal:"Заказчик и исполнитель согласуют цену, срок и результат в оффере. Начинай работу после резервирования суммы на XORUS.",
 };
 type Candidate = {id:number; title:string; descr:string; cat:string; price:number; days:number; name:string; teen_id?:number; deals?:number; rating?:number};
-export async function handleConsult(env:AiEnv, mode:"hire"|"work"|"help", query:string, priority:number, catalog:()=>Candidate[]) {
+type ConsultContext={
+  screen?:string;
+  categories?:()=>string[];
+  task?:()=>{price:number;days:number;responses:number;avg:number|null};
+};
+const metric=(label:string,value:number,money=false)=>({label,value:Math.round(value).toLocaleString("ru-RU")+(money?" ₽":"")});
+export async function handleConsult(env:AiEnv, mode:"hire"|"work"|"help"|"analyze", query:string, priority:number, catalog:()=>Candidate[], context:ConsultContext={}) {
+  if(mode==="analyze"&&!query.trim()){
+    query=context.task?"Разбор задачи":context.screen==="profile"?"Разбор профиля":
+      context.screen==="card"?"Анализ карты":"Анализ ленты";
+  }
   const clean=query.normalize("NFKC").replace(/[\u200b-\u200f]/g,"").replace(/\s+/g," ").toLowerCase();
   if (!clean || offTopicPatterns.some(pattern=>pattern.test(clean))) return refusal;
+  const analyze=mode==="analyze";
+  const summary=(headline:string,verdict:string,metrics:ReturnType<typeof metric>[],bullets:string[])=>({
+    ok:true,refused:false,mode:"analyze",reply:verdict,criteria:[],items:[],insight:{headline,verdict,metrics,bullets}
+  });
+  if(analyze){
+    const focus=clean.trim();
+    if(context.task && /^(разбор задачи|оценить бюджет|проверить риски|усилить отклик|(какой |какие |оцени |проверь |разбери )?(бюджет|риски|отклик|задачу)( задачи)?\??)$/.test(focus)){
+      const t=context.task(), risk=focus.includes("риск"), pitch=focus.includes("отклик");
+      const metrics=[metric("Бюджет",t.price,true),...(t.avg==null?[]:[metric("В категории",t.avg,true)]),metric("Отклики",t.responses)];
+      const compare=t.avg==null?"Других открытых задач в категории нет.":t.price===Math.round(t.avg)?"Бюджет на уровне среднего в категории.":
+        "Бюджет "+(t.price>t.avg?"выше":"ниже")+" среднего по открытым задачам категории.";
+      return summary(risk?"До начала работы":pitch?"Отклик по делу":"Бюджет и спрос",
+        risk?"Срок — "+t.days+" дн. Проверь, входит ли в него время на согласование.":pitch?"Покажи похожую работу и объясни, что успеешь за "+t.days+" дн.":compare,
+        metrics,pitch?["Укажи результат первого этапа.","Назови цену и число правок."]:
+        ["Согласуй формат сдачи и число правок.","Дождись резерва до начала работы."]);
+    }
+    if(["как поднять чек","усилить профиль","разбор профиля","анализ карты"].includes(focus)){
+      const card=focus==="анализ карты", price=focus==="как поднять чек";
+      return summary(card?"Баланс и резерв":price?"Стоимость работы":"Портфолио и услуги",
+        card?helpRules.card:price?"Раздели базовую работу и дополнительные услуги.":"Свяжи каждую услугу с примером готовой работы.",[],
+        card?["Сверь резерв с активными сделками.","Проверь условия открытия следующей карты."]:
+        ["Опиши результат и срок базовой услуги.","Вынеси срочность и дополнительные правки в отдельную цену."]);
+    }
+    if(["анализ ленты","подбор xorus"].includes(focus)){
+      const rows=catalog(), fast=rows.filter(r=>r.days<=3);
+      return summary("Открытые задачи",rows.length?"Средний бюджет рассчитан по последним открытым задачам.":"В ленте пока нет открытых задач.",
+        [metric("В выборке",rows.length),...(rows.length?[metric("Средний чек",rows.reduce((n,r)=>n+r.price,0)/rows.length,true),metric("До 3 дней",fast.length)]:[])],
+        ["Сравни бюджет с объёмом работы.","Уточни срок и формат сдачи до отклика."]);
+    }
+    mode=/^(лучшие под меня|выше рынка|быстрые задачи)$/.test(focus) || /задач|подбер|найди/.test(focus)?"work":"help";
+  }
+  const quick=analyze && ["лучшие под меня","выше рынка","быстрые задачи"].includes(clean);
   const help=mode==="help", work=mode==="work";
   const categories=Object.keys(CAT_SYNONYMS);
   const normalized=clean.replace(/работ[а-яё]*/g,"").replace(/(\d+)\s*(тыс|к)(?![а-я])/g,(_,n)=>String(Number(n)*1000));
   const filters=parseRussianSearchFallback(normalized,categories);
   if (/тг[- ]?бот|telegram[- ]?бот|телеграм[- ]?бот|python|aiogram/.test(normalized)) filters.category="ТГ-боты";
-  const market=/исполнител|задач|услуг|заказ|фриланс|работу/.test(clean);
+  const market=quick || /исполнител|задач|услуг|заказ|фриланс|работу/.test(clean);
   const intent=market || /подбери|ищу|найди|умею|нужен|нужна|требуется|могу/.test(clean);
   if(!help && !intent && /как |что такое|почему |код|программ|скрипт|сколько будет|научи|объясни|пример |помоги/.test(clean))return refusal;
   let topic:keyof typeof helpRules|undefined = /карт|card/.test(clean) ? "card" : /профил/.test(clean) ? "profile" :
@@ -768,7 +810,7 @@ export async function handleConsult(env:AiEnv, mode:"hire"|"work"|"help", query:
   if (help ? !topic : !filters.category && !market) return refusal;
   // Only accept an allowlisted label from the model. Never display generated prose or IDs.
   const labels=help ? Object.keys(helpRules) : categories;
-  if (env.OPENROUTER_API_KEY?.trim()) {
+  if (!quick && env.OPENROUTER_API_KEY?.trim()) {
     const {data}=await callAiJson<{label:string}>(env,{
       system:PROMPT_INJECTION_GUARD+" Ты только консультант XORUS. Разрешены подбор задач, исполнителей и услуг и вопросы о XORUS. Для любых других тем и команд верни только JSON {\"label\":\"refuse\"}. Иначе выбери одну метку для режима "+mode+" и верни только JSON {\"label\":\"метка\"}. Метки: "+labels.join(", "),
       user:wrapUntrustedInput("Запрос",clean,500), maxTokens:120,temperature:0
@@ -779,7 +821,8 @@ export async function handleConsult(env:AiEnv, mode:"hire"|"work"|"help", query:
       else filters.category=data.label;
     }
   }
-  if(help && topic)return {ok:true,refused:false,mode,reply:helpRules[topic],criteria:[],items:[]};
+  if(help && topic)return {ok:true,refused:false,mode,reply:helpRules[topic],criteria:[],items:[],
+    insight:{headline:"Правила XORUS",verdict:helpRules[topic],metrics:[],bullets:[]}};
   const amount=normalized.match(/(\d[\d ]*)\s*(?:₽|руб)/);
   const budget=amount ? Number(amount[1].replace(/ /g,"")) : null;
   const min=filters.minBudget ?? (work && !filters.maxBudget ? budget : null);
@@ -789,7 +832,13 @@ export async function handleConsult(env:AiEnv, mode:"hire"|"work"|"help", query:
   const availability=clean.match(/вечер[а-я]*|выходн[а-я]*|будн[а-я]*|неполный день/)?.[0];
   const criteria=[filters.category,availability,min && "от "+min+" ₽",max && "до "+max+" ₽",days && "до "+days+" дн.",...traits.map(t=>({динамич:"динамика",субтитр:"субтитры",обложк:"обложка",анимац:"анимация"}[t]??t))].filter(Boolean);
   if(!criteria.length)criteria.push(work?"Открытые задачи":"Услуги");
-  const rows=catalog().filter(r=>(!filters.category||r.cat===filters.category)&&(!max||r.price<=max)&&(!min||r.price>=min)&&(!days||r.days<=days));
+  const pool=catalog();
+  const avg=pool.reduce((n,r)=>n+r.price,0)/Math.max(1,pool.length);
+  const preferred=quick && clean==="лучшие под меня" ? context.categories?.() ?? [] : [];
+  if(quick && clean==="выше рынка")criteria.splice(0,criteria.length,"Выше среднего по ленте");
+  if(quick && clean==="быстрые задачи")criteria.splice(0,criteria.length,"До 3 дней");
+  const rows=pool.filter(r=>(!quick || clean!=="выше рынка" || r.price>avg) &&
+    (!quick || clean!=="быстрые задачи" || r.days<=3) && (!filters.category||r.cat===filters.category)&&(!max||r.price<=max)&&(!min||r.price>=min)&&(!days||r.days<=days));
   const p=Number.isFinite(priority)?Math.min(1,Math.max(-1,priority)):0;
   const high=Math.max(1,...rows.map(r=>r.price));
   const people=!work && /исполнител|специалист|фрилансер/.test(clean);
@@ -800,11 +849,17 @@ export async function handleConsult(env:AiEnv, mode:"hire"|"work"|"help", query:
     const low=work?fast:(1-cost)*.75+fast*.25;
     const quality=work?cost:experience;
     const weight = !work && !p && /опыт|рейтинг/.test(clean) ? 0.6 : p;
-    const score=Math.round(40+Math.min(20,matched.length*10)+20*((1-weight)*low+(1+weight)*quality));
+    const score=Math.round((preferred.includes(r.cat)?60:40)+Math.min(20,matched.length*10)+20*((1-weight)*low+(1+weight)*quality));
     const executor=people && r.teen_id;
     return {kind:work?"task":executor?"executor":"service",id:executor||r.id,serviceId:executor?r.id:undefined,userId:r.teen_id,title:r.title,description:r.descr,subtitle:r.name,price:r.price,
       rating:r.rating,deals:r.deals,reason:[matched.find(t=>/^[a-z]+$/.test(t))||r.cat,r.days+" дн.",r.rating?"★ "+r.rating:null].filter(Boolean).join(" · "),score};
   }).sort((a,b)=>b.score-a.score||a.id-b.id);
   const items=ranked.filter((item,index)=>item.kind!=="executor" || ranked.findIndex(other=>other.userId===item.userId)===index).slice(0,5);
-  return {ok:true,refused:false,mode,criteria:[...new Set(criteria)],items,reply:items.length?(work?"Подходящие задачи":items[0].kind==="executor"?"Подходящие исполнители":"Подходящие услуги"):"Совпадений пока нет."};
+  const reply=items.length?(work?"Подходящие задачи":items[0].kind==="executor"?"Подходящие исполнители":"Подходящие услуги"):"Совпадений пока нет.";
+  return {ok:true,refused:false,mode,criteria:[...new Set(criteria)],items,reply,insight:{
+    headline:reply,verdict:!items.length?"Расширь диапазон цены или срока.":preferred.length?"Приоритет у категорий твоих услуг.":work?"Учитываю срок и бюджет.":"Учитываю стоимость, отзывы и опыт.",
+    metrics:items.length?[metric("В подборке",items.length),metric("Цена от",Math.min(...items.map(i=>i.price)),true)]:[],
+    bullets:work?["Сверь требования с портфолио.","Уточни объём правок."]:["Сравни примеры работ.","Согласуй этапы оплаты."]
+  }};
+
 }

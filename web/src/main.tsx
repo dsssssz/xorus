@@ -82,7 +82,7 @@ import "./mobile-compact.css";
 import "./mobile-controls.css";
 import "./mobile-floating.css";
 import "./consult.css";
-import {Consultant,consult,consumeService,usePress} from "./Consultant";
+import {CompanionSwitch,Consultant,consult,consumeService,usePress} from "./Consultant";
 import "./auth.css";
 import { useCompactLayout } from "./useCompactLayout";
 import { HowItWorks, PublicProfile, ShareProfile, ProfileQr } from "./Trust";
@@ -373,7 +373,7 @@ function MobileSectionBar({ route }: { route: string }) {
 function GuestHead() {
   return (
     <header className="mhead">
-      <Wordmark size={24} /><div style={{flex:1}}/><Consultant/>
+      <Wordmark size={24} /><div style={{flex:1}}/>
       <GuestActions />
     </header>
   );
@@ -446,7 +446,7 @@ function TopNav(p: { me: Me; route: string; chats: number; onBell: () => void })
 function MobileHead(p: { me: Me; onBell: () => void }) {
   return (
     <header className="mhead">
-      <Wordmark size={24} /><div style={{flex:1}}/><Consultant/>
+      <Wordmark size={24} /><div style={{flex:1}}/>
       <div style={{ display: "flex", gap: 10 }}>
         <button className="iconbtn" aria-label="Уведомления" onClick={p.onBell}><Icon n="bell" s={20} />{p.me.unread ? <span className="badge">{p.me.unread}</span> : null}</button>
       </div>
@@ -2423,7 +2423,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
             <Sheet open={settings} onClose={()=>setSettings(false)} label="Настройки">
               <div className="account-preferences">
                 <h2 className="h2">Настройки</h2>
-                <TgBlock />
+                <CompanionSwitch /><TgBlock />
                 <CloudPassword />
               </div>
             </Sheet>
@@ -3063,7 +3063,7 @@ function App() {
     const gscreen = !known ? <NotFound /> : gseg[0] === "radar" ? <RadarView me={null} /> : gseg[0] === "sites" ? <SitesView me={null} /> : <Feed marketMotion={marketMotion} filters={filters} me={null} wide={wide} onQuestions={() => {}} />;
     return (
       <div className="app">
-        {palette}
+        {palette}<Consultant/>
         {wide ? <GuestNav route={route}/> : <><GuestHead /><MobileSectionBar route={route} /></>}
         <div className="route-view" key={gtid ? "feed" : gseg[0] || "feed"}><Suspense fallback={<RouteFallback />}>{gscreen}</Suspense></div>
         {wide ? (<>
@@ -3129,7 +3129,7 @@ function App() {
     <CardSelectionContext.Provider value={{ skin: me.card?.selected ?? "obsidian", select: selectSkin }}>
     <div className="app">
       {me.user.status === "review" && <div className="statusbar">Аккаунт на проверке</div>}
-      {palette}
+      {palette}<Consultant/>
       {wide ? <TopNav me={me} route={route} chats={me.unreadMessages || me.unreadChats || 0} onBell={() => setBell(true)} /> : chrome && <><MobileHead me={me} onBell={() => setBell(true)} />{role !== "parent" && role !== "moderator" && <MobileSectionBar route={route} />}</>}
       <Sheet open={gate===me.user.id && !!requestConsent} onClose={()=>{setGate(null);refreshMe()}} label="Согласие родителей">
         <ConsentPrompt linked={!!me.parent?.linked}/>
