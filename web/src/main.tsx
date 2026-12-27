@@ -183,7 +183,7 @@ function InlineFallback() {
   return <div style={{ padding: "14px 0", display: "flex", justifyContent: "center" }}><XLoader h={18} /></div>;
 }
 
-type Me = { telegramOnly?:boolean; hasActivity:boolean; hasBio:boolean; eligibility?:Eligibility; canSwitchMode?: boolean; dualReputation?: { teen?: Reputation; customer?: Reputation }; securityCenter?:boolean; card?: CardProgress; live?:boolean;platform?:Platform;cover?:string;until?:number;limits?:{no_orders:number;no_photos:number}; market?:boolean; reputation?: Reputation; user: { id: number; login: string; name: string; role: "teen" | "customer" | "moderator" | "parent"; ageBand: string | null; consent: boolean; status: string; avatar?: number | null }; balance: number; unread: number; unreadChats?: number; unreadMessages?: number; questions: number; openCases: number; testMoney: boolean; parent?: { linked: boolean; consent: boolean; blockedUntil: number | null } | null; mfa?: { required: boolean; tgLinked: boolean; canLink: boolean; bot: string | null } | null };
+type Me = { telegramOnly?:boolean; hasActivity:boolean; hasBio:boolean; eligibility?:Eligibility; canSwitchMode?: boolean; dualReputation?: { teen?: Reputation; customer?: Reputation }; securityCenter?:boolean; card?: CardProgress; live?:boolean;platform?:Platform;cover?:string;until?:number;limits?:{no_orders:number;no_photos:number}; market?:boolean; reputation?: Reputation; user: { id: number; login: string; name: string; role: "teen" | "customer" | "moderator" | "parent"; ageBand: string | null; consent: boolean; status: string; avatar?: number | null }; balance: number; unread: number; unreadChats?: number; unreadMessages?: number; questions: number; openCases: number; testMoney: boolean; parent?: { linked: boolean; consent: boolean; blockedUntil: number | null } | null; mfa?: { totp_enabled?:boolean; required: boolean; tgLinked: boolean; canLink: boolean; bot: string | null } | null };
 
 const go = (p: string) => { if (location.hash !== "#" + p) location.hash = p; };
 function useRoute() {
@@ -2873,7 +2873,7 @@ function ShareParent(p: { c: any; onDone: () => void }) {
 function MfaScreen(p: { me: Me; onLogout: () => void; onDone: () => void }) {
   const f = p.me.mfa!; const [code, setCode] = useState(""); const [sent, setSent] = useState(0); const [busy, setBusy] = useState(false); const [e, setE] = useState(""); const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
-  useEffect(() => { if (f.tgLinked) return; const t = setInterval(p.onDone, 3000); return () => clearInterval(t); }, [f.tgLinked]);
+  useEffect(() => { if (f.totp_enabled || f.tgLinked) return; const t = setInterval(p.onDone, 3000); return () => clearInterval(t); }, [f.tgLinked,f.totp_enabled]);
   const link = async () => { setBusy(true); setE(""); try { const r: any = await call("/tg/link", {}); window.open(r.url, "_blank", "noopener"); } catch (x) { setE(err(x)); } finally { setBusy(false); } };
   const send = async () => { setBusy(true); setE(""); try { await call("/auth/mfa/send", {}); setSent(Date.now()); setCode(""); toast("Код отправлен в Telegram"); } catch (x) { setE(err(x)); } finally { setBusy(false); } };
   const verify = async () => { setBusy(true); setE(""); try { await call("/auth/mfa/verify", { code }); toast("Вход подтверждён"); go("/mod"); p.onDone(); } catch (x) { setE(err(x)); } finally { setBusy(false); } };
@@ -2883,6 +2883,12 @@ function MfaScreen(p: { me: Me; onLogout: () => void; onDone: () => void }) {
       <div style={{ width: "100%", maxWidth: 420 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><Wordmark size={26} /><button className="btn ghost sm" onClick={p.onLogout}><Icon n="logout" s={18} /> Выйти</button></div>
         <h1 className="h1" style={{ marginTop: 22 }}>Подтверди вход</h1>
+        {f.totp_enabled ? <form className="card" onSubmit={event=>{event.preventDefault();verify();}}>
+          <label className="field">Код 2FA или резервный код
+            <input className="input" style={{fontSize:16,minHeight:44}} autoComplete="one-time-code" value={code} required onChange={event=>setCode(event.target.value)}/>
+          </label>
+          <button className="btn black wide" style={{minHeight:44}} disabled={busy}>Войти</button>
+        </form> : <>
         <div className="sub" style={{ marginBottom: 16 }}>Ты модератор <b style={{ color: "var(--text)" }}>{p.me.user.name}</b>. Кроме пароля нужен код из Telegram — так дела подростков не откроет тот, кто узнал пароль.</div>
         {!f.tgLinked ? (f.canLink ? (
           <div className="card">
@@ -2901,7 +2907,7 @@ function MfaScreen(p: { me: Me; onLogout: () => void; onDone: () => void }) {
               <button className="btn ghost wide" style={{ marginTop: 6 }} disabled={busy || wait > 0} onClick={send}>{wait ? "Новый код через " + wait + " с" : "Отправить новый код"}</button>
             </>)}
           </div>
-        )}
+        )}</>}
         {e && <div className="err" style={{ marginTop: 10 }}>{e}</div>}
       </div>
     </div>

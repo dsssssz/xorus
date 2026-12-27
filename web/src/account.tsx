@@ -69,7 +69,20 @@ const DOCS: Record<string, Doc> = {
   },
 };
 
+const legalLabels={name:"Наименование оператора",inn:"ИНН",ogrn:"ОГРН/ОГРНИП",address:"Адрес",supportEmail:"Почта поддержки"};
+type Legal=Record<keyof typeof legalLabels,string>;
+let legalRequest:Promise<Legal>|undefined;
+
 export function LegalPage(p: { kind: string; standalone?: boolean }) {
+  const [legal,setLegal]=useState<Legal>();
+  useEffect(()=>{
+    if(p.kind!=="terms" && p.kind!=="privacy") return;
+    legalRequest??=call("/health").then(data=>data.legal);
+    legalRequest.then(setLegal).catch(()=>{legalRequest=undefined;});
+  },[p.kind]);
+  const details=legal && (legal.name||legal.inn||legal.supportEmail)
+    ? (Object.keys(legalLabels) as (keyof Legal)[]).filter(k=>legal[k]).map(k=>legalLabels[k]+" · "+legal[k])
+    : contacts[1];
   const d = DOCS[p.kind]; if (!d) return null;
   return (
     <div className="page view legal" style={{ maxWidth: 720, padding: p.standalone ? "calc(16px + var(--safe-t)) 18px 40px" : undefined }}>
@@ -78,7 +91,7 @@ export function LegalPage(p: { kind: string; standalone?: boolean }) {
         <h1 className="h2" style={{ margin: 0 }}>{d.title}</h1>
       </div>
       <p className="sub" style={{ marginTop: 0 }}>{d.lead}</p>
-      {d.sections.map(([h, ps]) => <section key={h} className="card" style={{ marginBottom: 10 }}><h2 className="h3" style={{ margin: "0 0 6px", fontSize: 17 }}>{h}</h2>{ps.map((x, i) => <p key={i} style={{ margin: i ? "8px 0 0" : 0, lineHeight: 1.5 }}>{x}</p>)}</section>)}
+      {d.sections.map(([h, ps]) => <section key={h} className="card" style={{ marginBottom: 10 }}><h2 className="h3" style={{ margin: "0 0 6px", fontSize: 17 }}>{h}</h2>{(h===contacts[0]?details:ps).map((x, i) => <p key={i} style={{ margin: i ? "8px 0 0" : 0, lineHeight: 1.5 }}>{x}</p>)}</section>)}
       <DocLinks />
     </div>
   );

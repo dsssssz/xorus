@@ -238,6 +238,8 @@ export function Dashboard(){
         <span>Ошибки API за сутки · {d.errors}</span><span>{d.ws?"WebSocket доступен":"Опрос сервера"}</span><button onClick={load}>Обновить</button></div>
       <p className="mut">Данные на {dateTime(d.now)} · обновление каждые 15 секунд</p>
       <p>Твоя роль · {roles[d.mod_role as keyof typeof roles]}</p>
+      <TwoFactor enabled={d.totp_enabled} remaining={d.recovery_remaining} refresh={load}/>
+      {(d.mod_role==="owner"||d.mod_role==="arbiter") && <Reconciliation/>}
       {d.owner && <details className="card">
         <summary style={{lineHeight:"44px",cursor:"pointer"}}>Роли модераторов</summary>
         {d.moderators.map((u:Staff)=><label className="field" key={u.id}>
@@ -288,4 +290,99 @@ export function Dashboard(){
       </div></div>
     </>}
   </div>;
+}
+
+const control={minHeight:44,fontSize:16};
+async function copyText(value:string){
+  try{await navigator.clipboard.writeText(value);toast("Скопировано");}
+  catch{toast("Не удалось скопировать");}
+}
+
+function TwoFactor({enabled,remaining,refresh}:{enabled:boolean;remaining:number;refresh:()=>Promise<void>}){
+  const [setup,setSetup]=useState<{secret:string;otpauthUri:string}>();
+  const [codes,setCodes]=useState<string[]>([]);
+  const [code,setCode]=useState(""), [busy,setBusy]=useState(false);
+  async function submit(action:"setup"|"confirm"|"disable"){
+    setBusy(true);
+    try{
+      const data=await call("/mod/2fa/"+action,action==="setup"?{}:{code});
+      setSetup(action==="setup"?data:undefined);
+      setCodes(data.recoveryCodes||[]);
+      setCode("");
+      if(action!=="setup") await refresh();
+    }catch(e){toast((e as Error).message);}
+    finally{setBusy(false);}
+  }
+  return <section className="card" style={{display:"grid",gap:12,overflowWrap:"anywhere"}}>
+    <h2 className="h3">Двухфакторная защита</h2>
+    <div className="mut">{enabled?"Включена · резервных кодов "+remaining:"Не подключена"}</div>
+    {!enabled && !setup && <button className="btn black" style={control} disabled={busy} onClick={()=>submit("setup")}>Включить 2FA</button>}
+    {!enabled && setup && <>
+      <code>{setup.secret}</code><code>{setup.otpauthUri}</code>
+      <button className="btn line" style={control} onClick={()=>copyText(setup.otpauthUri)}>Скопировать URI</button>
+    </>}
+    {!!codes.length && <>
+      <b>Одноразовые резервные коды</b>
+      <code style={{whiteSpace:"pre-line"}}>{codes.join("\n")}</code>
+      <button className="btn line" style={control} onClick={()=>copyText(codes.join("\n"))}>Скопировать коды</button>
+      <button className="btn line" style={control} onClick={()=>setCodes([])}>Скрыть коды</button>
+    </>}
+    {(enabled||setup) && <form onSubmit={e=>{e.preventDefault();submit(enabled?"disable":"confirm");}}>
+      <label className="field">{enabled?"Код 2FA или резервный код":"Код из 6 цифр"}
+        <input className="input" style={control} inputMode={enabled?"text":"numeric"} autoComplete="one-time-code"
+          pattern={enabled?"[0-9]{6}|[A-Za-z2-7]{4}-[A-Za-z2-7]{4}":"[0-9]{6}"} required value={code} onChange={e=>setCode(e.target.value)}/>
+      </label>
+      <button className={enabled?"btn line":"btn black"} style={control} disabled={busy}>{enabled?"Отключить 2FA":"Подтвердить"}</button>
+    </form>}
+  </section>;
+}
+
+function Reconciliation(){
+  const [summary,setSummary]=useState<any>(),[result,setResult]=useState<any>();
+  const [raw,setRaw]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
+  const path="/mod/finance/reconcile";
+  async function load(){
+    try{setSummary({...await call(path),at:Date.now()});}
+    catch(e){setError((e as Error).message);}
+  }
+  useEffect(()=>{void load();},[]);
+  async function compare(){
+    setError("");setResult(undefined);
+    let records;
+    try{
+      const data=JSON.parse(raw);
+      records=Array.isArray(data)?data:data.records;
+      if(!Array.isArray(records)) throw Error();
+    }catch{return setError("Нужен JSON с массивом операций");}
+    setBusy(true);
+    try{setResult(await call(path,{records}));await load();}
+    catch(e){setError((e as Error).message);}
+    finally{setBusy(false);}
+  }
+  return <section className="card" style={{display:"grid",gap:10,overflowWrap:"anywhere"}}>
+    <h2 className="h3">Сверка реестра и резерв</h2>
+    {summary && <>
+      <span className="mut">{dateTime(summary.at)}</span>
+      <b>Активный холд · {summary.activeEscrowRub} ₽</b>
+      <div>Разница с реестром · {summary.escrowDiffRub} ₽</div>
+      <details><summary>В ожидании · {summary.pendingOps.count} на {summary.pendingOps.totalAmount} ₽</summary>
+        {summary.pendingOps.items.map((op:any)=><p key={op.id}>№{op.id} · {op.kind} · {op.amount} ₽ · {dateTime(op.created_at)}</p>)}
+      </details>
+      <div>Ошибки · {summary.opsByStatus.failed} · Отмены · {summary.opsByStatus.canceled}</div>
+      <b>Рекомендуемый резерв на возвраты · {summary.recommendedReserveRub} ₽</b>
+    </>}
+    <label className="field">Выписка провайдера (JSON)
+      <textarea className="input" style={{...control,height:112}} disabled={busy} value={raw} onChange={e=>{setRaw(e.target.value);setResult(undefined);setError("");}}/>
+    </label>
+    <button className="btn black" style={control} disabled={busy||!raw.trim()} onClick={compare}>Сверить</button>
+    {error&&<div role="alert">{error}</div>}
+    {result&&<div aria-live="polite">
+      <b>Совпало · {result.matchedCount}</b>
+      {Object.entries({amountMismatch:"Расхождения сумм",statusMismatch:"Расхождения статусов",missingInLocal:"Нет в реестре",missingInProvider:"Нет у провайдера"}).map(([key,title])=>
+        <details key={key}><summary style={{lineHeight:"44px"}}>{title} · {result[key].length}</summary>
+          {result[key].map((r:any)=><p key={r.kind+":"+r.providerRef}>{r.kind} · {r.providerRef} · {key==="amountMismatch"?
+            r.localAmount+" ₽ / "+r.providerAmount+" ₽":key==="statusMismatch"?r.localStatus+" / "+r.providerStatus:r.amount+" ₽ · "+r.status}</p>)}
+        </details>)}
+    </div>}
+  </section>;
 }
