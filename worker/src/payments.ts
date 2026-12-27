@@ -1,6 +1,4 @@
 // Платёжный провайдер ведёт внутренний журнал операций.
-// Настоящий провайдер (ЮKassa «Безопасная сделка» или Т-Банк) подключается позже
-// реализацией этого же интерфейса, без изменения логики сделок.
 //
 // Модель денег (правки Founder Pack, 19.12.2026):
 //  • минимальный заказ и минимальный вывод - 500 ₽ (выплаты через СБП);
@@ -74,16 +72,9 @@ export function computeSplit(
   return { teenPercent, teenPayout, fee, customerRefund, total };
 }
 
-export class TestMoneyProvider implements PaymentProvider {
-  readonly mode = "test" as const;
-  constructor(private ledger: LedgerWriter, private balanceOf: (userId: number) => number) {}
-  hold(deal: D) {
-    const total = deal.amount + deal.fee;
-    if (this.balanceOf(deal.customer_id) < total) return { ok: false, error: "Недостаточно средств на балансе XORUS." };
-    this.ledger.add(deal.customer_id, deal.id, "hold", -total, "Оплата на удержание: цена " + deal.amount + " ₽ + комиссия сервиса " + deal.fee + " ₽");
-    this.ledger.add(0, deal.id, "escrow_in", total, "Деньги на удержании");
-    return { ok: true };
-  }
+// A funded escrow can be distributed locally in either mode.
+export class EscrowLedger {
+  constructor(protected ledger: LedgerWriter) {}
   release(deal: D, part = 1) {
     const gross = part === 1 ? deal.amount : Math.round(deal.amount * part);
     const fee = part === 1 ? deal.fee : Math.round(deal.fee * gross / deal.amount);
@@ -97,9 +88,117 @@ export class TestMoneyProvider implements PaymentProvider {
     if (fee > 0) this.ledger.add(-1, deal.id, "fee", fee, "Комиссия сервиса (оплатил заказчик)");
     return { payout, fee };
   }
+}
+
+export class TestMoneyProvider extends EscrowLedger implements PaymentProvider {
+  readonly mode = "test" as const;
+  constructor(ledger: LedgerWriter, private balanceOf: (userId: number) => number) { super(ledger); }
+  hold(deal: D) {
+    const total = deal.amount + deal.fee;
+    if (this.balanceOf(deal.customer_id) < total) return { ok: false, error: "Недостаточно средств на балансе XORUS." };
+    this.ledger.add(deal.customer_id, deal.id, "hold", -total, "Оплата на удержание: цена " + deal.amount + " ₽ + комиссия сервиса " + deal.fee + " ₽");
+    this.ledger.add(0, deal.id, "escrow_in", total, "Деньги на удержании");
+    return { ok: true };
+  }
   refund(deal: D, sum?: number) {
     const s = sum ?? deal.amount + deal.fee;
     if (s > 0) { this.ledger.add(0, deal.id, "escrow_out", -s, "Снято с удержания"); this.ledger.add(deal.customer_id, deal.id, "refund", s, "Возврат заказчику"); }
     return s;
+  }
+}
+
+export interface PaymentEnv {
+  PAYMENTS_MODE?: string;
+  PAY_PROVIDER_URL?: string;
+  PAY_SHOP_ID?: string;
+  PAY_SECRET_KEY?: string;
+  PAY_WEBHOOK_SECRET?: string;
+  ISOLATED_TEST?: string;
+}
+
+export type PaymentStatus = "pending" | "succeeded" | "failed" | "canceled";
+export interface ProviderOpResult { providerRef: string; status: PaymentStatus }
+type Transfer = { idempotencyKey: string; amount: number };
+type Hold = Transfer & { dealId: number; fee: number; description?: string; metadata?: Record<string,string|number> };
+type Capture = Transfer & { dealId: number; fee: number; providerRef: string };
+type Refund = Transfer & { dealId: number; providerRef: string; reason?: string };
+type Payout = Transfer & { userId: number; fee: number; destination?: string };
+
+export interface LivePaymentGateway {
+  createHold(params: Hold): Promise<ProviderOpResult>;
+  captureOrRelease(params: Capture): Promise<ProviderOpResult>;
+  createRefund(params: Refund): Promise<ProviderOpResult>;
+  createPayout(params: Payout): Promise<ProviderOpResult>;
+  verifyWebhookSignature(rawBody: string, signatureHeader: string|null): Promise<boolean>;
+}
+
+const utf8 = new TextEncoder();
+function hmacKey(secret: string) {
+  return crypto.subtle.importKey("raw", utf8.encode(secret), { name:"HMAC", hash:"SHA-256" }, false, ["sign","verify"]);
+}
+export async function computeWebhookHmac(rawBody: string, secret: string): Promise<string> {
+  const bytes = await crypto.subtle.sign("HMAC", await hmacKey(secret), utf8.encode(rawBody));
+  return Array.from(new Uint8Array(bytes), x => x.toString(16).padStart(2,"0")).join("");
+}
+export async function verifyWebhookHmac(rawBody: string, signatureHeader: string|null, secret: string): Promise<boolean> {
+  const hex = signatureHeader?.trim().replace(/^sha256=/i,"");
+  if (!secret?.trim() || !hex || !/^[a-f0-9]{64}$/i.test(hex)) return false;
+  const signature = Uint8Array.from(hex.match(/../g)!, pair => parseInt(pair,16));
+  return crypto.subtle.verify("HMAC", await hmacKey(secret), signature, utf8.encode(rawBody));
+}
+
+export class HttpError extends Error {
+  constructor(public status: number, msg: string, public extra?: Record<string, unknown>) { super(msg); }
+}
+
+export class LiveMoneyProvider implements LivePaymentGateway {
+  readonly mode = "live";
+  constructor(private env: PaymentEnv) {}
+  isConfigured() {
+    const {PAY_PROVIDER_URL, PAY_SHOP_ID, PAY_SECRET_KEY, PAY_WEBHOOK_SECRET} = this.env;
+    if (![PAY_PROVIDER_URL,PAY_SHOP_ID,PAY_SECRET_KEY,PAY_WEBHOOK_SECRET].every(x => typeof x==="string" && x.trim())) return false;
+    try {
+      const base = PAY_PROVIDER_URL!.trim();
+      const url = new URL(base);
+      if (url.username || url.password || url.search || url.hash) return false;
+      return base.startsWith("https://") || (base.startsWith("http://") &&
+        (this.env.ISOLATED_TEST==="1" || ["localhost","127.0.0.1","[::1]"].includes(url.hostname)));
+    } catch { return false; }
+  }
+  requireConfigured() {
+    if (!this.isConfigured()) throw new HttpError(503,"Платёжный провайдер не настроен. Проверь конфигурацию live-платежей.");
+    return this;
+  }
+  verifyWebhookSignature(raw: string, signature: string|null) {
+    return verifyWebhookHmac(raw,signature,this.env.PAY_WEBHOOK_SECRET || "");
+  }
+  createHold(params: Hold) { return this.post("payments",params); }
+  captureOrRelease(params: Capture) { return this.post("payments/"+encodeURIComponent(params.providerRef)+"/capture",params); }
+  createRefund(params: Refund) { return this.post("refunds",params); }
+  createPayout(params: Payout) { return this.post("payouts",params); }
+
+  private async post(path: string, params: Transfer): Promise<ProviderOpResult> {
+    this.requireConfigured();
+    try {
+      const res = await fetch(this.env.PAY_PROVIDER_URL!.trim().replace(/\/+$/,"")+"/"+path,{
+        method:"POST", redirect: "manual", signal: AbortSignal.timeout(15000),
+        headers:{
+          "Idempotency-Key":params.idempotencyKey, "Content-Type":"application/json",
+          Authorization:"Basic "+btoa(this.env.PAY_SHOP_ID!.trim()+":"+this.env.PAY_SECRET_KEY!.trim())
+        },
+        body:JSON.stringify(params)
+      });
+      if (res.status >= 300 && res.status < 400) throw new HttpError(502,"Перенаправление провайдера запрещено (redirect)");
+      if (!res.ok) throw new Error();
+      const data = await res.json() as Record<string,unknown>;
+      const ref = data.providerRef ?? data.provider_ref ?? data.id;
+      const status = data.status;
+      if (typeof ref!=="string" || !ref.trim() || ref.length>256 ||
+          (status!=="pending" && status!=="succeeded" && status!=="failed" && status!=="canceled")) throw new Error();
+      return {providerRef:ref.trim(),status};
+    } catch (e) {
+      if (e instanceof HttpError) throw e;
+      throw new HttpError(502,"Ошибка платёжного провайдера");
+    }
   }
 }

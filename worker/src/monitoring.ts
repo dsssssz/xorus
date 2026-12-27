@@ -1,7 +1,7 @@
 // Структурированный кольцевой журнал мониторинга и санитайзер (без утечки секретов и ПДн).
 
 export type OpsLevel = "info" | "warn" | "error" | "critical";
-export type OpsCategory = "api_error" | "backup" | "finance" | "ai" | "security" | "system";
+export type OpsCategory = "api_error" | "backup" | "finance" | "payments" | "ai" | "security" | "system";
 
 export interface OpsEventInput {
   level: OpsLevel;
@@ -90,7 +90,7 @@ export function recordOpsEvent(db: OpsDbLike, input: OpsEventInput): void {
   try {
     const now = Date.now();
     const level: OpsLevel = ["info", "warn", "error", "critical"].includes(input.level) ? input.level : "info";
-    const category: OpsCategory = ["api_error", "backup", "finance", "ai", "security", "system"].includes(input.category)
+    const category: OpsCategory = ["api_error", "backup", "finance", "payments", "ai", "security", "system"].includes(input.category)
       ? input.category
       : "system";
     const event = sanitizeForLog(input.event, 80);
@@ -133,6 +133,7 @@ export function getOpsHealthSummary(
     api_error: 0,
     backup: 0,
     finance: 0,
+    payments: 0,
     ai: 0,
     security: 0,
     system: 0,

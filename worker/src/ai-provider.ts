@@ -167,14 +167,13 @@ async function attempt<T>(cfg: AiConfig, opts: Parameters<typeof callAiJson<T>>[
     return { ok: false, fallback: true, reason: "unconfigured", latencyMs: 0, provider: cfg.provider, model: cfg.model };
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), cfg.timeoutMs);
+  const signal = AbortSignal.timeout(Math.max(1, Math.ceil(cfg.timeoutMs)));
 
   try {
     const response = await fetch(cfg.baseUrl, {
       method: "POST",
       redirect: "manual",
-      signal: controller.signal,
+      signal,
       headers: {
         "Content-Type": "application/json",
         "Authorization": "Bearer " + cfg.apiKey,
@@ -261,7 +260,7 @@ async function attempt<T>(cfg: AiConfig, opts: Parameters<typeof callAiJson<T>>[
     };
   } catch (err: any) {
     const latencyMs = Date.now() - started;
-    const isAbort = err?.name === "AbortError" || String(err?.message || "").toLowerCase().includes("abort");
+    const isAbort = signal.aborted || err?.name === "AbortError" || String(err?.message || "").toLowerCase().includes("abort");
     return {
       ok: false,
       fallback: true,
@@ -270,7 +269,5 @@ async function attempt<T>(cfg: AiConfig, opts: Parameters<typeof callAiJson<T>>[
       provider: cfg.provider,
       model: cfg.model,
     };
-  } finally {
-    clearTimeout(timer);
   }
 }

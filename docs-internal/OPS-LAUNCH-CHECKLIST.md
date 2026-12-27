@@ -123,3 +123,19 @@ Read-only запрос `GET https://xorus-api.pitlane-taksimaga.workers.dev/api/
 - Для облачного стенда используй Wrangler 4 с автоматическим созданием KV и `bun run deploy:api:staging`. Цель — только `xorus-api-staging`, собственные SQLite DO и KV PRIV. Задай отдельные тестовые правила kupol-rules, SEED_JSON, владельца и секреты. Проверь ALLOWED_ORIGINS перед запуском. Используй только вымышленные данные и тестовые платежи.
 - Production — `xorus-api`, отдельный процесс через `scripts/deploy-worker.ts`. Не переноси в production привязки, секреты, демовход и флаги стенда. До запуска проверь XORUS_OWNER_ID и роли команды.
 - В пилоте без демовхода сделки учитываются при наличии реальной проводки. Знаменатель завершений и полных возвратов — сумма paid, refunded, split и cancelled_after_pay. Жалобы считаются по делам report и task_report.
+
+## Подключение live-провайдера за 5 минут
+
+1. Проверь совместимость шлюза в песочнице. Worker отправляет JSON на `POST /payments`, `/payments/{id}/capture`, `/refunds` и `/payouts` с Basic Auth и `Idempotency-Key`. Суммы в целых рублях. Для оплаты шлюз удерживает `amount + fee`, для выплаты перечисляет `amount` после вычета комиссии. Ответ содержит `id` и `status` (`pending`, `succeeded`, `canceled` или `failed`). Событие `payment.succeeded` означает, что средства уже обеспечены. Для другого протокола нужен совместимый шлюз.
+2. В целевом окружении Worker задай четыре секрета через интерактивный ввод. Для `PAY_PROVIDER_URL` используй базовый HTTPS-адрес шлюза.
+
+   ```sh
+   wrangler secret put PAY_PROVIDER_URL
+   wrangler secret put PAY_SHOP_ID
+   wrangler secret put PAY_SECRET_KEY
+   wrangler secret put PAY_WEBHOOK_SECRET
+   ```
+
+3. В кабинете провайдера укажи `https://xorus-api.pitlane-taksimaga.workers.dev/api/payments/webhook`. Подпись в `X-Payment-Signature` — HMAC-SHA256 исходного тела запроса с ключом `PAY_WEBHOOK_SECRET` в hex. Допустим префикс `sha256=`.
+4. Закрой тестовые сделки и проверь остатки. Установи `PAYMENTS_MODE=live` в переменных целевого Worker и примени конфигурацию. По умолчанию действует `test`.
+5. Проверь `GET /api/health` на `payments: "live"` и `paymentsConfigured: true`. Это проверка наличия настроек. С подтверждённым входом владельца или арбитра открой `GET /api/mod/finance/reconcile`, проверь `escrowDiffRub`, ожидающие операции и резерв. При ошибке выплаты или возврата сверь выписку с провайдером до повторного перечисления.
