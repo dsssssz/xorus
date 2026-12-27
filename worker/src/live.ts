@@ -4,6 +4,7 @@ type Socket = WebSocket & {serializeAttachment(data:Peer):void;deserializeAttach
 declare const WebSocketPair:new()=>{0:Socket;1:Socket};
 type Runtime = {
   storage:{get<T>(key:string):Promise<T|undefined>;put(key:string,value:unknown):Promise<void>};
+  upgradeWebSocket?(req:Request,tag:string,peer:Peer):Response;
   acceptWebSocket(socket:Socket,tags:string[]):void;
   getWebSockets(tag:string):Socket[];
   waitUntil(p:Promise<unknown>):void;
@@ -70,6 +71,7 @@ export class Live {
     const tag="u"+peer.uid;
     const sockets=this.state.getWebSockets(tag);
     if(sockets.length>=8)sockets[0].close(1000,"limit");
+    if(this.state.upgradeWebSocket)return this.state.upgradeWebSocket(req,tag,peer);
     const pair=new WebSocketPair();
     this.state.acceptWebSocket(pair[1],[tag]);
     pair[1].serializeAttachment(peer);

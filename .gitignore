@@ -20,3 +20,7 @@ kupol-rules.json
 *.sqlite3
 *.db
 *.map
+
+/data/
+/backups/
+*.sqlite-*

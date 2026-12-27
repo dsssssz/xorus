@@ -3,6 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "start:rf": "bun run server/rf-server.ts",
+    "test:rf": "bun run scripts/test-rf-server.ts",
+    "verify:rf-backup": "bun run scripts/rf-backup-verify.ts",
     "build": "bun run scripts/build-web.ts",
     "deploy:api": "bun run scripts/deploy-worker.ts",
     "dev:staging": "bun run scripts/dev-market.ts",

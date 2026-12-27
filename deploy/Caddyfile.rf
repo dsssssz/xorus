@@ -1,0 +1,10 @@
+{$XORUS_API_DOMAIN:api.xoruswork.ru} {
+    tls {
+        issuer acme {
+            dir https://acme-v02.api.letsencrypt.org/directory
+        }
+    }
+    reverse_proxy xorus-api:8787 {
+        header_up CF-Connecting-IP {remote_host}
+    }
+}

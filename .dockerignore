@@ -1,0 +1,14 @@
+**
+!package.json
+!tsconfig.json
+!worker/
+!worker/src/
+!worker/src/**
+!shared/
+!shared/**
+!server/
+!server/**
+**/.env*
+**/.dev.vars*
+**/*.sqlite*
+**/kupol-rules.json

@@ -1,0 +1,31 @@
+services:
+  xorus-api:
+    build: .
+    env_file: .env.rf
+    environment:
+      XORUS_TRUST_PROXY: "1"
+    volumes:
+      - xorus_data:/data
+      - xorus_backups:/backups
+    restart: unless-stopped
+    stop_grace_period: 60s
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      XORUS_API_DOMAIN: ${XORUS_API_DOMAIN:-api.xoruswork.ru}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile.rf:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      xorus-api:
+        condition: service_healthy
+    restart: unless-stopped
+volumes:
+  xorus_data:
+  xorus_backups:
+  caddy_data:
+  caddy_config:
