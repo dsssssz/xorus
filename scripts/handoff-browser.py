@@ -176,3 +176,34 @@ for name,title in states.items():
   out.append(f'<a href="{file}"><img loading="lazy" alt="{title} {w}" src="{file}"></a>')
  out.append('</section>')
 (shots/'index.html').write_text(''.join(out))
+with sync_playwright() as p:
+ b=p.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox'])
+ for reduced in [False,True]:
+  a=b.new_page(viewport=dict(width=390,height=844),has_touch=True,reduced_motion='reduce' if reduced else 'no-preference')
+  a.set_default_timeout(6000)
+  a.route("https://**",lambda r:r.abort())
+  a.goto(base)
+  a.locator('.x-rail button').nth(3).wait_for()
+  a.wait_for_timeout(650)
+  field=a.locator('.x-dock input')
+  dock=a.locator('.x-dock')
+  btn=a.locator('.x-rail button')
+  for i in [*range(1,btn.count()),0]:
+   btn.nth(i).tap()
+   label='Поиск задач'+((': '+btn.nth(i).inner_text()) if i else '')
+   assert field.get_attribute("aria-label")==field.get_attribute("placeholder")==label
+  a.wait_for_timeout(700)
+  a.evaluate("window.scrollTo(0,600)");a.wait_for_timeout(300)
+  pos=lambda:dock.evaluate("el=>el.style.getPropertyValue('--p')")
+  assert pos()=='1'
+  a.evaluate("window.scrollTo(0,0)");a.wait_for_timeout(350)
+  assert pos()==('1' if reduced else '0')
+  btn.evaluate_all("bs=>[2,3,1,4,0,2,3].forEach(i=>bs[i].click())")
+  a.wait_for_timeout(200)
+  assert field.get_attribute('placeholder')=='Поиск задач: Монтаж'
+  if reduced:assert dock.evaluate("el=>el.getAnimations({subtree:true}).length")==0
+  a.locator('.x-dock button.filters-button').tap()
+  a.locator('.x-dock button[aria-expanded=true]').wait_for()
+  a.keyboard.press('Escape')
+  print('PASS touch, categories, accessible name, scroll both directions, filters, rapid, reduce',reduced)
+  a.close()

@@ -104,3 +104,18 @@ for(const mode of ["hire","work"]){
  assert.equal(match.items[0].title,"Редкая афиша");
 }
 console.log("OK consult applies budget and deadline before sampling tasks and services");
+
+// Check release defaults without the historical fixture access override.
+const gated=await fixture(false,true);
+assert.equal(gated.strictAccess,true);
+assert.equal(gated.registrationOpen,false);
+const signup=await gated.fetch(new Request("http://localhost/api/auth/register",{method:"POST",body:JSON.stringify({name:"Новый",login:"sample",role:"customer",terms:true,ageBand:"18+"})}));
+assert.equal(signup.status,403);
+for(const role of ["teen","customer"]){
+ const account={id:999,role,status:"active",verified_email:"test@xor.test",age_band:"18+",age_verified_at:42,consent:1};
+ assert.equal(gated.workEligibility(account).orderAllowed,true);
+ for(const change of [{age_band:"under18"},{age_band:null},{age_verified_at:null},{verified_email:null},{demo:1},{status:"banned"}]){
+   assert.equal(gated.workEligibility({...account,...change}).orderAllowed,false);
+ }
+}
+console.log("OK production access policy, closed registration, age and contact gates in both modes");
