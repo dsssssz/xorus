@@ -5,7 +5,7 @@ import {blank,photoIds,snapshot,validateDoc,type SiteDoc} from "../../shared/stu
 import {clientPage} from "../../shared/studio-render";
 
 export const studioSchema=[
-  "CREATE TABLE IF NOT EXISTS studio_projects(id INTEGER PRIMARY KEY,owner INTEGER,company INTEGER,version INTEGER,revision INTEGER,document TEXT,updated INTEGER, UNIQUE(owner,company))",
+  "CREATE TABLE IF NOT EXISTS studio_projects(id INTEGER PRIMARY KEY AUTOINCREMENT,owner INTEGER,company INTEGER,version INTEGER,revision INTEGER,document TEXT,updated INTEGER, UNIQUE(owner,company))",
   "CREATE TABLE IF NOT EXISTS studio_versions(id INTEGER PRIMARY KEY,owner INTEGER,project INTEGER,revision INTEGER,version INTEGER,document TEXT,assets TEXT,created INTEGER,UNIQUE(project,revision))",
   "CREATE TABLE IF NOT EXISTS studio_links(id INTEGER PRIMARY KEY,owner INTEGER,project INTEGER,snapshot INTEGER,request TEXT,token TEXT UNIQUE,created INTEGER,expires INTEGER,revoked INTEGER,UNIQUE(project,request))",
   "CREATE TABLE IF NOT EXISTS studio_assets(id INTEGER PRIMARY KEY,owner INTEGER,project INTEGER,full TEXT,small TEXT,created INTEGER)",

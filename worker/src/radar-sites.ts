@@ -204,8 +204,7 @@ export function renderRadarPreviewPage(data: PublicRadarPreviewData): Response {
             `<div class="svc"><span>${escHtml(s.service)}</span><strong>${s.price > 0 ? escHtml(formatRub(s.price)) : "По запросу"}</strong></div>`
         )
         .join("")
-    : `<div class="svc"><span>Основной пакет услуг</span><strong>По запросу</strong></div>
-       <div class="svc"><span>Онлайн-запись и расчёт стоимости</span><strong>Включено в концепт</strong></div>`;
+    : "";
 
   const html = `<!doctype html>
 <html lang="ru">
@@ -265,10 +264,7 @@ export function renderRadarPreviewPage(data: PublicRadarPreviewData): Response {
       </div>
     </section>
 
-    <section class="card">
-      <h3>${escHtml(format.sectionTitle)}</h3>
-      ${servicesHtml}
-    </section>
+    ${servicesHtml ? `<section class="card"><h3>${escHtml(format.sectionTitle)}</h3>${servicesHtml}</section>` : ""}
 
 
 

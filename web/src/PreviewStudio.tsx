@@ -32,33 +32,40 @@ function previewNode(n:Node|string|null,key=0):React.ReactNode{
    ...(n.tag==="img"?[]:n.children.map(previewNode)));
 }
 
+type LayoutProps={signature:string;root:React.RefObject<HTMLDivElement|null>;children:React.ReactNode};
+// Read the actual on-screen positions before React mutates the layout, even mid-transition.
+class Reflow extends React.Component<LayoutProps>{
+ parts(){return Array.from(this.props.root.current?.querySelectorAll<HTMLElement>("[data-part]")??[])}
+ getSnapshotBeforeUpdate(prev:LayoutProps){
+   if(prev.signature===this.props.signature||matchMedia("(prefers-reduced-motion:reduce)").matches)return null;
+   return new Map(this.parts().map(el=>[el.dataset.part!,el.getBoundingClientRect()]));
+ }
+ componentDidUpdate(_prev:LayoutProps,_state:unknown,old:Map<string,DOMRect>|null){
+   if(!old)return;
+   const parts=this.parts();
+   for(const el of parts)el.getAnimations().forEach(a=>a.cancel());
+   const target=parts.map(el=>el.getBoundingClientRect());
+   parts.forEach((el,i)=>{
+     const from=old.get(el.dataset.part!),to=target[i];
+     if(!to.width||!from?.width||!from.height||!to.height)return;
+     el.animate([{transformOrigin:"top left",transform:"translate("+(from.x-to.x)+"px,"+(from.y-to.y)+"px) scale("+(from.width/to.width)+","+(from.height/to.height)+")"},
+       {transformOrigin:"top left",transform:"none"}],{duration:350,easing:"cubic-bezier(.2,.72,.2,1)"});
+   });
+ }
+ render(){return this.props.children}
+}
 function Canvas({doc,images}:{doc:SiteDoc;images:Record<number,string>}){
  const ref=useRef<HTMLDivElement>(null);
  const [page,go]=useState("home");
  const tree=siteTree(doc,id=>images[id]||"");
  tree.attrs["data-page"]=doc.blocks.some(k=>k===page)?page:"home";
  const signature=doc.format+doc.blocks.join();
- const positions=useRef(new Map<string,DOMRect>());
- useLayoutEffect(()=>{
-   const root=ref.current!;
-   const parts=()=>Array.from(root.querySelectorAll<HTMLElement>("[data-part]"));
-   const old=positions.current;
-   if(!matchMedia("(prefers-reduced-motion:reduce)").matches)for(const el of parts()){
-     const from=old.get(el.dataset.part!);
-     el.getAnimations().forEach(a=>a.cancel());
-     const to=el.getBoundingClientRect();
-     if(!to.width||!from?.width||!from.height||!to.height)continue;
-     el.animate([{transformOrigin:"top left",transform:"translate("+(from.x-to.x)+"px,"+(from.y-to.y)+"px) scale("+(from.width/to.width)+","+(from.height/to.height)+")"},
-       {transformOrigin:"top left",transform:"none"}],{duration:350,easing:"cubic-bezier(.2,.72,.2,1)"});
-   }
-   return ()=>{positions.current=new Map(parts().map(el=>[el.dataset.part!,el.getBoundingClientRect()]))};
- },[signature]);
  return <div ref={ref} className="xs-paper" onClick={e=>{
    const a=(e.target as HTMLElement).closest("a");if(!a)return;
    e.preventDefault();const dest=a.hash.slice(3);
    if(["multipage","presentation"].includes(doc.format)){go(dest);ref.current!.scrollTop=0}
    else ref.current!.querySelector(a.hash)?.scrollIntoView({block:"start"});
- }}><style>{siteCSS+siteStyle(doc)}</style>{previewNode(tree)}</div>;
+ }}><style>{siteCSS+siteStyle(doc)}</style><Reflow signature={signature} root={ref}>{previewNode(tree)}</Reflow></div>;
 }
 export function PreviewStudio(props:Props){
  const modal=useRef<HTMLDialogElement>(null);

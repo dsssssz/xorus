@@ -679,9 +679,10 @@ function CompanyDialog({
           <button type="button" aria-pressed={tab === "card"} onClick={() => setTab("card")}>
             Карточка и заметки
           </button>
-          <button type="button" aria-pressed={tab === "preview"} onClick={openStudio??(()=>setTab("preview"))}>
-            {openStudio?"Студия превью":"Превью ("+activePreviews.length+")"}
-          </button>
+          {(!openStudio || activePreviews.length>0) && <button type="button" aria-pressed={tab === "preview"} onClick={()=>setTab("preview")}>
+            {openStudio?"Старые ссылки":"Превью"} ({activePreviews.length})
+          </button>}
+          {openStudio && <button type="button" onClick={openStudio}>Студия превью</button>}
         </div>
 
         {tab === "card" ? (
@@ -746,6 +747,7 @@ function CompanyDialog({
             <p className="s5-sub" style={{ margin: 0 }}>
               Клиенту доступно только превью без заметок, контактов и доступа к аккаунту. Рассылок нет.
             </p>
+            {!openStudio && <>
             <div className="s5-form-grid">
               <label className="s5-field">
                 Фон превью
@@ -796,6 +798,7 @@ function CompanyDialog({
                   : "Создать защищённую ссылку"}
             </button>
 
+            </>}
             {activePreviews.map((pv) => {
               const url = previewUrl(pv.token);
               return (
