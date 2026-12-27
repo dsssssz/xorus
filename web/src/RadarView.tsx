@@ -24,7 +24,7 @@ const SITE_STATUSES = ["Нет сайта", "Шаблон • Tilda", "Уста�
 const STAGES = {
   saved: "В базе",
   working: "В работе",
-  demo_sent: "Демо отправлено",
+  demo_sent: "Превью отправлено",
   meeting: "Ждут встречи",
   closed: "Закрыто",
 } as const;
@@ -123,11 +123,11 @@ export function RadarView({ me }: { me?: any }) {
           </div>
         </div>
         <div className="s5-empty">
-          <h3>Войди в аккаунт, чтобы вести базу компаний</h3>
+          <h3>Личная база компаний</h3>
           <p>
-            Компании, заметки, статусы и защищённые ссылки на превью хранятся в твоём аккаунте XORUS и синхронизируются между устройствами.
+            После входа будут доступны заметки и статусы клиентов.
           </p>
-          <a className="s5-btn-pos" href="#/login">Войти в аккаунт</a>
+          <a className="s5-btn-pos" href="#/login">Открыть базу</a>
         </div>
       </section>
     );
@@ -154,7 +154,7 @@ export function RadarView({ me }: { me?: any }) {
     { id: "all", label: "Все", count: companies.length },
     { id: "saved", label: "В базе", count: companies.filter((c) => c.stage === "saved").length },
     { id: "working", label: "В работе", count: companies.filter((c) => c.stage === "working").length },
-    { id: "demo_sent", label: "Демо отправлено", count: companies.filter((c) => c.stage === "demo_sent").length },
+    { id: "demo_sent", label: "Превью отправлено", count: companies.filter((c) => c.stage === "demo_sent").length },
     { id: "meeting", label: "Ждут встречи", count: companies.filter((c) => c.stage === "meeting").length },
     { id: "closed", label: "Закрыто", count: companies.filter((c) => c.stage === "closed").length },
   ];
@@ -172,7 +172,7 @@ export function RadarView({ me }: { me?: any }) {
             aria-pressed={stageFilter === id}
             onClick={() => setStageFilter(id)}
           >
-            {compact ? (id === "demo_sent" ? "Демо" : id === "meeting" ? "Встреча" : label) : <>{label} <span>{count}</span></>}
+            {compact ? (id === "demo_sent" ? "Превью" : id === "meeting" ? "Встреча" : label) : <>{label} <span>{count}</span></>}
           </button>
         ))}
       </div>
@@ -241,9 +241,9 @@ export function RadarView({ me }: { me?: any }) {
             Твоя база компаний и ссылки на превью для клиентов.
           </p>
         </div>
-        <button type="button" className="s5-btn-pos" onClick={() => setAdding(true)}>
+        {!!companies.length && <button type="button" className="s5-btn-pos" onClick={() => setAdding(true)}>
           {compact ? "+ Добавить" : "+ Добавить компанию"}
-        </button>
+        </button>}
       </div>
 
       {!compact && stages}
@@ -279,22 +279,22 @@ export function RadarView({ me }: { me?: any }) {
 
       {err ? <LoadError message={err} retry={load} /> : loading && !companies.length ? (
         <div className="s5-empty">
-          <p>Загружаем твою базу компаний...</p>
+          <p>Загрузка компаний…</p>
         </div>
       ) : !companies.length ? (
         <div className="s5-empty">
-          <h3>В твоей базе пока нет компаний</h3>
+          <h3>В базе нет компаний</h3>
           <p>
-            Добавь первую компанию вручную — она сохранится в твоём аккаунте XORUS. Для каждой компании можно создать защищённую ссылку на клиентское демо-превью и отозвать её в любой момент.
+
           </p>
           <button type="button" className="s5-btn-pos" onClick={() => setAdding(true)}>
-            + Добавить первую компанию
+            + Добавить компанию
           </button>
         </div>
       ) : !visible.length ? (
         <div className="s5-empty">
           <h3>По этим фильтрам компаний нет</h3>
-          <p>Сбрось фильтры или добавь новую компанию в базу.</p>
+          <p>В общей базе доступны все компании.</p>
           <button
             type="button"
             className="s5-btn-silver"
@@ -434,7 +434,7 @@ function AddCompanyDialog({ close, onCreated }: { close: () => void; onCreated: 
         issues,
         notes,
       });
-      toast("Компания добавлена в твою базу");
+      toast("Компания добавлена");
       onCreated(res.id);
     } catch (err) {
       toast(err instanceof ApiError ? err.message : "Не удалось сохранить компанию");
@@ -463,7 +463,7 @@ function AddCompanyDialog({ close, onCreated }: { close: () => void; onCreated: 
         <form className="s5-form" onSubmit={submit}>
           <label className="s5-field">
             Название компании *
-            <input value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={120} placeholder="Например, Detailing Lab 23" />
+            <input value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={120} placeholder="Detailing Lab 23" />
           </label>
           <div className="s5-form-grid">
             <label className="s5-field">
@@ -515,8 +515,8 @@ function AddCompanyDialog({ close, onCreated }: { close: () => void; onCreated: 
           </div>
           <label className="s5-field">
             Внутренняя заметка
-            <textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} placeholder="О чём договорились, бюджет, детали..." />
-            <small>Заметки и контакты видны только тебе и никогда не попадают в клиентское демо-превью.</small>
+            <textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} placeholder="Договорённости и бюджет" />
+            <small>Заметки и контакты видны только тебе.</small>
           </label>
           <div className="s5-pv-actions">
             <button type="submit" className="s5-btn-pos" disabled={busy}>
@@ -616,7 +616,7 @@ function CompanyDialog({
         ttlHours,
         revokePrevious: true,
       });
-      toast("Защищённая ссылка на демо-превью создана");
+      toast("Защищённая ссылка на превью создана");
       await onChanged();
     } catch (err) {
       toast(err instanceof ApiError ? err.message : "Не удалось создать ссылку");
@@ -672,7 +672,7 @@ function CompanyDialog({
             Карточка и заметки
           </button>
           <button type="button" aria-pressed={tab === "preview"} onClick={() => setTab("preview")}>
-            Демо-превью ({activePreviews.length})
+            Превью ({activePreviews.length})
           </button>
         </div>
 
@@ -736,7 +736,7 @@ function CompanyDialog({
         ) : (
           <div className="s5-form">
             <p className="s5-sub" style={{ margin: 0 }}>
-              По ссылке клиент видит только превью. Заметки, контакты и доступ к аккаунту скрыты. Рассылок нет.
+              Клиенту доступно только превью без заметок, контактов и доступа к аккаунту. Рассылок нет.
             </p>
             <div className="s5-form-grid">
               <label className="s5-field">
@@ -761,7 +761,7 @@ function CompanyDialog({
               <label className="s5-field">
                 Формат
                 <select value={format} onChange={(e) => setFormat(e.target.value)}>
-                  <option value="demo">Сайт-демо</option>
+                  <option value="demo">Макет сайта</option>
                   <option value="proposal">Коммерческое предложение</option>
                   <option value="presentation">Презентация</option>
                 </select>
@@ -797,7 +797,7 @@ function CompanyDialog({
                     <span>Действует до {fmtDate(pv.expiresAt)}</span>
                   </div>
                   <div className="s5-pv-url">
-                    <input aria-label="Защищённая ссылка на демо-превью" readOnly value={url} />
+                    <input aria-label="Защищённая ссылка на превью" readOnly value={url} />
                   </div>
                   <div className="s5-pv-actions">
                     <button type="button" className="s5-btn-silver" onClick={() => copyLink(pv.id, url)}>

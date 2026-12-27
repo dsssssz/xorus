@@ -1,12 +1,12 @@
 :root {
   --btn-r: 12px;
   --btn-h: 44px;
-  --btn-primary-bg: #141414;
+  --btn-primary-bg: #111113;
   --btn-primary-hover: #262626;
   --btn-primary-fg: #ffffff;
   --btn-secondary-bg: #ffffff;
-  --btn-secondary-hover: #f5f5f7;
-  --btn-secondary-border: rgba(20,20,20,.14);
+  --btn-secondary-hover: #efeff2;
+  --btn-secondary-border: rgba(0,0,0,.08);
   --btn-secondary-border-hover: rgba(20,20,20,.24);
   --btn-secondary-fg: #141414;
   --btn-danger-bg: #ffffff;

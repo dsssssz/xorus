@@ -33,11 +33,11 @@ export function recommendations(tasks: MatchTask[], interests: string[], saved: 
     if(hits.length)reasons.push("Подходящие навыки · "+hits.join(", "));
     if(interests.includes(t.cat))reasons.push("Категория в твоих интересах");
     if(search>=0)reasons.push("В недавнем поиске были задачи этой категории");
-    if(experience.some(x=>x.cat===t.cat && x.n>0))reasons.push("У тебя есть выполненные заказы в этой категории");
+    if(experience.some(x=>x.cat===t.cat && x.n>0))reasons.push("Есть выполненные заказы в категории");
     if(favoriteCats.has(t.cat))reasons.push("В избранном есть задачи этой категории");
     if(repliedCats.has(t.cat))reasons.push("откликался");
     if(easy)reasons.push("Можно начать без опыта");
-    if(!reasons.length)reasons.push("Открытая задача из общей ленты. Выбери интересы для более точного подбора.");
+    if(!reasons.length)reasons.push("Задача из общей ленты. Интересы уточняют подбор.");
     results.push({id:t.id,points,reasons});
   }
   results.sort((a,b)=>b.points-a.points);

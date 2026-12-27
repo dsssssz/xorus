@@ -4,7 +4,7 @@ import {ApiError,call} from "./api";
 import type {TaskHit} from "./taskSearch";
 
 type Result = {tasks:TaskHit[]; total:number; page:number; size:number; counts:Record<string,number>};
-export function useTaskPage(uid:number,enabled:boolean, filters:{q:string;cat:string;budget:string;sort:string;days:number;easy:boolean}) {
+export function useTaskPage(uid:number,enabled:boolean, filters:{q:string;cat:string;budget:string;sort:string;days:number;easy:boolean}, openCount?:number) {
   const key = new URLSearchParams({
     q:filters.q,cat:filters.cat,budget:filters.budget,sort:filters.sort,
     days:String(filters.days),easy:filters.easy?"1":"0"
@@ -31,7 +31,7 @@ export function useTaskPage(uid:number,enabled:boolean, filters:{q:string;cat:st
         });
     },160);
     return ()=>{active=false;clearTimeout(t);};
-  },[requestKey,enabled,retry]);
+  },[requestKey,enabled,retry,openCount]);
   const current=enabled && record?.key===requestKey ? record : undefined;
   function retryPage() {
     if(!enabled)return;

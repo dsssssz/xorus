@@ -10,7 +10,7 @@ export function History({ info, own = false, compact = false }: { info?: Reputat
   const [open, show] = useState(false);
   if (!info) return null;
   const title = info.portfolio ? "Отзывы и портфолио" : "Репутация заказчика";
-  const summary = info.count ? "★ " + info.rating + " · " + info.count + " " + plural(info.count, "отзыв", "отзыва", "отзывов") : "Пока нет оценок";
+  const summary = info.count ? "★ " + info.rating + " · " + info.count + " " + plural(info.count, "отзыв", "отзыва", "отзывов") : "Нет оценок";
   return <>
     <button className="show-history" onClick={() => show(true)}>{compact ? (info.portfolio ? title : "Открыть отзывы") : title + " · " + summary}</button>
     <Sheet open={open} onClose={() => show(false)} label={title}>
@@ -23,8 +23,8 @@ export function History({ info, own = false, compact = false }: { info?: Reputat
       {info.recent.map((review,i) => <p className="note" key={i}>★ {review.score} · {review.note}</p>)}
       {info.portfolio && <>
         <h3>Портфолио</h3>
-        {own && <p className="mut">В завершённой сделке нажми «В портфолио». Заказчики в твоих чатах увидят названия и категории последних 12 выбранных работ.</p>}
-        {!info.portfolio.length && <p>Работ пока нет.</p>}
+        {own && <p className="mut">Заказчики в чате видят названия и категории последних 12 работ из портфолио.</p>}
+        {!info.portfolio.length && <p>Нет работ.</p>}
         <div className={info.layout==="tiles"?"portfolio-tiles":""}>{info.portfolio.map((item,i) => <p key={i} className="card"><b>{item.title}</b><br/>{item.cat}</p>)}</div>
       </>}
     </Sheet>
@@ -54,7 +54,7 @@ export function DealFeedback({ deal, reload }: { deal: Deal; reload: () => void 
         <option value="">Выбери отзыв</option>
         {feedback.map(v => <option key={v}>{v}</option>)}
       </select>
-      <p className="mut">Оценку и отзыв можно оставить один раз. Они появятся в профиле участника без твоего имени.</p>
+      <p className="mut">Оценка и отзыв публикуются один раз без твоего имени.</p>
       <button className="btn black sm btn-action" disabled={busy || !score || !note} onClick={() => submit("review",{score,note})}>Оставить отзыв</button>
     </>}
     {deal.role === "teen" && (!deal.frozen || deal.featured) && <div>

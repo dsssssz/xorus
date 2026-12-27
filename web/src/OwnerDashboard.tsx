@@ -252,7 +252,7 @@ function Controls({c,reload}:{c:Control,reload:()=>Promise<void>}){
       </div>
     </div>
     <section className="oc-panel"><div className="oc-row"><h2>Журнал</h2><Pills items={["События","Действия"]} index={feed} select={setFeed}/></div>
-      {!events.length&&"Записей пока нет"}
+      {!events.length&&"Нет записей"}
       {events.map(e=><div key={e.id} className="oc-line"><small>{date(e.createdAt)} · {e.kind||e.action} {e.actorId?"· №"+e.actorId:""}</small>{e.message||e.detail}</div>)}
     </section>
   </>;

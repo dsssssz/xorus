@@ -125,19 +125,19 @@
     align-items: start; min-height: 0;
     padding: 0; margin: 0 0 6px; background: none; border: none;
   }
-  .tcard .tcard-band > :first-child, .tcard .task-cover, .tcard .tcard-pills,
+  .tcard .task-cover, .tcard .tcard-pills,
   .tcard .tfoot > :not(.bookmark), .app .feed .tcard .tfoot .respond-quick,
   .app .feed .tcard .tfoot .who, .tcard .tcard-band::before { display: none !important }
-  .tcard .tcard-band > :nth-child(2) {
+  .tcard .tcard-band > :first-child {
     display: flex; align-items: baseline; gap: 4px; white-space: nowrap;
     min-width: 0; overflow: hidden; order: 2;
   }
-  .tcard .tcard-band > :nth-child(2) small::before { content: "· "; color: #a1a1aa }
+  .tcard .tcard-band > :first-child small::before { content: "· "; color: #a1a1aa }
   .feed .tcard .tcard-band :is(strong,small) {
     font-size: 11.5px; color: #6e6e73; font-weight: 400; margin: 0; line-height: 1.3;
   }
   .tcard-band strong { overflow: hidden; text-overflow: ellipsis; min-width: 0 }
-  .tcard .tcard-band > :nth-child(2) small { flex: none }
+  .tcard .tcard-band > :first-child small { flex: none }
   .feed .tcard .tcard-band .tprice {
     order: -1; margin: 0; padding: 0 32px 0 0; color: #111; white-space: nowrap;
     font-size: 17px; font-weight: 700; line-height: 1.2; text-align: left; margin-left: 0; justify-self: start;

@@ -2196,7 +2196,12 @@ export class XorusDB {
     if (p === "/platform" && M === "GET") return this.platform();
     if (p === "/public/services" && M === "GET"){
       this.guestLimit(req,"pub",60);
-      return {services:this.services().map(s=>{ const {paused, ...card} = this.serviceCard(s); return card; })};
+      const summary = url.searchParams.get("summary")==="1";
+      return {services:this.services(0,summary).map(s=>{
+        const {paused, ...card} = this.serviceCard(s);
+        // Guest summaries contain aggregates only, never profile or file identifiers.
+        return summary ? {...card,reputation:{rating:s.rating,completed:s.deals}} : card;
+      })};
     }
     if (p === "/public/task-feed" && M === "GET") {
       this.guestLimit(req,"task-feed",120);
@@ -2900,13 +2905,18 @@ export class XorusDB {
         if(!profiles.has(id))profiles.set(id,this.reputation(id,"teen"));
         return profiles.get(id);
       };
+      const covers = new Map<number,number | undefined>();
+      const coverFor = (id:number)=>{
+        if(!covers.has(id)) covers.set(id,this.portfolioFor(id).find(item=>item.mediaType==="image")?.fileId);
+        return covers.get(id);
+      };
       const available = this.services(me.id).filter(s => !customer || !this.blockedPair(me.id,s.teen_id));
       const saved = new Set(this.q("SELECT teen_id FROM favorite_people WHERE customer_id=?",me.id).map(x=>x.teen_id));
       const orders = this.q(`SELECT o.*, u.name AS other FROM service_orders o JOIN users u ON u.id=CASE WHEN o.teen_id=? THEN o.customer_id ELSE o.teen_id END
         WHERE o.teen_id=? OR o.customer_id=? ORDER BY o.state='pending' DESC,o.id DESC LIMIT 100`,me.id,me.id,me.id);
       return {
         services:available.map(s=>({...this.serviceCard(s), mine:s.teen_id===me.id,
-          ...(customer ? {name:s.name, saved:saved.has(s.teen_id), reputation:profile(s.teen_id)} : {})})),
+          ...(customer ? {coverFileId:coverFor(s.teen_id),name:s.name, saved:saved.has(s.teen_id), reputation:profile(s.teen_id)} : {})})),
         orders:orders.map(o=>({id:o.id,title:o.title,price:o.price,days:o.days,state:o.state,chatId:o.chat_id,other:o.other})),
         favorites:customer ? this.q(`SELECT f.rowid AS favoriteId,coalesce((SELECT d.chat_id FROM deals d WHERE d.teen_id=f.teen_id AND d.customer_id=f.customer_id AND d.stage='paid' ORDER BY d.id DESC LIMIT 1),f.source_chat) AS chatId,u.name,u.id FROM favorite_people f JOIN users u ON f.teen_id=u.id
           WHERE f.customer_id=? AND u.status='active' AND u.consent=1 ORDER BY f.rowid DESC`,me.id)

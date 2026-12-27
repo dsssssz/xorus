@@ -8,7 +8,7 @@ import { CardGrid } from "./motion";
 import {searchItems} from "./taskSearch";
 import React,{lazy, Suspense, useEffect,useState} from "react";
 import {call,fileUrl} from "./api";
-import {XWatermark,XLoader,CategoryIcon,Icon,Sheet,toast,ago,Avatar,rub,plural,useWide} from "./ui";
+import {XWatermark,XLoader,Icon,Sheet,toast,ago,Avatar,rub,plural,useWide} from "./ui";
 import {History} from "./reputation";
 import {listingWarning} from "../../shared/listing";
 
@@ -143,14 +143,33 @@ function ServiceTools({id,title,price,days,canReport}:{
     {canReport && <button className="iconbtn" aria-label="Пожаловаться" aria-expanded={report}
       onClick={()=>setReport(!report)}><Icon n="flag" s={16}/></button>}
     {report && <div className="service-report">
-      <textarea className="input" rows={2} maxLength={700} aria-label="Причина жалобы" placeholder="Что не так с услугой?"
+      <textarea className="input" rows={2} maxLength={700} aria-label="Причина жалобы" placeholder="Причина жалобы"
         value={note} onChange={e=>setNote(e.target.value)}/>
       <button className="btn line sm" disabled={sending || !note.trim()} onClick={submit}>Отправить жалобу в поддержку</button>
     </div>}
   </>;
 }
 
-export function Services({createService,serviceOpened,role,consent,cats,q,cat,budget,days,sort,login,onCatalog,onCount,onMode,pickId,onPickHandled}:{createService?:boolean;serviceOpened?:()=>void;pickId?:number|null;onPickHandled?:()=>void;onMode:(mode:string)=>void;onCount:(n:number)=>void;onCatalog:(list:any[])=>void;role?:string;consent?:boolean;cats:string[];q:string;cat:string;budget:string;days:number;sort:string;login:()=>void}){
+function ServiceCover({service:s}:{service:any}) {
+  const sources = [s.coverUrl,s.cover,s.attachment,...[s.portfolio,s.reputation?.portfolio,s.attachments].flatMap(list=>Array.isArray(list)?list:[])];
+  const url = sources.map(item=>{
+    if(typeof item==="string")return item;
+    if(item?.mime && !item.mime.startsWith("image/"))return;
+    return item?.imageUrl || item?.image || item?.coverUrl || item?.url;
+  }).find(src=>typeof src==="string" && /^(https:\/\/|\/[^/]|\.\/|blob:)/.test(src));
+  const fileId = s.coverFileId ?? sources.find(item=>item?.fileId && item.mime?.startsWith("image/"))?.fileId;
+  const [file,setFile] = useState<{id:number;url:string}>();
+  useEffect(()=>{
+    if(url || !fileId)return;
+    let active=true;
+    fileUrl(fileId).then(src=>{if(active)setFile({id:fileId,url:src})}).catch(()=>{});
+    return ()=>{active=false};
+  },[url,fileId]);
+  const src = url || (file?.id===fileId ? file?.url : undefined);
+  return src ? <img key={src} className="service-cover" src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e=>e.currentTarget.removeAttribute("src")}/> : null;
+}
+
+export function Services({publish,resetFilters,createService,serviceOpened,role,consent,cats,q,cat,budget,days,sort,login,onCatalog,onCount,onMode,pickId,onPickHandled}:{publish:()=>void;resetFilters:()=>void;createService?:boolean;serviceOpened?:()=>void;pickId?:number|null;onPickHandled?:()=>void;onMode:(mode:string)=>void;onCount:(n:number)=>void;onCatalog:(list:any[])=>void;role?:string;consent?:boolean;cats:string[];q:string;cat:string;budget:string;days:number;sort:string;login:()=>void}){
   const requestConsent=useParentConsent();
   const [data,set]=useState<any>(),[error,fail]=useState(""),[busy,wait]=useState(false);
   const [mode,tab]=useState("Каталог"),[open,edit]=useState(false);
@@ -166,7 +185,7 @@ export function Services({createService,serviceOpened,role,consent,cats,q,cat,bu
     if (teen && consent) edit(true);
     serviceOpened?.();
   },[createService,serviceOpened,teen,consent]);
-  const path=role?"/services":"/public/services";
+  const path=role?"/services":"/public/services?summary=1";
   const revision=React.useRef(0);
   const reload=async()=>{
     const request=++revision.current;
@@ -225,6 +244,7 @@ export function Services({createService,serviceOpened,role,consent,cats,q,cat,bu
   const warning=listingWarning(form.title+" "+form.desc) || (unsupportedResult(form.desc)?deliveryHelp:"");
   return <section className="market">
     {!role && <div className="market-row market-demo">
+      {!!items.length && <button className="btn black sm" onClick={publish}>Разместить услугу</button>}
       {examples && <span>Примеры услуг и цен</span>}
       <button className="btn line sm" aria-pressed={examples} onClick={()=>showExamples(!examples)}>
         {examples ? "К каталогу" : "Посмотреть примеры"}
@@ -238,12 +258,12 @@ export function Services({createService,serviceOpened,role,consent,cats,q,cat,bu
         {["Каталог",...(teen?["Мои услуги"]:[]),...(customer?["Исполнители"]:[]),...(role?["Запросы"]:[])].map(v=>
           <button key={v} aria-pressed={v===mode} onClick={()=>tab(v)}>{v}{v==="Запросы"&&pending>0?" · "+pending:""}</button>)}
       </div>
-      {teen && <button className="btn black sm market-add-btn" onClick={requestConsent ?? (()=>consent?edit(true):toast("Для публикации заверши проверки в профиле"))}>+ Услуга</button>}
+      {teen && !!items.length && <button className="btn black sm market-add-btn" onClick={requestConsent ?? (()=>consent?edit(true):toast("Для публикации заверши проверки в профиле"))}>Разместить услугу</button>}
     </div>}
-    {error && <button className="note" onClick={reload}>{error} · Повторить</button>}
+
     {!data&&!error && <p className="empty"><XLoader />Загружаем услуги…</p>}
     {data && (mode==="Запросы" ? <>
-      {!data.orders.length && <p className="empty"><XWatermark />Здесь появятся запросы на услуги. До подтверждения чат не открывается.</p>}
+      {!data.orders.length && <div className="empty"><h3>Нет запросов</h3><button className="btn black sm" onClick={()=>tab("Каталог")}>К каталогу</button></div>}
       {data.orders.map((o:any)=><article className="card market-row" key={o.id}>
         <div><b>{o.title}</b><p>{o.other} · {rub(o.price)} · {daysText(o.days)}</p><span className="mut">{orderState[o.state]}</span></div>
         <div>{o.state==="pending" && (teen ? <>
@@ -253,7 +273,7 @@ export function Services({createService,serviceOpened,role,consent,cats,q,cat,bu
         {o.chatId && <a className="btn black sm market-request-primary" href={"#/chats/"+o.chatId}>В чат</a>}</div>
       </article>)}
     </> : mode==="Исполнители" ? <>
-      {!data.favorites.length && <p className="empty"><XWatermark />Нажми ☆ в чате или рядом с услугой, чтобы сохранить исполнителя.</p>}
+      {!data.favorites.length && <div className="empty"><h3>Нет избранных исполнителей</h3><button className="btn black sm" onClick={()=>tab("Каталог")}>К каталогу</button></div>}
       {data.favorites.map((f:any,i:number)=><article className="card market-row" key={i}>
         <div><b>{f.name}</b><History info={f.reputation}/></div>
         <div>{f.repeat&&<button className="xbtn xbtn-ok sm" onClick={()=>setRepeatOrder({dealId:f.repeat.dealId,chatId:f.chatId,title:f.repeat.title,desc:f.repeat.descr,price:f.repeat.amount,days:f.repeat.days})}>Повторить заказ</button>}
@@ -262,16 +282,23 @@ export function Services({createService,serviceOpened,role,consent,cats,q,cat,bu
         <FavoritePerson favoriteId={f.favoriteId} saved refresh={reload}/></div>
       </article>)}
     </> : <CardGrid className="grid tgrid">
-      {!items.length && !error && <p className="empty"><XWatermark />{!data && !examples ? "Загружаем услуги…" : scope.length?"По этим фильтрам услуг нет":mode==="Мои услуги"?"У тебя пока нет услуг":"Услуг пока нет"}</p>}
+      {!items.length && !error && <div className="empty">
+        <h3>{scope.length ? "Услуги не найдены" : "Нет услуг"}</h3>
+        
+        {scope.length ? <button className="btn black sm" onClick={resetFilters}>Сбросить фильтры</button> :
+          customer ? <a className="btn black sm" href="#/">К задачам</a> :
+          <button className="btn black sm" onClick={!role ? publish : requestConsent ?? (()=>consent?edit(true):toast("Для публикации заверши проверки в профиле"))}>Разместить услугу</button>}
+      </div>}
       {items.map(s=><article key={s.id} className="card tcard service" onClick={(e) => {
           if ((e.target as Element).closest("button,a,input,select,textarea")) return;
           if (!s.mine) confirm(s);
         }}>
+        <ServiceCover service={s}/>
         <div className="tcard-band">
-          <CategoryIcon name={s.cat} size={26} />
+
           <div style={{ minWidth: 0 }}>
             <strong>{s.cat}</strong>
-            <small><span className="days-full">{daysText(s.days)}</span><span className="days-short">{s.days} дн.</span></small>
+            <small>{daysText(s.days)}</small>
           </div>
           <div className="tprice num">{rub(s.price)}</div>
         </div>
@@ -281,8 +308,8 @@ export function Services({createService,serviceOpened,role,consent,cats,q,cat,bu
           <div className="tfoot">
             <div className="who">
               <div style={{ minWidth: 0 }}>
-                <b>{s.demo ? "Пример профиля" : s.name || "Исполнитель XORUS"}</b>
-                <span>{!s.demo && s.reputation?.rating ? "★ " + s.reputation.rating + " · " : ""}{!s.demo && s.reputation?.completed ? s.reputation.completed + " " + plural(s.reputation.completed, "сделка", "сделки", "сделок") : daysText(s.days)}</span>
+                <b>{s.name || "Исполнитель XORUS"}</b>
+                <span>{s.reputation?.rating ? "★ " + s.reputation.rating + " · " : ""}{s.reputation?.completed ? s.reputation.completed + " " + plural(s.reputation.completed, "сделка", "сделки", "сделок") : s.reputation ? "Нет сделок" : "Репутация недоступна"}</span>
               </div>
             </div>
             {customer && !s.demo && <FavoritePerson serviceId={s.id} saved={s.saved} refresh={reload}/>}
@@ -331,7 +358,7 @@ export function Services({createService,serviceOpened,role,consent,cats,q,cat,bu
           {order.reputation && <small>Сделок: {order.reputation.completed}</small>}
         </div> : <p>Исполнитель · {order.name}</p>)}
       </> : order?.price && <p>{rub(order.price)} · {daysText(order.days)}</p>}
-      {order?.demo ? <p>Так выглядит запрос на услугу. В этом примере заказ и чат не создаются.</p> : <p>Если исполнитель согласится, откроется чат. Оплата и условия сделки подтверждаются отдельно.</p>}
+      {order?.demo ? <p>Пример запроса без создания заказа и чата.</p> : <p>После согласия исполнителя откроется чат. Условия и оплата подтверждаются отдельно.</p>}
       <div className="market-row"><button className="btn ghost sm" onClick={()=>confirm(null)}>Отмена</button><button className="btn black sm" disabled={busy} onClick={()=>{if(order?.demo){confirm(null);}else if(!role){confirm(null);login();}else{act("/service-orders",order?.chatId?{chatId:order.chatId}:{serviceId:order?.id},"Запрос отправлен");}}}>{order?.demo ? "Понятно" : !role?"Войти для заказа":"Отправить запрос"}</button></div>
     </Sheet>
     {repeatOrder && <Suspense fallback={null}><RepeatOrderSheet open={!!repeatOrder} initial={repeatOrder} onClose={()=>setRepeatOrder(null)} onSent={reload} /></Suspense>}
@@ -346,7 +373,7 @@ export function Candidates({id}:{id:number}){
     <Sheet open={open} onClose={()=>show(false)} label="Сравнить отклики">
       <div className="sect"><h2 className="h2">Отклики · {rows.length}</h2><button className="btn ghost sm" onClick={()=>show(false)}>Закрыть</button></div>
       <div className="seg"><SilverBubble />{[["rating","Рейтинг"],["price","Цена"],["days","Срок"]].map(([key,title])=><button key={key} className={sort===key?"on":""} onClick={()=>choose(key)}>{title}</button>)}</div>
-      {!rows.length&&<p className="empty"><XWatermark />Пока нет доступных откликов.</p>}
+      {!rows.length&&<p className="empty"><XWatermark />Нет доступных откликов.</p>}
       {sorted.map(x=><div className="candidate" key={x.chatId}>
         <div className="trow"><b>{x.name} · ★ {x.reputation?.rating??"—"}</b><FavoritePerson chatId={x.chatId} saved={x.saved} refresh={load}/></div>
         <div>{rub(x.price)} · {daysText(x.days)} · {x.bid?"Цена исполнителя":"По задаче"}</div>
@@ -371,7 +398,7 @@ export function ChatTools({c,refresh}:{c:any;refresh:()=>void}){
     <Sheet open={!!values} onClose={()=>set(null)} label="Условия">
       <h2 className="h2">Предложить условия</h2>
       {values && <Terms price={values.amount} days={values.days} change={(amount,days)=>set({amount,days})}/>}
-      <p>Это предложение для обсуждения. Если оффер уже отправлен, его условия сохранятся. Перед принятием проверь сумму и срок.</p>
+      <p>Предложение не меняет отправленный оффер. Перед принятием сверь сумму и срок.</p>
       <button className="btn black wide" disabled={busy} onClick={async()=>{
         wait(true);
         try{if(requestConsent)return requestConsent();await call("/chats/"+c.id+"/bid",values);set(null);refresh();}catch(e){toast((e as Error).message);}finally{wait(false);}

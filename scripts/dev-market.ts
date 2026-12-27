@@ -163,46 +163,48 @@ const allowedAuth = [
   "/api/auth/email/start", "/api/auth/email/verify", "/api/auth/reset/start", "/api/auth/reset/verify", "/api/auth/reset/finish",
 ];
 
-Bun.serve({
+export async function marketRequest(req: Request) {
+  const path = new URL(req.url).pathname;
+  if (path.startsWith("/preview/")) return api.fetch(req);
+  if (path.startsWith("/api/")) {
+    if (path.startsWith("/api/auth/") && !allowedAuth.includes(path)) {
+      return Response.json({ error: "Для предпросмотра используй доступный способ входа" }, { status: 403 });
+    }
+    if (path==="/api/auth/tg/start" || path==="/api/tg/link") {
+      const res=await api.fetch(req);
+      if (!res.ok) return res;
+      const data=await res.json();
+      const payload=new URL(data.url).searchParams.get("start");
+      return Response.json({...data,url:"/api/dev/tg-login?token="+payload});
+    }
+    if (path==="/api/dev/tg-login") {
+      const token=new URL(req.url).searchParams.get("token");
+      if (!token || !/^(?:login_[a-f0-9]{48}|[a-f0-9]{32})$/.test(token)) return new Response("Invalid token",{status:400});
+      const headers={"Content-Type":"text/html;charset=utf-8","Cache-Control":"no-store"};
+      if (req.method==="GET") return new Response('<form method="post"><button name="user" value="1">Алиса</button> <button name="user" value="2">Борис</button></form>',{headers});
+      const second=(await req.formData()).get("user")==="2";
+      const id=second?800002:800001;
+      messages.delete(String(id));
+      await api.tgUpdate({message:{chat:{type:"private",id},from:{id,first_name:second?"Борис":"Алиса"},text:"/start "+token}});
+      if (!token.startsWith("login_")) return new Response("Проверь статус подключения в профиле XORUS");
+      const code=messages.get(String(id));
+      messages.delete(String(id));
+      return new Response(code?"<h1>"+code+"</h1>":"Запроси новую ссылку",{headers});
+    }
+    return api.fetch(req);
+  }
+  const name = path === "/" ? "/index.html" : path;
+  if (/^\/assets\/ocr\/(worker\.min\.js|core\.js|(?:rus|eng)\.traineddata\.gz)$/.test(name)) return new Response(Bun.file(join(root, name)));
+  if (!/^\/(index\.html|version\.json|manifest\.webmanifest|img\/[\w.-]+\.webp|fonts\/onest-(latin|cyrillic)-wght-normal\.woff2|icons\/[\w.-]+\.png|assets\/[\w.-]+\.(js|css))$/.test(name)) return new Response("404", { status: 404 });
+  const file = Bun.file(join(root, name));
+  if (!(await file.exists())) return new Response("404", { status: 404 });
+  if (name.endsWith(".html")) return new Response((await file.text()).replace(/<script>if\("serviceWorker".*?<\/script>/, "").replace(/<link rel="preconnect".*>/, "").replace("<body>", '<body><style>body:has(.convo) .demo-label{display:none}</style><div class="demo-label" style="background:#181a20;color:#fff;padding:6px;text-align:center;font-size:12px">Изолированный тестовый стенд XORUS · Только вымышленные данные</div>'), { headers: { "Content-Type": "text/html;charset=utf-8" } });
+  if (name.endsWith(".js")) return new Response((await file.text()).replaceAll("https://xorus-api.pitlane-taksimaga.workers.dev", "").replaceAll("xorus-token-v1", "xorus-localonly"), { headers: { "Content-Type": "text/javascript;charset=utf-8" } });
+  return new Response(file);
+}
+
+if (import.meta.main) Bun.serve({
   hostname: process.env.DEMO_HOST || "127.0.0.1",
   port: Number(process.env.DEMO_PORT || 3487),
-  async fetch(req) {
-    const path = new URL(req.url).pathname;
-    if (path.startsWith("/preview/")) return api.fetch(req);
-    if (path.startsWith("/api/")) {
-      if (path.startsWith("/api/auth/") && !allowedAuth.includes(path)) {
-        return Response.json({ error: "Для предпросмотра используй доступный способ входа" }, { status: 403 });
-      }
-      if (path==="/api/auth/tg/start" || path==="/api/tg/link") {
-        const res=await api.fetch(req);
-        if (!res.ok) return res;
-        const data=await res.json();
-        const payload=new URL(data.url).searchParams.get("start");
-        return Response.json({...data,url:"/api/dev/tg-login?token="+payload});
-      }
-      if (path==="/api/dev/tg-login") {
-        const token=new URL(req.url).searchParams.get("token");
-        if (!token || !/^(?:login_[a-f0-9]{48}|[a-f0-9]{32})$/.test(token)) return new Response("Invalid token",{status:400});
-        const headers={"Content-Type":"text/html;charset=utf-8","Cache-Control":"no-store"};
-        if (req.method==="GET") return new Response('<form method="post"><button name="user" value="1">Алиса</button> <button name="user" value="2">Борис</button></form>',{headers});
-        const second=(await req.formData()).get("user")==="2";
-        const id=second?800002:800001;
-        messages.delete(String(id));
-        await api.tgUpdate({message:{chat:{type:"private",id},from:{id,first_name:second?"Борис":"Алиса"},text:"/start "+token}});
-        if (!token.startsWith("login_")) return new Response("Проверь статус подключения в профиле XORUS");
-        const code=messages.get(String(id));
-        messages.delete(String(id));
-        return new Response(code?"<h1>"+code+"</h1>":"Запроси новую ссылку",{headers});
-      }
-      return api.fetch(req);
-    }
-    const name = path === "/" ? "/index.html" : path;
-    if (/^\/assets\/ocr\/(worker\.min\.js|core\.js|(?:rus|eng)\.traineddata\.gz)$/.test(name)) return new Response(Bun.file(join(root, name)));
-    if (!/^\/(index\.html|version\.json|manifest\.webmanifest|img\/[\w.-]+\.webp|fonts\/onest-(latin|cyrillic)-wght-normal\.woff2|icons\/[\w.-]+\.png|assets\/[\w.-]+\.(js|css))$/.test(name)) return new Response("404", { status: 404 });
-    const file = Bun.file(join(root, name));
-    if (!(await file.exists())) return new Response("404", { status: 404 });
-    if (name.endsWith(".html")) return new Response((await file.text()).replace(/<script>if\("serviceWorker".*?<\/script>/, "").replace(/<link rel="preconnect".*>/, "").replace("<body>", '<body><style>body:has(.convo) .demo-label{display:none}</style><div class="demo-label" style="background:#181a20;color:#fff;padding:6px;text-align:center;font-size:12px">Изолированный тестовый стенд XORUS · Только вымышленные данные</div>'), { headers: { "Content-Type": "text/html;charset=utf-8" } });
-    if (name.endsWith(".js")) return new Response((await file.text()).replaceAll("https://xorus-api.pitlane-taksimaga.workers.dev", "").replaceAll("xorus-token-v1", "xorus-localonly"), { headers: { "Content-Type": "text/javascript;charset=utf-8" } });
-    return new Response(file);
-  },
+  fetch: marketRequest,
 });

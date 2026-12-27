@@ -70,7 +70,7 @@ function SecurityPanel({close,onLogout}:{close:()=>void;onLogout:()=>void}) {
         {!s.current && <button className="btn line sm" disabled={busy} onClick={()=>act(s.id)}>Завершить</button>}
       </div>)}
       <details><summary>История входов за 30 дней</summary>
-        {!data.history.length && <p>Пока нет событий</p>}
+        {!data.history.length && <p>Нет событий</p>}
         {data.history.map((item,i)=><div className="security-line" key={i}>
           <div><b>{events[item.event]}</b><small>{item.device||"Устройство не определено"} · {dateTime(item.at)}</small></div>
         </div>)}
@@ -79,7 +79,7 @@ function SecurityPanel({close,onLogout}:{close:()=>void;onLogout:()=>void}) {
     </>}
     {data && lock && <form onSubmit={e=>{e.preventDefault();act();}}>
       <h3>Заморозить вход на 24 часа?</h3>
-      <p>Все устройства выйдут из аккаунта. Сроки сделок и автоприёмки продолжат идти.</p>
+      <p>Выход на всех устройствах не изменит сроки сделок и автоприёмки.</p>
       <p>{data.recovery?"Снять заморозку раньше можно через сброс пароля в подключённом Telegram.":"Снова войти можно будет через сутки."}</p>
       <label className="field"><span>Текущий пароль</span>
         <input required className="input" type="password" autoComplete="current-password" value={password} onChange={e=>change(e.target.value)}/>
@@ -210,7 +210,7 @@ export function ReleasePanel() {
         </div>
         <details open={ops.recentEvents.length > 0}>
           <summary>Журнал событий надёжности · {ops.recentEvents.length}</summary>
-          {!ops.recentEvents.length ? <p className="mut">Критических событий пока нет.</p> : (
+          {!ops.recentEvents.length ? <p className="mut">Нет критических событий.</p> : (
             <div className="ops-events-list">
               {ops.recentEvents.slice(0, 8).map((ev) => (
                 <div className="ops-event-row" key={ev.id} data-level={ev.level}>

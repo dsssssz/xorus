@@ -59,6 +59,6 @@ export function Activity({items,data,market,deals}:{items:Item[];data?:Insights;
       aria-pressed={i===selected} onClick={()=>select(i===selected?undefined:i)}>
       <i style={{animationDelay:i*24+"ms",height:Math.max(3,Math.round(78*x.value/peak))}}/>{x.tick}
     </button>)}</div>
-    <small className="mut">{!summary && "По последним операциям · "+items.length+" · "}МСК · {selected==null?"Выбери столбец для деталей":"Нажми ещё раз для итога"}</small>
+    <small className="mut">{!summary && "По последним операциям · "+items.length+" · "}МСК · {selected==null?"Итого":"За выбранный период"}</small>
   </section>;
 }

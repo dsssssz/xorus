@@ -1,0 +1,98 @@
+:root {
+  --page-max:1200px;
+  --page-pad-x:32px;
+  --studio-line:1px solid rgb(0 0 0 / 8%);
+  --studio-bg:#f5f5f7;
+}
+@media(max-width:768px){:root{--page-pad-x:16px}}
+#root :is(.page.feed,.site-hub.s5-sites,.xr-root,.trust,.page.profile-page) {
+  box-sizing:border-box;
+  width:calc(100% - 2 * var(--page-pad-x)) !important;
+  max-width:var(--page-max) !important;
+  margin-inline:auto !important;
+  padding-inline:0 !important;
+  min-width:0;
+}
+#root .app:has(.feed,.site-hub,.xr-root,.profile-page),#root .trust {background:var(--studio-bg)}
+#root .app :is(.topnav,.mhead,.xm-secbar-wrap){padding-inline:max(var(--page-pad-x),calc((100% - var(--page-max))/2))}
+#root :is(.feed,.site-hub,.xr-root,.trust,.profile-page) h1 {
+  font-size:clamp(26px,2.5vw,36px);line-height:1.13;letter-spacing:-.04em;
+}
+#root :is(.feed,.site-hub,.xr-root,.trust,.profile-page) h2 {font-size:clamp(20px,1.7vw,24px);letter-spacing:-.03em}
+#root .app :is(.empty,.s5-empty) {
+  grid-column:1/-1;background:white;border:var(--studio-line)!important;border-radius:18px;
+  text-align:center;padding:24px 16px;margin:12px 0;min-height:0;
+}
+#root :is(.empty,.s5-empty) h3{margin:0;font-size:19px;color:#141416}
+#root :is(.empty,.s5-empty) p{margin:6px auto 16px;color:#61646b}
+#root .sh-examples-block{margin-top:16px;padding-top:12px;border:0}
+#root .app .feed .tcard-band{background:none;border:0;min-width:0}
+#root .app .feed .tcard-band::before{display:none}
+#root .feed .tcard .tprice{background:none;box-shadow:none;color:#111113}
+#root .feed .tcard .ttitle{letter-spacing:-.025em;line-height:1.23;overflow-wrap:anywhere}
+#root .service-cover{width:100%;aspect-ratio:16/10;object-fit:cover;display:block}
+#root .service-cover:not([src]){display:none}
+@media(min-width:769px){
+  #root .app .feed .tcard-band{padding:18px 20px 4px;display:flex;align-items:start;gap:8px}
+  #root .feed .tcard-band small{margin-top:3px;font-size:13px}
+  #root .feed .tcard .ttitle{font-size:21px}
+  #root .feed .tcard .tprice{font-size:23px;margin-left:auto}
+  #root .feed .tcard-body{padding:12px 20px 18px}
+  #root .feed .feed-hero--vx5{min-height:0;padding:8px 0;gap:6px}
+  #root .feed .vx5-sculp{grid-column:3}
+  #root .feed .feed-hero--vx5 .sculpture{width:152px}
+  #root .feed .market-demo{margin:0 0 12px}
+  #root .feed .feed-hero-copy p{margin:6px 0}
+  #root .feed .feed-stats{margin-top:8px}
+  #root .feed .vx5-hairline{height:28px}
+  #root .feed .feed-controls{padding:8px 0 4px;gap:8px}
+  #root .app .page.feed .category-scroll{margin:0;padding:6px 0!important}
+  #root .feed .results-bar{padding-block:5px;margin:0 0 8px;min-height:0}
+  #root .app .page.feed :is(.market-switch a,.category-track button.chip,.discovery-tabs button,.xref-sort-btn){
+    height:36px!important;min-height:36px!important;padding-inline:12px;
+  }
+}
+@layer actions {
+  #root .app :is(.feed,.site-hub,.xr-root,.topnav,.mhead,.tabbar,.trust) :is(.btn.black,.s5-btn-pos,.plus,.respond-quick)::before{content:none!important}
+  #root .app :is(.market-tabs,.xr-row,.s5-sites-tabs,.xm-secbar,.topnav nav){background:transparent!important;box-shadow:none!important}
+  #root .app :is(.navlink,.xm-secbar a,.market-switch a,.category-track .chip,.discovery-tabs button,
+    .xref-sort-btn,.market-tabs button,.s5-sites-tabs button,.s5-btn-silver,.filters-button,.site-filter,.xr-toggle,
+    .xr-root button[aria-pressed],.filter-panel button[aria-pressed],.xm-sort-btn):not(.on,[aria-pressed=true],[aria-current=page],[aria-expanded=true]) {
+    background:white!important;color:#292b30!important;border:var(--studio-line)!important;box-shadow:none!important;
+  }
+  @media(hover:hover){
+    #root .app :is(.navlink,.xm-secbar a,.market-switch a,.chip,.xref-sort-btn,.s5-btn-silver,.filters-button,button[aria-pressed=false]):not(.on,[aria-current=page],[aria-pressed=true]):hover{background:#efeff2!important}
+  }
+  #root .app :is(.btn.black,.s5-btn-pos,.respond-quick){background:#111113!important;color:white!important;box-shadow:none!important}
+  #root :is(input,textarea,select){font-size:max(16px,1rem)!important}
+  @media(max-width:768px){
+    #root .app :is(.feed,.site-hub,.xr-root,.mhead,.profile-page,.trust) :is(button,.btn,.navlink,select,input:not([type=checkbox],[type=radio],[type=range])){
+      min-height:44px!important;min-width:44px!important;
+    }
+  }
+}
+@media(max-width:768px){
+  #root .app .feed .tcard .tfoot .who{display:flex!important;min-width:0;margin-top:8px;font-size:12px}
+  #root .feed .tcard .who :is(b,span){display:block;white-space:normal;overflow-wrap:anywhere}
+  #root .feed .tcard .who .avatar{display:none}
+  #root .feed .service-cover{border-radius:8px;margin-bottom:8px}
+  #root .app .feed .tcard .tcard-band>div:first-child{display:flex!important}
+}
+
+/* Radar wrapper should share the page canvas instead of a cut-off white panel. */
+#root .app .xr-root { background: transparent !important; }
+@layer actions {
+  @media (max-width: 768px) {
+    #root .app .feed button.xm-sort-btn,
+    #root .app .feed button.xm-sort-btn:not(.on,[aria-pressed=true],[aria-expanded=true]) {
+      background: transparent !important;
+      border: 0 !important;
+      box-shadow: none !important;
+      border-radius: 0 !important;
+      padding-right: 0 !important;
+    }
+  }
+}
+
+/* Copy cleanup removed filler lines under empty-state headings; keep the gap before the action. */
+#root :is(.empty,.s5-empty) h3 + :is(.btn,a.btn,.s5-btn-pos,button,a){margin-top:14px}

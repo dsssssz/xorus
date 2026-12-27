@@ -124,7 +124,7 @@ function Globe({active=false}:{active?:boolean}){
 
 function Phones(){
   return <>
-    <p>Если тебе угрожает опасность, сразу звони 112. Не жди ответа модератора. Обратись к взрослому, которому доверяешь.</p>
+    <p>Экстренные контакты</p>
     <a className="phone" href="tel:112"><b>112</b><span>Экстренные службы</span></a>
     <a className="phone" href="tel:124"><b>124</b><span>Телефон доверия с мобильного</span></a>
     <a className="phone" href="tel:88002000122"><b>8 800 2000 122</b><span>Детский телефон доверия</span></a>
@@ -132,10 +132,10 @@ function Phones(){
 }
 
 export function SafetyHelp({result,close}:{result:any;close:()=>void}){
-  return <Sheet open={!!result} onClose={close} label="Помощь рядом">
+  return <Sheet open={!!result} onClose={close} label="Помощь">
     <div className="profile-sheet">
-      <h2 className="h2">Помощь рядом</h2>
-      {result?.privateHelp && <p>Сообщение передано модератору. Собеседник его не увидит. Подключённый родитель получит уведомление о проверке без текста сообщения.</p>}
+      <h2 className="h2">Помощь</h2>
+      {result?.privateHelp && <p>Сообщение получил модератор. Собеседник его не видит, подключённый родитель получит только уведомление о проверке.</p>}
       <Phones/>
       <button className="btn line wide" onClick={close}>Закрыть</button>
     </div>
@@ -199,7 +199,7 @@ function detectRisk(chat:any) {
 }
 
 function guidance(kind:Concern|"unpaid") {
-  return kind==="unpaid" ? "Похоже, тебя просят начать до оплаты. Дождись статуса «На удержании» в сделке." : advice(kind);
+  return kind==="unpaid" ? "Возможна просьба начать до оплаты. Дождись статуса «На удержании»." : advice(kind);
 }
 
 export function KupolAlert({chat}:{chat:any}) {
@@ -242,7 +242,7 @@ const stages:Record<string,[string,string]>={
   cancelled:["Сделка отменена","Не начинай работу по отменённой сделке."]
 };
 function status(chat:any):[string,string]{
-  if(chat?.view!=="open")return ["Чат приостановлен","Писать сейчас нельзя. За помощью можно обратиться в поддержку."];
+  if(chat?.view!=="open")return ["Чат приостановлен","Чат закрыт для сообщений. Поддержка доступна."];
   const risk=detectRisk(chat);
   if(risk)return ["Обрати внимание",guidance(risk.kind)];
   return stages[chat?.deal?.stage]||["Без сделки","Согласуй условия в оффере. Дождись удержания денег и не переводи их напрямую."];
@@ -265,7 +265,7 @@ function Protect({chat,done}:{chat:any;done:(id:number,emergency:boolean)=>void}
     try{
       if(emergency){
         const r=await call("/reports",{chatId:chat.id,reason:"Мне небезопасно",note:"Срочная остановка чата"});
-        if(!r.frozen)throw Error("Остановка чата не подтверждена. Попробуй ещё раз.");
+        if(!r.frozen)throw Error("Остановка чата не подтверждена.");
         done(r.caseId,true);
       }else{
         const r=snapshot?await call("/safety/quiet",{chatId:chat.id,note}):
@@ -278,12 +278,12 @@ function Protect({chat,done}:{chat:any;done:(id:number,emergency:boolean)=>void}
   }
   return <div className="protect">
     <button className="btn black wide" disabled={busy} onClick={()=>send(true)}><Icon n="flag" s={18}/>Остановить чат и пожаловаться</button>
-    <p>Остановит переписку для обоих сразу после подтверждения сервером.</p>
+    <p>После подтверждения сервером чат остановится для обоих.</p>
     {!writing?<button className="btn line wide" disabled={busy} onClick={()=>write(true)}>Тихая проверка</button>:
       <div className="quiet-form">
         <b>Тихая проверка</b>
-        <p>Чат останется открытым. Собеседник не получит уведомления. {snapshot?"Модератор увидит комментарий и до 20 последних видимых текстовых сообщений. При опасности он может остановить чат.":"В поддержку уйдут номер чата и твой комментарий. Опиши, что тебя беспокоит."}</p>
-        <textarea className="input" rows={3} maxLength={400} value={note} onChange={e=>setNote(e.target.value)} aria-label="Комментарий для проверки" placeholder="Что произошло?"/>
+        <p>Чат останется открытым. Собеседник не получит уведомления. {snapshot?"Модератор увидит комментарий и до 20 последних видимых текстовых сообщений. При опасности он может остановить чат.":"Поддержка получит номер чата и комментарий."}</p>
+        <textarea className="input" rows={3} maxLength={400} value={note} onChange={e=>setNote(e.target.value)} aria-label="Комментарий для проверки" placeholder="Комментарий"/>
         <div className="sect"><button className="btn ghost sm" disabled={busy} onClick={()=>write(false)}>Отмена</button>
         <button className="btn black sm" disabled={busy} onClick={()=>send(false)}>Попросить проверить</button></div>
       </div>}
@@ -336,7 +336,7 @@ export function Kupol({market,uid,compact,chat,onReport,onPause,onChange}:{onCha
         </div>}
         {receipt&&chat?.view==="open"&&<div className="note" role="status">{receipt}</div>}
         {chat?.kupolVersion>=4&&<button className="btn line wide" onClick={async()=>{
-          if(!chat.blockedByMe&&!confirm("Отключить общение и новые заказы во всех чатах с этим человеком? Предложения без ответа будут отозваны. Для действующих сделок остаётся доступен спор."))return;
+          if(!chat.blockedByMe&&!confirm("Заблокировать все чаты и новые заказы с этим пользователем? Предложения без ответа будут отозваны, споры по текущим сделкам останутся доступны."))return;
           try{await call("/blocks",{chatId:chat.id,block:!chat.blockedByMe});onChange?.();close();toast(chat.blockedByMe?"Блокировка снята":"Собеседник заблокирован");}catch(e){toast((e as Error).message);}
         }}>{chat.blockedByMe?"Разблокировать":"Заблокировать собеседника"}</button>}
         {onReport&&chat&&<Protect chat={chat} done={done}/>}
@@ -346,8 +346,8 @@ export function Kupol({market,uid,compact,chat,onReport,onPause,onChange}:{onCha
         <div className="sect"><h3>Мои обращения</h3>
           {market && <button className="btn ghost sm" disabled={!cases&&!error} onClick={()=>reload(v=>v+1)}>Обновить</button>}</div>
         {!cases && <p role="status">{error||"Загрузка…"}</p>}
-        {market && cases?.length===0 && <p>Здесь появятся твои жалобы и обращения в поддержку.</p>}
-        {!market && <p>Здесь видны номера обращений, отправленных из этой вкладки. Ответ ищи в уведомлениях.</p>}
+        {market && cases?.length===0 && <p>Нет обращений.</p>}
+        {!market && <p>Номера обращений из этой вкладки. Ответы — в уведомлениях.</p>}
         <div className="safety-list">{cases?.map(c=><div className="logi" key={c.id}>
           <b>{market?names[c.type]||"Обращение":c.quiet?"Тихая проверка":"Жалоба"} № {c.id}</b>
           <p>{!market?"Отправлено":c.status==="open"?"На проверке":"Рассмотрено"} · {new Date(c.updatedAt||c.createdAt).toLocaleDateString("ru-RU")}</p>
@@ -355,7 +355,7 @@ export function Kupol({market,uid,compact,chat,onReport,onPause,onChange}:{onCha
         <a className="btn line wide" href="#/appeal" onClick={close}>Решения и апелляции</a>
         <h3>Переписка и сделки</h3>
         <p>Купол может скрыть контакты или приостановить чат. Фильтр может ошибиться. Не отправляй коды, документы и деньги собеседнику.</p>
-        <p>Начинай работу после оплаты и удержания денег в сделке. Если возник спор, открой его в сделке.</p>
+        <p>Начало работы — после удержания оплаты. Споры открываются в сделке.</p>
       </div>
     </Sheet>
   </>;

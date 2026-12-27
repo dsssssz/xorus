@@ -447,7 +447,6 @@ export function HeroPassCarousel({ tasks, count, maxPrice, services, tone, onOpe
       <div className="vx5-dots">
         {[0, 1, 2, 3, 4].map(i => <i key={i} className={activeDot === i ? "on" : ""} />)}
       </div>
-      <span className={"vx5-hint-text" + (interacted ? " gone" : "")}>потяни в сторону · 2× клик — оборот</span>
     </div>
   </div>;
 }

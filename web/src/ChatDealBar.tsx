@@ -100,7 +100,7 @@ export function ChatDeliveryCard({ deal: d, active, busy, at, onAccept, onDisput
     {active && review && d.role === "customer" ?
       disputing ? <>
         <textarea autoFocus aria-label="Причина спора" rows={3} maxLength={300} value={reason} disabled={busy}
-          onChange={e => setReason(e.target.value)} placeholder="Что не совпало с условиями сделки?" />
+          onChange={e => setReason(e.target.value)} placeholder="Нарушенные условия сделки" />
         {reason.trim().length < 3 && <div className="cd-info" role="status">Укажи причину спора — минимум 3 символа.</div>}
         <div className="cd-row">
           <button className="cd-primary" disabled={busy || reason.trim().length < 3} onClick={() => onDispute(reason.trim())}>Открыть спор</button>
@@ -125,7 +125,7 @@ export function ChatDeliverSheet({ busy, close, submit }: {
   return <Sheet open label="Сдать работу" onClose={close}>
     <div className="cd cd-sheet">
       <h2 className="h2">Сдать работу</h2>
-      <textarea rows={4} maxLength={600} aria-label="Описание результата" placeholder="Опиши, что получилось и какие файлы ты прикрепляешь"
+      <textarea rows={4} maxLength={600} aria-label="Описание результата" placeholder="Результат и файлы"
         value={note} disabled={busy} onChange={e => setNote(e.target.value)} />
       <span>{deliveryHelp}</span>
       <label>Файлы результата

@@ -5,22 +5,22 @@ import { XEmblem, toast, Icon, XWatermark } from "./ui";
 import "./trust.css";
 
 const steps = [
-  ["Поставь задачу или выбери исполнителя", "Опиши результат, бюджет и срок. Обсуди детали в чате и закрепи условия сделки."],
+  ["Создай задачу или выбери исполнителя", "Согласуй результат, бюджет и срок в чате и укажи их в сделке."],
   ["Зарезервируй сумму", "Деньги останутся в резерве до приёмки."],
-  ["Проверь результат за 72 часа", "Сверь работу с условиями. Подтверди приёмку, чтобы исполнитель получил выплату, или открой спор."]
+  ["Проверь результат за 72 часа", "Подтверди приёмку для выплаты исполнителю или открой спор при нарушении условий."]
 ];
 const protection = [
-  ["Антифишинг", "Купол распознаёт попытки увести тебя из чата или запросить личные данные."],
+  ["Антифишинг", "Купол выявляет запросы личных данных и попытки перевести общение в другой чат."],
   ["Файлы и ссылки", "Купол проверяет вложения и ссылки и блокирует опасные сообщения."],
-  ["Автоприёмка", "Если за 72 часа после сдачи спор не открыт, система примет работу и отправит выплату."],
-  ["Честный арбитраж", "При споре модератор сверит работу с условиями и перепиской. Возможны раздел суммы 50/50 или возврат."]
+  ["Автоприёмка", "Без спора приёмка и выплата происходят автоматически через 72 часа после сдачи."],
+  ["Арбитраж", "При споре модератор сверит работу с условиями и перепиской. Возможны раздел суммы 50/50 или возврат."]
 ];
 
 export function HowItWorks({create,switchMode}: {create: () => void; switchMode:boolean}) {
   return <main className="trust">
     <XEmblem h={54}/>
     <h1>Как работает XORUS и защита Купол</h1>
-    <p className="trust-lead">Договорись о результате в чате. Пока ты проверяешь работу, деньги остаются в резерве.</p>
+    <p className="trust-lead">Условия согласуются в чате, деньги остаются в резерве до конца проверки.</p>
     <ol>{steps.map(([title,text],i) => <li key={title}><span>0{i+1}</span><h2>{title}</h2><p>{text}</p></li>)}</ol>
     <section><h2>Защита Купол</h2>
       <div>{protection.map(([title,text]) => <article key={title}><strong>{title}</strong><p>{text}</p></article>)}</div>
@@ -30,9 +30,9 @@ export function HowItWorks({create,switchMode}: {create: () => void; switchMode:
         <p>До оплаты зафиксируй результат, цену, срок и число правок. Если возникнет спор, укажи, какой пункт нарушен.</p>
       </header>
       <div>
-        <article><strong>Только по зафиксированным условиям</strong><p>Арбитр принимает решение строго по зафиксированным условиям сделки и переписке в чате XORUS.</p></article>
+        <article><strong>Только по зафиксированным условиям</strong><p>Арбитр учитывает только условия сделки и переписку в XORUS.</p></article>
         <article><strong>Без субъективных возвратов</strong><p>«Просто не нравится» без нарушения зафиксированного пункта условий не даёт оснований для возврата.</p></article>
-        <article><strong>4 исхода спора</strong><p>Арбитр может назначить выплату исполнителю, возврат заказчику, разделение бюджета 50/50 (split) или доработку по зафиксированным условиям.</p></article>
+        <article><strong>4 исхода спора</strong><p>Возможны выплата исполнителю, возврат заказчику, раздел 50/50 или доработка по условиям сделки.</p></article>
         <article><strong>Сроки и независимая апелляция</strong><p>Разбор обычно занимает 1–2 дня. Апелляцию по финансовому спору всегда пересматривает другой арбитр.</p></article>
       </div>
     </section>
@@ -131,10 +131,10 @@ export function PublicProfile({id}: {id:number}) {
       {user.bio && <p className="trust-lead">{user.bio}</p>}
       <p>Рейтинг {user.rating ?? "—"} · Завершённых сделок — {user.completedDeals}{user.repeatDealsCount>0 && " · Повторных сделок — "+user.repeatDealsCount}</p>
       <section><h2>Портфолио</h2><div>{user.portfolio.length ? user.portfolio.map((item,i) =>
-        <article key={i}><strong>{item.title}</strong><p>{item.description}</p></article>) : "Работ пока нет"}</div></section>
+        <article key={i}><strong>{item.title}</strong><p>{item.description}</p></article>) : "Нет работ"}</div></section>
       <section><h2>Отзывы ({user.reviewsCount})</h2><div>{user.reviews.length ? user.reviews.map((review,i) =>
         <article key={i}><strong>{review.name} · {review.rating}/5</strong><p>{review.comment}</p>
-          <small>{new Date(review.date).toLocaleDateString("ru-RU")}</small></article>) : <div className="empty"><XWatermark/>Отзывов пока нет</div>}</div></section>
+          <small>{new Date(review.date).toLocaleDateString("ru-RU")}</small></article>) : <div className="empty"><XWatermark/>Нет отзывов</div>}</div></section>
     </> : <p role="status">{error || "Загрузка профиля…"}</p>}
     <div className="trust-actions"><a href="#/">Перейти к задачам</a>{user && <ShareProfile name={user.name} id={id}/>}</div>
   </main>;

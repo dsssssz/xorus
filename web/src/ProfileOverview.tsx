@@ -171,8 +171,8 @@ export function ProfilePortfolioCard({ info, uid, market, refresh }: { info: Rep
               </svg>
             </span>
             <div className="portfolio-empty-copy">
-              <b>Пока без работ на витрине</b>
-              <p>В завершённой сделке нажми «В портфолио» — заказчики увидят лучшие работы прямо в чатах.</p>
+              <b>Нет работ в портфолио</b>
+              <p>Работы из завершённых сделок видны заказчикам в чате после добавления в портфолио.</p>
             </div>
           </div>
         )
@@ -193,8 +193,8 @@ export function ProfilePortfolioCard({ info, uid, market, refresh }: { info: Rep
             </svg>
           </span>
           <div className="portfolio-empty-copy">
-            <b>Оценки появятся после сделок</b>
-            <p>Здесь будут оценки из завершённых сделок.</p>
+            <b>Нет оценок</b>
+            
           </div>
         </div>
       )}

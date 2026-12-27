@@ -197,16 +197,16 @@ function ConsultForm({query,context,close}:{query:string;context:ReturnType<type
       const data=await call<Result>("/ai/consult",{query,mode,priority:priority??0,saveProfile:false,context,history:previous});
       if(seq.current!==id)return;
       if(typeof data.reply!=="string"||!data.reply.trim()||!Array.isArray(data.items)){
-        setError("Не удалось прочитать ответ XORUS. Попробуй ещё раз.");
+        setError("Не удалось прочитать ответ XORUS.");
         return;
       }
       history.current=[...previous.slice(-4),{role:"user",text:query},{role:"assistant",text:data.reply}];
       set(data);
     }catch(e){
-      if(id===seq.current)setError(e instanceof ApiError && /[а-яё]/i.test(e.message)?e.message:"Не удалось получить ответ XORUS. Попробуй ещё раз.");
+      if(id===seq.current)setError(e instanceof ApiError && /[а-яё]/i.test(e.message)?e.message:"Не удалось получить ответ XORUS.");
     }finally{if(seq.current===id)wait(false)}
   }
-  useEffect(()=>{content.current?.scrollTo(0,0)},[result,error,busy]);
+  useEffect(()=>{content.current?.scrollTo(0,keyboard ? content.current.scrollHeight : 0)},[result,error,busy,keyboard]);
   const voice=useVoice(message=>void submit(message),()=>toggleKeyboard(true));
   useEffect(()=>{
     const el=dialog.current!;
@@ -259,11 +259,15 @@ function ConsultForm({query,context,close}:{query:string;context:ReturnType<type
     close();location.hash=item.kind==="task"?"/task/"+item.id:"/services";
     window.dispatchEvent(new Event("consultSelection"));
   }
-  return createPortal(<div ref={dialog} className="ai-studio" role="dialog" aria-modal="true" aria-label="XORUS">
+  return createPortal(<div ref={dialog} className={keyboard?"ai-studio text-chat":"ai-studio"} role="dialog" aria-modal="true" aria-label="XORUS">
     <div ref={panel} className="ai-viewport">
-      <div className="ai-status" role="status">{voice.listening?"Слушаю…":busy?"Анализирую…":"XORUS"}</div>
+      <div className="ai-status" role="status">{keyboard && <ParticleSphere variant="mini" state={state} size={72}/>}{voice.listening?"Слушаю…":busy?"Анализирую…":keyboard?"ИИ-компаньон XORUS":"XORUS"}</div>
       <div className={"ai-content"+(answer||error?" answered":"")} ref={content}>
-        <div className="ai-orbit"><ParticleSphere state={state} size={264} interactive audioLevel={voice.level}/></div>
+        {keyboard ? <>
+          {!history.current.length && !busy && <p className="chat-turn">Подберу задачу или исполнителя по бюджету.</p>}
+          {history.current.slice(0,answer?-1:undefined).map((turn,i)=><p key={i} className={"chat-turn "+turn.role}>{turn.text}</p>)}
+          {busy && <p className="chat-turn user">{last.current.value}</p>}
+        </> : <div className="ai-orbit"><ParticleSphere state={state} size={264} interactive audioLevel={voice.level}/></div>}
         {state==="idle"&&!error&&<div className="ai-actions">{chips.map(c=><button key={c} onClick={()=>submit(c)}>{c}</button>)}</div>}
         {error&&<div className="ai-answer" role="alert"><p>{error}</p></div>}
         {answer&&<div className="ai-answer" aria-live="polite">

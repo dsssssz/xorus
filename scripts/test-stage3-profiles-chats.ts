@@ -191,6 +191,10 @@ let portfolioDealItem = 0;
 {
   const add = (body: object, expected = 200, tok = T) => req("/me/portfolio", tok, body, expected);
   const a = await add({ title: "Афиша фестиваля", descr: "Собственная работа", voluntary: true, data: PNG, fileName: "poster.png", mime: "image/png" });
+  const service = (await req("/services", C)).services.find((s: any) => s.title === "Нарисую афишу для концерта");
+  assert(service?.coverFileId && service.coverFileId === a.items[0].fileId, "customer sees available portfolio photo");
+  const guest = (await req("/public/services?summary=1")).services.find((s: any) => s.id === service.id);
+  assert(guest && !("coverFileId" in guest) && !("name" in guest), "guest sees only aggregate reputation");
   await add({ title: "Без подтверждения", voluntary: false, data: PNG, fileName: "a.png" }, 400);
   await add({ title: "Без файла", voluntary: true }, 400);
   await add({ title: "Документ вместо фото", voluntary: true, data: Buffer.from("%PDF-1.4 test").toString("base64"), fileName: "doc.pdf" }, 400);

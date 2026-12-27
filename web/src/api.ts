@@ -174,7 +174,7 @@ async function scanPhoto(data:string){
   try {
     await worker.setParameters({tessedit_pageseg_mode:PSM.SPARSE_TEXT});
     const result=await worker.recognize(cv);
-    if(photoContact(result.data.text))throw new ApiError(400,"Похоже, на фото есть телефон, ссылка или ник. Закрой контакты перед отправкой.");
+    if(photoContact(result.data.text))throw new ApiError(400,"Возможные контакты на фото. Скрой телефон, ссылку или ник.");
   } finally {await worker.terminate();}
 }
 let scanning=false;
@@ -184,7 +184,7 @@ export async function uploadPhoto(f: File, kind: "chat" | "deal" | "evidence" | 
   if(kind!=="evidence" && kind!=="appeal"){
     if(scanning)throw new ApiError(409,"Дождись проверки предыдущего фото.");
     scanning=true;
-    const timeoutError=new ApiError(503,"Не удалось проверить фото. Оно не отправлено. Проверь подключение и повтори.");
+    const timeoutError=new ApiError(503,"Ошибка проверки. Фото не отправлено.");
     let timeout:number|undefined;
     window.dispatchEvent(new CustomEvent("xorus-scan",{detail:true}));
     try{

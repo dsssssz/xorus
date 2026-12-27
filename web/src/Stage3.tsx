@@ -157,7 +157,7 @@ export function TaskManagePanel(p: {
             <label className="field"><span>Бюджет (₽)</span><input className="input" type="number" min={500} max={50000} value={price} onChange={e => setPrice(e.target.value)} /></label>
             <label className="field"><span>Срок (дней)</span><input className="input" type="number" min={1} max={30} value={days} onChange={e => setDays(e.target.value)} /></label>
           </div>
-          <p className="mut" style={{ margin: 0, fontSize: 12.5 }}>При изменении цены, срока или заметной правке ТЗ все откликнувшиеся исполнители получат уведомление. Уже принятые офферы не меняются.</p>
+          <p className="mut" style={{ margin: 0, fontSize: 12.5 }}>Откликнувшиеся получат уведомление об изменении цены, срока или существенных правках ТЗ. Принятые офферы не изменятся.</p>
           <div className="xpanel-actions">
             <button type="button" className="xbtn xbtn-ok sm" disabled={busy} onClick={saveEdit}>Сохранить изменения</button>
             <button type="button" className="xbtn xbtn-silver sm" disabled={busy} onClick={() => setEditing(false)}>Отмена</button>
@@ -207,7 +207,7 @@ export function MyTasksSection() {
   if (!tasks.length) return (
     <section className="card bento-card bento-tasks">
       <div className="bento-head"><h2 className="h2">Мои задачи</h2><a className="btn text sm" href="#/new">+ Новая</a></div>
-      <div className="note">Задач пока нет.</div>
+      <div className="note">Нет задач.</div>
     </section>
   );
   return (
@@ -359,14 +359,14 @@ export function PortfolioShowcase3D(p: { userId: number; editable?: boolean; dea
         </div>
       ) : (
         <div style={{ padding: "14px 12px", borderRadius: 14, background: "#ffffff", border: "1px dashed rgba(15,23,42,0.16)", fontSize: 13.5, color: "#4b5563" }}>
-          Примеров пока нет. Добавь до трёх работ с фото или коротким видео — заказчики увидят их при сравнении откликов.
+          Нет примеров работ.
         </div>
       )}
 
       <Sheet open={open} onClose={() => setOpen(false)} label="Новый пример в портфолио">
         <h2 className="h2">Добавить в портфолио</h2>
         <label className="field"><span>Название работы</span><input className="input" maxLength={80} placeholder="Обложка YouTube-выпуска" value={title} onChange={e => setTitle(e.target.value)} /></label>
-        <label className="field"><span>Короткое описание</span><textarea className="input" rows={2} maxLength={300} placeholder="Что сделано и какой результат" value={descr} onChange={e => setDescr(e.target.value)} /></label>
+        <label className="field"><span>Короткое описание</span><textarea className="input" rows={2} maxLength={300} placeholder="Результат работы" value={descr} onChange={e => setDescr(e.target.value)} /></label>
         <label className="field">
           <span>Фото (PNG/JPG/WebP) или видео (MP4/WebM/MOV)</span>
           <input className="input" type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,video/quicktime" onChange={e => setFile(e.target.files?.[0] || null)} />
@@ -449,7 +449,7 @@ export function RepeatOrderSheet(p: {
       <h2 className="h2">Повторный заказ</h2>
       <span className="trust-pill">Постоянный клиент · повторная сделка{p.initial?.pairCompletedDeals ? " · сделок: "+p.initial.pairCompletedDeals : ""}</span>
       <p>Повторный заказ оформляется как обычная сделка через Сейф.</p>
-      <p className="mut" style={{ marginTop: 0 }}>Измени ТЗ, срок или сумму под новую задачу — исполнитель получит запрос и сможет подтвердить условия.</p>
+      <p className="mut" style={{ marginTop: 0 }}>Исполнитель получит обновлённые ТЗ, срок и сумму для подтверждения.</p>
       <label className="field"><span>Название задачи</span><input className="input" maxLength={90} value={title} onChange={e => setTitle(e.target.value)} /></label>
       <label className="field"><span>Техническое задание</span><textarea className="input" rows={3} maxLength={1200} value={desc} onChange={e => setDesc(e.target.value)} /></label>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
@@ -579,7 +579,7 @@ export function SupportCenter(p: { loggedIn: boolean; initialDealId?: number | n
         </label>
         <label className="field">
           <span>Опиши вопрос</span>
-          <textarea className="input" rows={3} maxLength={1000} placeholder="Коротко расскажи, что произошло и чем помочь" value={text} onChange={e => setText(e.target.value)} />
+          <textarea className="input" rows={3} maxLength={1000} placeholder="Описание проблемы" value={text} onChange={e => setText(e.target.value)} />
         </label>
         {err && <div className="err" style={{ marginBottom: 8 }}>{err}</div>}
         <button type="button" className="xbtn xbtn-ok wide" disabled={busy || text.trim().length < 10} onClick={createTicket}>
@@ -594,7 +594,7 @@ export function SupportCenter(p: { loggedIn: boolean; initialDealId?: number | n
         </div>
 
         {!tickets.length ? (
-          <p className="mut" style={{ margin: 0 }}>Обращений пока нет.</p>
+          <p className="mut" style={{ margin: 0 }}>Нет обращений.</p>
         ) : (
           <div className="xticket-grid">
             {tickets.map((t) => {
@@ -629,7 +629,7 @@ export function SupportCenter(p: { loggedIn: boolean; initialDealId?: number | n
                           className="input"
                           rows={2}
                           style={{ flex: "1 1 220px", margin: 0 }}
-                          placeholder="Продолжить диалог в этом обращении…"
+                          placeholder="Сообщение"
                           value={replyText}
                           onChange={e => setReplyText(e.target.value)}
                         />

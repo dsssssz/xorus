@@ -1,3 +1,4 @@
+import {SiteMockupPreview} from "./SiteMockupPreview";
 import { useCompactLayout } from "./useCompactLayout";
 import { LoadError } from "./LoadError";
 import { SilverBubble } from "./SilverBubble";
@@ -71,7 +72,7 @@ const DEMO_EXAMPLES: DemoExample[] = [
     id: "ex-detailing",
     kind: "asset",
     cover: "detailing",
-    title: "Пример: Готовый сайт детейлинг-студии + 340 заявок/мес",
+    title: "Готовый сайт детейлинг-студии",
     niche: "Авто и детейлинг",
     city: "Краснодар",
     price: 145000,
@@ -79,13 +80,13 @@ const DEMO_EXAMPLES: DemoExample[] = [
     revenue: 210000,
     leads: "340 заявок/мес",
     bundle: "Домен + код + база + CRM",
-    description: "Образец оформления карточки готового сайта с метриками, комплектацией и источниками заявок.",
+    description: "Каталог услуг, калькулятор стоимости и сбор заявок в CRM.",
   },
   {
     id: "ex-barber",
     kind: "asset",
     cover: "barber",
-    title: "Пример: Лендинг + CRM для барбершопа",
+    title: "Лендинг + CRM для барбершопа",
     niche: "Бьюти и барбершопы",
     city: "Краснодар",
     price: 48000,
@@ -93,18 +94,18 @@ const DEMO_EXAMPLES: DemoExample[] = [
     revenue: 95000,
     leads: "140 заявок/мес",
     bundle: "Домен + код + виджет записи",
-    description: "Образец карточки компактного готового сайта с онлайн-записью.",
+    description: "Выбор мастера, расписание и онлайн-запись.",
   },
   {
     id: "ex-order-clinic",
     kind: "order",
-    title: "Пример: Сайт семейной клиники под ключ",
+    title: "Сайт семейной клиники под ключ",
     niche: "Медицина",
     city: "Москва",
     price: 85000,
     days: 14,
     stack: "React / Next",
-    description: "Образец оформления заказа на разработку сайта: чёткий бюджет, срок, стек и объём работ.",
+    description: "Каталог врачей, расписание и запись на приём.",
   },
 ];
 
@@ -243,6 +244,7 @@ export function SitesView({ me }: { me?: any }) {
     void load();
   }, [load]);
 
+  const filtered = mine || query.trim() || budget || niche !== "Все ниши";
   const demoList = DEMO_EXAMPLES.filter((ex) => ex.kind === kind);
 
   return (
@@ -251,18 +253,18 @@ export function SitesView({ me }: { me?: any }) {
         <div>
           <h1>Сайты</h1>
           <p className="s5-sub">
-            Реальный каталог готовых сайтов и заказов на разработку. Все бронирования и отклики оформляются через единую сделку и сейф XORUS.
+            Готовые проекты и заказы на разработку.
           </p>
         </div>
-        {me ? (
+        {!!listings.length && (me ? (
           <button type="button" className="s5-btn-pos" onClick={() => setPublishing(true)}>
             + Разместить лот
           </button>
         ) : (
           <a className="s5-btn-pos" href="#/login">
-            {compact ? "Войти" : "Войти, чтобы разместить или забронировать"}
+            Разместить лот
           </a>
-        )}
+        ))}
       </div>
 
       <div>
@@ -286,7 +288,7 @@ export function SitesView({ me }: { me?: any }) {
         <input
           type="search"
           aria-label="Поиск по сайтам"
-          placeholder="Поиск по названию, городу или нише…"
+          placeholder="Название, город или ниша"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
@@ -317,35 +319,26 @@ export function SitesView({ me }: { me?: any }) {
 
       {err ? <LoadError message={err} retry={load} /> : loading && !listings.length ? (
         <div className="s5-empty">
-          <p>Загружаем реальный каталог...</p>
+          <p>Загружаем каталог…</p>
         </div>
       ) : !listings.length ? (
         <div className="s5-empty">
-          <h3>Реальных лотов по этим фильтрам пока нет</h3>
-          <p>
-            Размести свой готовый сайт или заказ на разработку — отклики и бронирования сразу переводятся в единую сделку XORUS с сейфом.
-          </p>
-          {me ? (
+          <h3>{filtered ? "Лоты не найдены" : "Нет лотов"}</h3>
+          {filtered ? <button className="s5-btn-pos" onClick={()=>{
+            setMine(false); setQuery(""); setNiche("Все ниши"); setBudget("");
+          }}>К каталогу</button> : me ? (
             <button type="button" className="s5-btn-pos" onClick={() => setPublishing(true)}>
-              + Разместить первый лот
+              + Разместить лот
             </button>
           ) : (
-            <a className="s5-btn-pos" href="#/login">Войти в аккаунт</a>
+            <a className="s5-btn-pos" href="#/login">Разместить лот</a>
           )}
         </div>
       ) : (
         <CardGrid className="s5-sites-grid">
           {listings.map((item) => (
             <article className="s5-site-card sh-card" key={item.id} onClick={() => setSelectedId(item.id)}>
-              {item.kind === "asset" && (
-                <img
-                  alt=""
-                  width="1000"
-                  height="480"
-                  loading="lazy"
-                  src={"./img/sites-" + item.cover + ".webp"}
-                />
-              )}
+              <SiteMockupPreview cover={item.cover} niche={item.niche}/>
               <div className="s5-site-body">
                 <div className="sh-row" style={{ justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                   <span className={item.status === "open" ? "s5-pill-open" : "s5-pill-booked"}>
@@ -367,14 +360,14 @@ export function SitesView({ me }: { me?: any }) {
                 <p className="s5-site-meta">
                   {item.niche} · <SiteIcon name="pin" /> {item.city}
                 </p>
-                <h3>{item.title}</h3>
-                <p className="s5-site-desc">{item.description}</p>
+                <h3>{item.title.replace(/^Пример:\s*/i,"")}</h3>
+                <p className="s5-site-desc">{item.bundle || item.description}</p>
                 <div className="s5-site-foot">
                   <div className="s5-site-price">
                     <strong>{rub(item.price)}</strong>
                     <span>
                       {item.kind === "asset"
-                        ? (item.revenue ? "Выручка " + rub(item.revenue) + "/мес" : item.ownerName)
+                        ? [duration(item.days),item.leads || (item.revenue ? "Выручка " + rub(item.revenue) + "/мес" : item.ownerName)].filter(Boolean).join(" · ")
                         : (duration(item.days) + (item.stack ? " · " + item.stack : ""))}
                     </span>
                   </div>
@@ -405,34 +398,26 @@ export function SitesView({ me }: { me?: any }) {
       <section className="sh-examples-block" aria-label="Примеры оформления">
         <div className="sh-examples-head">
           <div>
-            <span className="s5-pill-demo">Пример оформления — не заказ</span>
+
             <h2>Примеры работ</h2>
             <p>
-              Эти карточки показывают, как оформлять лоты в каталоге. Они не являются реальными заказами — откликнуться или забронировать их нельзя.
+              Для просмотра, без бронирования.
             </p>
           </div>
         </div>
         <div className="s5-sites-grid">
           {demoList.map((ex) => (
             <article className="s5-site-card sh-demo-card" key={ex.id} onClick={() => setDemoPreview(ex)}>
-              {ex.cover && (
-                <img
-                  alt=""
-                  width="1000"
-                  height="480"
-                  loading="lazy"
-                  src={"./img/sites-" + ex.cover + ".webp"}
-                />
-              )}
+              <SiteMockupPreview cover={ex.cover} niche={ex.niche}/>
               <div className="s5-site-body">
-                <span className="s5-pill-demo">Пример оформления — не заказ</span>
+
                 <p className="s5-site-meta">{ex.niche} · {ex.city}</p>
                 <h3>{ex.title}</h3>
-                <p className="s5-site-desc">{ex.description}</p>
+                <p className="s5-site-desc">{ex.bundle || ex.description}</p>
                 <div className="s5-site-foot">
                   <div className="s5-site-price">
                     <strong>{rub(ex.price)}</strong>
-                    <span>{ex.kind === "asset" ? (ex.leads || "Пример") : (duration(ex.days) + (ex.stack ? " · " + ex.stack : ""))}</span>
+                    <span>{ex.kind === "asset" ? [duration(ex.days),ex.leads].filter(Boolean).join(" · ") : (duration(ex.days) + (ex.stack ? " · " + ex.stack : ""))}</span>
                   </div>
                   <button
                     type="button"
@@ -476,10 +461,8 @@ export function SitesView({ me }: { me?: any }) {
       {demoPreview && (
         <Popup title="Пример оформления — не заказ" close={() => setDemoPreview(null)}>
           <div className="sh-details">
-            <span className="s5-pill-demo">Пример оформления — не заказ</span>
-            {demoPreview.cover && (
-              <img alt="" width="1000" height="480" src={"./img/sites-" + demoPreview.cover + ".webp"} />
-            )}
+
+            <SiteMockupPreview cover={demoPreview.cover} niche={demoPreview.niche}/>
             <p className="s5-site-meta">{demoPreview.niche} · {demoPreview.city}</p>
             <h2>{demoPreview.title}</h2>
             <p>{demoPreview.description}</p>
@@ -490,7 +473,7 @@ export function SitesView({ me }: { me?: any }) {
             </p>
             <div className="s5-pv-box">
               <strong>Отклик и бронирование недоступны</strong>
-              <span>Это пример карточки. Чтобы создать реальную сделку через сейф XORUS, выбери действующий лот в основном каталоге выше или опубликуй свой.</span>
+              <span>Пример карточки. Для сделки через сейф XORUS выбери активный лот или опубликуй свой.</span>
             </div>
           </div>
         </Popup>
@@ -566,7 +549,7 @@ function PublishListingDialog({
 
         <label className="s5-field">
           Заголовок *
-          <input value={title} onChange={(e) => setTitle(e.target.value)} required minLength={5} maxLength={120} placeholder={kind === "asset" ? "Например, Сайт автосервиса с калькулятором ТО" : "Например, Лендинг студии полировки в Краснодаре"} />
+          <input value={title} onChange={(e) => setTitle(e.target.value)} required minLength={5} maxLength={120} placeholder={kind === "asset" ? "Сайт автосервиса с калькулятором ТО" : "Лендинг студии полировки в Краснодаре"} />
         </label>
 
         <div className="s5-form-grid">
@@ -614,7 +597,7 @@ function PublishListingDialog({
             <div className="s5-form-grid">
               <label className="s5-field">
                 Заявки / трафик
-                <input value={leads} onChange={(e) => setLeads(e.target.value)} placeholder="Например, 180 заявок/мес" />
+                <input value={leads} onChange={(e) => setLeads(e.target.value)} placeholder="180 заявок/мес" />
               </label>
               <label className="s5-field">
                 В комплекте
@@ -635,7 +618,7 @@ function PublishListingDialog({
 
         <label className="s5-field">
           Подробное описание *
-          <textarea value={description} onChange={(e) => setDescription(e.target.value)} required minLength={15} maxLength={1500} placeholder="Опиши состав проекта, требования и результат..." />
+          <textarea value={description} onChange={(e) => setDescription(e.target.value)} required minLength={15} maxLength={1500} placeholder="Состав проекта, требования и результат" />
         </label>
 
         <div className="s5-pv-actions">
@@ -715,7 +698,7 @@ function ListingDetailsDialog({
     setBusy(true);
     try {
       const res = await call<{ ok: boolean; dealId: number }>("/sites/bookings/" + bookingId + "/confirm", {});
-      toast("Бронирование подтверждено! Создана сделка №" + res.dealId);
+      toast("Бронирование подтверждено. Создана сделка №" + res.dealId);
       await loadOne();
       await onChanged();
     } catch (err) {
@@ -759,9 +742,7 @@ function ListingDetailsDialog({
         <p style={{ padding: "18px 0" }}>Загружаем карточку лота...</p>
       ) : (
         <div className="sh-details">
-          {listing.kind === "asset" && (
-            <img alt="" width="1000" height="480" src={"./img/sites-" + listing.cover + ".webp"} />
-          )}
+          <SiteMockupPreview cover={listing.cover} niche={listing.niche}/>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 8 }}>
             <span className={listing.status === "open" ? "s5-pill-open" : "s5-pill-booked"}>
               {listing.status === "open" ? "Доступен для бронирования" : listing.status === "booked" ? "Забронирован (в сделке XORUS)" : "Снят с публикации"}
@@ -798,7 +779,7 @@ function ListingDetailsDialog({
           {listing.bookedDealId && (
             <div className="s5-pv-box" style={{ marginTop: 14 }}>
               <strong>Создана реальная сделка XORUS №{listing.bookedDealId}</strong>
-              <span>Оплата на удержание, передача файлов, чат и арбитраж работают в единой карточке сделки.</span>
+              <span>В карточке сделки доступны удержание оплаты, передача файлов, чат и арбитраж.</span>
               <a className="s5-btn-pos" href={"#/deal/" + listing.bookedDealId} onClick={close}>
                 Открыть сделку №{listing.bookedDealId} →
               </a>
@@ -821,7 +802,7 @@ function ListingDetailsDialog({
                 )}
               </div>
               {!bookings.length ? (
-                <p className="s5-sub" style={{ margin: 0 }}>Пока никто не оставил заявку на этот лот.</p>
+                <p className="s5-sub" style={{ margin: 0 }}>Нет заявок на лот.</p>
               ) : (
                 bookings.map((bk) => (
                   <div className="s5-booking-card" key={bk.id}>
@@ -855,7 +836,7 @@ function ListingDetailsDialog({
           ) : !me ? (
             <div className="s5-pv-box" style={{ marginTop: 14 }}>
               <strong>Войди, чтобы забронировать или откликнуться</strong>
-              <a className="s5-btn-pos" href="#/login" onClick={close}>Войти в аккаунт</a>
+              <a className="s5-btn-pos" href="#/login" onClick={close}>Разместить лот</a>
             </div>
           ) : listing.status === "open" ? (
             <div className="s5-bookings">
@@ -889,7 +870,7 @@ function ListingDetailsDialog({
                   </div>
                   <label className="s5-field">
                     Комментарий
-                    <textarea value={message} onChange={(e) => setMessage(e.target.value)} required minLength={5} maxLength={700} placeholder={listing.kind === "asset" ? "Уточни вопросы по передаче домена, кода и метрик..." : "Опиши опыт и как выполнишь задачу..."} />
+                    <textarea value={message} onChange={(e) => setMessage(e.target.value)} required minLength={5} maxLength={700} placeholder={listing.kind === "asset" ? "Вопросы о передаче домена, кода и метрик" : "Опыт и план работы"} />
                   </label>
                   <button type="submit" className="s5-btn-pos" disabled={busy}>
                     {busy ? "Отправляем..." : listing.kind === "asset" ? "Забронировать через сделку XORUS" : "Отправить отклик"}

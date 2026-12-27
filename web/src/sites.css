@@ -93,3 +93,31 @@ html:has(.sh-popup[open]) {overflow:hidden}
   @keyframes sh-open {from {transform:translateY(26px);opacity:.3}}
   @keyframes sh-dim {from {opacity:0}}
 }
+
+.site-mock{container-type:inline-size;position:relative;aspect-ratio:16/9;background:linear-gradient(130deg,#f6f7f8,#d9dce1);overflow:hidden;color:#17181b;width:100%;isolation:isolate}
+.mock-window,.mock-phone{position:absolute;background:white;box-shadow:0 2cqw 6cqw #15182124;overflow:hidden}
+.mock-window{inset:5cqw 13% 5cqw 6%;border-radius:2cqw}
+.mock-address{display:flex;align-items:center;gap:14%;font-size:1.2cqw;color:#969ba4;padding:1.2cqw 2cqw;background:#fafafa}
+.mock-address span{background:#edeef1;width:54%;border-radius:2cqw;text-align:center;color:#474b54;font-size:1.7cqw}
+.mock-page{font-size:1.8cqw;line-height:1.3}
+.mock-page>div:first-child,.mock-grid{display:flex;justify-content:space-between;padding:1.6cqw 3cqw;align-items:center}
+.mock-page b{letter-spacing:.16em;font-size:2.1cqw}
+.mock-hero{position:relative;background:linear-gradient(110deg,#141519 40%,#51565e);padding:4cqw;color:white;overflow:hidden}
+.mock-hero:after{content:"";position:absolute;inset:-40% -6% -40% 62%;background:repeating-linear-gradient(90deg,#ffffff06,#fff8 5%,transparent 6%);transform:rotate(32deg)}
+.mock-hero strong{display:block;font-size:4.3cqw;letter-spacing:-.04em}
+.mock-hero span{display:inline-block;background:white;color:#111;padding:1cqw 2cqw;border-radius:4cqw;margin-top:3cqw}
+.mock-grid>div{background:#f3f4f6;padding:1.4cqw;width:31%;border-radius:1cqw;font-weight:600}
+.mock-grid small{display:block;margin-top:1cqw}
+.site-mock:is([data-design="cut.club"],[data-design="drip.cafe"],[data-design="arch.studio"]) .mock-hero strong{font-family:Georgia,serif;font-weight:400}
+.site-mock:is([data-design="line.med"],[data-design="open.study"],[data-design="mono.store"],[data-design="cut.club"]) .mock-hero{background:linear-gradient(110deg,#f1f2f4,#babec5);color:#141416}
+.site-mock[data-design="cut.club"] .mock-hero:after{border-radius:50%;background:repeating-radial-gradient(circle,#34373c 0 1cqw,#474b51 1cqw 1.2cqw)}
+.mock-phone{right:5%;bottom:3cqw;width:22%;height:42cqw;border:.85cqw solid #191a1d;border-radius:3.5cqw;padding-top:2cqw}
+.mock-phone:before{content:"";position:absolute;top:.7cqw;left:34%;width:32%;height:1.3cqw;background:#111;border-radius:1cqw}
+.mock-phone .mock-page>div{padding:1.7cqw}
+.mock-phone .mock-page b{font-size:1.65cqw}
+.mock-phone .mock-page>div:first-child span,.mock-phone .mock-hero:after{display:none}
+.mock-phone .mock-hero strong{font-size:2.6cqw}
+.mock-phone .mock-hero span{font-size:1.45cqw}
+.mock-phone .mock-grid{display:grid;gap:.7cqw}
+.mock-phone .mock-grid>div{width:auto;padding:.65cqw;font-size:1.5cqw;display:flex;justify-content:space-between}
+.mock-phone small{margin:0}

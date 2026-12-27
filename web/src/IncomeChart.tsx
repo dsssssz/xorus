@@ -217,7 +217,7 @@ function DesktopIncome({ items }: IncomeProps) {
         <i className="income-dot" style={{ left: `calc((100% - 44px) * ${active.x / 100})`, top: active.y + "%" }}/>
         <b className="income-pill" style={{ left: `calc((100% - 44px) * ${pill / 100})` }}>{shortDate(active.op.at)} · +{rub(active.op.amount)}</b>
       </>}
-      {!count && <span className="income-empty">Первая закрытая сделка появится на графике</span>}
+      {!count && <span className="income-empty">Нет закрытых сделок</span>}
     </div>
     <div className="income-axis" aria-hidden="true">{ticks.map((t, i) => <span key={i}>{t}</span>)}</div>
 

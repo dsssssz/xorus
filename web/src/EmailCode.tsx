@@ -80,7 +80,7 @@ export function EmailCode({
       const confirmed = await verify(challenge.id, code);
       setResult(confirmed);
     } catch {
-      setNote("Не удалось проверить код. Попробуй ещё раз.");
+      setNote("Не удалось проверить код.");
     } finally { setBusy(false); }
   }
 
@@ -89,7 +89,7 @@ export function EmailCode({
     setBusy(true);
     setNote("");
     try { await resend(); }
-    catch { setNote("Не удалось отправить новый код. Попробуй ещё раз."); }
+    catch { setNote("Не удалось отправить новый код."); }
     finally { setBusy(false); }
   }
 

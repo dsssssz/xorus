@@ -110,7 +110,7 @@ export function PushControl(){
   return <section className="card push-settings">
     <div className="sect"><b>Уведомления на устройстве</b>
       {supported && <button className="btn line sm" aria-pressed={enabled} disabled={busy||!key} onClick={toggle}>{enabled?"Выключить":"Включить"}</button>}</div>
-    <p className="mut">{supported?"О новых сообщениях и событиях. Без имён, текста переписки и сумм. После выхода уведомления отключатся.":"На iPhone добавь XORUS на экран «Домой» и открой оттуда. На других устройствах нужен браузер с поддержкой Push."}</p>
+    <p className="mut">{supported?"Сообщения и события без имён, текста и сумм. После выхода уведомления отключатся.":"На iPhone добавь XORUS на экран «Домой» и открой оттуда. На других устройствах нужен браузер с поддержкой Push."}</p>
     {err&&<p className="err" role="alert">{err}</p>}
   </section>;
 }
@@ -122,7 +122,7 @@ export function BlockList(){
   return <><button className="btn line wide" style={{marginTop:12}} onClick={()=>{load();show(true);}}>Чёрный список · {people.length}</button>
     <Sheet open={open} onClose={()=>show(false)} label="Чёрный список">
       <div className="sect"><h2 className="h2">Чёрный список</h2><button className="btn ghost sm" onClick={()=>show(false)}>Закрыть</button></div>
-      {!people.length&&<p>Заблокированных собеседников нет. Добавить человека можно через «Купол» в чате.</p>}
+      {!people.length&&<p>Нет заблокированных собеседников.</p>}
       {people.map(p=><div key={p.chatId} className="sect"><b>{p.name}</b><button className="btn line sm" onClick={async()=>{
         try{await call("/blocks",{chatId:p.chatId,block:false});await load();}catch(e){toast((e as Error).message);}
       }}>Разблокировать</button></div>)}
@@ -133,12 +133,12 @@ export function FamilySafety({child,change,busy}:{child:any;change:(limits:any)=
   if(!child.limits)return null;
   return <section className="family card">
     <h3>Семейная безопасность</h3>
-    <p className="mut">Ограничения действуют сразу. Завершение текущих сделок и отправка доказательств остаются доступны.</p>
+    <p className="mut">Ограничения вступают в силу сразу. Завершение сделок и отправка доказательств доступны.</p>
     {([["orders","Новые отклики и заказы"],["photos","Фото в чатах, сделках и профиле"]] as const).map(([field,label])=>
       <label key={field} className="simple-check"><input type="checkbox" checked={child.limits[field]} disabled={busy}
         onChange={e=>change({...child.limits,[field]:e.target.checked})}/>{label}</label>)}
     <details><summary>События Купола · {child.alerts.length}</summary>
-      {!child.alerts.length&&<p className="mut">Проверок после подключения пока нет.</p>}
+      {!child.alerts.length&&<p className="mut">После подключения проверок нет.</p>}
       {child.alerts.map((a:any)=><p key={a.id}>№ {a.id} · {a.status==="open"?"На проверке":"Рассмотрено"} · {dateTime(a.at)}</p>)}
     </details>
   </section>;
@@ -235,7 +235,7 @@ export function Dashboard(){
     {error&&<p className="err">Не удалось обновить данные. {error}</p>}
     {d&&<>
       {d.mod_role==="owner" && <a className="btn black" href="#/owner">Кабинет владельца</a>}
-      <div className="ops-state"><span>{error?"Нет связи":"API · "+ms+" мс"}</span><span>{d.rules?(d.fresh?"Правила загружены":"Правила из памяти"):"Нет правил!"}</span>
+      <div className="ops-state"><span>{error?"Нет связи":"API · "+ms+" мс"}</span><span>{d.rules?(d.fresh?"Правила загружены":"Правила из памяти"):"Нет правил"}</span>
         <span>Ошибки API за сутки · {d.errors}</span><span>{d.ws?"WebSocket доступен":"Опрос сервера"}</span><button onClick={load}>Обновить</button></div>
       <p className="mut">Данные на {dateTime(d.now)} · обновление каждые 15 секунд</p>
       <p>Твоя роль · {roles[d.mod_role as keyof typeof roles]}</p>
@@ -267,7 +267,7 @@ export function Dashboard(){
         <h2 className="h2">Купол · 7 дней</h2>
         <p>Сигналы · {d.signals}　Задержано сообщений · {d.held}</p>
         <p>Рассмотрено дел · {d.reviewed}　Меры сняты · {d.lifted}</p>
-        <p className="mut">Все открытые дела · {d.open}. По типам ниже показаны дела за неделю.</p>
+        <p className="mut">Все открытые дела · {d.open}. Дела за неделю по типам.</p>
         {d.breakdown.map((x:any)=><div className="ops-bar" key={x.type}>
           <div className="sect"><span>{kinds[x.type]||x.type}</span><small>{x.pending} открыто / {x.n}</small></div>
           <div><i style={{width:100*x.n/d.breakdown[0].n+"%"}}/></div></div>)}

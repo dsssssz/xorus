@@ -54,12 +54,12 @@ export function Tracker(p: { stage: string }) {
 }
 
 const NOW_TEXT: Record<string, { teen: [string, string]; customer: [string, string] }> = {
-  accepted: { teen: ["Ждём оплату", "Заказчик вносит сумму на удержание. Работу начинай после этого."], customer: ["Внеси оплату", "Цена + комиссия из оффера. Деньги будут на удержании XORUS, пока ты не примешь работу."] },
-  held: { teen: ["Можно работать", "Деньги уже на удержании. Сдай работу, когда всё будет по условию «готово»."], customer: ["Исполнитель работает", "Деньги на удержании. Ты примешь работу, когда она будет сдана."] },
-  delivered: { teen: ["Работа сдана", "Заказчик проверяет по условию «готово»."], customer: ["Проверь работу", "Если всё по условию «готово» — прими. Если нет — открой спор."] },
-  dispute: { teen: ["Идёт спор", "Деньги на удержании. Ответь на вопросы модератора — их задают обеим сторонам."], customer: ["Идёт спор", "Деньги на удержании. Ответь на вопросы модератора — их задают обеим сторонам."] },
+  accepted: { teen: ["Ждём оплату", "Начало работы — после удержания оплаты заказчика."], customer: ["Внеси оплату", "Цена и комиссия из оффера на удержании XORUS до приёмки."] },
+  held: { teen: ["Можно работать", "Оплата на удержании. Сдача — по критериям оффера."], customer: ["Исполнитель работает", "Оплата на удержании. Приёмка доступна после сдачи."] },
+  delivered: { teen: ["Работа сдана", "Заказчик проверяет по условию «готово»."], customer: ["Проверь работу", "При соответствии условиям прими работу, иначе открой спор."] },
+  dispute: { teen: ["Идёт спор", "Деньги на удержании. Модератор запрашивает ответы обеих сторон."], customer: ["Идёт спор", "Деньги на удержании. Модератор запрашивает ответы обеих сторон."] },
   cancelled: { teen: ["Сделка отменена", "Отменена до оплаты, деньги не списывались."], customer: ["Сделка отменена", "Отменена до оплаты, деньги не списывались."] },
-  paid: { teen: ["Выплачено", "Цена пришла в кошелёк XORUS целиком: комиссию сервиса оплатил заказчик."], customer: ["Сделка закрыта", "Спасибо! Деньги ушли исполнителю."] },
+  paid: { teen: ["Выплачено", "Вся сумма в кошельке XORUS. Комиссию оплатил заказчик."], customer: ["Сделка закрыта", "Оплата перечислена исполнителю."] },
   split: { teen: ["Решение по спору", "Сумма разделена по решению модератора."], customer: ["Решение по спору", "Сумма разделена по решению модератора."] },
   refunded: { teen: ["Решение по спору", "Деньги вернулись заказчику."], customer: ["Решение по спору", "Деньги вернулись на твой кошелёк XORUS."] },
 };
@@ -105,9 +105,9 @@ export function OfferCard(p: { renderMenu?: (actions: React.ReactNode, closeDisp
   const nrReady = !!p.deal?.noResponseAt && Date.now() >= p.deal.noResponseAt;
   const nrLeft = p.deal?.noResponseAt ? Math.max(1, Math.ceil((p.deal.noResponseAt - Date.now()) / 3600000)) : 0;
   const now = noResp
-    ? (p.role === "teen" ? ["Заказчик не отвечает", "Жалоба «Заказчик не отвечает» отправлена. Деньги на удержании, модератор разберётся. Если заказчик примет работу раньше — выплата придёт сразу."] : ["Исполнитель сообщил, что ты не отвечаешь", "Ты всё ещё можешь принять работу — тогда оплата сразу уйдёт исполнителю. Если не ответишь, решит модератор."])
+    ? (p.role === "teen" ? ["Заказчик не отвечает", "Жалоба у модератора. Деньги на удержании до решения или приёмки. При приёмке выплата сразу."] : ["Исполнитель сообщил, что ты не отвечаешь", "При приёмке исполнитель сразу получит оплату. Без ответа решит модератор."])
     : heldBan
-    ? (p.role === "teen" ? ["Заказчик заблокирован", "Деньги остаются на удержании. Модератор решит: выплатить тебе, разделить 50/50 или вернуть заказчику. Добавь доказательства работы."] : ["Сделка на проверке", "Деньги остаются на удержании, пока модератор не решит."])
+    ? (p.role === "teen" ? ["Заказчик заблокирован", "Деньги на удержании. Модератор решит вопрос о выплате, разделе 50/50 или возврате заказчику. Добавь доказательства работы."] : ["Сделка на проверке", "Деньги на удержании до решения модератора."])
     : stage ? NOW_TEXT[stage]?.[p.role] : null;
   const final = p.deal?.settlement ?? o.settlement;
   const deadline = p.deal?.autoAcceptAt;
@@ -129,7 +129,7 @@ export function OfferCard(p: { renderMenu?: (actions: React.ReactNode, closeDisp
   </>;
   const noResponseAction = signed && live && stage === "delivered" && p.role === "teen" && mode === "" && (
     nrReady
-      ? <div className="o-act" style={{ gridTemplateColumns: "1fr" }}><button className="btn line" onClick={() => p.onNoResponse?.()}>Заказчик не отвечает</button><div className="mut" style={{ fontSize: 13 }}>Прошло 48 часов после сдачи, а работа не принята. Модератор посмотрит сделку и переписку и решит, что с деньгами.</div></div>
+      ? <div className="o-act" style={{ gridTemplateColumns: "1fr" }}><button className="btn line" onClick={() => p.onNoResponse?.()}>Заказчик не отвечает</button><div className="mut" style={{ fontSize: 13 }}>48 часов без приёмки. Модератор проверит сделку и чат и примет решение по оплате.</div></div>
       : p.deal?.noResponseAt ? <div className="mut" style={{ marginTop: 10, fontSize: 13 }}>Если заказчик не примет работу и не ответит, через {nrLeft} ч можно будет нажать «Заказчик не отвечает».</div> : null
   );
   const form = mode && live && (
@@ -139,7 +139,7 @@ export function OfferCard(p: { renderMenu?: (actions: React.ReactNode, closeDisp
         <label className="field">Файлы результата<input type="file" multiple accept={resultTypes.map(t=>"."+t).join(",")} disabled={reading||files.length>=5} onChange={e=>pick(e.currentTarget)}/></label>
         {files.map((f,i)=><button className="btn text sm" key={i} onClick={()=>attach(files.filter((_,n)=>n!==i))}>Файл {i+1} · {f.ext} · Убрать</button>)}
       </>}
-      <textarea className="input" rows={3} maxLength={mode === "deliver" ? 600 : 300} value={txt} onChange={(e) => setTxt(e.target.value)} placeholder={mode === "deliver" ? "Опиши результат работы и что приложено" : "Что не так? Деньги останутся на удержании, модератор спросит обе стороны"} />
+      <textarea className="input" rows={3} maxLength={mode === "deliver" ? 600 : 300} value={txt} onChange={(e) => setTxt(e.target.value)} placeholder={mode === "deliver" ? "Результат и вложения" : "Причина спора. Деньги на удержании, модератор опросит обе стороны"} />
       {txt.trim().length < 3 && <p className="mut" role="status">{mode === "deliver" ? "Опиши результат" : "Укажи причину спора"} — минимум 3 символа.</p>}
       <div className="o-act">
         <button className={"btn " + (mode === "deliver" ? "deal-positive" : "deal-negative-solid")} disabled={reading || txt.trim().length < 3} onClick={() => { mode === "deliver" ? p.onDeliver?.(txt.trim(),files) : p.onDispute?.(txt.trim()); }}>{mode === "deliver" ? "Сдать" : "Открыть спор"}</button>
@@ -245,7 +245,7 @@ export function OfferComposer(p: { terms?: import("./api").DealTerms; feePercent
       {a<TASK_MIN && <p role="alert">Минимум {rub(TASK_MIN)}</p>}
       <p className="mut">{deliveryHelp}</p>
       {unsupportedResult(done) && <p role="alert">Выбери доступный формат результата.</p>}
-      <label className="field"><span>Результат и формат файла</span><textarea className="input" rows={3} maxLength={p.terms ? 600 : 300} value={done} onChange={(e) => setDone(e.target.value)} placeholder="Например, три файла SRT с таймкодами" /></label>
+      <label className="field"><span>Результат и формат файла</span><textarea className="input" rows={3} maxLength={p.terms ? 600 : 300} value={done} onChange={(e) => setDone(e.target.value)} placeholder="Три файла SRT с таймкодами" /></label>
       <div className="ledger note" style={{ background: "var(--card)" }}>
         <div className="lr"><span>Цена работы</span><span className="dots" /><b className="num">{rub(a)}</b></div>
         <div className="lr"><span>Комиссия сервиса {p.feePercent??5}%</span><span className="dots" /><b className="num">+{rub(fee)}</b></div>

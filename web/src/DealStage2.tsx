@@ -137,7 +137,7 @@ export function DealFilesVault(p: {
     };
     xhr.onerror = () => {
       setProgress(null);
-      setUploadErr("Сбой сети при загрузке файла. Нажми «Повторить».");
+      setUploadErr("Ошибка сети при загрузке файла.");
     };
     xhr.send(file);
   };
@@ -260,12 +260,12 @@ export function DealFilesVault(p: {
 
       <div style={{ marginTop: 12 }}>
         <div className="s2-lbl">Исходники ({sources.length})</div>
-        {sources.length ? <div className="s2-file-list">{sources.map(renderRow)}</div> : <div className="mut" style={{ fontSize: 13, marginTop: 4 }}>Исходники пока не загружены.</div>}
+        {sources.length ? <div className="s2-file-list">{sources.map(renderRow)}</div> : <div className="mut" style={{ fontSize: 13, marginTop: 4 }}>Нет исходников.</div>}
       </div>
 
       <div style={{ marginTop: 12 }}>
         <div className="s2-lbl">Версии результата ({deliveries.length})</div>
-        {deliveries.length ? <div className="s2-file-list">{deliveries.map(renderRow)}</div> : <div className="mut" style={{ fontSize: 13, marginTop: 4 }}>Файлы результата появятся здесь по версиям (v1, v2…).</div>}
+        {deliveries.length ? <div className="s2-file-list">{deliveries.map(renderRow)}</div> : <div className="mut" style={{ fontSize: 13, marginTop: 4 }}>Нет версий результата.</div>}
       </div>
 
       <div className="mut s2-formats" style={{ marginTop: 10, fontSize: 12 }}>
@@ -329,7 +329,7 @@ export function DealRevisionPanel(p: {
                   maxLength={800}
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
-                  placeholder="Опиши конкретные замечания по ТЗ (минимум 10 символов)…"
+                  placeholder="Замечания по ТЗ (от 10 символов)"
                 />
                 <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
                   <button
@@ -467,9 +467,9 @@ export function DealMutualCancelPanel(p: {
       {openUrgent && (
         <div className="s2-split-box">
           <div className="mut" style={{ fontSize: 13, marginBottom: 6 }}>
-            Используй при серьёзной проблеме, отказе от работы или признаках мошенничества. Средства останутся заморожены на удержании до решения арбитража.
+            При отказе от работы, подозрении на мошенничество или другой серьёзной проблеме деньги останутся на удержании до решения арбитража.
           </div>
-          <textarea className="input" rows={3} maxLength={400} value={urgentReason} onChange={(e) => setUrgentReason(e.target.value)} placeholder="Подробно опиши проблему (минимум 10 символов)…" />
+          <textarea className="input" rows={3} maxLength={400} value={urgentReason} onChange={(e) => setUrgentReason(e.target.value)} placeholder="Описание проблемы (от 10 символов)" />
           <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
             <button
               type="button"
@@ -607,7 +607,7 @@ export function WalletHistorySection(p: { role: string; refreshKey?: number }) {
             </div>
           </>
         ) : (
-          <div className="note">Операций по выбранному фильтру пока нет.</div>
+          <div className="note">Нет операций по фильтру.</div>
         )}
       </WalletPanel>
       <Sheet open={!!receipt} onClose={() => setReceipt(null)} label="Квитанция операции">

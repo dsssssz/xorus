@@ -34,7 +34,7 @@ export function AiSearchResultsPanel({res, onApply, onReset}: {
           <strong className="num">{rub(t.price)}</strong>
         </a>
       )}
-    </div> : <p className="mut">Задач пока нет. Попробуй изменить запрос.</p>}
+    </div> : <p className="mut">По запросу нет задач.</p>}
   </section>;
 }
 
@@ -82,14 +82,14 @@ export function AiTaskDraftHelper(p: {
         <span className="ai-badge">Черновик · без автопубликации</span>
       </div>
       <p className="mut" style={{ margin: "0 0 10px", fontSize: 13.5 }}>
-        Опиши идею своими словами — помощник задаст уточняющие вопросы и соберёт редактируемый черновик. Задача публикуется только после твоего подтверждения.
+        ИИ уточнит детали и составит черновик для правок. Публикация — только после подтверждения.
       </p>
       <textarea
         className="input"
         rows={3}
         value={idea}
         onChange={(e) => setIdea(e.target.value)}
-        placeholder="Например: нужно сделать 3 коротких ролика для YouTube Shorts с субтитрами, бюджет до 2000 ₽ за 2 дня"
+        placeholder="3 ролика для YouTube Shorts с субтитрами за 2 дня, до 2000 ₽"
         aria-label="Идея задачи для помощника ТЗ"
       />
       <div className="ai-actions-row">
@@ -143,7 +143,7 @@ export function AiTaskDraftHelper(p: {
                   days: String(res.draft.days),
                   deliveryFormat: res.draft.deliveryFormat || "text",
                 });
-                toast("Черновик подставлен в форму — проверь и отредактируй перед публикацией");
+                toast("Черновик в форме. До публикации его можно изменить.");
               }}
             >
               Подставить в форму
@@ -185,7 +185,7 @@ export function AiSupportHelper(p: { onOpenTicket?: () => void }) {
           className="ai-bar-input"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
-          placeholder="Спроси про возраст, согласие, Сейф, 72ч, доработки или квитанции"
+          placeholder="Вопрос о правилах XORUS"
           aria-label="Вопрос помощнику поддержки"
         />
         <button type="submit" className="xbtn xbtn-silver sm" disabled={busy || question.trim().length < 3}>
@@ -315,7 +315,7 @@ export function AiArbitrationPanel(p: {
                 </div>
               )}
               <div className="ai-arb-guard">
-                ИИ не выбирает автоматически выплату, не закрывает спор и не распоряжается деньгами. Окончательное решение подтверждает модератор.
+                Выплаты и закрытие спора подтверждает модератор. ИИ не распоряжается деньгами.
               </div>
               <div className="ai-actions-row">
                 {p.onPrefillDecision && analysis.recommendation.action !== "request_evidence" && (
