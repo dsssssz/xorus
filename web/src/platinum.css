@@ -105,6 +105,22 @@ dialog.qr-profile{position:fixed;inset:0;margin:0;width:100%;max-width:none;heig
 .wallet-preview>span:last-child{align-self:end;line-height:1}
 .wallet-operation{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .wallet-spark{width:100%;height:18px;align-self:start}
+/* One panel open: the collapsed sibling becomes a full-width one-line strip. */
+.wallet-grid:has(>section .wallet-toggle[aria-expanded=true])>section:has(>.wallet-toggle[aria-expanded=false]){grid-column:1 / -1}
+.wallet-grid:has(>section .wallet-toggle[aria-expanded=true])>section>.wallet-toggle[aria-expanded=false]{
+  display:flex;align-items:center;gap:10px;padding:13px 0
+}
+.wallet-grid:has(>section .wallet-toggle[aria-expanded=true])>section>.wallet-toggle[aria-expanded=false]>b{flex:none}
+.wallet-grid:has(>section .wallet-toggle[aria-expanded=true])>section>.wallet-toggle[aria-expanded=false]>svg{order:3;flex:none}
+.wallet-grid:has(>section .wallet-toggle[aria-expanded=true])>section>.wallet-toggle[aria-expanded=false]>.wallet-preview{
+  order:2;flex:1;min-width:0;display:flex;flex-direction:row;align-items:baseline;gap:8px;height:auto;grid-template-rows:none
+}
+.wallet-grid:has(>section .wallet-toggle[aria-expanded=true])>section>.wallet-toggle[aria-expanded=false] .wallet-preview strong{font-size:20px!important;flex:none}
+.wallet-grid:has(>section .wallet-toggle[aria-expanded=true])>section>.wallet-toggle[aria-expanded=false] .wallet-spark{display:none}
+.wallet-grid:has(>section .wallet-toggle[aria-expanded=true])>section>.wallet-toggle[aria-expanded=false] .wallet-preview>strong+span{margin-left:auto}
+.wallet-grid:has(>section .wallet-toggle[aria-expanded=true])>section>.wallet-toggle[aria-expanded=false] .wallet-preview>span:last-child{align-self:baseline;margin-left:auto;white-space:nowrap}
+.wallet-grid:has(>section .wallet-toggle[aria-expanded=true])>section>.wallet-toggle[aria-expanded=false] .wallet-preview>strong+span~span:last-child{margin-left:6px}
+.wallet-grid:has(>section .wallet-toggle[aria-expanded=true])>section>.wallet-toggle[aria-expanded=false] .wallet-preview>.wallet-operation{overflow:hidden;text-overflow:ellipsis}
 .wallet-details{padding-bottom:14px;animation:wallet-reveal .4s cubic-bezier(.22,1,.36,1)}
 @keyframes wallet-reveal{0%,15%{opacity:0}100%{opacity:1}}
 .finance .s2-wallet-filters{flex-wrap:nowrap}
