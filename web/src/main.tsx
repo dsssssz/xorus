@@ -220,17 +220,18 @@ function AuthForm(p: { customer?: boolean; onIn: (role?: string) => void }) {
     <div className="auth-mark"><PlatinumX animated h={step==="start" ? 54 : 34} /></div>
     <h1 className="h1">{step==="join"?"Как тебя зовут?":step==="cloud"?"Облачный пароль":step==="code"?"Код из Telegram":step==="start" && register?"Регистрация в XORUS":"Вход в XORUS"}</h1>
     {step==="start" && <>
-      <div className="seg"><SilverBubble />
-        <button type="button" className={register?"":"on"} aria-pressed={!register} disabled={busy} onClick={()=>setRegister(false)}>Вход</button>
-        <button type="button" className={register?"on":""} aria-pressed={register} disabled={busy} onClick={()=>setRegister(true)}>Регистрация</button>
-      </div>
       <button className="btn black wide" disabled={busy} onClick={()=>submit("start")}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <path d="M21.8 2.4 2.3 10c-1.3.5-1.3 1.3-.2 1.7l5 1.6 1.9 6c.2.6.6.7 1.1.2l2.8-2.7 5.2 3.8c.9.5 1.5.2 1.7-.8L23 3.5c.2-1-.3-1.5-1.2-1.1ZM9.7 17.6l-1.1-4.7 10.6-6.6-8.8 8.1Z"/>
         </svg>
         {register?"Создать аккаунт через Telegram":"Получить код в Telegram"}
       </button>
-      <button className="btn text wide sm" disabled={busy} onClick={()=>{setE("");setStep("login");}}><span>Уже есть логин? <b>Войти по логину</b></span></button>
+      {register
+        ? <button type="button" className="btn text wide sm auth-switch" disabled={busy} onClick={()=>setRegister(false)}><span>Уже есть аккаунт? <b>Войти</b></span></button>
+        : <>
+            <button type="button" className="btn text wide sm auth-switch" disabled={busy} onClick={()=>setRegister(true)}><span>Нет аккаунта? <b>Зарегистрироваться</b></span></button>
+            <button className="btn text wide sm auth-login-link" disabled={busy} onClick={()=>{setE("");setStep("login");}}>Войти по логину</button>
+          </>}
     </>}
     {step==="code" && <>
       <p className="sub">Нажми «Старт» в чате с ботом и введи код здесь. Ссылка действует 10 минут.</p>
