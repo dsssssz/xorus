@@ -39,7 +39,7 @@ export function ParticleSphere({variant="full",state,size,audioLevel=0,interacti
     const context=el.getContext("2d");
     if(!context)return;
     const ctx=context;
-    const mini=variant==="mini",count=mini?84:520,R=size*.348;
+    const mini=variant==="mini",count=mini?186:520,R=size*(mini?.392:.348);
     const points=Array.from({length:count},(_,i)=>{
       const h=1-2*(i+.5)/count,a=i*PI*(3-Math.sqrt(5)),r=Math.sqrt(1-h*h);
       return {h,a,r,noise:sin(i*137.1),lx:r*cos(a),ly:h,lz:r*sin(a),x:0,y:0,z:0,dx:0,dy:0,dz:0,vx:0,vy:0,vz:0};
@@ -112,9 +112,9 @@ export function ParticleSphere({variant="full",state,size,audioLevel=0,interacti
       for(const p of points){
         const z=(p.z+p.dz)/R,d=clamp(.5+.5*z),scale=1/(1-.14*z);
         ctx.fillStyle=d>.78?"#111215":d>.51?"#2A2D34":d>.26?"#7A828E":"#B4BBC6";
-        ctx.globalAlpha=.28+.66*d;
+        ctx.globalAlpha=mini?.72+.28*d:.28+.66*d;
         ctx.beginPath();
-        ctx.arc((p.x+p.dx)*scale,(p.y+p.dy)*scale,(.98+1.5*d+.09*p.noise)*(mini?.43:1),0,2*PI);
+        ctx.arc((p.x+p.dx)*scale,(p.y+p.dy)*scale,(mini?.78+.65*d:.98+1.5*d)+.09*p.noise,0,2*PI);
         ctx.fill();
       }
       last=now;frame=requestAnimationFrame(draw);

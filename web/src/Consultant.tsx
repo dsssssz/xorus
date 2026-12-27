@@ -1,11 +1,12 @@
 import React,{useEffect,useSyncExternalStore,useRef,useState} from "react";
 import {ParticleSphere} from "./ParticleSphere";
-import {call} from "./api";
+import {ApiError,call} from "./api";
 import {Sheet,rub} from "./ui";
 
-type Mode="analyze"|"hire"|"work"|"help";
+type Mode="analyze"|"work";
 type Match={id:number;serviceId?:number;kind:"service"|"task"|"executor";title:string;price:number;reason:string};
-type Result={refused:boolean;insight?:{headline:string;verdict:string};reply:string;items:Match[]};
+type Result={refused:boolean;reply:string;items:Match[]};
+type Turn={role:"user"|"assistant";text:string};
 type Action=[string,()=>void];
 const events=new EventTarget();
 export function consult(query=""){
@@ -51,8 +52,7 @@ function currentContext(){
   const [,tab,id]=location.hash.split("/");
   const taskId=tab==="task"?Number(id):undefined;
   const screen=document.querySelector(".finance")?"card":tab||"feed";
-  const title=taskId?"Разбор задачи":screen==="profile"?"Разбор профиля":screen==="card"?"Анализ карты":screen==="feed"?"Анализ ленты":"Подбор XORUS";
-  return {screen,tab,taskId,title};
+  return {screen,tab,taskId};
 }
 export function Consultant(){
   const [actions,menu]=useState<Action[]>([]);
@@ -82,54 +82,9 @@ let selectedService:number|null=null;
 export function consumeService(){const id=selectedService;selectedService=null;return id}
 
 function FloatingOrb({open}:{open:()=>void}){
-  const ref=useRef<HTMLButtonElement>(null);
-  useEffect(()=>{
-    const el=ref.current!;
-    let frame=0;
-    function place(){
-      frame=0;
-      const tab=document.querySelector(".tabbar")?.getBoundingClientRect();
-      const bottom=(tab?.height?tab.top:innerHeight)-60;
-      const right=el.getBoundingClientRect().right;
-      const surface=document.querySelector(".finance,.task-sheet.on,.drawer.on")||document.querySelector(".route-view");
-      const obstacles=Array.from(surface?.querySelectorAll("button,a,input,textarea,img,h1,h2,h3,p,strong,b,small,span,[role=button],.tprice")??[])
-        .map(n=>({box:n.getBoundingClientRect(),control:n.matches("button,a,input,textarea,[role=button]")}))
-        .filter(({box:r})=>r.height&&r.right>right-50&&r.left<right+4&&r.bottom>0&&r.top<innerHeight)
-        .sort((a,b)=>b.box.top-a.box.top);
-      function fit(controlsOnly:boolean){
-        let y=bottom;
-        for(const {box:r,control} of obstacles){
-          if((!controlsOnly||control)&&r.bottom>y-4&&r.top<y+50)y=r.top-52;
-        }
-        return y;
-      }
-      const clear=fit(false);
-      let y=clear>=Math.min(190,bottom)?clear:fit(true);
-      // Keep a visible gap from controls (e.g. card bookmarks) instead of touching them.
-      for(let i=0;i<6;i++){
-        const hit=obstacles.find(({box:r,control})=>control&&r.bottom>y-6&&r.top<y+52);
-        if(!hit)break;
-        y=hit.box.top-52;
-      }
-      el.style.visibility=y<60?"hidden":"";
-      el.style.top=y+"px";
-    }
-    const schedule=()=>{if(!frame)frame=requestAnimationFrame(place)};
-    const resizeObserver=new ResizeObserver(schedule);
-    resizeObserver.observe(document.body);
-    const routeView=document.querySelector(".route-view");
-    if(routeView)resizeObserver.observe(routeView);
-    document.fonts?.ready.then(schedule);
-    const settle=[150,500,1200].map(ms=>window.setTimeout(schedule,ms));
-    const observer=new MutationObserver(schedule);
-    observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["class"]});
-    window.addEventListener("scroll",schedule,true);
-    window.addEventListener("resize",schedule);
-    document.addEventListener("transitionend",schedule,true);
-    place();
-    return ()=>{observer.disconnect();resizeObserver.disconnect();settle.forEach(window.clearTimeout);document.removeEventListener("transitionend",schedule,true);cancelAnimationFrame(frame);window.removeEventListener("scroll",schedule,true);window.removeEventListener("resize",schedule)};
-  },[]);
-  return <button ref={ref} className="ai-float" aria-label="ИИ-компаньон XORUS" onClick={open}><ParticleSphere variant="mini" state="idle" size={40} interactive={false}/></button>;
+  return <button className="ai-float" aria-label="ИИ-компаньон XORUS" onClick={open}>
+    <ParticleSphere variant="mini" state="idle" size={62}/>
+  </button>;
 }
 
 type Recognition={
@@ -227,18 +182,30 @@ function ConsultForm({query,context,close}:{query:string;context:ReturnType<type
   const dialog=useRef<HTMLDialogElement>(null);
   const content=useRef<HTMLDivElement>(null);
   const seq=useRef(0),last=useRef<{value:string;mode:Mode}>({value:"",mode:"analyze"});
-  async function submit(value:string,p=0,mode:Mode=/исполнител|найти услуг|нужна услуг/i.test(value)?"hire":"analyze",save=false){
+  const history=useRef<Turn[]>([]);
+  async function submit(value:string,mode:Mode="analyze",priority?:number){
     if(!value.trim())return;
     const id=++seq.current;
+    const query=value==="Разбор карты"?"Анализ карты":value.trim();
+    // Adjusting the slider replaces this answer without adding a duplicate exchange.
+    const previous=priority===undefined?history.current:history.current.slice(0,-2);
     last.current={value,mode};
-    rank(p);wait(true);setError("");content.current?.scrollTo(0,0);
+    rank(priority??0);wait(true);setError("");set(undefined);
     try{
-      const data=await call<Result>("/ai/consult",{query:value==="Разбор карты"?"Анализ карты":value,mode,priority:p,saveProfile:save,context});
-      if(seq.current===id)set(data);
-    }catch(e){if(id===seq.current)setError((e as Error).message)}
-    finally{if(seq.current===id)wait(false)}
+      const data=await call<Result>("/ai/consult",{query,mode,priority:priority??0,saveProfile:false,context,history:previous});
+      if(seq.current!==id)return;
+      if(typeof data.reply!=="string"||!data.reply.trim()||!Array.isArray(data.items)){
+        setError("Не удалось прочитать ответ XORUS. Попробуй ещё раз.");
+        return;
+      }
+      history.current=[...previous.slice(-4),{role:"user",text:query},{role:"assistant",text:data.reply}];
+      set(data);
+    }catch(e){
+      if(id===seq.current)setError(e instanceof ApiError && /[а-яё]/i.test(e.message)?e.message:"Не удалось получить ответ XORUS. Попробуй ещё раз.");
+    }finally{if(seq.current===id)wait(false)}
   }
-  const voice=useVoice(message=>void submit(message,0,undefined,true),()=>toggleKeyboard(true));
+  useEffect(()=>{content.current?.scrollTo(0,0)},[result,error,busy]);
+  const voice=useVoice(message=>void submit(message),()=>toggleKeyboard(true));
   useEffect(()=>{
     const el=dialog.current!;
     el.showModal();
@@ -247,7 +214,7 @@ function ConsultForm({query,context,close}:{query:string;context:ReturnType<type
       if(viewport){el.style.height=viewport.height+"px";el.style.top=viewport.offsetTop+"px"}
     }
     resize();viewport?.addEventListener("resize",resize);viewport?.addEventListener("scroll",resize);
-    void submit(query,0,"work");
+    void submit(query,"work");
     return ()=>{
       seq.current++;el.close();
       viewport?.removeEventListener("resize",resize);viewport?.removeEventListener("scroll",resize);
@@ -266,18 +233,17 @@ function ConsultForm({query,context,close}:{query:string;context:ReturnType<type
   return <dialog ref={dialog} className="ai-studio" aria-label="XORUS" onCancel={close}
     onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();close()}}}>
     <div className="ai-status" role="status">{voice.listening?"Слушаю…":busy?"Анализирую…":"XORUS"}</div>
-    <div className={"ai-content"+(answer?" answered":"")} ref={content}>
+    <div className={"ai-content"+(answer||error?" answered":"")} ref={content}>
       <div className="ai-orbit"><ParticleSphere state={state} size={264} interactive audioLevel={voice.level}/></div>
-      {state==="idle"&&<div className="ai-actions">{chips.map(c=><button key={c} onClick={()=>submit(c)}>{c}</button>)}</div>}
-      {error&&<p role="alert">{error}</p>}
+      {state==="idle"&&!error&&<div className="ai-actions">{chips.map(c=><button key={c} onClick={()=>submit(c)}>{c}</button>)}</div>}
+      {error&&<div className="ai-answer" role="alert"><p>{error}</p></div>}
       {answer&&<div className="ai-answer" aria-live="polite">
-        <h2>{answer.insight?.headline||(answer.refused?"Вне темы":answer.items.length?work?"Подходящие задачи":"Исполнители":context.title)}</h2>
-        <p>{(answer.insight?.verdict||answer.reply).split(/(?<=[.!?])\s+/).slice(0,2).join(" ")}</p>
+        <p>{answer.reply}</p>
         {!!answer.items.length&&<>
           <label className="ai-priority">{work?"Срочнее":"Дешевле"}
             <input aria-label="Приоритет" type="range" min="-1" max="1" step=".1" value={priority} onChange={e=>rank(+e.target.value)}
-              onPointerUp={e=>submit(last.current.value,+e.currentTarget.value,last.current.mode)}
-              onKeyUp={e=>{if(/^(Arrow|Home|End|Page)/.test(e.key))submit(last.current.value,priority,last.current.mode)}}/>
+              onPointerUp={e=>submit(last.current.value,last.current.mode,+e.currentTarget.value)}
+              onKeyUp={e=>{if(/^(Arrow|Home|End|Page)/.test(e.key))submit(last.current.value,last.current.mode,priority)}}/>
             {work?"Дороже":"Опытнее"}
           </label>
           <div className="ai-track">{answer.items.map(x=><article key={x.id}>
@@ -289,7 +255,7 @@ function ConsultForm({query,context,close}:{query:string;context:ReturnType<type
     </div>
     {voice.transcript&&<div className="ai-transcript">{voice.transcript}</div>}
     {keyboard&&<form className={"ai-input"+(busy?" active":"")} onSubmit={e=>{
-      e.preventDefault();if(!busy&&text.trim()){void submit(text,0,undefined,true);edit("");e.currentTarget.querySelector("input")?.blur()}
+      e.preventDefault();if(!busy&&text.trim()){void submit(text);edit("");e.currentTarget.querySelector("input")?.blur()}
     }}>
       <input autoFocus maxLength={500} aria-label="Запрос" value={text} placeholder="Спросить XORUS" onChange={e=>edit(e.target.value)}/>
       <button disabled={busy||!text.trim()} aria-label="Отправить">↑</button>

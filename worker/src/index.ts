@@ -1691,8 +1691,12 @@ export class XorusDB {
         (context.taskId!==undefined && (!["number","string"].includes(typeof context.taskId) ||
           !/^[1-9]\d*$/.test(String(context.taskId)) || !Number.isSafeInteger(+context.taskId)))) throw bad("Неверный контекст");
       const query = String(b.query || b.text || b.message || "").trim().slice(0,500);
-      const result = await handleConsult(this.env, mode, query, Number(b.priority), () =>
-        mode === "work" || mode==="analyze" ? this.q(`SELECT t.id,t.title,t.descr,t.cat,t.price,t.days,u.name FROM tasks t
+      const history = b.history === undefined ? [] : b.history;
+      if (!Array.isArray(history) || history.length > 6 || history.some(turn =>
+        !turn || !["user","assistant"].includes(turn.role) || typeof turn.text !== "string"
+      )) throw bad("Неверная история диалога");
+      const result = await handleConsult(this.env, mode, query, Number(b.priority), kind =>
+        kind === "work" ? this.q(`SELECT t.id,t.title,t.descr,t.cat,t.price,t.days,u.name FROM tasks t
           JOIN users u ON u.id=t.customer_id WHERE t.private_teen IS NULL AND t.status='open'
           AND (t.expires_at IS NULL OR t.expires_at>?) AND u.status='active' AND u.role='customer'
           AND u.id<>? ORDER BY t.id DESC LIMIT 500`,Date.now(),viewer?.id ?? 0)
@@ -1701,6 +1705,7 @@ export class XorusDB {
           .filter(s=>s.teen_id!==viewer?.id && (viewer?.role!=="customer" || !this.blockedPair(viewer.id,s.teen_id)))
           .map(s=>viewer?.role==="customer" ? s : {...s,teen_id:undefined,name:s.cat}), {
           screen:context.screen || context.tab,
+          history, rules:this.rules,
           categories:()=>viewer ? this.q("SELECT DISTINCT cat FROM services WHERE teen_id=? AND active=1",viewer.id).map(r=>r.cat) : [],
           task:context.taskId ? ()=>{
             const now=Date.now();

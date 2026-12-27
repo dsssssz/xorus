@@ -35,7 +35,8 @@ export function previewUrl(token: string) {
 
 export async function call<T = any>(path: string, body?: unknown, method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE"): Promise<T> {
   const controller = new AbortController();
-  const timeout = (method ?? (body === undefined ? "GET" : "POST")) === "GET" ? setTimeout(() => controller.abort(), 15000) : undefined;
+  const timed = path === "/ai/consult" || (method ?? (body === undefined ? "GET" : "POST")) === "GET";
+  const timeout = timed ? setTimeout(() => controller.abort(), 15000) : undefined;
   try { return await requestJSON<T>(path, body, controller.signal, method); }
   finally { clearTimeout(timeout); }
 }

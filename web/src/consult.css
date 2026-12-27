@@ -21,7 +21,11 @@
 @keyframes ai-rise{from{transform:translateY(22px);opacity:0}}
 @keyframes ai-spin{to{transform:rotate(360deg)}}
 .ai-input.active:before{opacity:1}
-.ai-float{position:fixed;right:16px;z-index:45;width:48px;height:48px;padding:0;display:grid;place-items:center;cursor:pointer;border-radius:50%;border:1px solid #8c94a099;background:#ffffffdb;backdrop-filter:blur(16px);box-shadow:0 5px 16px #1414161c,inset 0 -4px 8px #d6dbe280,inset 0 0 0 2px white}
+.ai-float{
+  position:fixed;right:16px;bottom:calc(96px + env(safe-area-inset-bottom, 0px));top:auto;z-index:45;
+  width:64px;height:64px;padding:0;display:grid;place-items:center;cursor:pointer;
+  background:transparent;border:none;box-shadow:none
+}
 body:has(.task-sheet.on,.finance) .ai-float{z-index:62}
 body:has(.sheet.on:not(.task-sheet)) .ai-float{visibility:hidden}
 .companion-setting{display:flex;width:100%;align-items:center;justify-content:space-between;font:inherit;font-weight:600;background:white;color:#141416;border:0;border-bottom:1px solid #d6dbe2;padding:14px 0;margin-bottom:16px;cursor:pointer}
@@ -54,8 +58,8 @@ body:has(.ai-studio[open]){overflow:hidden}
 }
 .ai-actions button{font-size:13px;font-weight:500;min-height:38px;padding:0 14px}
 .ai-answer{animation:ai-rise .5s .14s backwards;overflow-wrap:anywhere}
-.ai-answer h2{font-size:24px;line-height:1.12;letter-spacing:-.04em;margin:12px 0 8px}
 .ai-answer p,.ai-transcript{font-size:16px;line-height:1.45;color:#2a2d34;margin:0 auto 16px;max-width:40ch}
+.ai-answer p{font-size:17px;line-height:1.5;color:#17181b;margin-top:12px;white-space:pre-line}
 .ai-priority{gap:14px;font-size:13px;margin:6px auto;max-width:400px}
 .ai-priority input{min-width:0;flex:1;accent-color:#2a2d34;height:34px}
 .ai-track{display:flex;gap:12px;scroll-snap-type:x mandatory;overflow-x:auto;padding:8px 0 16px;scrollbar-width:none;text-align:left}

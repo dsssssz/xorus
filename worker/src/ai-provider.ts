@@ -131,16 +131,33 @@ export async function callAiJson<T>(
     user: string;
     maxTokens?: number;
     temperature?: number;
+    plainTextField?: keyof T;
+    deadlineMs?: number;
+    disableReasoning?: boolean;
   },
 ): Promise<AiCallResult<T>> {
   const cfg = getAiConfig(env);
-  const result = await attempt<T>(cfg, opts);
+  const deadline = opts.deadlineMs ? Date.now() + opts.deadlineMs : Infinity;
+  const remaining = () => Math.min(cfg.timeoutMs, deadline - Date.now());
+  let disableReasoning = cfg.provider === "openrouter" && opts.disableReasoning;
+  async function tryModel(model: string) {
+    const send = () => attempt<T>({ ...cfg, model, timeoutMs: remaining() }, { ...opts, disableReasoning });
+    const result = await send();
+    // Some OpenRouter endpoints reject this option. Share the deadline across all retries.
+    if (disableReasoning && result.status && result.status >= 400 && result.status < 500 && remaining() >= 100) {
+      disableReasoning = false;
+      return send();
+    }
+    return result;
+  }
+  const result = await tryModel(cfg.model);
   if (cfg.provider !== "openrouter" || !env.OPENROUTER_API_KEY?.trim() || result.ok || !cfg.enabled ||
+      remaining() < 100 ||
       (result.status && result.status >= 300 && result.status < 400)) return result;
-  return attempt<T>({...cfg,model:"nvidia/nemotron-3.5-super-vl:free"}, opts);
+  return tryModel("nvidia/nemotron-3.5-super-vl:free");
 }
 
-async function attempt<T>(cfg: AiConfig, opts: Parameters<typeof callAiJson>[1]): Promise<AiCallResult<T>> {
+async function attempt<T>(cfg: AiConfig, opts: Parameters<typeof callAiJson<T>>[1]): Promise<AiCallResult<T>> {
   const started = Date.now();
 
   if (!cfg.enabled) {
@@ -166,6 +183,7 @@ async function attempt<T>(cfg: AiConfig, opts: Parameters<typeof callAiJson>[1])
         model: cfg.model,
         temperature: opts.temperature ?? 0.2,
         max_tokens: opts.maxTokens ?? 700,
+        ...(opts.disableReasoning ? { reasoning: { enabled: false } } : {}),
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: opts.system },
@@ -212,7 +230,16 @@ async function attempt<T>(cfg: AiConfig, opts: Parameters<typeof callAiJson>[1])
       };
     }
 
-    const parsed = extractJsonObject(content) as T;
+    let parsed: T;
+    try {
+      parsed = extractJsonObject(content) as T;
+    } catch {
+      // Only conversational callers opt in. Never show broken JSON or a code block as prose.
+      if (!opts.plainTextField || /[{}\[\]`]|^\s*"/.test(content)) {
+        return {ok:false, fallback:true, reason:"parse_error", latencyMs, provider:cfg.provider, model:cfg.model};
+      }
+      parsed = { [opts.plainTextField]: content.trim() } as T;
+    }
     if (!parsed || typeof parsed !== "object") {
       return {
         ok: false,
