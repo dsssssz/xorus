@@ -281,7 +281,7 @@ export function Dashboard(){
           <><label className="field"><span>Категории через запятую</span><textarea rows={3} className="input" value={cats} onChange={e=>change(e.target.value)}/></label>
           <p className="mut">Изменения применяются к новым публикациям. Старые задачи сохранят категории.</p>
           {(["fee","withdraw"] as const).map(k=><label key={k} className="field"><span>{k==="fee"?"Комиссия заказчика, %":"Комиссия за вывод, %"}</span>
-            <input type="number" className="input" min={0} max={100} value={edit[k]} onChange={e=>setEdit({...edit,[k]:+e.target.value})}/></label>)}
+            <input type="number" className="input" min={0} max={100} readOnly={k==="withdraw"} value={edit[k]} onChange={e=>setEdit({...edit,[k]:+e.target.value})}/></label>)}
           <label className="simple-check" style={{minHeight:44,display:"flex",alignItems:"center"}}>
             <input type="checkbox" checked={edit.new_deals_paused} onChange={e=>setEdit({...edit,new_deals_paused:e.target.checked})}/>
             Приостановить новые сделки

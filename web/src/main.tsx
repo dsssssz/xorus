@@ -2476,9 +2476,9 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
                 action={walletError ? <button onClick={load}><Icon n="rotate"/>Повторить</button>
                   : <button onClick={()=>{
                     if(u.role==="teen" && requestConsent)return requestConsent();
-                    setWalletAction(u.role==="customer"?"Пополнение баланса":"Вывод через СБП");
+                    setWalletAction("Вывод через СБП");
                   }}>
-                    <span className="xwallet-arrow" aria-hidden="true">↑</span>{u.role==="customer"?"Пополнить":"Вывести"}
+                    <span className="xwallet-arrow" aria-hidden="true">↑</span>Вывести
                   </button>}
               >
                 <Suspense fallback={<XLoader/>}>
@@ -2486,8 +2486,8 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
                   <WalletHistorySection role={u.role} refreshKey={w?.balance}/>
                 </Suspense>
                 <Sheet open={!!walletAction} onClose={()=>setWalletAction("")} label={walletAction}>
-                  <AmountPreview key={walletAction} title={walletAction} limit={u.role==="teen"?w?.balance:undefined} close={()=>setWalletAction("")}/>
-                  <p className="sub">{u.role==="customer"?"Пополнение баланса скоро будет доступно.":"Выплаты через СБП подключаются и скоро будут доступны."}</p>
+                  <AmountPreview key={walletAction} title={walletAction} limit={w?.balance} close={()=>setWalletAction("")}/>
+                  <p className="sub">Вывод без комиссии. Выплаты через СБП пока недоступны.</p>
                 </Sheet>
               </XorusWalletCard>
             </div>
@@ -2692,7 +2692,6 @@ function CaseCard(p: { id: number; onChanged: () => void; wide: boolean }) {
         <b>Только для модератора</b>
         {c.evidenceFiles.map((e:any)=><div className="evi" key={e.id}><small>{dateTime(e.at)}</small>{e.text}</div>)}
       </div>}
-      {c.teenHasParent && c.chatId && c.type!=="selfharm" && (open||c.parentShared) && <ShareParent c={c} onDone={load} />}
       {c.partyEvidence?.length > 0 && (
         <div className="card" style={{ marginTop: 12 }}>
           <div className="eyebrow" style={{ marginBottom: 8 }}>Доказательства сторон ({c.partyEvidence.length})</div>
@@ -2814,11 +2813,10 @@ function ParentJoin(p: { token: string; me: Me | null; onIn: () => void }) {
   );
 }
 function ParentHome() {
-  const [d, setD] = useState<any>(null); const [busy, setBusy] = useState(false); const [chat, setChat] = useState<any>(null);
+  const [d, setD] = useState<any>(null); const [busy, setBusy] = useState(false);
   const load = useCallback(() => { call("/parent/overview").then(setD).catch((x) => toast(err(x))); }, []);
   usePoll(load, 20000, []);
   const act = async (path: string, body: any, ok: string, confirmText?: string) => { if (confirmText && !confirm(confirmText)) return; setBusy(true); try { setD(await call(path, body)); toast(ok); } catch (x) { toast(err(x)); } finally { setBusy(false); } };
-  const openChat = async (id: number) => { try { setChat(await call("/parent/cases/" + id)); } catch (x) { toast(err(x)); } };
   if (!d) return <div className="empty"><XLoader />Загружаем…</div>;
   if (!d.teens.length) return <div className="page view"><div className="empty">Нет подключённых аккаунтов. Ссылка для подключения — в профиле подростка.</div></div>;
   return (
@@ -2844,30 +2842,12 @@ function ParentHome() {
           <div className="eyebrow" style={{ margin: "16px 0 8px" }}>Выплаты и выводы</div>
           <div className="card">{t.payouts.length ? t.payouts.map((x: any, i: number) => <div key={i} className="logi" style={{ display: "flex", justifyContent: "space-between" }}><span>{x.label} · <span className="mut">{dateShort(x.at)}</span></span><b>{x.amount > 0 ? "+" : ""}{rub(x.amount)}</b></div>) : <div className="mut">Выплат пока нет</div>}</div>
           <div className="eyebrow" style={{ margin: "16px 0 8px" }}>Проверки</div>
-          <div className="card">{t.cases.length || t.sharedCases.length ? (<>
-            {t.cases.map((c: any) => <div key={c.id} className="logi"><b>№ {c.id} · {c.what}</b> <span className="mut">· идёт с {dateShort(c.at)}</span>{!c.shared && <div className="mut" style={{ fontSize: 13 }}>Доступ к переписке открывает модератор.</div>}</div>)}
-            {t.sharedCases.map((c: any) => <div key={"s" + c.id} className="logi" style={{ display: "flex", alignItems: "center", gap: 8 }}><div style={{ flex: 1 }}><b>№ {c.id} · {c.what}</b><div className="mut" style={{ fontSize: 13 }}>Модератор открыл переписку{c.status === "decided" ? " · проверка завершена" : ""}</div></div><button className="btn line sm" onClick={() => openChat(c.id)}>Читать</button></div>)}
-          </>) : <div className="mut">Активных проверок нет</div>}</div>
+          <div className="card">{t.cases.length ? (<>
+            {t.cases.map((c: any) => <div key={c.id} className="logi"><b>№ {c.id} · {c.what}</b> <span className="mut">· идёт с {dateShort(c.at)}</span></div>)}
+            </>) : <div className="mut">Активных проверок нет</div>}</div>
         </div>
       ))}
-      <Sheet open={!!chat} onClose={() => setChat(null)} label="Переписка по проверке">
-        {chat && <div><div className="eyebrow">Проверка № {chat.caseId} · открыто модератором</div><h2 className="h2" style={{ margin: "4px 0 12px" }}>{chat.what}</h2>{chat.messages.map((x: any, i: number) => <div key={i} className="ev"><small>{x.from} · {dateTime(x.at)}</small>{x.text}</div>)}</div>}
-      </Sheet>
-    </div>
-  );
-}
-function ShareParent(p: { c: any; onDone: () => void }) {
-  const [open, setOpen] = useState(false); const [reason, setReason] = useState(""); const [busy, setBusy] = useState(false);
-  if (p.c.parentShared) return <div className="note" style={{ marginTop: 12 }}><b style={{ color: "var(--text)" }}>Переписка открыта родителю.</b> Записано в журнал.</div>;
-  const go2 = async () => { setBusy(true); try { await call("/mod/cases/" + p.c.id + "/share-parent", { reason: reason.trim() }); toast("Переписка открыта родителю"); setOpen(false); p.onDone(); } catch (x) { toast(err(x)); } finally { setBusy(false); } };
-  return (
-    <div style={{ marginTop: 12 }}>
-      {!open ? <button className="btn line wide" onClick={() => setOpen(true)}><Icon n="people" s={18} /> Показать переписку родителю</button> : (
-        <div className="card"><div className="mut" style={{ fontSize: 14 }}>{p.c.parentSnapshot?"Родитель увидит только сохранённые для проверки сообщения. Новые сообщения останутся закрыты.":"Доступ может включать и будущие сообщения этого чата."} Основание — угроза или риск для подростка, требующие участия родителя.</div>
-          <textarea className="input" rows={2} style={{ marginTop: 8 }} value={reason} onChange={(x) => setReason(x.target.value)} placeholder="Зачем родителю переписка (в журнал)" />
-          <div style={{ display: "flex", gap: 8, marginTop: 8 }}><button className="btn ghost" onClick={() => setOpen(false)}>Отмена</button><button className="btn black" style={{ flex: 1 }} disabled={busy || reason.trim().length < 5} onClick={go2}>Открыть родителю</button></div>
-        </div>
-      )}
+
     </div>
   );
 }

@@ -1183,8 +1183,8 @@ export class XorusDB {
 
   platform(){
     const row=this.one("SELECT * FROM platform WHERE id=1");
-    return row?{cats:JSON.parse(row.cats) as string[],fee:row.fee as number,withdraw:row.withdraw as number,
-      terms_version:row.terms_version ?? 1,new_deals_paused:!!row.new_deals_paused,notice:String(row.notice),revision:row.revision as number}:{cats:CATS,fee:5,withdraw:3,notice:"",revision:0,terms_version:1,new_deals_paused:false};
+    return row?{cats:JSON.parse(row.cats) as string[],fee:row.fee as number,withdraw:0,
+      terms_version:row.terms_version ?? 1,new_deals_paused:!!row.new_deals_paused,notice:String(row.notice),revision:row.revision as number}:{cats:CATS,fee:5,withdraw:0,notice:"",revision:0,terms_version:1,new_deals_paused:false};
   }
   economy(){
     const pl = this.platform();
@@ -1299,6 +1299,7 @@ export class XorusDB {
     b={...old,...b};
     if(!Array.isArray(b.cats)||b.cats.length<1||b.cats.length>24||b.cats.some((x:unknown)=>typeof x!=="string"||!/^[-\p{L}\d +&]{2,28}$/u.test(x)||x.trim()!==x)||
        new Set(b.cats.map((x:string)=>x.toLowerCase())).size!==b.cats.length)throw bad("Укажи от 1 до 24 разных категорий, по 2–28 символов");
+    if(b.withdraw!==0) throw bad("Комиссия за вывод не предусмотрена");
     if(![b.fee,b.withdraw].every(x=>Number.isInteger(x)&&x>=0&&x<=100))throw bad("Укажи целые проценты от 0 до 100");
     if(!validRules(this.rules)||typeof b.notice!=="string"||b.notice.length>240||[b.notice,...b.cats].some(t=>t&&(listingWarning(t)||check(t,this.rules).severity)))throw bad("Проверь текст. До 240 символов, без контактов и ссылок.");
     const oldV=old.terms_version ?? 1;
@@ -4000,7 +4001,7 @@ export class XorusDB {
       return {
         balance: this.balance(me.id), heldIn, heldOut, test: this.paymentMode()==="test",
         economy: this.economy(),
-        withdraw: { rate: me.role === "teen" ? this.platform().withdraw/100 : 0, min: WITHDRAW_MIN },
+        withdraw: { rate: 0, min: WITHDRAW_MIN },
         page, limit, total, totalPages, hasMore: page < totalPages,
         deals: userDeals.map((x: any) => ({ id: x.id, title: x.title })),
         items: rows.map((l) => this.walletItemOut(l)),
@@ -4047,19 +4048,16 @@ export class XorusDB {
           ? last.type === "withdraw" && last.amount === -a
           : b.walletVersion !== last.id;
       if (stale) throw new HttpError(409, "Проверь последние операции и баланс перед выводом");
-      const rate=this.platform().withdraw/100;
-      if(me.role==="teen" && (b.rate??0.03)!==rate)throw new HttpError(409,"Комиссия изменилась. Проверь сумму заново.");
+      if((b.rate??0)!==0) throw new HttpError(409,"Комиссия изменилась. Проверь сумму заново.");
       this.limit("wd:" + me.id, 10, DAY);
-      const wf = me.role === "teen" ? Math.round(a*this.platform().withdraw/100) : 0;
       const op=this.tx(() => {
         if (this.balance(me.id) < a) throw new HttpError(409, "Баланс изменился, недостаточно средств для вывода");
-        this.ledgerAdd(me.id, null, "withdraw", -a, "Вывод через СБП " + a + " ₽" + (wf ? ": комиссия " + wf + " ₽, к получению " + (a - wf) + " ₽" : ""));
-        if (wf) this.ledgerAdd(-1, null, "withdraw_fee", wf, "Комиссия за вывод через СБП "+this.platform().withdraw+"%");
-        return this.newOp(key,"payout",me.id,a-wf,wf);
+        this.ledgerAdd(me.id,null,"withdraw",-a,"Вывод через СБП "+a+" ₽");
+        return this.newOp(key,"payout",me.id,a,0);
       });
-      const result=gateway?await this.submitOp(op,()=>gateway.createPayout({idempotencyKey:key,userId:me.id,amount:a-wf,fee:wf,
+      const result=gateway?await this.submitOp(op,()=>gateway.createPayout({idempotencyKey:key,userId:me.id,amount:a,fee:0,
         destination:typeof b.destination==="string"?b.destination:undefined})):{};
-      return { ...result, balance: this.balance(me.id), fee: wf, net: a - wf };
+      return { ...result, balance:this.balance(me.id), fee:0, net:a };
     }
 
     if (p === "/reports" && M === "POST") {
@@ -4207,15 +4205,7 @@ export class XorusDB {
         return this.parentOverview(me);
       }
       if ((r = m(/^\/parent\/cases\/(\d+)$/))) {
-        const c = this.one("SELECT * FROM cases WHERE id=?", +r[1]);
-        const share=c?.teen_id && this.one(`SELECT s.snapshot FROM case_shares s JOIN parent_links l ON l.parent_id=s.parent_id
-          WHERE s.case_id=? AND s.parent_id=? AND l.teen_id=? AND l.created_at<=s.created_at`,c.id,me.id,c.teen_id);
-        if (!share) throw new HttpError(404, "Переписка не открыта модератором");
-        const msgs=this.q(`SELECT sender_id,kind,shown,created_at FROM messages
-          WHERE chat_id=? AND held=0 AND deleted=0 AND kind IN ('text','image')
-          AND id IN (SELECT value FROM json_each(?)) ORDER BY id`,c.chat_id,share.snapshot)
-          .map(x=>({from:x.sender_id===c.teen_id?"Подросток":"Заказчик",text:x.kind==="image"?"Фото":x.shown,at:x.created_at}));
-        return { caseId: c.id, what: this.parentWhat(c), messages: msgs };
+        throw new HttpError(404,"Личная переписка недоступна");
       }
       throw new HttpError(404, "Нет такого адреса");
     }
@@ -4836,20 +4826,7 @@ export class XorusDB {
       }
       if ((r = m(/^\/mod\/cases\/(\d+)\/decide$/)) && M === "POST") return this.decide(me, +r[1], b);
       if ((r = m(/^\/mod\/cases\/(\d+)\/share-parent$/)) && M === "POST") {
-        const c = this.one("SELECT * FROM cases WHERE id=?", +r[1]); if (!c || !c.teen_id) throw new HttpError(404, "Дело не найдено");
-        if (this.isParty(c, me)) throw new HttpError(403, "Передай дело другому модератору");
-        const pl = this.one("SELECT parent_id FROM parent_links WHERE teen_id=?", c.teen_id); if (!pl) throw bad("У подростка нет подключённого родителя");
-        const reason = String(b.reason || "").trim(); if (reason.length < 5) throw bad("Напиши, зачем родителю переписка");
-        if(!c.chat_id || c.type==="selfharm" || c.status!=="open")throw bad("В этом деле нет доступной переписки");
-        if(this.one("SELECT 1 FROM case_shares WHERE case_id=? AND parent_id=?",c.id,pl.parent_id))
-          throw bad("Родителю уже открыта переписка по этому делу");
-        const snapshot=this.q(`SELECT id FROM messages WHERE chat_id=? AND locked=1 AND deleted=0 AND held=0
-          AND kind IN ('text','image') ORDER BY id`,c.chat_id).map(x=>x.id);
-        if(!snapshot.length)throw bad("Нет доступных сообщений для передачи");
-        this.run("INSERT OR REPLACE INTO case_shares(case_id,shared_by,created_at,parent_id,snapshot) VALUES(?,?,?,?,?)",c.id,me.id,Date.now(),pl.parent_id,JSON.stringify(snapshot));
-        this.caseLog(c.id, me.id, "shared_parent", "Переписка открыта родителю. Причина: " + reason);
-        this.notify(pl.parent_id, "Модератор открыл тебе переписку по проверке № " + c.id, "parent");
-        return { ok: true, case: this.caseFull(c) };
+        throw new HttpError(404,"Личная переписка недоступна");
       }
       if (p === "/mod/appeals") {
         const st = url.searchParams.get("status") === "decided" ? "decided" : "open";
@@ -5656,8 +5633,8 @@ export class XorusDB {
       insights:this.insights(l.teen_id), id: l.teen_id, name: l.name, ageBand: l.age_band, consent: !!l.ucons, blockedUntil: l.blocked_until > Date.now() ? l.blocked_until : null,
       deals: this.q("SELECT d.id, d.stage, d.amount, d.created_at, t.title, u.name AS cust FROM deals d JOIN tasks t ON t.id=d.task_id JOIN users u ON u.id=d.customer_id WHERE d.teen_id=? ORDER BY d.id DESC LIMIT 50", l.teen_id).map((d) => ({ id: d.id, title: d.title, customer: d.cust, amount: d.amount, stage: d.stage, status: STAGE[d.stage] || d.stage, at: d.created_at })),
       payouts: this.q("SELECT type, amount, note, created_at FROM ledger WHERE user_id=? ORDER BY id DESC LIMIT 50", l.teen_id).map((x) => ({ type: x.type, label: LT[x.type] || x.note || x.type, amount: x.amount, at: x.created_at })),
-      cases: this.q("SELECT c.id, c.type, c.status, c.created_at, (SELECT 1 FROM case_shares s WHERE s.case_id=c.id AND s.parent_id=? AND s.created_at>=?) AS shared FROM cases c WHERE c.teen_id=? AND c.status='open' ORDER BY c.id DESC",me.id,l.created_at,l.teen_id).map((c) => ({ id: c.id, what: this.parentWhat(c), at: c.created_at, shared: !!c.shared })),
-      sharedCases: this.q("SELECT c.id, c.type, c.status, c.created_at FROM cases c JOIN case_shares s ON s.case_id=c.id WHERE c.teen_id=? AND s.parent_id=? AND s.created_at>=? ORDER BY c.id DESC", l.teen_id,me.id,l.created_at).map((c) => ({ id: c.id, what: this.parentWhat(c), status: c.status, at: c.created_at })),
+      cases: this.q("SELECT id,type,status,created_at FROM cases WHERE teen_id=? AND status='open' ORDER BY id DESC",l.teen_id).map(c=>({id:c.id,what:this.parentWhat(c),at:c.created_at})),
+      sharedCases: [],
     }));
     return { teens, privateChatsHidden: true };
   }
@@ -6265,7 +6242,7 @@ export class XorusDB {
       teenInfo: teen ? { name: teen.name, role: teen.role, age: teen.age_band, status: teen.status } : null,
       adultInfo: adult ? { name: adult.name, role: adult.role, status: adult.status } : null,
       evidenceFiles: this.q("SELECT e.id, e.text, e.file_id, e.created_at FROM case_evidence e WHERE e.case_id=? ORDER BY e.id", c.id).map((e) => ({ id: e.id, text: e.text, fileId: e.file_id ?? null, at: e.created_at })),
-      parentSnapshot:true, teenHasParent: c.chat_id && c.teen_id && c.type!=="selfharm" ? !!this.one("SELECT 1 AS x FROM parent_links WHERE teen_id=?", c.teen_id) : false,
+      parentSnapshot:false, teenHasParent: c.chat_id && c.teen_id && c.type!=="selfharm" ? !!this.one("SELECT 1 AS x FROM parent_links WHERE teen_id=?", c.teen_id) : false,
       parentShared: !!this.one("SELECT 1 FROM case_shares s JOIN parent_links p ON s.parent_id=p.parent_id WHERE s.case_id=? AND p.teen_id=? AND p.created_at<=s.created_at",c.id,c.teen_id),
       appeal: (() => { const a = this.one("SELECT * FROM appeals WHERE case_id=?", c.id); return a ? this.appealOut(a) : null; })(),
       dealResults: c.deal_id ? this.resultFiles(c.deal_id) : [],

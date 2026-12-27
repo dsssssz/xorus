@@ -19,7 +19,7 @@ type Props = {rates?:Platform; market?:boolean; uid:number; cats:string[]; onPub
 
 function Preview({f,rates}:{f:Draft;rates?:Platform}) {
   const price=+f.price || 0, days=+f.days;
-  const fee=rates?.fee ?? 5, payoutFee=rates?.withdraw ?? 3;
+  const fee=rates?.fee ?? 5, payoutFee=rates?.withdraw ?? 0;
   return <aside className="live-preview">
     <header><strong>КОНТРАКТ · ЧЕРНОВИК</strong><b>Черновик контракта</b><span>Сейф-сделка · 72ч</span></header>
     <div className="live-meta">

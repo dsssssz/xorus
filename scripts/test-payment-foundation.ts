@@ -110,7 +110,7 @@ try {
   const payout=await withdraw("one");
   assert.equal(db.balance(1),0);
   assert.equal((await withdraw("one")).paymentOpId,payout.paymentOpId);
-  assert.equal(op(payout.providerRef).amount,485);
+  assert.equal(op(payout.providerRef).amount,500);
   for(const id of ["5","5","6"]) await event("payout.canceled",payout.providerRef,id);
   assert.equal(db.balance(1),500);
   assert.equal(db.balance(-1),25);
