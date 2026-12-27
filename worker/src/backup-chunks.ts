@@ -423,6 +423,8 @@ export async function restoreChunkedBackup(
     let count = 0;
 
     for (const part of parsedTableParts) {
+      // Older snapshots can contain personal consultant queries.
+      if (part.table === "consult_profiles") continue;
       const allowedCols = new Set(db.q("PRAGMA table_info(" + part.table + ")").map((c: any) => String(c.name)));
       for (const row of part.rows) {
         const cols = Object.keys(row);

@@ -23,11 +23,13 @@ async function route(path: string, { token = "", body, status = 200 }: {
 assert.equal((await route("/health")).demoLogin, false);
 await route("/auth/demo", { body: { role: "teen14" }, status: 404 });
 await route("/admin/restore", { body: { confirm: "RESTORE" }, status: 404 });
-assert((await route("/public/tasks")).tasks.length > 0);
+assert.equal((await route("/public/tasks")).tasks.length,0);
 const signup = (login: string, role: string, ageBand: string) => route("/auth/register", {
   body: { login, role, ageBand, password: "local-fixture-password", terms: true, name: "Профиль " + login },
 });
 const adult = await signup("adult", "customer", "18+");
+db.run("INSERT INTO tasks(customer_id,title,descr,cat,price,days,created_at) VALUES(?,?,?,?,?,?,?)",adult.user.id,"Афиша конкурса","Два варианта","Дизайн",800,2,Date.now());
+assert((await route("/public/tasks")).tasks.length > 0);
 const peer = await signup("peer", "customer", "18+");
 
 const me = (account:any)=>route("/me",{token:account.token});

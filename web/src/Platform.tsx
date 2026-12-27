@@ -7,7 +7,7 @@ import { pushUserSync, pullUserSync } from "./userSync";
 
 const ReleasePanel = lazy(() => withChunkCss("SecurityCenter", import("./SecurityCenter")).then(m => ({ default: m.ReleasePanel })));
 
-export type Platform={cats:string[];fee:number;withdraw:number;notice:string;revision:number};
+export type Platform={cats:string[];fee:number;withdraw:number;notice:string;new_deals_paused:boolean;revision:number};
 export function useLive(uid?:number){
   useEffect(()=>{
     if(!uid || !("WebSocket" in window))return;
@@ -202,12 +202,17 @@ export function Dashboard(){
       <div className="card"><div className="sect"><h2 className="h2">Настройки</h2>
         {d.editable&&!edit&&<button className="btn line sm" onClick={()=>{setEdit(d.platform);change(d.platform.cats.join(", "));}}>Изменить</button>}</div>
         {!edit?<><p>Комиссия заказчика · {d.platform.fee}%</p><p>Вывод исполнителя · {d.platform.withdraw}%</p>
+          <p>Новые сделки · {d.platform.new_deals_paused?"на паузе":"открыты"}</p>
           <p>{d.platform.cats.join(" · ")}</p><p>Объявление · {d.platform.notice||"не опубликовано"}</p>
           {!d.editable&&<p className="mut">Для изменений войди с паролем и подтверди вход кодом модератора.</p>}</>:
           <><label className="field"><span>Категории через запятую</span><textarea rows={3} className="input" value={cats} onChange={e=>change(e.target.value)}/></label>
           <p className="mut">Изменения применяются к новым публикациям. Старые задачи сохранят категории.</p>
           {(["fee","withdraw"] as const).map(k=><label key={k} className="field"><span>{k==="fee"?"Комиссия заказчика, %":"Комиссия за вывод, %"}</span>
             <input type="number" className="input" min={0} max={100} value={edit[k]} onChange={e=>setEdit({...edit,[k]:+e.target.value})}/></label>)}
+          <label className="simple-check" style={{minHeight:44,display:"flex",alignItems:"center"}}>
+            <input type="checkbox" checked={edit.new_deals_paused} onChange={e=>setEdit({...edit,new_deals_paused:e.target.checked})}/>
+            Приостановить новые сделки
+          </label>
           <label className="field"><span>Объявление в ленте</span><textarea className="input" maxLength={240} value={edit.notice} onChange={e=>setEdit({...edit,notice:e.target.value})} placeholder="Очисти, чтобы снять объявление"/></label>
           <div className="sect"><button className="btn ghost" onClick={()=>setEdit(undefined)}>Отмена</button><button className="btn black" disabled={busy} onClick={save}>Сохранить</button></div></>}
       </div></div>

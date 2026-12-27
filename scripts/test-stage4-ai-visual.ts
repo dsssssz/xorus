@@ -110,17 +110,22 @@ let mockMode: "ok" | "503" | "slow" = "ok";
 let mockCalls = 0;
 let lastAuthHeader = "";
 
-const mockServer = Bun.serve({
-  hostname: "127.0.0.1",
-  port: 0,
-  async fetch(r) {
+const originalFetch = globalThis.fetch;
+const mockUrl = "http://127.0.0.1:8000/v1/chat/completions";
+globalThis.fetch = (async (input, init) => {
+    const r = new Request(input, init);
+    assert.equal(r.url, mockUrl);
+    assert.equal(init?.redirect, "manual");
     mockCalls++;
     lastAuthHeader = r.headers.get("authorization") || "";
     if (mockMode === "503") {
       return Response.json({ error: "Upstream unavailable" }, { status: 503 });
     }
     if (mockMode === "slow") {
-      await new Promise((res) => setTimeout(res, 800));
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(resolve, 800);
+        r.signal.addEventListener("abort", () => { clearTimeout(timer); reject(r.signal.reason); }, {once:true});
+      });
       return Response.json({ error: "Too late" }, { status: 200 });
     }
     const body: any = await r.json();
@@ -193,10 +198,8 @@ const mockServer = Bun.serve({
       id: "mock-nim-1",
       choices: [{ index: 0, message: { role: "assistant", content } }],
     });
-  },
-});
+}) as typeof fetch;
 
-const mockUrl = "http://127.0.0.1:" + mockServer.port + "/v1/chat/completions";
 db.env.AI_ENABLED = "1";
 db.env.AI_PROVIDER = "nvidia";
 db.env.AI_MODEL = "nvidia/nemotron-3.5-lightning";
@@ -326,11 +329,11 @@ try {
     const healthJson = JSON.stringify(await req("/health"));
     assert.ok(!statusJson.includes("nvapi-mock-secret"), "API key must never appear in /ai/status");
     assert.ok(!healthJson.includes("nvapi-mock-secret"), "API key must never appear in /health");
-    assert.ok(mockCalls >= 8, "Expected real HTTP requests to mock NVIDIA NIM server");
-    ok("9. Secrets never leaked in status/health; real HTTP path verified (" + mockCalls + " calls)");
+    assert.ok(mockCalls >= 8, "Expected requests to mock NVIDIA NIM");
+    ok("9. Secrets never leaked in status/health; fetch path verified (" + mockCalls + " calls)");
   }
 } finally {
-  mockServer.stop(true);
+  globalThis.fetch = originalFetch;
 }
 
 console.log("\nStage 4 AI & Visual test suite PASSED (" + groups + " groups)");

@@ -10,6 +10,11 @@ async function request(path:string,body?:unknown,status=200){
   return await res.json() as any;
 }
 token=(await request("auth/demo",{role:"teen14"})).token;
+db.run("INSERT INTO consult_profiles VALUES(1,?)","private historical query");
+assert.equal((await request("ai/consult/profile")).profile,null);
+db.run("DROP TABLE schema_v17");
+db.initSchema();
+assert.equal(db.one("SELECT count(*) n FROM consult_profiles").n,0);
 let count=0;
 function ask(mode:string,query:string,priority=0,status=200){
   count++;

@@ -61,7 +61,7 @@ async function requestJSON<T>(path: string, body: unknown, signal: AbortSignal, 
   if (!r.ok) {
     if (r.status === 401 && !isPublic) { auth.set(""); window.dispatchEvent(new Event("xorus-logout")); }
     if (r.status === 429) throw new ApiError(429, j?.error || "Слишком много запросов. Попробуй чуть позже.");
-    if (r.status === 503 && j?.error?.startsWith?.("Проверка безопасности")) throw new ApiError(503,j.error);
+    if (r.status === 503 && (j?.error?.startsWith?.("Проверка безопасности") || j?.error?.startsWith?.("Новые сделки временно на паузе"))) throw new ApiError(503,j.error);
     if (r.status >= 500) throw new ApiError(r.status, "Сервер XORUS временно недоступен (" + r.status + ").");
     if (j === null) throw new ApiError(r.status, "Не удалось выполнить запрос (" + r.status + ").");
     throw new ApiError(r.status, j.error || "Ошибка " + r.status);
@@ -249,3 +249,13 @@ export const proposeTerms = (id: number, body: TermsInput | {result:string; amou
   call<{ok: true; terms: DealTerms}>(`/chats/${id}/terms`, body);
 export const confirmTerms = (id: number) =>
   call<{ok: true; terms: DealTerms}>(`/chats/${id}/terms/confirm`, {});
+
+export async function exportMyData() {
+  const data = await call("/me/export");
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type:"application/json"}));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "xorus-my-data.json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}

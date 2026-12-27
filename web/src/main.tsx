@@ -46,7 +46,8 @@ import { CardGrid, MagneticButton, rememberCard, useFeedReturn, useTaskOpening }
 import { Sculpture } from "./Sculpture";
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { call, auth, ApiError, uploadPhoto, uploadChatAttachment, readPublicFeed, API } from "./api";
+import {pullUserSync,pushUserSync} from "./userSync";
+import { exportMyData, call, auth, ApiError, uploadPhoto, uploadChatAttachment, readPublicFeed, API } from "./api";
 import { CategoryIcon, Wordmark, XLoader, XWatermark, Icon, Avatar, AuthImg, PhotoViewer, PhotoButton, Nick, Sheet, useSheetLock, Toaster, toast, useWide, usePoll, rub, num, ago, time, dateTime, dateShort, plural, PlatinumX } from "./ui";
 import { dealCaption, OfferCard, OfferComposer, Tracker, ResultDownloads, Lock, type Offer, type Deal } from "./offer";
 import "./app.css";
@@ -1236,12 +1237,16 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
 
 const defaultReply = "";
 const replyDraftKey=(uid:number,taskId:number)=>"xorus-draft:"+uid+":reply:"+taskId;
+const emptyReply={reply:"",inquiry:"",sample:"",clarification:"",amount:"",days:"",updatedAt:0};
+type ReplyDraft=typeof emptyReply;
+function parseReplyDraft(value:unknown):ReplyDraft {
+  if(!value || typeof value!=="object")return emptyReply;
+  const draft={...emptyReply,...value};
+  return Object.keys(emptyReply).every(k=>typeof draft[k as keyof ReplyDraft]===typeof emptyReply[k as keyof ReplyDraft]) ? draft : emptyReply;
+}
 function readReplyDraft(uid:number,taskId:number) {
-  try {
-    const value=JSON.parse(sessionStorage.getItem(replyDraftKey(uid,taskId))||"null");
-    if (value && typeof value.reply==="string" && typeof value.inquiry==="string")return value as {reply:string;inquiry:string};
-  }catch{}
-  return {reply:"",inquiry:""};
+  try {return parseReplyDraft(JSON.parse(sessionStorage.getItem(replyDraftKey(uid,taskId))||"null"));}
+  catch{return emptyReply;}
 }
 function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: number }) => void; asDrawer: boolean }) {
   const requestConsent=useParentConsent();
@@ -1271,17 +1276,45 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
   const portfolio=[...new Set([...titles,...(p.me?.reputation?.portfolio ?? []).map(item=>item.title)])];
   const [inquiryText, setInquiryText] = useState("");
   const text = question ? inquiryText : reply;
+  const latestDraft=useRef(emptyReply);
+  const draftName="reply:"+p.id;
+  const storeDraft=(draft:ReplyDraft)=>{
+    latestDraft.current=draft;
+    try {sessionStorage.setItem(replyDraftKey(uid,p.id),JSON.stringify(draft));} catch {}
+  };
+  const saveReply=(patch:Partial<ReplyDraft>)=>{
+    const draft={...latestDraft.current,...patch,updatedAt:Math.max(Date.now(),latestDraft.current.updatedAt+1)};
+    storeDraft(draft);
+    if(isTeen)pushUserSync(uid,{drafts:{[draftName]:draft}});
+  };
   const setText = (value:string) => {
     (question ? setInquiryText : setReply)(value);
-    try {
-      sessionStorage.setItem(replyDraftKey(uid,p.id),JSON.stringify({reply:question?reply:value,inquiry:question?value:inquiryText}));
-    } catch {}
+    saveReply(question?{inquiry:value}:{reply:value});
   };
+  const changeBid=(value:typeof bid)=>{
+    setBid(value);
+    saveReply(value??{amount:"",days:""});
+  };
+  const changeSample=(value:string)=>{setSample(value);saveReply({sample:value});};
   const [saved, toggle] = useFavorites(uid);
   useEffect(() => {
-    setSample(""); setClarification(""); setBid(null); setD(null); setE(""); beginReply(false);
-    const draft=readReplyDraft(uid,p.id);
-    setReply(draft.reply); setInquiryText(draft.inquiry); setQuestion(false);
+    let active=true;
+    setD(null); setE(""); beginReply(false); setQuestion(false);
+    const apply=(draft:ReplyDraft)=>{
+      storeDraft(draft);
+      setReply(draft.reply); setInquiryText(draft.inquiry);
+      setSample(draft.sample); setClarification(draft.clarification);
+      setBid(draft.amount||draft.days?{amount:draft.amount,days:draft.days}:null);
+    };
+    apply(readReplyDraft(uid,p.id));
+    if(isTeen)pullUserSync(uid).then(sync=>{
+      if(!active || !sync)return;
+      const remote=parseReplyDraft(sync.drafts[draftName]);
+      const local=latestDraft.current;
+      if(remote.updatedAt>local.updatedAt)apply(remote);
+      else if(local.updatedAt>remote.updatedAt)pushUserSync(uid,{drafts:{[draftName]:local}});
+    });
+    return ()=>{active=false;};
   }, [p.id, uid]);
   const [detailError,setDetailError]=useState("");
   const [attempt,retryDetail]=useState(0);
@@ -1317,7 +1350,7 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
     if (isTeen && i && (i.kind === "respond" || i.kind === "write") && i.taskId === p.id) { if (i.kind === "write") setInquiryText(i.text ?? "");
       else setReply(i.text ?? defaultReply);
       setQuestion(i.kind === "write"); beginReply(true); restoreReply.current=true;
-      try {sessionStorage.setItem(replyDraftKey(uid,p.id),JSON.stringify({reply:i.kind==="respond"?i.text??"":"",inquiry:i.kind==="write"?i.text??"":""}));} catch {}
+      saveReply(i.kind==="respond"?{reply:i.text??""}:{inquiry:i.text??""});
       pendingIntent = null; toast("Проверь сообщение перед отправкой"); }
   }, [uid, p.id]);
   const warning=listingWarning(text);
@@ -1341,7 +1374,7 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
       const message=text.trim() || (question ? "" : "Могу выполнить задачу в срок. Обсудим детали в чате.");
       const r:any=await call("/tasks/"+p.id+"/respond",{text:message,...(question ? {question:true} : {...bid,sample:sample.trim() || undefined,question:clarification.trim() || undefined})});
       if(r.kupol==="help"){showHelp(r);setText("");return false;}
-      try {sessionStorage.removeItem(replyDraftKey(uid,p.id));} catch {}
+      saveReply(emptyReply);
       if(question)go("/chats/"+r.chatId);
       else setSubmitted({id:p.id,uid,chatId:r.chatId});
       return true;
@@ -1432,17 +1465,17 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
           </> : <>
             {!previewReply && !question && <>
               <label className="field"><span>Пример похожей работы (по желанию)</span>
-                <textarea className="input" rows={2} maxLength={300} value={sample} onChange={e=>setSample(e.target.value)}/>
+                <textarea className="input" rows={2} maxLength={300} value={sample} onChange={e=>changeSample(e.target.value)}/>
               </label>
               {!!portfolio.length && <div className="trust-actions-row">{portfolio.map(title=>
-                <button key={title} type="button" aria-pressed={sample===title} onClick={()=>setSample(title.slice(0,300))}>{title}</button>)}</div>}
+                <button key={title} type="button" aria-pressed={sample===title} onClick={()=>changeSample(title.slice(0,300))}>{title}</button>)}</div>}
               <label className="field"><span>Уточняющий вопрос заказчику (по желанию)</span>
-                <textarea className="input" rows={2} maxLength={300} value={clarification} onChange={e=>setClarification(e.target.value)}/>
+                <textarea className="input" rows={2} maxLength={300} value={clarification} onChange={e=>{setClarification(e.target.value);saveReply({clarification:e.target.value});}}/>
               </label>
             </>}
             {!previewReply && p.me.market && !question && <>
-              <label className="simple-check"><input type="checkbox" checked={!!bid} onChange={()=>setBid(bid?null:{amount:String(t.price),days:String(t.days)})}/>Предложить свою цену и срок</label>
-              {bid && <Terms price={bid.amount} days={bid.days} change={(amount,days)=>setBid({amount,days})}/>}
+              <label className="simple-check"><input type="checkbox" checked={!!bid} onChange={()=>changeBid(bid?null:{amount:String(t.price),days:String(t.days)})}/>Предложить свою цену и срок</label>
+              {bid && <Terms price={bid.amount} days={bid.days} change={(amount,days)=>changeBid({amount,days})}/>}
             </>}
             {question && <p className="mut">{d.questionsEnabled ? "Вопрос не засчитывается как отклик. Позже можно вернуться к задаче и откликнуться." : "В этой версии сервера вопрос откроет чат и будет учтён как отклик."}</p>}
             {replyAction(p.me.user.consent && !question && !warning && !unsupportedResult(t.desc)
@@ -2486,6 +2519,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
                 <h2 className="h2">Настройки</h2>
                 <CompanionSwitch /><TgBlock />
                 <CloudPassword />
+                <button className="btn line wide" style={{minHeight:44,marginTop:14}} onClick={()=>exportMyData().catch(x=>toast(err(x)))}>Выгрузить мои данные</button>
               </div>
             </Sheet>
             {p.me.securityCenter && <SecurityCenter onLogout={p.onLogout}/>}
