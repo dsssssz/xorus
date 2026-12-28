@@ -55,7 +55,8 @@ export function Finder({category,ai,uid=0,route,mobile,hits,onCommand,query,chan
     if(typed && results.length)onSearch?.(results[0].cat);
     input.current?.blur();close();
     if(route!=="/" && !services)location.hash="#/";
-    else if(typed)document.querySelector(services?".market":".discovery-tabs")?.scrollIntoView({block:"start"});
+    else if(typed)document.querySelector(mobile?".xm-feed-tops":services?".market":".discovery-tabs")
+      ?.scrollIntoView({block:"start"});
   }
   useEffect(()=>{close();},[route,uid]);
   useEffect(()=>{

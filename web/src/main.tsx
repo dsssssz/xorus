@@ -1162,7 +1162,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
         }} onSearch={cat=>{
           if(!services){clearTimeout(searchTimer.current);rememberSearch([cat]);}
         }} uid={uid} route={services ? "/services" : "/"} mobile={!p.wide} hits={data ? list : undefined} onCommand={openPalette} />
-        <button className="filters-button" aria-label="Фильтры" aria-expanded={options} onClick={() => showOptions(true)}>
+        <button className="filters-button" aria-label="Фильтры" aria-haspopup="dialog" aria-expanded={options} onClick={() => showOptions(true)}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M2 7h5m5 0h10M2 17h11m5 0h4" /><circle cx="9.5" cy="7" r="2.5" /><circle cx="15.5" cy="17" r="2.5" /></svg>
           {!p.wide && chips.length > 0 && <span className="filter-count">{chips.length}</span>}
           <span className="filters-label">Фильтры{chips.length > 0 && " · " + chips.length}</span>

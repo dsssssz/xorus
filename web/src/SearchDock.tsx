@@ -50,11 +50,14 @@ function Illustration({name}:{name:string}){
   }
 }
 function press(el:HTMLElement){
-  if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;
-  const animate=(q:string,t:string)=>el.querySelectorAll<SVGElement>(q).forEach(n=>{
-    n.getAnimations().forEach(a=>a.cancel());
-    n.animate([{transform:"none"},{transform:t,offset:.46},{transform:"none"}],{duration:320,easing:"ease-in-out"});
+  if(matchMedia("(prefers-reduced-motion:reduce)").matches || typeof el.animate !== "function") return;
+  const animate=(selector:string,peak:string)=>el.querySelectorAll(selector).forEach(part=>{
+    const current=getComputedStyle(part).transform;
+    part.getAnimations().forEach(animation=>animation.cancel());
+    part.animate([{transform:current},{transform:peak,offset:.42},{transform:"none"}],
+      {duration:300,easing:"cubic-bezier(.22,.74,.27,1)"});
   });
+  animate(".x-rail-icon > svg","translateY(-2px) scale(1.09)");
   [".tile-0",".tile-1",".tile-2",".tile-3"].forEach((q,i)=>animate(q,"translate("+(i%2?3:-3)+"px,"+(i<2?-3:3)+"px)"));
   animate(".eye","scaleY(.08)");animate(".antenna","scale(1.2)");
   animate(".stroke-pencil,.write-pencil","translate(-7px,2px)");
@@ -63,7 +66,24 @@ function press(el:HTMLElement){
   animate(".layout-block","scale(.74)");
 }
 export function SearchDock({children,cat,cats,select}:{children:ReactNode;cat:string;cats:string[];select:(v:string)=>void}){
-  const dock=useRef<HTMLDivElement>(null);
+  const dock=useRef<HTMLDivElement>(null), rail=useRef<HTMLElement>(null);
+  const mounted=useRef(false);
+  useLayoutEffect(()=>{
+    const row=rail.current;
+    const active=row?.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
+    if (!row || !active) return;
+    const bounds=row.getBoundingClientRect();
+    const item=active.getBoundingClientRect();
+    // Leave room for subpixel rounding and the swap to the loaded typeface.
+    const gap=4;
+    const delta=item.left<bounds.left ? Math.floor(item.left-bounds.left-gap) :
+      item.right>bounds.right ? Math.ceil(item.right-bounds.right+gap) : 0;
+    row.scrollTo({
+      left:row.scrollLeft+delta,
+      behavior:delta && mounted.current && !matchMedia("(prefers-reduced-motion:reduce)").matches ? "smooth" : "instant"
+    });
+    mounted.current=true;
+  },[cat]);
   useLayoutEffect(()=>{
     const el=dock.current!;
     const reduced=matchMedia("(prefers-reduced-motion:reduce)");
@@ -85,9 +105,9 @@ export function SearchDock({children,cat,cats,select}:{children:ReactNode;cat:st
   },[]);
   return <div className="x-dock" ref={dock}>
     {children}
-    <nav className="x-rail" aria-label="Категории">
+    <nav className="x-rail" ref={rail} aria-label="Категории">
       {["",...cats].map(c=><button type="button" key={c} aria-pressed={cat===c} onClick={e=>{select(c);press(e.currentTarget)}}>
-        <span aria-hidden="true"><Illustration name={c}/></span>{c||"Все"}
+        <span className="x-rail-icon" aria-hidden="true"><Illustration name={c}/></span>{c||"Все"}
       </button>)}
     </nav>
   </div>;
