@@ -1,0 +1,48 @@
+.xorus-verified {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 100%;
+  margin: 12px 0;
+  padding: 14px;
+  border: 1px solid #d5dbe3;
+  border-radius: 17px;
+  box-shadow: inset 0 1px 0 white, 0 3px 14px #2b3c5010;
+  background: linear-gradient(112deg, #f8f9fa, #eef1f4 48%, #fff);
+  color: #242d37;
+  font: 550 13px/1.35 Inter, sans-serif;
+  text-align: left;
+}
+.xorus-verified b { display: block; margin: 3px 0; font-size: 15px; }
+.verified-wordmark { font-size: 10px; font-weight: 720; letter-spacing: .12em; color: #505d6b; }
+.verified-amounts { display: flex; flex-wrap: wrap; column-gap: 12px; row-gap: 3px; color: #425164; font-variant-numeric: tabular-nums; }
+.verified-coin {
+  display: grid;
+  place-items: center;
+  flex: 0 0 59px;
+  height: 59px;
+  border-radius: 50%;
+  background: linear-gradient(128deg, #f8fafc, #878f99 23%, #f8fbff 42%, #909aa6 70%, #333b45);
+  box-shadow: 0 2px 0 #55616c, 0 5px 8px #13223633, inset 0 0 0 1px #fff8;
+}
+.verified-coin-face {
+  display: grid;
+  place-items: center;
+  width: 49px;
+  height: 49px;
+  border: 1px solid #d6dde4;
+  border-radius: inherit;
+  background: linear-gradient(150deg, #232b35, #434e59 44%, #1a222e);
+  box-shadow: inset 0 1px 2px #090b10bb, inset 0 -1px 0 #fff4;
+}
+.xorus-verified .silver-seal { width: 42px; height: 42px; filter: drop-shadow(0 1px 0 #05070afe); }
+.xorus-verified .silver-seal polygon { animation: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .verified-coin[data-strike] { animation: verified-imprint 570ms cubic-bezier(.15,.83,.3,1) both; }
+}
+@keyframes verified-imprint {
+  0% { opacity: 0; transform: perspective(165px) translate(2px, -20px) rotateX(42deg) scale(1.48); }
+  60% { opacity: 1; transform: perspective(165px) translateY(2px) scale(.96); }
+  80% { transform: perspective(165px) translateY(-1px) scale(1.015); }
+  100% { transform: none; }
+}

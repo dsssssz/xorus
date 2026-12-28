@@ -37,12 +37,12 @@ import {Finder,recordView,ShareTask,LoadingCards} from "./Finder";
 import {searchItems} from "./taskSearch";
 import {Activity} from "./Activity";
 
-import {Services, Candidates, Terms, ChatTools, Bubble, MessageStamp, PaidMark} from "./Market";
+import {Services, Candidates, Terms, ChatTools, Bubble, MessageStamp} from "./Market";
 import {listingWarning} from "../../shared/listing";
 
 
 import { CardSelectionContext, useCardSkin } from "./cardSkins";
-import {DealSignal} from "./SilverSeal";
+import {DealSignal, XorusVerified, confirmedPayout} from "./SilverSeal";
 import { Kupol, KupolAlert, Warning, SafetyHelp, rememberReport, ScanStatus, DealSafety, browserKey } from "./Kupol";
 import { CardGrid, MagneticButton, rememberCard, useFeedReturn, useTaskOpening } from "./motion";
 import { Sculpture } from "./Sculpture";
@@ -1811,7 +1811,7 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
   const active = c.view === "open" && !c.frozen && !c.blocked && !deal?.frozen;
   const acceptWork = async (id: number) => {
     const result = await act("/deals/" + id + "/accept");
-    if (result?.deal) setPayout(result.deal);
+    if (result?.deal && confirmedPayout(result.deal)!==null) setPayout(result.deal);
   };
   const lastDelivery = deal && [...c.messages].reverse().find(m =>
     m.kind === "system" && typeof m.text === "string" && m.text.startsWith("Работа сдана") &&
@@ -1887,7 +1887,7 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
                   </div>}
             </React.Fragment>))}
         {!lastDelivery && deliveryCard}
-        {c.view==="open" && c.deal?.stage==="paid" && <PaidMark/>}
+        {c.view==="open" && <XorusVerified deal={deal} testMode={p.me.testMoney}/>}
         {c.view === "help" && c.help && <HelpScreen help={c.help} hasQuestions={p.me.questions > 0} onQuestions={p.onQuestions} />}
         {c.view === "help" && c.deal && ["held", "delivered", "dispute"].includes(c.deal.stage) && <a className="btn line wide" style={{ marginTop: 10 }} href={"#/deal/" + c.deal.id}>Что с деньгами по сделке</a>}
         {c.view === "paused" && c.paused && <div className="paused"><Lock s={22} /><div style={{ fontWeight: 800, fontSize: 18, marginTop: 6 }}>{c.paused.title}</div><div className="mut" style={{ marginTop: 4 }}>{c.paused.text}</div></div>}
@@ -1942,9 +1942,7 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
       feePct={vault.feePct} dealId={vault.deal.id}
       dealTitle={vault.deal.title} testMode={p.me.testMoney} />}
     {payout && <DealPayoutOverlay open onClose={() => setPayout(undefined)}
-      payoutAmount={payout.settlement?.paid ?? payout.payout}
-      currentBalance={Math.max(p.me.balance, payout.settlement?.paid ?? payout.payout)}
-      holderName={names.teen} dealId={payout.id} dealTitle={payout.title} />}
+      deal={payout} holderName={names.teen} testMode={p.me.testMoney} />}
     {p.desk && (
       <aside className="dealside">
         <div className="eyebrow" style={{ marginBottom: 10 }}>Сделка по задаче</div>
@@ -2217,7 +2215,7 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
 
       <DealSafety chat={chat}/>
       {!compact && blocked}
-      {d.stage==="paid" && <PaidMark/>}
+      <XorusVerified deal={d} testMode={p.me.testMoney}/>
       <DealFeedback key={d.id} deal={d} reload={async () => { await load(); p.refreshMe(); }}/>
       {d.hold && d.hold.status === "open" && <HoldPanel d={d} onChanged={load} />}
       <div className="deal-layout">
@@ -2231,7 +2229,7 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
                 {blocked}
                 {actions}
                 {d.stage === "held" && <button onClick={() => { setMenu(false); setVaultOpen(true); }}>Показать сейф</button>}
-                {isCompleted && <button onClick={() => { setMenu(false); setPayoutOpen(true); }}>Показать на карте</button>}
+                {confirmedPayout(d)!==null && <button onClick={() => { setMenu(false); setPayoutOpen(true); }}>Показать на карте</button>}
                 {moveRevision && revisionPanel}
                 {!pending && mutual}
               </div>
@@ -2289,11 +2287,7 @@ function DealPage(p: { id: number; me: Me; refreshMe: () => void }) {
       <DealPayoutOverlay
         open={payoutOpen}
         onClose={() => setPayoutOpen(false)}
-        payoutAmount={d.settlement?.paid ?? dealPayout}
-        currentBalance={Math.max(p.me.balance, d.settlement?.paid ?? dealPayout)}
-        holderName={isTeen ? p.me.user.name : d.other}
-        dealId={d.id}
-        dealTitle={d.title}
+        deal={d} holderName={isTeen ? p.me.user.name : d.other} testMode={p.me.testMoney}
       />
     </div>
   );

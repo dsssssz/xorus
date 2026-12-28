@@ -469,7 +469,3 @@ export function Bubble({c,m,reply,refresh,stamp,report}:{c:any;m:any;report:()=>
     </Sheet>}
   </div>;
 }
-
-export function PaidMark(){
-  return <div className="paid-mark" role="status"><span aria-hidden="true"><i/><i/></span>Сделка завершена</div>;
-}
