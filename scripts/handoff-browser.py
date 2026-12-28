@@ -152,7 +152,7 @@ with sync_playwright() as p:
  title(a).fill('Лыжная школа')
  status(a,'Не удалось')
  a.context.set_offline(False)
- status(a,'Сохранено')
+ status(a,'Проект сохранён')
  print('PASS offline retry')
  title(d).fill('Устаревший текст')
  status(d,'Конфликт')
