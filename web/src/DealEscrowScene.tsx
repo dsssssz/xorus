@@ -1,5 +1,5 @@
-import {SilverSeal} from "./SilverSeal";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {GlassShell} from "./GlassShell";
 import { studioTilt, useStudioDialog } from "./studio";
 import { CARD_SKINS, useCardSkin } from "./cardSkins";
 import { Lock, type Deal } from "./offer";
@@ -222,17 +222,9 @@ function VaultScene({ onClose, lockedAmount, dealAmount, feeAmount, feePct, deal
         <header className="lock-heading">
           <h2 id="locked-vault-title">Сейф XORUS</h2>
           <p>Сделка №{String(dealId).padStart(4, "0")} · {dealTitle}</p>
+          {testMode && <p>Тестовая операция</p>}
         </header>
-        <div className="lock-orb" aria-hidden="true">
-          <div className="lock-orb-gyro" />
-          <div className="lock-orb-grid">
-            {[0, 30, 60, 90, 120, 150].map(angle => <i key={angle} style={{transform: `rotateY(${angle}deg)`}} />)}
-            <i className="lock-orb-equator" />
-            <i className="lock-orb-lat-n" />
-            <i className="lock-orb-lat-s" />
-          </div>
-          <SilverSeal />
-        </div>
+        <GlassShell vault />
         <div className="lock-funds">
           <div className="lock-state-pill"><Lock s={15}/> Сейф закрыт</div>
           <strong className="num">{rub(lockedAmount)}</strong>

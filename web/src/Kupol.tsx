@@ -1,4 +1,4 @@
-import {SilverSeal} from "./SilverSeal";
+import {GlassShell} from "./GlassShell";
 import {advice,earlyWorkRequest,contextRisk,type Concern} from "../../shared/safety";
 import {contactWarning,riskWarning} from "../../shared/listing";
 import {call} from "./api";
@@ -211,7 +211,7 @@ export function KupolAlert({chat}:{chat:any}) {
   if(!risk || closed===risk.id || chat.view!=="open" || chat.restricted || chat.kupolVersion<3)return null;
   const sent=receipt && receipt.id===risk.id;
   return <div className="kupol-alert" key={risk.id}>
-    <SilverSeal/>
+    <GlassShell />
     <div><b>Купол · {sent?"Проверка запрошена":"Обрати внимание"}</b>
       <div role="status">{sent?"Обращение № "+receipt.caseId+". Собеседнику уведомление не отправлено.":guidance(risk.kind)}</div>
       {!sent && <>
@@ -250,7 +250,7 @@ function status(chat:any):[string,string]{
 
 export function DealSafety({chat}:{chat:any}){
   const [title,detail]=status(chat);
-  return <div className="risk-note"><Icon n="shield" s={19}/><div><b>Купол · {title}</b><div>{detail}</div></div></div>;
+  return <div className="risk-note"><GlassShell /><div><b>Купол · {title}</b><div>{detail}</div></div></div>;
 }
 
 function Protect({chat,done}:{chat:any;done:(id:number,emergency:boolean)=>void}){

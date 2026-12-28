@@ -54,14 +54,12 @@
   box-shadow:inset 0 1px white,0 -8px 32px #1518200e;
   border-radius:20px;line-height:1.45;font-size:14px;
 }
-.kupol-alert .silver-seal {width:42px;height:42px;background:#202328;border-radius:50%;padding:4px}
 .kupol-alert b {display:block;margin-bottom:3px}
 .kupol-alert .btn {margin-top:10px}
 .kupol-alert .iconbtn {margin-left:auto;flex-shrink:0}
 .convo:has(.kupol-alert) .msgs {background:#0b0e1410}
 @media (max-width:480px) {
   .kupol-alert {width:calc(100% - 20px);padding:10px;gap:8px}
-  .kupol-alert .silver-seal {width:32px;height:32px}
   .kupol-alert .iconbtn {width:32px;height:32px}
 }
 @media (prefers-reduced-motion:no-preference) {
