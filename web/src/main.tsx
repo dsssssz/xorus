@@ -9,7 +9,7 @@ import {useReconnect, NetworkStatus} from "./useReconnect";
 import type { Eligibility } from "./PilotReadiness";
 import type { CodeResult, EmailChallenge } from "./EmailCode";
 import {productEvent} from "./productMetrics";
-import { cardProgress, type CardProgress, type CardSkinId } from "../../shared/card-tiers";
+import { type CardProgress, type CardSkinId } from "../../shared/card-tiers";
 import { MobileSegmentBubble, SilverBubble, type SilverMemory } from "./SilverBubble";
 import "./theme";
 import "./stage3.css";
@@ -2508,10 +2508,12 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
           {hasWallet && (
             <div className="bento-slot profile-wallet-slot">
               <XorusWalletCard
+                key={u.id}
+                accountId={u.id}
                 balance={w?.balance}
                 held={u.role === "teen" ? w?.heldIn : w?.heldOut}
                 holderName={u.name}
-                progress={p.me.card ?? cardProgress(0, undefined)}
+                progress={p.me.card}
                 action={walletError ? <button onClick={load}><Icon n="rotate"/>Повторить</button>
                   : <button onClick={()=>{
                     if(u.role==="teen" && requestConsent)return requestConsent();
