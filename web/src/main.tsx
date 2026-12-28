@@ -984,7 +984,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
         <button type="button" className="btn line sm" onClick={() => setEditingInterests(true)}>Настроить интересы</button>
       </div>
     ))}
-    {mode === "Избранное" && <p className="mut">{uid?"Задачи, сохранённые в профиле":"Задачи, сохранённые в этом браузере"}{!uid && " без входа"}.</p>}
+    {mode === "Избранное" && <p className="mut">{uid?"Сохранённые задачи и услуги":"Объявления, сохранённые в этом браузере"}{!uid && " без входа"}.</p>}
     {retrying && !data && !down && <div role="status" className="note" style={{marginBottom:12}}>Повторная загрузка ленты…</div>}
     {taskPage.error && <div className="note" role="status">{taskPage.error} <button type="button" className="btn line sm" onClick={taskPage.retry}>Повторить</button></div>}
     <CardGrid className="grid tgrid uw-feed" desktopKey={[cat,sort,mode,q.trim()].join("|")}>

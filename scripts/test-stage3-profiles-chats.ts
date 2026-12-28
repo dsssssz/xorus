@@ -162,6 +162,34 @@ let mainDeal: { chatId: number; offerId: number; dealId: number };
   ok("4. Task TTL, expiry hides from feed, /extend, /unpublish and /republish work and are owner-only");
 }
 
+// A stale tab must not turn a hidden listing into a new deal. Preserve existing
+// conversations and let the owner extend the task without losing its responses.
+{
+  const id = await makeTask("Сценарий про маяк");
+  const task = "/tasks/" + id;
+  const response = { text: "Напишу сценарий за два дня" };
+  const chat = "/chats/" + (await req(task + "/respond", T, response)).chatId;
+  const bid = { amount: 1500, days: 2 };
+  const offer = { ...bid, doneText: "Сценарий ролика" };
+  const accept = "/offers/" + (await req(chat + "/offers", C, offer)).offerId + "/accept";
+  db.run("UPDATE tasks SET expires_at=? WHERE id=?", Date.now() - 1, id);
+  await req("/public/tasks/" + id, "", undefined, 404);
+  await req(task, T2, undefined, 404);
+  await req(task + "/respond", T2, response, 404);
+  await req(chat + "/bid", T, bid, 400);
+  await req(chat + "/terms", T, { ...bid, scope: offer.doneText, revisions: 1 }, 409);
+  await req(accept, T, {}, 400);
+  assert.equal(db.one("SELECT count(*) n FROM chats WHERE task_id=?", id).n, 1);
+  assert.equal(db.one("SELECT count(*) n FROM deals WHERE task_id=?", id).n, 0);
+  assert.equal((await req(task, T)).task.expired, true);
+  await req(task + "/extend", C, { days: 1 });
+  await req(accept, T, {});
+  const second = await makeTask("Сценарий про город");
+  const chat2 = "/chats/" + (await req("/tasks/" + second + "/respond", T2, response)).chatId;
+  db.run("UPDATE tasks SET expires_at=? WHERE id=?", Date.now() - 1, second);
+  await req(chat2 + "/offers", C, offer, 400);
+}
+
 // 5. Service edit, pause, resume
 {
   const sid = (await req("/services", T, { title: "Нарисую афишу", desc: "Сделаю два эскиза и подготовлю макет в JPG.", cat: "Превью и дизайн", price: 1600, days: 3 })).id;

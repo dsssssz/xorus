@@ -205,8 +205,24 @@ export async function marketRequest(req: Request) {
   return new Response(file);
 }
 
-if (import.meta.main) Bun.serve({
-  hostname: process.env.DEMO_HOST || "127.0.0.1",
-  port: Number(process.env.DEMO_PORT || 3487),
-  fetch: marketRequest,
-});
+if (import.meta.main) {
+  const pilot = process.env.XORUS_E2E === "1";
+  if (pilot) {
+    // Fixture-only adult with synthetic verification. Strict eligibility is enabled
+    // after demo seeding, before the first browser request. No real mail or gateway.
+    api.env.XORUS_PILOT = "1";
+    api.env.PAYMENTS_MODE = "test";
+    const pw = makeHash("Pilot-Fixture!42");
+    api.run(
+      "INSERT INTO users(login,name,role,age_band,pw_hash,pw_salt,consent,demo,verified_email,created_at,terms_at,age_verified_at) VALUES('pilot_mayak','Тест Маяк','teen','18+',?,?,1,0,'mayak@example.test',?,?,?)",
+      pw.hash, pw.salt, now, now, now
+    );
+    globalThis.fetch = async () => { throw Error("No outbound requests on pilot fixture"); };
+  }
+  const server = Bun.serve({
+    hostname: pilot ? "127.0.0.1" : process.env.DEMO_HOST || "127.0.0.1",
+    port: pilot ? 0 : Number(process.env.DEMO_PORT || 3487),
+    fetch: marketRequest,
+  });
+  if (pilot) console.log("Pilot loopback port", server.port);
+}

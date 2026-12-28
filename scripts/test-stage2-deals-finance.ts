@@ -186,6 +186,18 @@ const offMain = (await req("/chats/" + chMain + "/offers", cust.token, { amount:
 const dMainId = (await req("/offers/" + offMain + "/accept", teen.token, {})).body.dealId;
 await req("/deals/" + dMainId + "/pay", cust.token, {});
 
+// The separate file vault must respect the same restrictions as the chat.
+const upload = "/deals/" + dMainId + "/files?role=delivery&name=frame.png";
+const limits = (photos: boolean) => req("/parent/limits", parentReg.token, {teenId: teen.user.id, orders: true, photos});
+await limits(false);
+await reqRaw(upload, teen.token, PNG_BYTES, "image/png", 400);
+await reqRaw(upload.replace("delivery","source"), cust.token, PNG_BYTES, "image/png", 400);
+await limits(true);
+db.run("UPDATE chats SET frozen=1 WHERE id=?",chMain);
+await reqRaw(upload, teen.token, PNG_BYTES, "image/png", 423);
+db.run("UPDATE chats SET frozen=0 WHERE id=?",chMain);
+assert.equal((await req("/deals/" + dMainId + "/files", cust.token)).body.files.length,0);
+
 // Upload source ZIP (safe), reject malicious ZIP & traversal ZIP
 const upSrc = (await reqRaw("/deals/" + dMainId + "/files?role=source&name=brief.zip", cust.token, SAFE_ZIP, "application/zip", 200)).body;
 assert.equal(upSrc.file.role, "source");
@@ -230,9 +242,23 @@ const offAuto = (await req("/chats/" + chAuto + "/offers", cust.token, { amount:
 const dAutoId = (await req("/offers/" + offAuto + "/accept", teen.token, {})).body.dealId;
 await req("/deals/" + dAutoId + "/pay", cust.token, {});
 await req("/deals/" + dAutoId + "/deliver", teen.token, { note: "Статья сдана" });
-await req("/admin/deals/" + dAutoId + "/backdate-delivery", "", { hours: 73 }, 200, { "X-Admin-Key": "stage2-admin-key" });
-const autoRes = (await req("/deals/" + dAutoId, teen.token)).body.deal;
-assert.equal(autoRes.stage, "paid");
+const deliveredAt = db.one("SELECT delivered_at FROM deals WHERE id=?", dAutoId).delivered_at;
+const originalNow = Date.now;
+try {
+  const deadline = deliveredAt + 72 * 3600000;
+  Date.now = () => deadline - 1;
+  const path = "/deals/" + dAutoId;
+  assert.equal((await req(path, cust.token)).body.deal.stage, "delivered");
+  Date.now = () => deadline;
+  const reads = await Promise.all([req(path, teen.token), req(path, cust.token)]);
+  assert(reads.every(r => r.body.deal.stage === "paid"));
+  await req(path, cust.token);
+  const transfers = db.q("SELECT type, amount FROM ledger WHERE deal_id=? ORDER BY id", dAutoId);
+  assert.deepEqual(transfers.filter(r => r.type === "release"), [{type:"release",amount:1000}]);
+  assert.equal(transfers.reduce((sum,r) => sum + r.amount,0), 0);
+} finally {
+  Date.now = originalNow;
+}
 
 // 48h no-response still works on dMainId
 await req("/admin/deals/" + dMainId + "/backdate-delivery", "", { hours: 49 }, 200, { "X-Admin-Key": "stage2-admin-key" });

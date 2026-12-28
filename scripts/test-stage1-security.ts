@@ -186,6 +186,32 @@ await req("/files", teenToken, { kind: "chat", refId: replyChat.chatId, data: CL
 const kupolMsg = await req("/chats/" + replyChat.chatId + "/messages", teenToken, { text: "Напиши мне на @offplatform_nick" });
 assert(!kupolMsg.chat.messages.at(-1).text.includes("@offplatform_nick"));
 
+// A JPEG in the deal vault follows the same checks as a chat photo.
+// Neither the source nor a previous delivery proves a new JPG revision.
+{
+  db.ledgerAdd(2, null, "topup", 3000, "Тест");
+  const task = await req("/tasks", custToken, {
+    title:"Афиша для канала", desc:"Сделать афишу в светлых тонах", cat:"Превью и дизайн",
+    price:1000, days:2, deliveryFormat:"jpg",
+  });
+  const {chatId} = await req("/tasks/"+task.id+"/respond", teenToken, {text:"Подготовлю афишу"});
+  const {offerId} = await req("/chats/"+chatId+"/offers", custToken, {amount:1000,days:2,doneText:"Афиша в JPG"});
+  const {dealId} = await req("/offers/"+offerId+"/accept",teenToken,{});
+  const path = "/deals/"+dealId;
+  await req(path+"/pay",custToken,{});
+  const jpeg = {role:"delivery", name:"poster.jpg", data:CLEAN_JPEG_B64};
+  await req(path+"/files",teenToken,{...jpeg,data:QR_JPEG_B64},400);
+  await req(path+"/files",teenToken,{...jpeg,data:Buffer.from(metaContactJpeg).toString("base64")},400);
+  await req(path+"/files",teenToken,{...jpeg,role:"source"});
+  await req(path+"/deliver",teenToken,{note:"Афиша готова"},400);
+  await req(path+"/files",teenToken,jpeg);
+  await req(path+"/deliver",teenToken,{note:"Афиша готова"});
+  await req(path+"/revision",custToken,{note:"Сделай заголовок крупнее"});
+  await req(path+"/deliver",teenToken,{note:"Новая афиша"},400);
+  await req("/files",teenToken,{kind:"deal", refId:dealId, data:CLEAN_JPEG_B64, filename:"poster-v2.jpg"});
+  assert.equal((await req(path+"/deliver",teenToken,{note:"Новая афиша"})).deal.deliveryVersion,2);
+}
+
 // 6. Single Personal Owner Admin Account & Synthetic Dispute on Isolated Test Stand
 await req("/auth/demo", "", { role: "moderator" }, 403);
 await req("/mod/cases", teenToken, undefined, 403);

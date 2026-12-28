@@ -249,10 +249,17 @@ for(const group of ["inbound","outbound","conversation","references","catalog"])
     return await res.json() as any;
   }
   let calls=0;
+  const privateMarker = "PrivatePilotScene";
+  const privateTask = api.run("INSERT INTO tasks(customer_id,private_teen,title,descr,cat,price,days,created_at) VALUES(2,3,?,?,?,?,?,?)",
+    "Бот на Python "+privateMarker,privateMarker,"ТГ-боты",5000,2,Date.now());
+  const privateChat = api.run("INSERT INTO chats(task_id,customer_id,teen_id,created_at,last_at) VALUES(?,2,3,?,?)", privateTask,Date.now(),Date.now());
+  api.run("INSERT INTO messages(chat_id,sender_id,kind,body,shown,created_at) VALUES(?,3,'text',?,?,?)",privateChat,privateMarker,privateMarker,Date.now());
+  const sentToProvider:string[] = [];
   let reply="Обсуди цену, резерв и этапы оплаты до начала работы.";
   try{
     Object.assign(api.env,{ISOLATED_TEST:"1"}).OPENROUTER_API_KEY="fixture-only";
-    globalThis.fetch=async ()=>{
+    globalThis.fetch=async (_url,init)=>{
+      sentToProvider.push(String(init?.body));
       calls++;
       return Response.json({choices:[{message:{content:JSON.stringify({reply,items:[{id:-1},{id:999999,title:"Фантом"}]})}}]});
     };
@@ -300,6 +307,7 @@ for(const group of ["inbound","outbound","conversation","references","catalog"])
       const query="Умею делать ТГ-боты на Python от 1500 ₽";
       const baseline=await consult({query,saveProfile:true});
       assert.equal(baseline.reply,reply);
+      assert(!JSON.stringify(baseline).includes(privateMarker));
       assert(baseline.items.length);
       for(const item of baseline.items){
         assert(item.id>0 && api.one("SELECT 1 FROM tasks WHERE id=? AND title=? AND status='open' AND private_teen IS NULL",item.id,item.title));
@@ -314,6 +322,8 @@ for(const group of ["inbound","outbound","conversation","references","catalog"])
         assert.doesNotMatch(JSON.stringify(result),/999999|Фантом|ID: -1/);
       }
       assert.equal(calls,4);
+      assert.equal(sentToProvider.length,calls);
+      assert(!sentToProvider.some(body=>body.includes(privateMarker)));
     }
   }finally{globalThis.fetch=originalFetch}
 }

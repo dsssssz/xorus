@@ -5,7 +5,7 @@ import {inspectChatFile} from "./chat-files";
 import {publicTaskAddress,publicTaskPage,publicUserPage} from "./public-task-page";
 import {mailAvailable,mailChallengeAvailable,readEmail,sendMail,emailProof,type MailSettings} from "./email";
 import {inspectImageUpload,inspectDeliveryAttachment} from "./media-guard";
-import {inspectDealFile} from "./deal-files";
+import {DEAL_FILE_MIMES, inspectDealFile} from "./deal-files";
 import {matchWord,taskFeedQuery} from "./task-feed";
 import { deviceName } from "./security";
 import { cardProgress, isCardSkinId, skinThreshold } from "../../shared/card-tiers";
@@ -1251,12 +1251,16 @@ export class XorusDB {
     return row?{cats:JSON.parse(row.cats) as string[],fee:row.fee as number,withdraw:0,
       terms_version:row.terms_version ?? 1,new_deals_paused:!!row.new_deals_paused,notice:String(row.notice),revision:row.revision as number}:{cats:CATS,fee:5,withdraw:0,notice:"",revision:0,terms_version:1,new_deals_paused:false};
   }
-  economy(){
+  economy(terms?: {confirmedAt?: number; revisions?: number} | null){
     const pl = this.platform();
     const payWinRaw = Number(this.env.XORUS_PAY_WINDOW_MIN);
     const paymentWindowMinutes = Number.isFinite(payWinRaw) && payWinRaw > 0 ? payWinRaw : DEFAULT_PAYMENT_WINDOW_MIN;
     const maxRevRaw = Number(this.env.XORUS_MAX_REVISIONS);
-    const maxRevisions = Number.isFinite(maxRevRaw) && maxRevRaw >= 0 ? Math.floor(maxRevRaw) : DEFAULT_MAX_REVISIONS;
+    const platformLimit = Number.isFinite(maxRevRaw) && maxRevRaw >= 0 ? Math.floor(maxRevRaw) : DEFAULT_MAX_REVISIONS;
+    // A confirmed offer may include fewer revisions, including none.
+    const agreed = terms?.revisions;
+    const maxRevisions = terms?.confirmedAt && typeof agreed === "number" && Number.isInteger(agreed) && agreed >= 0
+      ? Math.min(platformLimit, agreed) : platformLimit;
     const revHrsRaw = Number(this.env.XORUS_REVISION_HOURS);
     const revisionHours = Number.isFinite(revHrsRaw) && revHrsRaw > 0 ? revHrsRaw : DEFAULT_REVISION_HOURS;
     return {
@@ -2056,7 +2060,7 @@ export class XorusDB {
     if(M==="GET" && (r=p.match(/^\/task\/(\d+)$/))) {
       this.guestLimit(req,"task-share",120);
       const task=this.one(`SELECT t.id,t.title,t.descr AS desc,t.cat,t.price,t.days FROM tasks t JOIN users u ON u.id=t.customer_id
-        WHERE t.id=? AND ${this.taskVisibility} AND t.private_teen IS NULL AND t.status='open' AND u.status='active' AND u.role IN ('customer','teen')`,+r[1]);
+        WHERE t.id=? AND ${this.taskVisibility} AND t.private_teen IS NULL AND t.status='open' AND (t.expires_at IS NULL OR t.expires_at>?) AND u.status='active' AND u.role IN ('customer','teen')`,+r[1],Date.now());
       return publicTaskPage(task ?? undefined);
     }
     if (M === "GET" && (r = p.match(/^\/preview\/([a-zA-Z0-9_-]{4,128})$/))) {
@@ -3136,7 +3140,7 @@ export class XorusDB {
       }else{
         if(me.id!==c.teen_id || !me.consent || c.inquiry) throw new HttpError(403,"Условия предлагает исполнитель после отклика");
         const {amount,days}=this.terms(b.amount,b.days);
-        if(!this.one("SELECT 1 FROM tasks WHERE id=? AND status='open'",c.task_id) || this.one("SELECT 1 FROM deals WHERE chat_id=? AND stage<>'cancelled'",c.id)) throw bad("Условия уже зафиксированы");
+        if(!this.taskOpen(this.one("SELECT status,expires_at FROM tasks WHERE id=?",c.task_id)) || this.one("SELECT 1 FROM deals WHERE chat_id=? AND stage<>'cancelled'",c.id)) throw bad("Условия уже зафиксированы");
         this.burst("bid:"+me.id,12,3600000);
         this.run("UPDATE chats SET bid_price=?,bid_days=? WHERE id=?",amount,days,c.id);
         this.sys(c.id,"Исполнитель предлагает "+amount+" ₽ · срок в днях — "+days+". Это обсуждение условий.");
@@ -3480,7 +3484,8 @@ export class XorusDB {
       if (me.role !== "teen") throw new HttpError(403, "Переключись в режим исполнителя");
       if (!me.consent) throw new HttpError(403, "Нужно согласие родителя.");
       if (me.status !== "active") throw new HttpError(403, "Аккаунт на проверке");
-      const t = this.one("SELECT * FROM tasks WHERE id=? AND private_teen IS NULL AND status='open'", +r[1]); if (!t) throw new HttpError(404, "Задача уже закрыта");
+      const t = this.one("SELECT * FROM tasks WHERE id=? AND private_teen IS NULL", +r[1]);
+      if (!this.taskOpen(t)) throw new HttpError(404, "Задача уже закрыта");
       if (t.customer_id === me.id) throw new HttpError(403, "На свою задачу откликнуться нельзя");
       this.requirePilotWork(this.one("SELECT * FROM users WHERE id=?",t.customer_id));
       if(this.block(t.customer_id,me.id)||this.restrictedUntil(t.customer_id))throw new HttpError(403,"Отклик сейчас недоступен");
@@ -3578,7 +3583,7 @@ export class XorusDB {
       this.assertOpen(me,c);
       const task=this.one("SELECT * FROM tasks WHERE id=?",c.task_id);
       const deal=this.one("SELECT * FROM deals WHERE chat_id=? AND stage!='cancelled' ORDER BY id DESC LIMIT 1",c.id);
-      if (c.inquiry || c.withdrawn || (deal ? statusChange || deal.stage!=="accepted" : task.status!=="open"))
+      if (c.inquiry || c.withdrawn || (deal ? statusChange || deal.stage!=="accepted" : !this.taskOpen(task)))
         throw new HttpError(409,"Обсуждение условий уже недоступно");
       if (statusChange) {
         if (task.private_teen || !["new","viewed","shortlisted","declined"].includes(b.status)) throw bad("Проверь статус отклика");
@@ -3653,11 +3658,11 @@ export class XorusDB {
       const c = this.chatFor(me, +r[1]);
       if (me.id !== c.customer_id) throw new HttpError(403, "Предложение отправляет заказчик");
       this.burst("offer:" + me.id, 20, 3600000);
-      if (this.one("SELECT status FROM tasks WHERE id=?", c.task_id)?.status !== "open") throw bad("Задача уже закрыта");
+      const t = this.one("SELECT * FROM tasks WHERE id=?", c.task_id);
+      if (!this.taskOpen(t)) throw bad("Задача уже закрыта");
       this.assertOpen(me, c);
       if (this.one("SELECT id FROM offers WHERE chat_id=? AND status='sent'", c.id)) throw bad("Уже есть активное предложение. Отзови его, чтобы отправить новое.");
       if (this.one("SELECT id FROM deals WHERE chat_id=? AND stage NOT IN ('paid','refunded','cancelled','split')", c.id)) throw bad("По этому чату уже идёт сделка");
-      const t = this.one("SELECT * FROM tasks WHERE id=?", c.task_id);
       const {fee:pct,terms_version}=this.platform();
       if((b.feePercent??5)!==pct)throw new HttpError(409,"Комиссия изменилась. Открой оффер заново.");
       const amount = b.amount === undefined ? t.price : integer(b.amount); const days = b.days === undefined ? t.days : integer(b.days);
@@ -3699,7 +3704,7 @@ export class XorusDB {
       if (!me.consent) throw new HttpError(403, "Нужно согласие родителя");
       if (me.status !== "active") throw new HttpError(423, "Аккаунт на проверке");
       this.requirePilotWork(this.one("SELECT * FROM users WHERE id=?",o.customer_id));
-      if (this.one("SELECT status FROM tasks WHERE id=?", o.task_id)?.status !== "open") throw bad("Задача уже закрыта");
+      if (!this.taskOpen(this.one("SELECT status,expires_at FROM tasks WHERE id=?", o.task_id))) throw bad("Задача уже закрыта");
       const terms = JSON.parse(c.terms_json || "null");
       if (terms?.confirmedAt && (terms.price!==o.amount || terms.days!==o.days)) throw bad("Сумма и срок должны совпадать с подтверждёнными условиями");
       const dealId = this.tx(() => {
@@ -3774,7 +3779,10 @@ export class XorusDB {
       const d = this.dealFor(me, +r[1]);
       if (!["accepted", "held", "delivered", "dispute"].includes(d.stage)) throw bad("Загрузка файлов недоступна для завершённой сделки");
       const c = this.one("SELECT * FROM chats WHERE id=?", d.chat_id);
-      if (d.stage !== "dispute" && this.block(c.customer_id, c.teen_id)) throw bad("Общение ограничено");
+      // The vault is another communication channel. Case evidence has a separate route.
+      this.assertOpen(me, c);
+      if (this.restrictedUntil(me.id) || this.one("SELECT 1 FROM parent_links WHERE teen_id=? AND no_photos=1", d.teen_id))
+        throw bad("Загрузка файлов ограничена");
       this.burst("upload:" + me.id, 40, 3600000);
       const roleParam = String(url.searchParams.get("role") || b.role || "source");
       const fileRole = roleParam === "delivery" ? "delivery" : "source";
@@ -3792,6 +3800,10 @@ export class XorusDB {
       }
       const guard = inspectDealFile(bytes, filename);
       if (!guard.ok) throw bad(guard.reason);
+      if (guard.mime === "image/jpeg") {
+        const image = inspectImageUpload(bytes, filename, this.rules, true);
+        if (!image.ok) throw bad(image.reason);
+      }
       const now = Date.now();
       const targetVersion = fileRole === "delivery" ? (Number(d.delivery_version || 0) + (d.stage === "delivered" ? 0 : 1)) : 0;
       const CHUNK = 256 * 1024;
@@ -3904,10 +3916,16 @@ export class XorusDB {
         const attachments=this.deliveryFiles(me,d,c,b.files??[]);
         const format=this.one("SELECT delivery_format FROM tasks WHERE id=?",d.task_id)?.delivery_format;
         const nextVer = Number(d.delivery_version || 0) + 1;
-        if(format==="jpg" && !this.one("SELECT 1 FROM files WHERE kind IN ('deal','deal_file') AND ref_id=? AND owner_id=?",d.id,me.id))
-          throw bad("Добавь JPG результата на странице сделки перед сдачей");
-        if(format && format!=="text" && format!=="jpg" && !attachments.some(file=>file.ext===format) && !this.one("SELECT 1 FROM files WHERE kind='deal_file' AND ref_id=? AND file_role='delivery'", d.id))
-          throw bad("Прикрепи результат в формате "+format.toUpperCase());
+        if (format && format !== "text" && !attachments.some(file => file.ext === format)) {
+          // Only the current delivery counts. A source, an unrelated PDF or a
+          // previous revision must never start the 72-hour acceptance window.
+          const mime = DEAL_FILE_MIMES[format]?.mime;
+          const uploaded = mime && this.one(`SELECT 1 FROM files WHERE ref_id=? AND owner_id=? AND mime=?
+            AND (file_version=? OR (kind='deal' AND file_version=0 AND ?=1))
+            AND (kind='deal' OR (kind='deal_file' AND file_role='delivery'))`,
+            d.id, me.id, mime, nextVer, nextVer);
+          if (!uploaded) throw bad(format === "jpg" ? "Добавь JPG результата на странице сделки перед сдачей" : "Прикрепи результат в формате "+format.toUpperCase());
+        }
         this.tx(() => {
           for(const {ext,bytes} of attachments){
             const id=this.run("INSERT INTO files(owner_id,kind,ref_id,mime,size,w,h,flagged,created_at,astatus,file_role,file_version,orig_name) VALUES(?,?,?,'application/octet-stream',?,0,0,0,?,'approved','delivery',?,?)",me.id,"result-"+ext,d.id,bytes.length,now,nextVer,"result-v"+nextVer+"."+ext);
@@ -3923,7 +3941,7 @@ export class XorusDB {
       } else if (act === "revision") {
         if (me.id !== d.customer_id) throw new HttpError(403, "Вернуть на доработку может заказчик");
         if (d.stage !== "delivered") throw bad("Вернуть на доработку можно только сданную работу");
-        const eco = this.economy();
+        const eco = this.economy(JSON.parse(d.terms_json || "null"));
         const curRev = Number(d.revision_count || 0);
         if (curRev >= eco.maxRevisions) {
           throw new HttpError(409, "Лимит доработок (" + eco.maxRevisions + ") исчерпан. Можно принять работу или открыть спор.");
@@ -5141,13 +5159,17 @@ export class XorusDB {
     const customer = nickname.rules.includes("contact") ? nickname.masked : t.cust_name;
     return { id: t.id, shareUrl:publicTaskAddress(t.id), title: t.title, desc: t.descr, deliveryFormat:t.delivery_format ?? null, cat: t.cat, price: t.price, days: t.days, customer, customerPresence: presence(t), customerDeals, customerPaidDeals, customerAvgReplyMin, responses: t.responses, ...this.responseCounts(t), createdAt: t.created_at };
   }
+  // Legacy listings without an explicit TTL remain available, as in taskFeedQuery.
+  taskOpen(t: any) {
+    return t?.status === "open" && (t.expires_at == null || t.expires_at > Date.now());
+  }
   taskOut(t: any, responded: boolean) {
-    const expiresAt = t.expires_at ?? (t.created_at ? t.created_at + 14 * DAY : null);
-    const expired = !!(expiresAt && Date.now() > expiresAt && t.status === "open");
+    const expiresAt = t.expires_at ?? null;
+    const expired = t.status === "open" && !this.taskOpen(t);
     return { id: t.id, shareUrl:t.private_teen || t.status!=="open" || expired ? undefined : publicTaskAddress(t.id), title: t.title, desc: t.descr, deliveryFormat:t.delivery_format ?? null, cat: t.cat, price: t.price, days: t.days, customer: t.cust_name, customerPresence: presence(t), customerId: t.customer_id, privateOrder:!!t.private_teen, responses: t.responses, ...this.responseCounts(t), createdAt: t.created_at, expiresAt, expired, status: t.status, responded, online: true };
   }
   canReadTask(me: any, t: any): boolean {
-    return !!t && ((t.status === "open" && !t.private_teen) || t.customer_id === me.id || me.role === "moderator" || !!this.one("SELECT id FROM chats WHERE task_id=? AND teen_id=?", t.id, me.id));
+    return !!t && ((this.taskOpen(t) && !t.private_teen) || t.customer_id === me.id || me.role === "moderator" || !!this.one("SELECT id FROM chats WHERE task_id=? AND teen_id=?", t.id, me.id));
   }
   chatFor(me: any, id: number) {
     const c = this.one("SELECT * FROM chats WHERE id=?", id);
@@ -5411,10 +5433,11 @@ export class XorusDB {
     const supportTicket = this.one("SELECT id, status FROM support_tickets WHERE user_id=? AND deal_id=? ORDER BY id DESC LIMIT 1", me.id, d.id);
     const results = this.resultFiles(d.id);
     const dealFiles = this.dealFilesList(d.id);
-    const eco = this.economy();
+    const terms = JSON.parse(d.terms_json || "null");
+    const eco = this.economy(terms);
     const statusView = this.dealStatusView(d, me, mcRow);
     return {
-      terms: JSON.parse(d.terms_json || "null"), review, featured, portfolioConsent: !!d.portfolio_consent, supportTicketId: supportTicket?.id ?? null, results, dealFiles, versions, mutualCancel, statusView, economy: eco,
+      terms, review, featured, portfolioConsent: !!d.portfolio_consent, supportTicketId: supportTicket?.id ?? null, results, dealFiles, versions, mutualCancel, statusView, economy: eco,
       deliveryFormat: d.delivery_format ?? null,
       deliveryVersion: Number(d.delivery_version || 0),
       revisionCount: Number(d.revision_count || 0),
@@ -6211,6 +6234,10 @@ export class XorusDB {
     const now = Date.now();
     const id = this.tx(() => {
       const id = this.run("INSERT INTO files(owner_id,kind,ref_id,mime,size,w,h,flagged,created_at,astatus) VALUES(?,?,?,?,?,?,?,?,?,?)", me.id, kind, kind === "avatar" ? me.id : refId, "image/jpeg", img.bytes.length, img.w, img.h, flagged, now, kind === "avatar" ? (me.role === "moderator" ? "approved" : "pending") : null);
+      if (kind === "deal") {
+        const version = Number(deal.delivery_version || 0) + (deal.stage === "held" ? 1 : 0);
+        this.run("UPDATE files SET file_version=? WHERE id=?", version, id);
+      }
       const CH = 262144; for (let i = 0, k = 0; i < img.bytes.length; i += CH, k++) this.sql.exec("INSERT INTO file_chunks(file_id,idx,data) VALUES(?,?,?)", id, k, img.bytes.slice(i, i + CH).buffer);
       if (kind === "avatar") {
         const isM = me.role === "moderator";

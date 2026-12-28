@@ -4,7 +4,7 @@ import {fixture, moderatorSession} from "./test-feed";
 const db=await fixture();
 async function request(path:string,token="",body?:object,expected=200) {
   const res=await db.fetch(new Request("http://local"+path,{
-    method:body?"POST":"GET",headers:{Authorization:"Bearer "+token},body:body?JSON.stringify(body):undefined,
+    method:body?"POST":"GET",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:body?JSON.stringify(body):undefined,
   }));
   const raw=await res.text();
   assert.equal(res.status,expected,path+" "+raw.slice(0,200));
@@ -24,6 +24,9 @@ assert(!p1.tasks.some((x:any)=>p2.tasks.some((y:any)=>y.id===x.id)));
 const seo=await request("/task/"+old);
 assert.match(seo,/Ёлочный баннер/);
 assert.match(seo,/&lt;пример&gt;/);
+db.run("UPDATE tasks SET expires_at=? WHERE id=?",Date.now()-1,old);
+await request("/task/"+old,"",undefined,404);
+db.run("UPDATE tasks SET expires_at=NULL WHERE id=?",old);
 db.run("UPDATE tasks SET status='closed' WHERE id=?",old);
 await request("/task/"+old,"",undefined,404);
 
@@ -89,11 +92,31 @@ try {
   const ready=await request("/api/me",teen.token);
   assert(ready.eligibility.guardianVerified && ready.eligibility.orderAllowed);
   const reply=await request("/api/tasks/"+task.id+"/respond",teen.token,{text:"Сделаю текст"});
+  const chat="/api/chats/"+reply.chatId;
+  await request(chat+"/terms",teen.token,{scope:"Готовый текст в файле",price:600,days:2,revisions:1});
+  await request(chat+"/terms/confirm",customer.token,{});
   const offer=await request("/api/chats/"+reply.chatId+"/offers",customer.token,{amount:600,days:2,doneText:"Готовый текст в файле"});
   const {dealId}=await request("/api/offers/"+offer.offerId+"/accept",teen.token,{});
   await request("/api/deals/"+dealId+"/pay",customer.token,{});
-  await request("/api/deals/"+dealId+"/deliver",teen.token,{note:"Материал готов"},400);
-  await request("/api/deals/"+dealId+"/deliver",teen.token,{note:"Материал готов",files:[{ext:"txt",text:"Тестовый результат"}]});
+  const deal="/api/deals/"+dealId;
+  const deliver=()=>request(deal+"/deliver",teen.token,{note:"Материал готов"},400);
+  const revise={note:"Добавь название главы"};
+  await deliver();
+  // A file of another type, or a previous version, cannot start the acceptance timer.
+  const upload=(name:string,text:string)=>request(deal+"/files",teen.token,{role:"delivery",name,data:btoa(text)});
+  await upload("brief.pdf","%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF");
+  await deliver();
+  await upload("draft.txt","Test result v1");
+  await request(deal+"/deliver",teen.token,{note:"Материал готов"});
+  await request(deal+"/revision",customer.token,revise);
+  await deliver();
+  const held=(await request(deal,customer.token)).deal;
+  assert.equal(held.stage,"held");
+  assert.equal(held.deliveryVersion,1);
+  assert.equal(held.autoAcceptAt,null);
+  await request(deal+"/deliver",teen.token,{note:"Материал исправлен",files:[{ext:"txt",text:"Тестовый результат"}]});
+  await request(deal+"/revision",customer.token,revise,409);
+  assert.equal((await request(deal,customer.token)).deal.maxRevisions,1);
   await request("/api/mod/users/"+teen.user.id+"/review-guardian",staff,{approved:false});
   assert.equal((await request("/api/me",teen.token)).eligibility.orderAllowed,false);
   db.run("UPDATE deals SET delivered_at=? WHERE id=?",Date.now()-73*3600000,dealId);

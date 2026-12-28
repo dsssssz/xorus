@@ -451,11 +451,16 @@ async function makeHeldDeal(title: string, amount: number) {
   await req("/deals/" + dRef.dealId + "/dispute", C, { reason: "Серьёзная проблема: исполнитель перестал выходить на связь по сделке", urgent: true });
   const openCases1 = (await req("/mod/cases?status=open&deal=" + dRef.dealId, MOD)).cases;
   assert.ok(openCases1.length >= 1);
-  await req("/mod/cases/" + openCases1[0].id + "/decide", MOD, {
-    decision: "refund",
-    reason: "Работа не сдана, полный возврат заказчику",
-  });
+  const decision = "/mod/cases/" + openCases1[0].id + "/decide";
+  const refund = { decision:"refund", reason:"Работа не сдана, полный возврат заказчику" };
+  await req(decision, C, refund, 403);
+  await req(decision, MOD, refund);
+  await req(decision, MOD, refund, 400);
   assert.equal((await req("/deals/" + dRef.dealId, C)).deal.stage, "refunded");
+  const entries = db.q("SELECT type, amount FROM ledger WHERE deal_id=?", dRef.dealId);
+  assert.deepEqual(entries.filter(r=>r.type==="refund"), [{type:"refund",amount:2100}]);
+  assert(!entries.some(r=>r.type==="release"));
+  assert.equal(entries.reduce((sum,r)=>sum+r.amount,0),0);
 
   // 4b. Dispute + custom partial split (split_custom)
   const dSplit = await makeHeldDeal("Сделка для частичного распределения", 3000);
