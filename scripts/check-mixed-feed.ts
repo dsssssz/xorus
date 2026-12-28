@@ -1,0 +1,26 @@
+import assert from "node:assert/strict";
+Object.defineProperty(globalThis,"location",{value:{search:"?api=http://localhost",hostname:"localhost"}});
+const tasks=Array.from({length:31},(_,i)=>({id:i+1,price:200+i*100,days:2,title:"Task",cat:"A",desc:"Task details"}));
+const services=Array.from({length:29},(_,i)=>({id:i+1,price:250+i*100,days:1,title:"Service",cat:"A",desc:"Service details"}));
+globalThis.fetch=async (input:any)=>{
+ const url=new URL(String(input),"http://localhost"); const page=+url.searchParams.get("page")!;
+ const rows=url.pathname.endsWith("/services")?services:tasks;
+ const ids=url.searchParams.get("ids");
+ const scoped=ids===null?rows:rows.filter(r=>ids.split(",").includes(String(r.id)));
+ const order=url.searchParams.get("sort");
+ const sorted=[...scoped].sort((a,b)=>order==="price"?b.price-a.price:order==="cheap"?a.price-b.price:b.id-a.id);
+ return Response.json(url.pathname.endsWith("/services")?{services:sorted.slice((page-1)*24,page*24),total:sorted.length}:{tasks:sorted.slice((page-1)*24,page*24),total:sorted.length,page,size:24,counts:{}});
+};
+const {readMixedPage}=await import("../web/src/mixedFeed");
+const f={q:"",cat:"",budget:"",sort:"cheap",days:0,easy:false,includeServices:true};
+const pages=await Promise.all([1,2,3].map(p=>readMixedPage(0,f,p)));
+assert.deepEqual(pages.map(p=>p.tasks.length),[24,24,12]);
+const rows=pages.flatMap(p=>p.tasks);
+assert.equal(new Set(rows.map(t=>t.id)).size,60);
+assert(rows.every((t,i)=>!i||t.price>=rows[i-1].price));
+assert(rows.some(t=>t.id<0&&t.serviceId===-t.id));
+const saved=await readMixedPage(0,{...f,ids:[1],serviceIds:[1,29]},1);
+assert.deepEqual(saved.tasks.map(t=>t.id),[1,-1,-29]);
+const easy=await readMixedPage(0,{...f,easy:true},1);
+assert(easy.tasks.every(t=>t.id>0));
+console.log("mixed feed: three pages, non-overlapping IDs, combined price order, favorites, task-only beginner filter OK");

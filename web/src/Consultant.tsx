@@ -22,7 +22,7 @@ export function usePress(actions:Action[]){
   return {
     onPointerDown(e:React.PointerEvent){
       cancel();
-      if(!e.isPrimary||e.button!==0||(e.target as Element).closest(".tcard button"))return;
+      if(!e.isPrimary||e.button!==0||(e.target as Element).closest(".tcard button,.uw-card button"))return;
       g.x=e.clientX;g.y=e.clientY;g.skip=0;
       window.addEventListener("scroll",cancel,true);
       g.timer=window.setTimeout(()=>{
@@ -85,9 +85,9 @@ export function consumeService(){const id=selectedService;selectedService=null;r
 
 function FloatingOrb({open}:{open:()=>void}){
   const [slot,dock]=useState<HTMLElement|null>(null);
-  React.useLayoutEffect(()=>{dock(document.getElementById("x-assistant-slot"))});
+  React.useLayoutEffect(()=>{dock(document.getElementById("x-assistant-bottom-slot")||document.getElementById("x-assistant-slot"))});
   const orb=<button className="ai-float" aria-label="ИИ-компаньон XORUS" onClick={open}>
-    <ParticleSphere variant="mini" state="idle" size={slot?42:62}/>
+    <ParticleSphere variant="mini" state="idle" size={slot?.id==="x-assistant-bottom-slot"?48:slot?42:62}/>
   </button>;
   return slot?createPortal(orb,slot):orb;
 }

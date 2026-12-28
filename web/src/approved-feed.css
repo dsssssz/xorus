@@ -1,0 +1,86 @@
+/* Upwork Project Catalog composition, adapted to XORUS's existing layout. */
+#root .app .page.feed .uw-feed{gap:12px!important;align-items:stretch}
+#root .app .page.feed .uw-card{display:flex;flex-direction:column;min-width:0;background:#fff;border:1px solid #dfe1e4;border-radius:12px;overflow:hidden;color:#17191b;isolation:isolate;cursor:pointer;transition:border-color .18s ease,box-shadow .18s ease}
+#root .app .page.feed .uw-card:hover{border-color:#a8acb1;box-shadow:0 3px 12px #1725340a}
+#root .uw-lead{position:relative;min-width:0;aspect-ratio:4/3;background:#f4f5f6;overflow:hidden}
+#root .uw-lead img{width:100%;height:100%;object-fit:cover;display:block}
+#root .uw-lead .bookmark{position:absolute!important;top:3px!important;right:3px!important;display:grid!important;place-items:center!important;width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important;border-radius:50%!important;z-index:2}
+#root .uw-lead .bookmark svg{width:29px;height:29px;padding:7px;box-sizing:border-box;border-radius:50%;background:#fff;color:#222;filter:drop-shadow(0 1px 3px #0001)}
+#root .uw-lead .bookmark[aria-pressed=true] svg{color:#14181d;fill:#14181d}
+#root .uw-card .uw-title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-decoration:none;color:#181a1d;font:600 14px/1.35 Inter,system-ui,sans-serif;letter-spacing:-.02em;overflow-wrap:anywhere;min-height:38px}
+#root .uw-card .uw-title:hover{text-decoration:underline}
+#root .uw-body{padding:10px 11px 9px;min-width:0;display:flex;flex-direction:column;flex:1}
+#root .uw-type{font-size:11px;line-height:1.35;color:#565c62;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+#root .uw-meta{display:flex;align-items:center;justify-content:space-between;gap:4px;padding-top:9px;margin-top:auto}
+#root .uw-meta>span{display:flex;align-items:center;gap:4px;color:#565c62;white-space:nowrap;font-size:12px}
+#root .uw-meta b{font-size:15px;font-weight:650;letter-spacing:-.025em;white-space:nowrap}
+#root .uw-footer{padding:9px 10px 10px;border-top:1px solid #e6e8eb;display:flex;flex-direction:column;gap:8px;min-width:0}
+#root .uw-author{display:flex;gap:7px;align-items:center;min-width:0}
+#root .uw-avatar{flex:0 0 31px;width:31px;height:31px;border-radius:50%;background:#e5e7ea;color:#42464c;font-weight:600;display:grid;place-items:center;font-size:14px}
+#root .uw-author>div{min-width:0;display:flex;flex-direction:column;gap:2px}
+#root .uw-name{font-size:12px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:capitalize}
+#root .uw-author small{font-size:10px;line-height:1.1;color:#696d73}
+#root .uw-action{appearance:none;display:flex;align-items:center;justify-content:center;height:44px;min-height:44px;padding:0 4px;box-sizing:border-box;border:1px solid #24282b;border-radius:7px;background:white;color:#1c2023;font:600 12px/1 Inter,system-ui,sans-serif;white-space:nowrap;transition:background .16s ease,color .16s ease,transform .15s ease;width:100%}
+#root .uw-action:hover{background:#1b1e21;color:#fff}
+#root .uw-action:active{transform:scale(.97)}
+#root .uw-action:focus-visible,#root .uw-title:focus-visible{outline:2px solid #34383d;outline-offset:2px}
+#root .uw-text .uw-lead{background:#fff;aspect-ratio:auto;flex:1;min-height:0}
+#root .uw-brief{padding:14px 11px 10px}
+#root .uw-brief .uw-kicker{font-size:11px;color:#676d72;max-width:calc(100% - 34px);line-height:1.2;min-height:28px;display:flex;align-items:center}
+#root .uw-text .uw-brief .uw-title{margin:8px 0;min-height:0;-webkit-line-clamp:3}
+#root .uw-brief p{font-size:12px;line-height:1.45;color:#60656a;margin:0;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+#root .uw-text .uw-body{flex:0;padding-top:0}
+@media(min-width:769px){#root .app .page.feed .uw-feed{gap:18px!important}#root .uw-card .uw-title{font-size:16px;min-height:43px}#root .uw-body{padding:13px 15px}#root .uw-footer{padding:12px 15px}#root .uw-brief{padding:17px 15px}#root .uw-brief p{font-size:14px}#root .uw-type{font-size:12px}#root .uw-meta b{font-size:17px}#root .uw-action{font-size:14px}}
+@media(max-width:350px){#root .app .page.feed .uw-feed{gap:8px!important}#root .uw-body,#root .uw-footer{padding-inline:7px}#root .uw-meta b{font-size:13px}#root .uw-action{font-size:11px}}
+@media(prefers-reduced-motion:reduce){#root .uw-card,#root .uw-action{transition:none!important}}
+/* Compact second pass: no separate author footer. */
+#root .uw-top{height:39px;min-height:39px;padding:0 9px;display:flex;align-items:center;justify-content:space-between;gap:5px;border-bottom:1px solid #e8eaed;box-sizing:border-box}
+#root .uw-top .uw-author{flex:1;min-width:0;gap:5px}
+#root .uw-top .uw-avatar{flex:0 0 24px;width:24px;height:24px;font-size:11px}
+#root .uw-top .uw-name{font-size:11px;font-weight:600;letter-spacing:-.02em}
+#root .uw-price{font-size:13px;font-weight:700;letter-spacing:-.035em;white-space:nowrap;flex-shrink:0}
+#root .uw-card .uw-lead{aspect-ratio:16/10}
+#root .uw-card .uw-body{padding:9px 10px 6px}
+#root .uw-card .uw-meta{padding-top:5px;margin-top:auto}
+#root .uw-card .uw-meta .uw-type{margin:0;color:#565c62;font-size:11px}
+#root .uw-card .uw-footer{padding:0 10px 9px;border-top:0;gap:0}
+#root .uw-text .uw-lead{aspect-ratio:auto}
+#root .uw-text .uw-body{padding-top:0}
+#root .uw-brief{padding:10px 10px 6px}
+#root .uw-brief .uw-kicker{min-height:22px}
+#root .uw-brief .uw-title{margin:6px 0}
+#root .uw-brief p{-webkit-line-clamp:3}
+@media(min-width:769px){#root .uw-top{height:46px;min-height:46px;padding:0 14px;gap:10px}#root .uw-top .uw-name{font-size:13px}#root .uw-top .uw-avatar{width:30px;height:30px;flex-basis:30px;font-size:13px}#root .uw-price{font-size:16px}#root .uw-card .uw-body{padding:12px 14px 9px}#root .uw-card .uw-footer{padding:0 14px 12px}}
+@media(max-width:350px){#root .uw-top{padding:0 6px;gap:3px}#root .uw-top .uw-avatar{width:20px;height:20px;flex-basis:20px}#root .uw-top .uw-author{gap:3px}#root .uw-price{font-size:12px}#root .uw-card .uw-footer,#root .uw-card .uw-body{padding-inline:7px}}
+/* Standard marketplace hierarchy: cover, title, type and term, author/price, action. */
+#root .uw-bottom{height:36px;min-height:36px;padding:0 10px 6px;display:flex;align-items:center;justify-content:space-between;gap:5px;box-sizing:border-box}
+#root .uw-bottom .uw-author{flex:1;min-width:0;gap:5px}
+#root .uw-bottom .uw-avatar{flex:0 0 24px;width:24px;height:24px;font-size:11px}
+#root .uw-bottom .uw-name{font-size:11px;font-weight:550;letter-spacing:-.02em;color:#50555a}
+#root .uw-bottom .uw-price{font-size:15px;letter-spacing:-.035em;color:#17191b}
+#root .uw-card .uw-body{padding-bottom:2px}
+#root .uw-card .uw-meta{padding-top:4px;padding-bottom:1px}
+#root .uw-card .uw-footer{padding-top:0}
+@media(min-width:769px){#root .uw-bottom{height:42px;padding:0 14px 8px;gap:10px}#root .uw-bottom .uw-name{font-size:13px}#root .uw-bottom .uw-price{font-size:17px}#root .uw-bottom .uw-avatar{flex-basis:28px;width:28px;height:28px}}
+@media(max-width:350px){#root .uw-bottom{padding-inline:7px;gap:3px}#root .uw-bottom .uw-avatar{flex-basis:20px;width:20px;height:20px}#root .uw-bottom .uw-author{gap:3px}#root .uw-bottom .uw-price{font-size:13px}}
+#x-assistant-bottom-slot{display:none}
+@media(max-width:768px){
+ #root .app .page.feed{padding-bottom:94px}
+ #root .app .tabbar #x-assistant-bottom-slot{display:grid;place-items:center;flex:0 0 46px;width:46px;height:48px;position:relative}
+ #root .app .tabbar #x-assistant-bottom-slot:empty{display:none}
+ #root .app #x-assistant-bottom-slot .ai-float{display:grid;position:static!important;inset:auto!important;margin:0!important;width:48px!important;height:48px!important;padding:0!important;background:white!important;border-radius:50%!important;border:none!important;box-shadow:none!important;align-items:center;justify-items:center}
+ #root .app #x-assistant-bottom-slot .ai-float canvas{max-width:48px;max-height:48px}
+ #root .app .tabbar .tabbar-capsule{flex:1;min-width:0}
+ #root .app .tabbar .tabbar-capsule .tab{flex:1;min-width:0;padding-inline:0}
+ #root .app .page.feed .x-dock .feed-tools{height:44px!important;border:0!important;background:transparent!important;gap:8px!important;box-shadow:none!important;overflow:visible!important;align-items:stretch!important}
+ #root .app .page.feed .x-dock .feed-tools .finder{border:1px solid #dce1e7!important;border-radius:14px!important;background:#fff!important;height:44px!important;min-height:44px!important;max-height:44px!important;box-shadow:none!important;align-items:center!important;box-sizing:border-box!important;align-self:stretch!important}
+ #root .app .page.feed .x-dock .feed-tools .filters-button{position:relative!important;flex:0 0 44px!important;width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important;max-height:44px!important;border:1px solid #dce1e7!important;border-radius:14px!important;background:#fff!important;box-shadow:none!important;margin:0!important;padding:0!important;display:grid!important;place-items:center!important;overflow:visible!important;align-self:stretch!important;box-sizing:border-box!important;transform:none!important}
+ #root .app .page.feed .x-dock .feed-tools .filters-button svg{width:21px!important;height:21px!important;display:block!important;transform:none!important;stroke-width:1.75;color:#161b22!important}
+ #root .app .x-dock .filters-button .filter-count{position:absolute!important;right:2px!important;top:2px!important;transform:none!important;border:2px solid white;min-width:18px;height:18px;border-radius:20px;display:grid;place-items:center}
+}
+#root .uw-warning{color:#8e440c;font-size:12px;padding:4px 10px}
+#root .uw-card .uw-action:disabled{opacity:.55;cursor:not-allowed}
+#root .uw-card .uw-actions-label{font-size:11px;color:#565c62}
+#root .uw-card .uw-avatar{flex-shrink:0}
+#root .uw-card button.uw-title{appearance:none;border:0;padding:0;background:transparent;text-align:left;width:100%;cursor:pointer}
+#root .uw-bottom .avatar{flex:0 0 24px}

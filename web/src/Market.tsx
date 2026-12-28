@@ -170,11 +170,12 @@ function ServiceCover({service:s}:{service:any}) {
   return src ? <img key={src} className="service-cover" src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e=>e.currentTarget.removeAttribute("src")}/> : null;
 }
 
-export function Services({publish,resetFilters,createService,serviceOpened,role,consent,cats,q,cat,budget,days,sort,login,onCatalog,onCount,onMode,pickId,onPickHandled}:{publish:()=>void;resetFilters:()=>void;createService?:boolean;serviceOpened?:()=>void;pickId?:number|null;onPickHandled?:()=>void;onMode:(mode:string)=>void;onCount:(n:number)=>void;onCatalog:(list:any[])=>void;role?:string;consent?:boolean;cats:string[];q:string;cat:string;budget:string;days:number;sort:string;login:()=>void}){
+export function Services({publish,resetFilters,createService,serviceOpened,role,consent,cats,q,cat,budget,days,sort,login,onCatalog,onCount,onMode,pickId,pickedListing,onPickHandled}:{publish:()=>void;resetFilters:()=>void;createService?:boolean;serviceOpened?:()=>void;pickId?:number|null;pickedListing?:any;onPickHandled?:()=>void;onMode:(mode:string)=>void;onCount:(n:number)=>void;onCatalog:(list:any[])=>void;role?:string;consent?:boolean;cats:string[];q:string;cat:string;budget:string;days:number;sort:string;login:()=>void}){
   const requestConsent=useParentConsent();
   const [data,set]=useState<any>(),[error,fail]=useState(""),[busy,wait]=useState(false);
   const [mode,tab]=useState("Каталог"),[open,edit]=useState(false);
   const [order,confirm]=useState<any>();
+  useEffect(()=>{if(!pickedListing)return;if(pickedListing.mine)tab("Мои услуги");else confirm(pickedListing);onPickHandled?.();},[pickedListing]);
   const [examples,showExamples]=useState(false);
   const [editingService,setEditingService]=useState<any>(null);
   const [repeatOrder,setRepeatOrder]=useState<any>(null);
@@ -377,7 +378,7 @@ export function Services({publish,resetFilters,createService,serviceOpened,role,
         </div> : <p>Исполнитель · {order.name}</p>)}
       </> : order?.price && <p>{rub(order.price)} · {daysText(order.days)}</p>}
       {order?.demo ? <p>Пример запроса без создания заказа и чата.</p> : <p>После согласия исполнителя откроется чат. Условия и оплата подтверждаются отдельно.</p>}
-      <div className="market-row"><button className="btn ghost sm" onClick={()=>confirm(null)}>Отмена</button><button className="btn black sm" disabled={busy} onClick={()=>{if(order?.demo){confirm(null);}else if(!role){confirm(null);login();}else{act("/service-orders",order?.chatId?{chatId:order.chatId}:{serviceId:order?.id},"Запрос отправлен");}}}>{order?.demo ? "Понятно" : !role?"Войти для заказа":"Отправить запрос"}</button></div>
+      <div className="market-row"><button className="btn ghost sm" onClick={()=>confirm(null)}>Отмена</button><button className="btn black sm" disabled={busy} onClick={()=>{if(order?.demo){confirm(null);}else if(!role){confirm(null);login();}else if(teen){confirm(null);toast("Для заказа переключись в режим заказчика в профиле");}else{act("/service-orders",order?.chatId?{chatId:order.chatId}:{serviceId:order?.id},"Запрос отправлен");}}}>{order?.demo ? "Понятно" : !role?"Войти для заказа":teen?"Понятно":"Отправить запрос"}</button></div>
     </Sheet>
     {repeatOrder && <Suspense fallback={null}><RepeatOrderSheet open={!!repeatOrder} initial={repeatOrder} onClose={()=>setRepeatOrder(null)} onSent={reload} /></Suspense>}
   </section>;

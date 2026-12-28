@@ -1,3 +1,6 @@
+import "./approved-feed.css";
+import {ApprovedListing} from "./ApprovedListing";
+import {useMixedPage} from "./mixedFeed";
 import { OperationPill, type OperationPhase } from "./OperationPill";
 import {OwnerDashboard} from "./OwnerDashboard";
 import { ParentConsent, useParentConsent } from "./parentConsent";
@@ -478,7 +481,7 @@ function MobileMore({ route, guest = false }: { route: string; guest?: boolean }
   </>;
 }
 function GuestTabBar(p: { route: string }) {
-  const press=useCreatePress(()=>askAuth({kind:"post",route:"/new"}),()=>askAuth({kind:"publishService",route:"/services"}));
+  const [createChoice,setCreateChoice]=useState(false);
   const r = p.route;
   const B = (kind: Intent["kind"], ic: string, label: string, route: string) => <button className="tab" {...warmNavigation(route)} aria-label={label} onClick={() => askAuth({ kind, route })}><span className="ti"><Icon n={ic} s={21} /></span>{label}</button>;
   return (
@@ -488,9 +491,10 @@ function GuestTabBar(p: { route: string }) {
         <a className={"tab" + (r === "/radar" ? " on" : "")} href="#/radar" {...warmNavigation("/radar")}><span className="ti"><Icon n="radar" s={21} /></span>Радар</a>
         {B("chats", "chat", "Чаты", "/chats")}
         {B("profile", "user", "Профиль", "/profile")}
-        <MobileMore route={r} guest />
+
       </div>
-      <button {...press} className="plus" aria-label={r==="/services"?"Создать услугу":"Создать задачу"} onClick={() => askAuth(r==="/services"?{kind:"publishService",route:r}:{kind:"post",route:"/new"})}><Icon n="plus" s={24} sw={2.4} /></button>
+      <span id="x-assistant-bottom-slot"/><button className="plus" aria-label="Создать объявление" onClick={()=>setCreateChoice(true)}><Icon n="plus" s={24} sw={2.4}/></button>
+      <Sheet open={createChoice} onClose={()=>setCreateChoice(false)} label="Создать объявление"><div className="mobile-actions"><button onClick={()=>{setCreateChoice(false);askAuth({kind:"post",route:"/new"})}}><Icon n="case" s={20}/> Разместить задачу</button><button onClick={()=>{setCreateChoice(false);askAuth({kind:"publishService",route:"/services"})}}><Icon n="grid" s={20}/> Предложить услугу</button></div></Sheet>
     </nav>
   );
 }
@@ -538,8 +542,7 @@ function MobileHead(p: { me: Me; onBell: () => void }) {
 }
 function TabBar(p: { createTask:()=>void; me: Me; route: string; chats: number; createService: () => void }) {
   const r = p.route; const role = p.me.user.role;
-  const press=useCreatePress(
-    p.createTask,p.createService);
+  const [createChoice,setCreateChoice]=useState(false);
   const T = (path: string, ic: string, label: string, on: boolean, count?: number) => <a className={"tab" + (on ? " on" : "")} href={"#" + path} {...warmNavigation(path)} aria-label={label}><span className="ti"><Icon n={ic} s={21} /></span>{label}{count ? <span className="badge">{count}</span> : null}</a>;
   if (role === "parent") return <nav className="tabbar">
       <div className="tabbar-capsule">
@@ -558,10 +561,11 @@ function TabBar(p: { createTask:()=>void; me: Me; route: string; chats: number; 
         {T("/radar", "radar", "Радар", r === "/radar")}
         {T("/chats", "chat", "Чаты", r.startsWith("/chats"), p.chats)}
         {T("/profile", "user", "Профиль", r === "/profile")}
-        <MobileMore route={r} />
+
       </div>
-      {role === "teen" && <button {...press} className="plus" aria-label="Создать услугу" onClick={p.createService}><Icon n="plus" s={24} sw={2.4} /></button>}
-      {role === "customer" && <a {...press} className="plus" href="#/new" aria-label="Создать задачу"><Icon n="plus" s={24} sw={2.4} /></a>}
+      <span id="x-assistant-bottom-slot"/>
+      <button className="plus" aria-label="Создать объявление" onClick={()=>setCreateChoice(true)}><Icon n="plus" s={24} sw={2.4}/></button>
+      <Sheet open={createChoice} onClose={()=>setCreateChoice(false)} label="Создать объявление"><div className="mobile-actions"><button onClick={()=>{setCreateChoice(false);p.createTask()}}><Icon n="case" s={20}/> Разместить задачу</button><button onClick={()=>{setCreateChoice(false);p.createService()}}><Icon n="grid" s={20}/> Предложить услугу</button></div></Sheet>
     </nav>
   );
 }
@@ -610,71 +614,27 @@ function TaskCard({ mobile, t, saved, toggle, skill, fresh, canReply, reasons, i
       }catch(e){if((e as Error).name!=="AbortError")toast("Не удалось поделиться")}
     }]
   ]);
-  return <article {...press} className="card tcard" data-task={t.id}
-    onTouchStart={e=>{
-      const point=e.touches[0];
-      gesture.current={x:point.clientX,y:point.clientY,time:performance.now(),skip:0};
-    }}
-    onTouchEnd={e=>{
-      const g=gesture.current,point=e.changedTouches[0];
-      const dx=point.clientX-g.x,dy=point.clientY-g.y;
+  const open=(quick=false)=>{
+    if(quick && requestConsent)return requestConsent();
+    if(quick)quickReplyId=t.id;
+    const card=document.querySelector<HTMLElement>('[data-task="'+t.id+'"]');
+    if(card)rememberCard(t.id,card);
+    go("/task/"+t.id);
+  };
+  return <ApprovedListing t={t} saved={saved} toggle={toggle} open={()=>open()} action={()=>open(canReply&&!t.responsesFull&&!t.responded)}
+    actionLabel={t.responded?"Отклик отправлен":canReply&&!t.responsesFull?"Откликнуться":"Подробнее"}
+    warning={unsupportedResult(t.desc)?"Нужно уточнить формат сдачи":undefined}
+    onCard={{...press,onTouchStart:e=>{
+      const point=e.touches[0]; gesture.current={x:point.clientX,y:point.clientY,time:performance.now(),skip:0};
+    },onTouchEnd:e=>{
+      const g=gesture.current,point=e.changedTouches[0];const dx=point.clientX-g.x,dy=point.clientY-g.y;
       if(Math.abs(dx)<55||Math.abs(dx)<2*Math.abs(dy)||performance.now()-g.time>650)return;
-      g.skip=performance.now()+400;
-      toggle();
-      toast(saved?"Убрано из избранного":"Добавлено в избранное");
-      if(!matchMedia("(prefers-reduced-motion: reduce)").matches)
-        e.currentTarget.querySelector(".bookmark")?.animate([{transform:"scale(.7)"},{transform:"scale(1.3)"},{transform:"none"}],320);
-    }}
-    onClickCapture={e=>{press.onClickCapture(e);if(gesture.current.skip>performance.now()){e.stopPropagation();e.preventDefault()}}}
-    onClick={(e) => {
-    if (e.defaultPrevented || (e.target as Element).closest("a,button,input,select,textarea,[role=button],[role=link]")) return;
-    rememberCard(t.id, e.currentTarget);
-    go("/task/" + t.id);
-  }}>
-    <div className="tcard-band">
-
-      <div style={{ minWidth: 0 }}>
-        <strong>{t.cat}</strong>
-        <small>{mobile ? t.days + " дн." : t.days + " " + plural(t.days, "день", "дня", "дней")}{!mobile && beginner(t) ? " · Без опыта" : ""}</small>
-      </div>
-      <div className="tprice num">{rub(t.price)}</div>
-    </div>
-    {t.coverUrl && <img className="task-cover" alt="" src={t.coverUrl} loading="lazy" />}
-    <div className="tcard-body">
-      <a className="ttitle task-link" onClick={(e) => {
-        e.stopPropagation();
-        if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.defaultPrevented)
-          rememberCard(t.id, e.currentTarget.closest("article")!);
-      }} href={"#/task/" + t.id}>{t.title}</a>
-      {unsupportedResult(t.desc) && <span className="mut">Нужно уточнить формат сдачи</span>}
-      {t.desc && <p>{t.desc.replace(/^Без опыта\. /, "")}</p>}
-      <div className="tcard-pills">
-        {interestMatch && <span className="tcard-pill match-pill">Подходит по интересам</span>}
-        {fresh && <span className="tcard-pill fresh"><i aria-hidden="true" />Новое</span>}
-
-        {reasons && <details className="match-why" onClick={e=>e.stopPropagation()}>
-          <summary>Почему эта задача?</summary>
-          <ul>{reasons.map(reason=><li key={reason}>{reason === "откликался" ? "Есть отклики на похожие задачи" : reason}</li>)}</ul>
-        </details>}
-        {(skill || t.responded) && <span className="tcard-pill ok">{t.responded ? "Отклик отправлен" : skill}</span>}
-      </div>
-      <TaskSignals task={t} compact={mobile}/>
-      <div className="tfoot">
-        <div className="who"><Avatar name={t.customer} size={32} img={t.customerAvatar} />
-          <div style={{ minWidth: 0 }}><b>{t.customer}{t.verified && <span title="Профиль проверен модератором"> ✓</span>}</b>
-            {t.customerPresence?.online && <i className="online-dot" title="Онлайн" />}
-            <span>{t.rating && "★ " + t.rating + " · "}{ago(t.createdAt)}{ago(t.createdAt) !== "только что" && " назад"}</span>
-          </div>
-        </div>
-        {!mobile && canReply && !t.responsesFull && !t.responded && <button className="btn line sm respond-quick" onClick={e=>{
-          if(requestConsent)return requestConsent();
-          quickReplyId=t.id;rememberCard(t.id,e.currentTarget.closest("article")!);go("/task/"+t.id);
-        }}>Откликнуться</button>}
-        <Bookmark active={saved} toggle={toggle} />
-      </div>
-    </div>
-  </article>;
+      g.skip=performance.now()+400;toggle();toast(saved?"Убрано из избранного":"Добавлено в избранное");
+    },onClickCapture:e=>{press.onClickCapture(e);if(gesture.current.skip>performance.now()){e.stopPropagation();e.preventDefault()}}}}/>;
 }
+let pendingFeedService:any=null;
+function openFeedService(t:any){pendingFeedService={...t,id:t.serviceId};go("/services");}
+
 const BUDGETS = [{ k: "", l: "Любой бюджет", compact: "Любой" }, { k: "lt1", l: "Меньше 1 000 ₽", compact: "< 1 000 ₽" }, { k: "1-3", l: "1 000 – 2 999 ₽", compact: "1 000–2 999 ₽" }, { k: "gt3", l: "от 3 000 ₽" }];
 const initialFilters = { minBudget: null as number|null, maxBudget: null as number|null, q:"",cat:"",budget:"",sort:"new" as SortKey,mode:"Все",days:0,easy:false };
 type Filters = typeof initialFilters;
@@ -734,6 +694,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
   const market=!!(p.me?.market || data?.market);
   const [catalog,setCatalog]=useState<any[]>([]);
   const [pickServiceId,setPickServiceId]=useState<number|null>(null);
+  const [pickedListing,setPickedListing]=useState<any>(()=>{const item=pendingFeedService;pendingFeedService=null;return item;});
   useEffect(()=>{
     const select=()=>{const id=consumeService();if(id)setPickServiceId(id)};
     select();
@@ -776,6 +737,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
   });
   const uid = p.me?.user.id || 0;
   const [saved, toggle] = useFavorites(uid);
+  const [serviceSaved,toggleService]=useList<number>("xorus-saved-services:"+uid,"number");
   const [skills,pick]=useList<string>("xorus-skills:"+uid,"string");
   const interestsKey = "xorus-interests:" + uid;
   const metaKey = "xorus-interests-meta:" + uid;
@@ -901,7 +863,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
     if (sort === "fast") l = [...l].sort((a, b) => a.days - b.days);
     return l;
   }, [all, cat, q, budget, minBudget, maxBudget, sort, days, easy, mode, saved, matches]);
-  const taskPage=useTaskPage(uid,!services && mode!=="Для тебя",{q,cat,budget,sort,days,easy,minBudget,maxBudget,ids:mode==="Избранное"?[...saved]:undefined},data?.stats?.open);
+  const taskPage=useMixedPage(uid,!services && mode!=="Для тебя",{q,cat,budget,sort,days,easy,minBudget,maxBudget,ids:mode==="Избранное"?[...saved]:undefined,serviceIds:mode==="Избранное"?[...serviceSaved]:undefined,includeServices:market},data?.stats?.open);
   const list=taskPage.data?.tasks ?? (taskPage.loading || taskPage.error ? [] : localList);
   const pageInfo=taskPage.data;
   const entries=services ? catalog:all;
@@ -932,7 +894,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
   const beginnerCount = useMemo(() => all.filter(beginner).length, [all]);
   const filterActions = <>
     <button className="btn ghost sm" onClick={reset}>{p.wide ? "Сбросить фильтры" : "Сбросить"}</button>
-    <button className="btn black sm" onClick={()=>showOptions(false)}>Показать {total} {services ? plural(total,"услугу","услуги","услуг") : plural(total,"задачу","задачи","задач")}</button>
+    <button className="btn black sm" onClick={()=>showOptions(false)}>Показать {total} {services ? plural(total,"услугу","услуги","услуг") : plural(total,"объявление","объявления","объявлений")}</button>
   </>;
   const refinements = <dialog ref={panel} className="filter-panel" aria-label="Фильтры"
     onCancel={()=>showOptions(false)} onClick={e=>{if(e.target===panel.current)showOptions(false)}}>
@@ -1025,17 +987,17 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
     {mode === "Избранное" && <p className="mut">{uid?"Задачи, сохранённые в профиле":"Задачи, сохранённые в этом браузере"}{!uid && " без входа"}.</p>}
     {retrying && !data && !down && <div role="status" className="note" style={{marginBottom:12}}>Повторная загрузка ленты…</div>}
     {taskPage.error && <div className="note" role="status">{taskPage.error} <button type="button" className="btn line sm" onClick={taskPage.retry}>Повторить</button></div>}
-    <CardGrid className="grid tgrid" desktopKey={[cat,sort,mode,q.trim()].join("|")}>
+    <CardGrid className="grid tgrid uw-feed" desktopKey={[cat,sort,mode,q.trim()].join("|")}>
       {taskPage.error ? null : taskPage.loading && data ? <LoadingCards/> : data === null ? (down ? <DownNote big message={down} onRetry={load} loading={loading} network={network} /> : <LoadingCards/>) : list.length ? list.map((t) =>
-        <TaskCard mobile={!p.wide} key={t.id} interestMatch={mode === "Для тебя" && interests.includes(t.cat)} reasons={mode==="Для тебя"?matches.get(t.id):undefined} fresh={!!previous && t.createdAt>previous} canReply={(!u||u.role==="teen") && !unsupportedResult(t.desc)} skill={mode==="Для тебя"?skills.find(k=>skillPatterns[k]?.test(t.title+" "+t.desc+" "+t.cat)):undefined} t={down ? {...t, customerPresence:null} : t} saved={saved.includes(t.id)} toggle={() => toggle(t.id)} />
+        <React.Fragment key={t.id}>{t.kind==="service"?<ApprovedListing t={t} saved={serviceSaved.includes(t.serviceId)} toggle={()=>toggleService(t.serviceId)} open={()=>openFeedService(t)} action={()=>openFeedService(t)} actionLabel={t.mine?"Мои услуги":u?.role==="teen"?"Подробнее":"Заказать"} warning={t.paused?"На паузе":undefined}/>:<TaskCard mobile={!p.wide} key={t.id} interestMatch={mode === "Для тебя" && interests.includes(t.cat)} reasons={mode==="Для тебя"?matches.get(t.id):undefined} fresh={!!previous && t.createdAt>previous} canReply={(!u||u.role==="teen") && !unsupportedResult(t.desc)} skill={mode==="Для тебя"?skills.find(k=>skillPatterns[k]?.test(t.title+" "+t.desc+" "+t.cat)):undefined} t={down ? {...t, customerPresence:null} : t} saved={saved.includes(t.id)} toggle={() => toggle(t.id)} />}</React.Fragment>
       ) : mode === "Для тебя" ? <div className="empty" style={{gridColumn:"1 / -1"}}>
         <p>Нет открытых задач по интересам</p>
         <div className="feed-empty-actions">
 
-          <button className="btn line sm" onClick={() => { reset(); change("Все"); }}>Показать все задачи</button>
+          <button className="btn line sm" onClick={() => { reset(); change("Все"); }}>Показать все объявления</button>
         </div>
       </div> : <div className="empty" style={{gridColumn:"1 / -1"}}>
-        <h3>{mode === "Избранное" ? "Нет сохранённых задач" : q.trim() || chips.length ? "Задачи не найдены" : "Нет открытых задач"}</h3>
+        <h3>{mode === "Избранное" ? "Нет сохранённых объявлений" : q.trim() || chips.length ? "Объявления не найдены" : "Нет открытых задач"}</h3>
         
         {mode !== "Все" || q.trim() || chips.length ?
           <button className="btn black sm" onClick={()=>{reset();setQ("");change("Все")}}>Все задачи</button> :
@@ -1089,7 +1051,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
   const testMoney = p.me?.testMoney ?? data?.testMoney ?? true;
   const paymentLabel = testMoney ? "Тестовый режим · без выплат" : "Защищённая сделка";
   const featuredAboveFilters = p.wide && !services;
-  const showFeaturedTasks = browsing && (!services || svcMode === "Каталог") && passAll.length >= 3;
+  const showFeaturedTasks = p.wide && browsing && (!services || svcMode === "Каталог") && passAll.length >= 3;
   const feedStats = data?.stats;
   const featured = ((featuredAboveFilters || showFeaturedTasks) && <div className={featuredAboveFilters ? "feed-featured feed-featured--top" : "feed-featured"}>
     <section className="feed-hero feed-hero--vx5" onPointerMove={onVx5Move} onPointerLeave={onVx5Leave} style={passHover ? ({ "--sync-tone": vx5Tone(passHover.cat) } as React.CSSProperties) : undefined}>
@@ -1161,7 +1123,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
           onSubmit:()=>void runAiSearch()
         }} onSearch={cat=>{
           if(!services){clearTimeout(searchTimer.current);rememberSearch([cat]);}
-        }} uid={uid} route={services ? "/services" : "/"} mobile={!p.wide} hits={data ? list : undefined} onCommand={openPalette} />
+        }} uid={uid} route={services ? "/services" : "/"} mobile={!p.wide} hits={data ? list : undefined} onService={openFeedService} onCommand={openPalette} />
         <button className="filters-button" aria-label="Фильтры" aria-expanded={options} onClick={() => showOptions(true)}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M2 7h5m5 0h10M2 17h11m5 0h4" /><circle cx="9.5" cy="7" r="2.5" /><circle cx="15.5" cy="17" r="2.5" /></svg>
           {!p.wide && chips.length > 0 && <span className="filter-count">{chips.length}</span>}
@@ -1177,7 +1139,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
     {featuredAboveFilters && featured}
     <div className="feed-controls">
       <div className="feed-modes">
-        {market && p.wide && <nav className="market-switch has-bubble" aria-label="Раздел ленты">
+        {services && market && p.wide && <nav className="market-switch has-bubble" aria-label="Раздел ленты">
           <SilverBubble memory={p.marketMotion} />
           <a href="#/" aria-current={!services ? "page" : undefined}><Icon n="case" s={16} />Задачи</a>
           <a href="#/services" aria-current={services ? "page" : undefined}><Icon n="grid" s={16} />Услуги</a>
@@ -1193,7 +1155,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
     {featured}
     <div className="x-title">
       <div><h1>{services?"Услуги":"Лента"}</h1><small>{paymentLabel}</small></div>
-      {market && <nav className="market-switch has-bubble" aria-label="Раздел ленты">
+      {services && market && <nav className="market-switch has-bubble" aria-label="Раздел ленты">
         <SilverBubble memory={p.marketMotion}/>
         <a href="#/" aria-current={!services?"page":undefined}>Задачи</a>
         <a href="#/services" aria-current={services?"page":undefined}>Услуги</a>
@@ -1239,7 +1201,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
     <div className="results-bar xref-bar">
       {services && p.wide && <div id="svc-tabs-slot" className="svc-tabs-slot" />}
       <b className="xref-count num" role="status">
-        {down && !data || taskPage.error ? "Нет данных" : data === null || (!services && taskPage.loading) || (services&&serviceCount<0) ? <><XLoader h={14} />Загружаем…</> : total + " " + (services ? plural(total, "услуга", "услуги", "услуг") : plural(total, "задача", "задачи", "задач"))}{cat ? " · " + cat : ""}
+        {down && !data || taskPage.error ? "Нет данных" : data === null || (!services && taskPage.loading) || (services&&serviceCount<0) ? <><XLoader h={14} />Загружаем…</> : total + " " + (services ? plural(total, "услуга", "услуги", "услуг") : plural(total, "объявление", "объявления", "объявлений"))}{cat ? " · " + cat : ""}
       </b>
       <div className="xref-sort" role="group" aria-label="Быстрая сортировка">
         <SilverBubble />
@@ -1278,7 +1240,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
       </div>
     </Sheet>}
     {services ?
-      <div className="feed-swap" key={"svc|"+uid}><Services publish={()=>askAuth({kind:"publishService",route:"/services"})} resetFilters={()=>{reset();setQ("")}} createService={p.createService} serviceOpened={p.serviceOpened} pickId={pickServiceId} onPickHandled={() => setPickServiceId(null)} onMode={setSvcMode} onCount={setServiceCount} onCatalog={setCatalog} role={u?.role} consent={u?.consent && (p.me?.eligibility?.orderAllowed ?? true)} cats={data?.platform?.cats || CATS} {...{ q, cat, budget, days, sort }} login={() => askAuth({ kind: "post", route: "/services" })} /></div>
+      <div className="feed-swap" key={"svc|"+uid}><Services publish={()=>askAuth({kind:"publishService",route:"/services"})} resetFilters={()=>{reset();setQ("")}} createService={p.createService} serviceOpened={p.serviceOpened} pickId={pickServiceId} pickedListing={pickedListing} onPickHandled={() => {setPickServiceId(null);setPickedListing(null)}} onMode={setSvcMode} onCount={setServiceCount} onCatalog={setCatalog} role={u?.role} consent={u?.consent && (p.me?.eligibility?.orderAllowed ?? true)} cats={data?.platform?.cats || CATS} {...{ q, cat, budget, days, sort }} login={() => askAuth({ kind: "post", route: "/services" })} /></div>
       : grid}
     {!featuredAboveFilters && p.wide && featured}
     <footer className="feed-footer"><a href="#/how-it-works">Как это работает</a></footer>
@@ -2503,6 +2465,8 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
                   setMenu(false);
                   setSettings(true);
                 }}>Настройки</button>
+                {["teen","customer"].includes(u.role)&&<><button onClick={()=>{setMenu(false);go("/services")}}>Услуги и запросы</button><button onClick={()=>{setMenu(false);go("/sites")}}>Сайты</button><button onClick={()=>{setMenu(false);go("/deals")}}>Сделки</button></>}
+
 
               </div>
             </Sheet>

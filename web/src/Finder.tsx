@@ -23,7 +23,7 @@ type FinderAI = {
   onClear:()=>void;
 };
 
-export function Finder({category,ai,uid=0,route,mobile,hits,onCommand,query,change,onSearch}:{category?:string;ai?:FinderAI;onSearch?:(category:string)=>void;query:string;change:(q:string)=>void;uid?:number;route:string;mobile?:boolean;hits?:TaskHit[];onCommand?:()=>void}){
+export function Finder({category,ai,uid=0,route,mobile,hits,onCommand,query,change,onSearch,onService}:{category?:string;ai?:FinderAI;onSearch?:(category:string)=>void;onService?:(item:TaskHit)=>void;query:string;change:(q:string)=>void;uid?:number;route:string;mobile?:boolean;hits?:TaskHit[];onCommand?:()=>void}){
 
   const [focus,setFocus]=useState(false),[selected,select]=useState(-1);
   const input=useRef<HTMLInputElement>(null);
@@ -35,9 +35,9 @@ export function Finder({category,ai,uid=0,route,mobile,hits,onCommand,query,chan
   const show=!!(!ai?.active && focus && route==="/" && hits && results.length);
   const active=show?results[selected]:undefined;
   const services=route==="/services";
-  const label=(services?"Поиск услуг":"Поиск задач")+(category?": "+category:"");
+  const label=(services?"Поиск услуг":"Поиск объявлений")+(category?": "+category:"");
   const placeholder=ai?.active?"Опиши задачу для ИИ…":mobile?label:
-    services?"Найти услугу":ai?"Найти задачу или описать для ИИ":"Найти задачу";
+    services?"Найти услугу":ai?"Найти объявление или описать для ИИ":"Найти объявление";
   useEffect(()=>{
     const el=input.current;
     if(!mobile||!el||el.value||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
@@ -49,6 +49,7 @@ export function Finder({category,ai,uid=0,route,mobile,hits,onCommand,query,chan
   function choose(task:TaskHit){
     if(typed)onSearch?.(task.cat);
     input.current?.blur();close();
+    if(task.id<0&&onService){onService(task);return;}
     location.hash="#/task/"+task.id;
   }
   function submit(){
