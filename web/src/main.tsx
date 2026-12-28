@@ -1,3 +1,4 @@
+import { OperationPill, type OperationPhase } from "./OperationPill";
 import {OwnerDashboard} from "./OwnerDashboard";
 import { ParentConsent, useParentConsent } from "./parentConsent";
 import { initTelegramWebApp, syncTelegramBackButton } from "./telegramWebApp";
@@ -824,6 +825,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
   const [aiDraft,setAiDraft]=useState<string|null>(null);
   const aiMode=aiDraft!==null;
   const [aiBusy,setAiBusy]=useState(false);
+  const [aiError,setAiError]=useState("");
   const [aiRes,setAiRes]=useState<AiSearchResult|null>(null);
   const aiRequest=useRef(0);
   const finderQuery=services ? q : aiDraft ?? q;
@@ -831,6 +833,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
     ++aiRequest.current;
     setAiBusy(false);
     setAiRes(null);
+    setAiError("");
     setAiDraft(text);
   }
   function clearAi(){editAi(null);}
@@ -845,11 +848,12 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
     setAiDraft(text);
     setAiBusy(true);
     setAiRes(null);
+    setAiError("");
     try {
       const result=await call<AiSearchResult>("/ai/search",{query});
       if(request===aiRequest.current)setAiRes(result);
     } catch(x){
-      if(request===aiRequest.current)toast(err(x));
+      if(request===aiRequest.current)setAiError(err(x));
     } finally {
       if(request===aiRequest.current)setAiBusy(false);
     }
@@ -1200,8 +1204,12 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
     </SearchDock>}
     </>}
     {!services && (aiMode || aiBusy || aiRes) && (
-      aiBusy ? <div className="ai-hint" role="status">✦ ИИ подбирает задачи…</div> :
-      aiRes ? <Suspense fallback={<InlineFallback />}><AiSearchResultsPanel res={aiRes} onReset={clearAi} onApply={filters=>{
+      <>
+      <OperationPill phase={aiBusy?"processing":aiError?"error":aiRes?"success":"idle"}
+        label={aiBusy?"Подбираем задачи…":aiError?"Не удалось подобрать":aiRes?"Подбор готов":"Ждём запрос"}
+        onRetry={()=>void runAiSearch()}/>
+      {aiError&&<p className="mut">{aiError}</p>}
+      {!aiBusy && (aiRes ? <Suspense fallback={<InlineFallback />}><AiSearchResultsPanel res={aiRes} onReset={clearAi} onApply={filters=>{
         p.filters.applyAi(filters);
         clearAi();
         toast("Фильтры ИИ-поиска применены");
@@ -1214,6 +1222,8 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
         </div>
         <button type="button" className="ai-reset" aria-label="Сбросить ИИ" onClick={clearAi}><Icon n="x" s={16}/></button>
       </div>
+      )}
+      </>
     )}
     {p.wide && showCategories && <div className="category-scroll">
       <div className="category-track">
@@ -1630,6 +1640,8 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
   const [c, setC] = useState<any>(null); const [text, setText] = useDraft<string>(p.me.user.id,"chat:"+p.id,""); const [busy, setBusy] = useState(false); const [compose, setCompose] = useState(false); const [e, setE] = useState("");
   const [repeatOpen,setRepeatOpen]=useState(false);
   const [deliveryId, setDeliveryId] = useState<number>();
+  const attachmentRequest = useRef(false);
+  const [attachmentStatus,setAttachmentStatus] = useState<{phase:OperationPhase;file?:File;error?:string}>({phase:"idle"});
   const [vault, setVault] = useState<{ deal: Deal; feePct: number }>();
   const [payout, setPayout] = useState<Deal>();
   const [replyId,reply]=useState<number>();
@@ -1776,7 +1788,22 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
       toast(msg);
     } finally { setBusy(false); }
   };
-  const sendAttachment = async (f: File) => { setBusy(true); try { await uploadChatAttachment(f, p.id); load(); } catch (x) { toast(err(x)); } finally { setBusy(false); } };
+  const sendAttachment = async (file: File) => {
+    if (busy || attachmentRequest.current || c?.view !== "open") return;
+    attachmentRequest.current = true;
+    setBusy(true);
+    setAttachmentStatus({ phase: "processing" });
+    try {
+      await uploadChatAttachment(file, p.id);
+      setAttachmentStatus({ phase: "success" });
+      load();
+    } catch (x) {
+      setAttachmentStatus({ phase: "error", file, error: err(x) });
+    } finally {
+      attachmentRequest.current = false;
+      setBusy(false);
+    }
+  };
   if (!c) return e ? <LoadError message={e} retry={load} /> : <div className="empty"><XLoader />Загружаем чат…</div>;
   const isTeen = c.role === "teen";
   const names = { customer: isTeen ? c.other.name : p.me.user.name, teen: isTeen ? p.me.user.name : c.other.name };
@@ -1884,6 +1911,12 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
         {getChatQuickPhrases({ isExecutor: isTeen, dealStage: deal?.stage ?? null }).map(phrase =>
           <button type="button" className="btn line sm" key={phrase} disabled={busy}
             onClick={() => { typing(phrase); input.current?.focus(); }}>{phrase}</button>)}
+      </div>}
+      {c.view==="open" && attachmentStatus.phase!=="idle" && <div className="chat-upload-status">
+        <OperationPill phase={attachmentStatus.phase}
+          label={attachmentStatus.phase==="processing"?"Отправляем файл…":attachmentStatus.phase==="error"?"Файл не отправлен":"Файл отправлен"}
+          onRetry={!busy&&attachmentStatus.file?()=>void sendAttachment(attachmentStatus.file!):undefined}/>
+        {attachmentStatus.error && <small>{attachmentStatus.error}</small>}
       </div>}
       {c.view === "open" ? (
         <div className="composer" style={p.wide ? undefined : { padding: "10px 14px calc(10px + var(--safe-b))" }}>

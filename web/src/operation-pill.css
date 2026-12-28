@@ -1,0 +1,57 @@
+.operation-pillar { min-width: 0; max-width: 100%; }
+.operation-pill {
+  --op-compact: 14rem;
+  --op-expanded: 23rem;
+  inline-size: min(100%, var(--op-compact));
+  box-sizing: border-box;
+  min-height: 38px;
+  padding: 3px 4px;
+  border: 1px solid #d5dbe2;
+  border-radius: 999px;
+  color: #253140;
+  background: linear-gradient(160deg, #fff, #f3f5f7 65%, #e8edf2);
+  box-shadow: inset 0 1px 0 #fff, 0 1px 3px #1624350e;
+  font: 600 12px/1.3 Inter, sans-serif;
+  letter-spacing: normal;
+  transition: inline-size 340ms cubic-bezier(.21,.88,.26,1), border-color 220ms ease, border-radius 220ms ease;
+}
+.operation-pill:is([data-phase="pending"], [data-phase="processing"], [data-phase="error"]) {
+  inline-size: min(100%, var(--op-expanded));
+}
+.operation-pill[data-phase="processing"] { border-color: #9daeba; }
+.operation-pill[data-phase="error"] { border-color: #c9a9a7; color: #633733; }
+.operation-pill:has(progress) { border-radius: 16px; }
+.operation-pill-content { display: flex; align-items: center; gap: 7px; min-height: 30px; }
+.operation-pill-marker {
+  display: grid;
+  place-items: center;
+  flex: 0 0 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(155deg, #fff 5%, #e4e9ef 42%, #cbd4df);
+  box-shadow: inset 0 1px #fff, inset 0 -1px #31455921;
+}
+.operation-pill-label { min-inline-size: 0; overflow-wrap: anywhere; }
+.operation-pill-percent { margin-inline: auto 8px; font-variant-numeric: tabular-nums; }
+.operation-pill .operation-pill-content > button {
+  min-height: 36px;
+  flex: 0 0 auto;
+  margin-inline: auto 1px;
+  padding: 0 9px;
+  border: 1px solid #b2bcc8;
+  border-radius: 999px;
+  color: #253140;
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+.operation-pill progress { display: block; width: calc(100% - 24px); margin: 4px 12px; height: 4px; accent-color: #4d6279; }
+@media (prefers-reduced-motion: no-preference) {
+  .operation-pill[data-phase="processing"] .operation-pill-marker svg { animation: operation-spin 1.65s linear infinite; }
+}
+@keyframes operation-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .operation-pill { transition: none; }
+}
+.chat-upload-status { padding: 4px 14px; flex: 0 0 auto; }
+.chat-upload-status small { display: block; max-width: 100%; overflow-wrap: anywhere; }

@@ -129,3 +129,6 @@ body:has(.sheet.on:not(.task-sheet)) .ai-float{visibility:hidden}
   .text-chat .ai-viewport{max-height:100dvh;border-radius:0}
   .text-chat .ai-status{font-size:17px}
 }
+.ai-status { width: min(100%, 400px); flex: 0 0 auto; }
+.ai-status .operation-pill { margin-inline: auto; }
+.text-chat .ai-status .operation-pillar { flex: 0 1 23rem; }

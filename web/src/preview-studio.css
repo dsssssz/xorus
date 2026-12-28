@@ -109,3 +109,6 @@ dialog.x-editor[open]{display:flex;flex-direction:column}
 .x-editor .xs-tools:after{width:calc(100% / 4.35);left:calc(100% / 4.35 * .35);transition:transform var(--x-motion),left var(--x-motion),width var(--x-motion)}
 .x-editor .xs-tools:has(:first-child[aria-pressed=true]):after{left:0;width:calc(135% / 4.35)}
 @media(max-width:375px){.x-editor .xs-tools button{font-size:11px}}
+
+.xs-operation { flex: 0 0 auto; padding: 6px 20px; background: #fff; border-bottom: 1px solid var(--x-hair); }
+@media (max-width: 768px) { .xs-operation { padding-inline: 12px; } }

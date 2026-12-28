@@ -1,3 +1,4 @@
+import { OperationPill, type OperationPhase } from "./OperationPill";
 import React,{useEffect,useLayoutEffect,useRef,useState} from "react";
 import {createPortal} from "react-dom";
 import {API,ApiError,auth,call,previewUrl} from "./api";
@@ -96,6 +97,8 @@ function Editor({start,path,company,owner,close}:Props&{start:Draft;path:string}
  const [images,setImages]=useState<Record<number,string>>({});
  const [assets,setAssets]=useState(start.assets);
  const [links,setLinks]=useState(start.links);
+ const [publication, setPublication] = useState<OperationPhase>("idle");
+ const publishing = useRef(false);
  const [share,setShare]=useState(false),[ttl,setTtl]=useState(72),[busy,wait]=useState(false);
  const [tab,select]=useState(0),[phone,mobile]=useState(false),[zoom,expand]=useState(false);
  const [message,warn]=useState("");
@@ -140,6 +143,7 @@ function Editor({start,path,company,owner,close}:Props&{start:Draft;path:string}
      try{
        const result=await call(path+"/save",{document:doc,revision:revision.current});
        if(!live.current)return;
+       if(!Number.isSafeInteger(result.revision))throw Error("Сохранение не подтверждено сервером");
        revision.current=result.revision;saved.current=doc;
        if(current.current===doc){
          try{localStorage.removeItem(storage)}catch{}
@@ -166,7 +170,10 @@ function Editor({start,path,company,owner,close}:Props&{start:Draft;path:string}
    })();
    return ()=>{active=false}
  },[start]);
- const [transfer,progress]=useState<number|null>(null);
+ const [filePhase, setFilePhase] = useState<OperationPhase>("idle");
+ const [transfer, progress] = useState<number>();
+ const uploadInFlight = useRef(false);
+ const uploading = filePhase === "pending" || filePhase === "processing";
  const [failed,repeat]=useState<{file:File;key:Slot}|null>(null);
  const xhr=useRef<XMLHttpRequest|null>(null);
  useEffect(()=>()=>{xhr.current?.abort()},[]);
@@ -179,13 +186,21 @@ function Editor({start,path,company,owner,close}:Props&{start:Draft;path:string}
    change(key==="gallery"?{...d,gallery:[...d.gallery,photo],blocks:d.blocks.includes(key)?d.blocks:[...d.blocks,key]}:{...d,[key]:photo});
  }
  async function upload(file:File,key:Slot){
+   if(uploadInFlight.current)return;
    if(file.size>8388608||!["image/png","image/jpeg","image/webp"].includes(file.type)){warn("Выбери PNG, JPEG или WebP до 8 МБ");return}
-   progress(0);repeat(null);warn("");
+   uploadInFlight.current = true;
+   setFilePhase("pending");progress(undefined);repeat(null);warn("");
    const reader=new FileReader();
-   const stopped=(reason:string)=>{progress(null);repeat({file,key});warn(reason)};
+   const stopped=(reason:string)=>{
+     uploadInFlight.current = false;
+     xhr.current = null;
+     if(!live.current)return;
+     setFilePhase("error");repeat({file,key});warn(reason);
+   };
    reader.onerror=()=>stopped("Не удалось прочитать файл");
    reader.onload=()=>{
-     if(!live.current||auth.token!==token.current)return;
+     if(!live.current||auth.token!==token.current)return stopped("Загрузка отменена");
+     setFilePhase("processing");
      const req=xhr.current=new XMLHttpRequest();
      req.open("POST",API+path+"/asset");req.timeout=45000;
      req.setRequestHeader("Authorization","Bearer "+token.current);req.setRequestHeader("Content-Type","application/json");
@@ -196,7 +211,11 @@ function Editor({start,path,company,owner,close}:Props&{start:Draft;path:string}
        try{
          const data=JSON.parse(req.responseText);
          if(req.status!==200)return stopped(data.error||"Не удалось загрузить фото");
-         progress(null);setImages(prev=>({...prev,[data.id]:"data:image/webp;base64,"+data.small}));
+         if(!Number.isSafeInteger(data.id)||typeof data.small!=="string")return stopped("Сервер не подтвердил загрузку");
+         uploadInFlight.current=false;
+         xhr.current=null;
+         if(!live.current||auth.token!==token.current)return;
+         setFilePhase("success");setImages(prev=>({...prev,[data.id]:"data:image/webp;base64,"+data.small}));
          setAssets(list=>[data.id,...list]);attach(key,data.id);
        }catch{stopped("Не удалось обработать фото")}
      };
@@ -204,15 +223,32 @@ function Editor({start,path,company,owner,close}:Props&{start:Draft;path:string}
    };
    reader.readAsDataURL(file);
  }
+ const canPublish = status==="Сохранено" && !uploading;
  async function send(id?:number){
-   if(busy||id&&!confirm("Отозвать ссылку? Клиент потеряет доступ."))return;
+   if(publishing.current || (!id && !canPublish) || (id && !confirm("Отозвать ссылку? Клиент потеряет доступ.")))return;
+   publishing.current = true;
    wait(true);warn("");
+   if(!id)setPublication("processing");
    try{
-     if(!publishKey.current)publishKey.current=crypto.randomUUID();
+     if(!id && !publishKey.current)publishKey.current=crypto.randomUUID();
      const res=await call(path+(id?"/revoke":"/publish"),id?{id}:{revision:revision.current,key:publishKey.current,ttl});
-     setLinks(res.links);publishKey.current="";
-   }catch(e){warn(errorText(e))}finally{wait(false)}
+     if(!Array.isArray(res.links) || (!id && !res.links.some((link:Link)=>link.id===res.id && !!link.token)))
+       throw Error("Сервер не подтвердил создание ссылки");
+     setLinks(res.links);
+     if(!id){
+       publishKey.current="";
+       setPublication("success");
+     }
+   }catch(e){
+     if(!id)setPublication("error");
+     warn(errorText(e));
+   }finally{
+     publishing.current=false;
+     wait(false);
+   }
  }
+ const savePhase = status === "Сохранено" ? "success" : status === "Сохранение…" ? "processing"
+   : status === "Конфликт" || status === "Не удалось" ? "error" : "pending";
  const omitted=doc.blocks.filter(k=>!filled(doc,k)).map(k=>sections[k]);
  function move(i:number,by:number){
    const order=[...doc.blocks];const removed=order.splice(i,1);
@@ -240,18 +276,23 @@ function Editor({start,path,company,owner,close}:Props&{start:Draft;path:string}
  return <>
   <header className="xs-head">
     <button className="xs-back" aria-label="Назад" onClick={back}><Glyph n={4}/></button>
-    <div><strong>{company.name}</strong><small role="status">{status}</small></div>
+    <div><strong>{company.name}</strong></div>
     <button aria-label="Отменить" disabled={!undo.current.length||share} onClick={()=>travel(true)}><Glyph n={5}/></button>
     <button aria-label="Повторить" disabled={!redo.current.length||share} onClick={()=>travel(false)} style={{transform:"scaleX(-1)"}}><Glyph n={5}/></button>
     <button className="xs-primary" aria-label="Поделиться" onClick={()=>{setShare(!share);expand(false)}}><Glyph n={6}/><span>Поделиться</span></button>
   </header>
-  {(message||conflict||status==="Не удалось")&&<div role="alert" className="xs-warning">{message}
+  <div className="xs-operation">
+    <OperationPill phase={savePhase}
+      label={status==="Сохранено"?"Проект сохранён":status}
+      onRetry={status==="Не удалось"?()=>{warn("");again(n=>n+1)}:undefined} />
+  </div>
+  {(message||conflict)&&<div role="alert" className="xs-warning">{message}
     {conflict?<><button onClick={()=>{
       const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(doc)],{type:"application/json"}));
       a.download="xorus-draft.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
     }}>Скачать копию</button>
     <button onClick={()=>{if(confirm("Загрузить серверную версию вместо локальной?")){localStorage.removeItem(storage);close()}}}>Принять серверную</button></>:
-    status==="Не удалось"?<button onClick={()=>{warn("");again(n=>n+1)}}>Повторить</button>:<button aria-label="Закрыть сообщение" onClick={()=>warn("")}>×</button>}
+    <button aria-label="Закрыть сообщение" onClick={()=>warn("")}>×</button>}
   </div>}
   <div className={"xs-work"+(zoom?" enlarged":"")}>
     <div className="xs-live">
@@ -271,7 +312,10 @@ function Editor({start,path,company,owner,close}:Props&{start:Draft;path:string}
       {share?<><p>Клиент увидит только макет. Проверь публичные тексты, контакты и права на фото. Отправка вручную.</p>
        {omitted.length>0&&<p>Пустые или неподтверждённые блоки будут скрыты · {omitted.join(", ")}</p>}
        <label>Срок ссылки<select value={ttl} onChange={e=>{setTtl(+e.target.value);publishKey.current=""}}>{[24,72,168,336].map(v=><option value={v} key={v}>{v} ч</option>)}</select></label>
-       <button className="xs-primary" disabled={busy||transfer!==null||status!=="Сохранено"} onClick={()=>send()}>Создать ссылку</button>
+       <button className="xs-primary" disabled={busy||!canPublish} onClick={()=>send()}>Создать ссылку</button>
+       <OperationPill phase={publication}
+         label={{idle:"Ожидает публикации",pending:"В очереди",processing:"Создаём ссылку…",success:"Ссылка готова",error:"Ссылка не создана"}[publication]}
+         onRetry={canPublish&&!busy?()=>send():undefined}/>
        <h3>Версии</h3>
        {links.length===0&&<p>Ссылок пока нет</p>}
        {links.map(l=><div key={l.id} className="xs-version"><b>Версия {l.revision}</b> · {l.revoked?"Отозвана":l.expires<Date.now()?"Истекла":<>до {new Date(l.expires).toLocaleString("ru-RU")}
@@ -301,9 +345,11 @@ function Editor({start,path,company,owner,close}:Props&{start:Draft;path:string}
       </>:<>
         <label>Назначение<select value={slot} onChange={e=>target(e.target.value as Slot)}><option value="cover">Главное фото</option><option value="logo">Логотип</option><option value="gallery">Галерея · до {start.maxGallery} фото</option></select></label>
         {slot==="gallery"?doc.gallery.map((p,i)=>imageField(slot,p,i)):doc[slot]&&imageField(slot,doc[slot],0)}
-        <label>PNG, JPEG или WebP · до 8 МБ<input type="file" accept="image/jpeg,image/png,image/webp" disabled={transfer!==null||slot==="gallery"&&doc.gallery.length>=start.maxGallery} onChange={e=>{const f=e.target.files?.[0];if(f)void upload(f,slot);e.target.value=""}}/></label>
-        {transfer!==null&&<><progress max="100" value={transfer}/><button onClick={()=>xhr.current?.abort()}>Приостановить</button></>}
-        {failed&&<button onClick={()=>upload(failed.file,failed.key)}>Повторить загрузку</button>}
+        <label>PNG, JPEG или WebP · до 8 МБ<input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading||slot==="gallery"&&doc.gallery.length>=start.maxGallery} onChange={e=>{const f=e.target.files?.[0];if(f)void upload(f,slot);e.target.value=""}}/></label>
+        <OperationPill phase={filePhase} progress={transfer}
+          label={{idle:"Файл не выбран",pending:"Читаем файл…",processing:transfer===100?"Проверяем файл…":"Загружаем файл…",success:"Файл загружен",error:"Файл не загружен"}[filePhase]}
+          onRetry={failed?()=>upload(failed.file,failed.key):undefined}/>
+        {filePhase==="processing"&&<button onClick={()=>xhr.current?.abort()}>Приостановить</button>}
         <h3>Фото проекта</h3><div className="xs-assets">{assets.map(id=><button key={id} aria-label={"Выбрать фото "+id} onClick={()=>attach(slot,id)}><img alt="" src={images[id]||undefined}/></button>)}</div>
       </>}
      </div>

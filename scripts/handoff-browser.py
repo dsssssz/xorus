@@ -142,7 +142,7 @@ with sync_playwright() as p:
   a.get_by_role('button',name='Текст',exact=True).first.click()
   a.locator('.xs-scroll textarea').first.wait_for()
   return a
- def status(a,s): a.locator('.xs-head [role=status]').filter(has_text=s).wait_for()
+ def status(a,s): a.locator('.xs-operation [role=status]').filter(has_text=s).wait_for()
  title=lambda a:a.locator('.xs-scroll textarea').nth(1)
  a=device(first,1280,'Север')
  d=device(first,390,'Север')

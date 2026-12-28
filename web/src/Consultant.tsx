@@ -1,3 +1,4 @@
+import { OperationPill } from "./OperationPill";
 import React,{useEffect,useSyncExternalStore,useRef,useState} from "react";
 import {createPortal} from "react-dom";
 import {ParticleSphere} from "./ParticleSphere";
@@ -186,7 +187,7 @@ function ConsultForm({query,context,close}:{query:string;context:ReturnType<type
   const panel=useSheetLock(true);
   const dialog=useRef<HTMLDivElement>(null);
   const content=useRef<HTMLDivElement>(null);
-  const seq=useRef(0),last=useRef<{value:string;mode:Mode}>({value:"",mode:"analyze"});
+  const seq=useRef(0),last=useRef<{value:string;mode:Mode;priority?:number}>({value:"",mode:"analyze"});
   const history=useRef<Turn[]>([]);
   async function submit(value:string,mode:Mode="analyze",priority?:number){
     if(!value.trim())return;
@@ -194,7 +195,7 @@ function ConsultForm({query,context,close}:{query:string;context:ReturnType<type
     const query=value==="Разбор карты"?"Анализ карты":value.trim();
     // Adjusting the slider replaces this answer without adding a duplicate exchange.
     const previous=priority===undefined?history.current:history.current.slice(0,-2);
-    last.current={value,mode};
+    last.current={value,mode,priority};
     rank(priority??0);wait(true);setError("");set(undefined);
     try{
       const data=await call<Result>("/ai/consult",{query,mode,priority:priority??0,saveProfile:false,context,history:previous});
@@ -264,7 +265,12 @@ function ConsultForm({query,context,close}:{query:string;context:ReturnType<type
   }
   return createPortal(<div ref={dialog} className={keyboard?"ai-studio text-chat":"ai-studio"} role="dialog" aria-modal="true" aria-label="XORUS">
     <div ref={panel} className="ai-viewport">
-      <div className="ai-status" role="status">{keyboard && <ParticleSphere variant="mini" state={state} size={72}/>}{voice.listening?"Слушаю…":busy?"Анализирую…":keyboard?"ИИ-компаньон XORUS":"XORUS"}</div>
+      <div className="ai-status">
+        {keyboard && <ParticleSphere variant="mini" state={state} size={72}/>}
+        <OperationPill phase={busy?"processing":error?"error":answer?"success":voice.listening?"pending":"idle"}
+          label={busy?"Обрабатываем запрос…":error?"Ответ недоступен":answer?"Ответ получен":voice.listening?"Слушаю…":"ИИ-компаньон XORUS"}
+          onRetry={()=>void submit(last.current.value,last.current.mode,last.current.priority)} />
+      </div>
       <div className={"ai-content"+(answer||error?" answered":"")} ref={content}>
         {keyboard ? <>
           {!history.current.length && !busy && <p className="chat-turn">Подберу задачу или исполнителя по бюджету.</p>}

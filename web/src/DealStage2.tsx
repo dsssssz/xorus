@@ -1,3 +1,4 @@
+import { OperationPill } from "./OperationPill";
 import { WalletAmount, WalletPanel } from "./WalletPanel";
 import {useMoney} from "./Money";
 import { MobileSegmentBubble } from "./SilverBubble";
@@ -98,7 +99,11 @@ export function DealFilesVault(p: {
 }) {
   const { deal: d, isTeen } = p;
   const [role, setRole] = useState<"source" | "delivery">(isTeen ? "delivery" : "source");
-  const [progress, setProgress] = useState<number | null>(null);
+  const [progress, setProgress] = useState<number>();
+  const [uploading, setUploading] = useState(false);
+  const [uploaded, setUploaded] = useState(false);
+  const uploadRequest = useRef<XMLHttpRequest | null>(null);
+  useEffect(() => () => uploadRequest.current?.abort(), [d.id]);
   const [uploadErr, setUploadErr] = useState<string>("");
   const [lastFile, setLastFile] = useState<{ file: File; role: "source" | "delivery" } | null>(null);
   const [preview, setPreview] = useState<{ name: string; mime: string; url: string } | null>(null);
@@ -110,33 +115,39 @@ export function DealFilesVault(p: {
   const deliveries = files.filter((f) => f.role === "delivery");
 
   const doUpload = (file: File, targetRole: "source" | "delivery") => {
+    if(uploadRequest.current)return;
     setUploadErr("");
+    setUploaded(false);
     setLastFile({ file, role: targetRole });
-    setProgress(1);
-    const xhr = new XMLHttpRequest();
+    setProgress(undefined);
+    setUploading(true);
+    const xhr = uploadRequest.current = new XMLHttpRequest();
     const qs = new URLSearchParams({ role: targetRole, name: file.name }).toString();
     xhr.open("POST", API + "/deals/" + d.id + "/files?" + qs, true);
     if (auth.token) xhr.setRequestHeader("Authorization", "Bearer " + auth.token);
     xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
     xhr.upload.onprogress = (ev) => {
       if (ev.lengthComputable && ev.total > 0) {
-        setProgress(Math.max(1, Math.min(99, Math.round((ev.loaded / ev.total) * 100))));
+        setProgress(Math.round((ev.loaded / ev.total) * 100));
       }
     };
     xhr.onload = async () => {
-      setProgress(null);
+      uploadRequest.current = null;
+      setUploading(false);
       let body: any = null;
       try { body = JSON.parse(xhr.responseText); } catch {}
-      if (xhr.status >= 200 && xhr.status < 300) {
+      if (xhr.status >= 200 && xhr.status < 300 && body?.ok && Number.isSafeInteger(body.file?.id)) {
         setLastFile(null);
-        toast("Файл загружен: " + file.name);
+        setUploaded(true);
         await p.onReload();
       } else {
         setUploadErr(body?.error || "Не удалось загрузить файл (" + xhr.status + ")");
       }
     };
-    xhr.onerror = () => {
-      setProgress(null);
+    xhr.timeout = 60000;
+    xhr.onerror = xhr.ontimeout = () => {
+      uploadRequest.current = null;
+      setUploading(false);
       setUploadErr("Ошибка сети при загрузке файла.");
     };
     xhr.send(file);
@@ -233,30 +244,20 @@ export function DealFilesVault(p: {
           <button
             type="button"
             className="btn black btn-action"
-            disabled={progress !== null}
+            disabled={uploading}
             onClick={() => inputRef.current?.click()}
           >
-            {progress !== null ? "Загрузка " + progress + "%…" : "Загрузить файл"}
+            Загрузить файл
           </button>
         </div>
       )}
 
-      {progress !== null && (
-        <div className="s2-prog-wrap" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
-          <div className="s2-prog-bar" style={{ width: progress + "%" }} />
-        </div>
-      )}
-
-      {uploadErr && (
-        <div className="err" style={{ marginTop: 8, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          <span>{uploadErr}</span>
-          {lastFile && (
-            <button type="button" className="btn line sm" style={{ minHeight: 36 }} onClick={() => doUpload(lastFile.file, lastFile.role)}>
-              Повторить
-            </button>
-          )}
-        </div>
-      )}
+      {(canUpload || uploading || uploaded || uploadErr) && <OperationPill
+        phase={uploading?"processing":uploadErr?"error":uploaded?"success":"idle"}
+        label={uploading?(progress===100?"Проверяем файл…":"Загружаем файл…"):uploadErr?"Файл не загружен":uploaded?"Файл загружен":"Файл не выбран"}
+        progress={progress}
+        onRetry={canUpload&&lastFile?()=>doUpload(lastFile.file,lastFile.role):undefined}/>}
+      {uploadErr && <p className="mut">{uploadErr}</p>}
 
       <div style={{ marginTop: 12 }}>
         <div className="s2-lbl">Исходники ({sources.length})</div>
