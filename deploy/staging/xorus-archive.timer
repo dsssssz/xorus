@@ -1,0 +1,10 @@
+[Unit]
+Description=XORUS hourly recovery point
+
+[Timer]
+OnCalendar=hourly
+Persistent=yes
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

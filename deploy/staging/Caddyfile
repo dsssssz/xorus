@@ -1,0 +1,42 @@
+{
+	admin off
+	persist_config off
+	auto_https off
+	servers {
+		protocols h1 h2
+	}
+	log {
+		output discard
+	}
+}
+
+https://{$STAGE_HOST}:{$STAGE_PORT} {
+	bind {$STAGE_BIND}
+	tls {$STAGE_CERT} {$STAGE_KEY} {
+		client_auth {
+			mode require_and_verify
+			trust_pool file {$STAGE_CLIENT_CA}
+		}
+	}
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		X-Robots-Tag "noindex, nofollow"
+		Cache-Control "private, no-store"
+		Content-Security-Policy "connect-src 'self' wss://{$STAGE_HOST}:{$STAGE_PORT}; frame-ancestors 'none'; form-action 'self'; base-uri 'self'"
+	}
+	@backend path /api/* /preview/*
+	handle @backend {
+		reverse_proxy 127.0.0.1:{$STAGE_API_PORT} {
+			header_up CF-Connecting-IP {remote_host}
+			header_up -X-Real-IP
+		}
+	}
+	handle {
+		root * {$STAGE_WEB}
+		try_files {path} /index.html
+		file_server
+	}
+}
