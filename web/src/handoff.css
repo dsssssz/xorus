@@ -34,16 +34,11 @@
  .x-rail button{font-size:12px;min-width:66px}
  .x-title small{font-size:11px}
  #root .app .page.feed .x-title .market-switch a{padding-inline:10px!important;font-size:13px!important}
- #root .app .xm-secbar{grid-template-columns:repeat(4,1fr)}
- #root .app .xm-secbar a{min-height:44px;padding-inline:4px!important}
 }
 @media(prefers-reduced-motion:reduce){:root{--x-motion:0s}}
 #x-assistant-slot .ai-float{position:static;width:44px;height:44px}
 #x-assistant-slot:empty{display:none}
 @media(max-width:768px){
- #root .app .xm-secbar-wrap{display:block!important;background:#fff;padding-block:0}
- #root .app .xm-secbar{display:flex!important;border:none;padding:0}
- #root .app .xm-secbar a{font-size:13px}
  #root .app .xm-feed-modes button:not(.on){color:#566171!important;opacity:1!important}
  #root .app .mhead{min-height:48px}
 }

@@ -59,7 +59,6 @@ import "./finder.css";
 import "./titanium.css";
 import "./audit.css";
 import "./feed-refine.css";
-import "./section-nav.css";
 import "./silverBubble.css";
 import "./safety-pack.css";
 import "./product-pilot.css";
@@ -421,22 +420,6 @@ function GuestActions() {
     <MagneticButton className="btn black sm" onClick={() => askAuth({ kind: "generic" })}>Войти</MagneticButton>
   </div>;
 }
-function MobileSectionBar({ route }: { route: string }) {
-  const seg = route.split("/").filter(Boolean)[0] || "";
-  if (seg && !["services", "radar", "sites", "task"].includes(seg)) return null;
-  const onFeed = !seg || seg === "services" || seg === "task";
-  return (
-    <div className="xm-secbar-wrap">
-      <nav className="xm-secbar" aria-label="Разделы">
-        <SilverBubble />
-        <a className={onFeed ? "on" : ""} href="#/" aria-current={onFeed ? "page" : undefined}>Лента</a>
-        <a className={seg === "radar" ? "on" : ""} href="#/radar" {...warmNavigation("/radar")} aria-current={seg === "radar" ? "page" : undefined}>Радар</a>
-        <a className={seg === "sites" ? "on" : ""} href="#/sites" {...warmNavigation("/sites")} aria-current={seg === "sites" ? "page" : undefined}>Сайты</a>
-        <a href="#/deals" {...warmNavigation("/deals")}>Сделки</a>
-      </nav>
-    </div>
-  );
-}
 function GuestHead() {
   return (
     <header className="mhead">
@@ -466,6 +449,33 @@ function GuestNav(p: { route: string }) {
 function useCreatePress(task:()=>void,service:()=>void){
   return usePress([["Новая задача",task],["Новая услуга",service],["ИИ-подбор",()=>consult()]]);
 }
+function MobileMore({ route, guest = false }: { route: string; guest?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const onSites = route === "/sites";
+  const onDeals = route === "/deals" || route.startsWith("/deal/");
+  return <>
+    <button type="button" className={"tab" + (onSites || onDeals ? " on" : "")}
+      aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
+      <span className="ti"><Icon n="more" s={21} /></span>Ещё
+    </button>
+    <Sheet open={open} onClose={() => setOpen(false)} label="Ещё разделы">
+      <div className="mobile-actions">
+        <button type="button" {...warmNavigation("/sites")} aria-current={onSites ? "page" : undefined}
+          onClick={() => { setOpen(false); go("/sites"); }}>
+          <Icon n="browser" s={19} /> Сайты
+        </button>
+        <button type="button" {...warmNavigation("/deals")} aria-current={onDeals ? "page" : undefined}
+          onClick={() => {
+            setOpen(false);
+            if (guest) askAuth({ kind: "deals", route: "/deals" });
+            else go("/deals");
+          }}>
+          <Icon n="case" s={19} /> Сделки
+        </button>
+      </div>
+    </Sheet>
+  </>;
+}
 function GuestTabBar(p: { route: string }) {
   const press=useCreatePress(()=>askAuth({kind:"post",route:"/new"}),()=>askAuth({kind:"publishService",route:"/services"}));
   const r = p.route;
@@ -477,6 +487,7 @@ function GuestTabBar(p: { route: string }) {
         <a className={"tab" + (r === "/radar" ? " on" : "")} href="#/radar" {...warmNavigation("/radar")}><span className="ti"><Icon n="radar" s={21} /></span>Радар</a>
         {B("chats", "chat", "Чаты", "/chats")}
         {B("profile", "user", "Профиль", "/profile")}
+        <MobileMore route={r} guest />
       </div>
       <button {...press} className="plus" aria-label={r==="/services"?"Создать услугу":"Создать задачу"} onClick={() => askAuth(r==="/services"?{kind:"publishService",route:r}:{kind:"post",route:"/new"})}><Icon n="plus" s={24} sw={2.4} /></button>
     </nav>
@@ -546,6 +557,7 @@ function TabBar(p: { createTask:()=>void; me: Me; route: string; chats: number; 
         {T("/radar", "radar", "Радар", r === "/radar")}
         {T("/chats", "chat", "Чаты", r.startsWith("/chats"), p.chats)}
         {T("/profile", "user", "Профиль", r === "/profile")}
+        <MobileMore route={r} />
       </div>
       {role === "teen" && <button {...press} className="plus" aria-label="Создать услугу" onClick={p.createService}><Icon n="plus" s={24} sw={2.4} /></button>}
       {role === "customer" && <a {...press} className="plus" href="#/new" aria-label="Создать задачу"><Icon n="plus" s={24} sw={2.4} /></a>}
@@ -3180,7 +3192,7 @@ function App() {
     return (
       <div className="app">
         {palette}<Consultant/>
-        {wide ? <GuestNav route={route}/> : <><GuestHead /><MobileSectionBar route={route} /></>}
+        {wide ? <GuestNav route={route}/> : <GuestHead />}
         <div className="route-view" key={gtid ? "feed" : gseg[0] || "feed"}><Suspense fallback={<RouteFallback />}>{gscreen}</Suspense></div>
         {wide ? (<>
           <div className={"scrim" + (gtid ? " on" : "")} style={{ top: 64, zIndex: 39 }} onClick={() => go("/")} />
@@ -3246,7 +3258,7 @@ function App() {
     <div className="app">
       {me.user.status === "review" && <div className="statusbar">Аккаунт на проверке</div>}
       {palette}<Consultant/>
-      {wide ? <TopNav me={me} route={route} chats={me.unreadMessages || me.unreadChats || 0} onBell={() => setBell(true)} /> : chrome && <><MobileHead me={me} onBell={() => setBell(true)} />{role !== "parent" && role !== "moderator" && <MobileSectionBar route={route} />}</>}
+      {wide ? <TopNav me={me} route={route} chats={me.unreadMessages || me.unreadChats || 0} onBell={() => setBell(true)} /> : chrome && <MobileHead me={me} onBell={() => setBell(true)} />}
       <Sheet open={gate===me.user.id && !!requestConsent} onClose={()=>{setGate(null);refreshMe()}} label="Согласие родителей">
         <ConsentPrompt linked={!!me.parent?.linked}/>
       </Sheet>

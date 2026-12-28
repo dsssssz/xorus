@@ -110,6 +110,8 @@ const IC: Record<string, string> = {
   radar: "M21 12a9 9 0 1 1-9-9 M17 12a5 5 0 1 1-5-5 M12 12l8-8 M13 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0",
   people: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm-6 9a6 6 0 0 1 12 0M16 11a3 3 0 1 0 0-6M21 20a5 5 0 0 0-4-4.9",
   case: "M4 7h16v13H4zM9 7V4h6v3M4 12h16",
+  browser: "M3 5h18v14H3zM3 9h18",
+  more: "M5 12h.01M12 12h.01M19 12h.01",
   rotate: "M3 4v6h6M3 10a9 9 0 1 1 2 8",
   arrow: "M4 12h16m-7-7 7 7-7 7",
   enter: "M20 5v10H4m5-5-5 5 5 5",
