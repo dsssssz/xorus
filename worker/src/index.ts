@@ -27,6 +27,7 @@ import { buildChunkedBackup, saveChunkedBackupToKV, loadChunkedBackupFromKV, res
 export interface Env extends MailSettings, AiEnv, PaymentEnv {
   XORUS_PILOT?: string;
   XORUS_STUDIO?:string;
+  XORUS_STUDIO_MEDIA?:string;
   STUDIO_IMAGES?: StudioImagesBinding;
   XORUS_GALLERY_LIMIT?:string;
   studioImage?:(bytes:Uint8Array,mime:string)=>Promise<{full:string;small:string}>;
@@ -61,7 +62,7 @@ export interface Env extends MailSettings, AiEnv, PaymentEnv {
 type DurableObjectNamespace = any; type DurableObjectState = any;
 
 declare const __XORUS_PREFLIGHT__: { at:number; suites:string[]; revision:string } | undefined;
-const VERSION = "1.4.0";
+const VERSION = "1.4.1";
 
 const DAY = 86400000;
 const SESSION_TTL=7*DAY;
@@ -602,26 +603,45 @@ export class XorusDB {
           this.one("SELECT 1 FROM sqlite_master WHERE name='schema_v12'") &&
           !this.one("SELECT 1 FROM sqlite_master WHERE name='schema_v22'") &&
           !await this.metaGet("pre-studio-checkpoint")) {
-        const bookmark = await this.storage.getCurrentBookmark();
-        await this.metaPut("pre-studio-checkpoint", { bookmark, createdAt: Date.now() });
+        try {
+          const bookmark = await this.storage.getCurrentBookmark();
+          await this.metaPut("pre-studio-checkpoint", { bookmark, createdAt: Date.now() });
+        } catch { console.warn("XORUS: studio checkpoint unavailable"); }
       }
       this.initSchema();
       await this.seed();
       await this.scheduleAlarm();
-      if (env.XORUS_STUDIO === "1" && env.STUDIO_IMAGES) {
-        const key = "studio-image-probe:" + VERSION;
-        const previous = await this.metaGet(key);
-        if (previous?.ok) this.studioBindingReady = true;
-        else if (!previous || Date.now() - previous.at > 3600000) {
-          try {
-            await probeStudioImages(env.STUDIO_IMAGES);
-            this.studioBindingReady = true;
-          } catch { /* Drafts work independently of the media decoder. */ }
-          await this.metaPut(key, { ok: this.studioBindingReady, at: Date.now() });
-        }
-      }
     });
   }
+
+  private mediaProbe?: Promise<void>;
+  private nextMediaProbeAt = 0;
+  private checkStudioMedia() {
+    const images = this.env.STUDIO_IMAGES;
+    if (this.env.XORUS_STUDIO !== "1" || this.env.XORUS_STUDIO_MEDIA === "0" ||
+        !images || this.studioBindingReady || this.mediaProbe || Date.now() < this.nextMediaProbeAt) return;
+    this.nextMediaProbeAt = Date.now() + 3600000;
+    this.mediaProbe = (async () => {
+      const key = "studio-image-probe:" + VERSION;
+      const previous = await this.metaGet(key);
+      if (previous?.ok) {
+        this.studioBindingReady = true;
+        return;
+      }
+      if (previous && Date.now() - previous.at < 3600000) return;
+      // Record the attempt before calling the external binding. A failed transform
+      // cannot block object construction or cause a retry loop after a cold start.
+      await this.metaPut(key, { ok: false, at: Date.now() });
+      try {
+        await probeStudioImages(images);
+        await this.metaPut(key, { ok: true, at: Date.now() });
+        this.studioBindingReady = true;
+      } catch { console.warn("XORUS: studio image probe failed"); }
+    })().catch(() => { console.warn("XORUS: studio image status unavailable"); })
+      .finally(() => { this.mediaProbe = undefined; });
+    this.state.waitUntil?.(this.mediaProbe);
+  }
+
   // Bump the marker name whenever SCHEMA or migrate() changes.
   initSchema() {
     // Сохраняем отметки предыдущих версий для отката.
@@ -1963,12 +1983,15 @@ export class XorusDB {
       }
     }
 
-    if (p === "/health") return { legal:{
+    if (p === "/health") {
+      this.checkStudioMedia();
+      return { legal:{
       name:this.env.XORUS_OPERATOR_NAME?.trim()||"",inn:this.env.XORUS_OPERATOR_INN?.trim()||"",
       ogrn:this.env.XORUS_OPERATOR_OGRN?.trim()||"",address:this.env.XORUS_OPERATOR_ADDRESS?.trim()||"",
       supportEmail:this.env.XORUS_SUPPORT_EMAIL?.trim()||""
     }, supportEmail:readEmail(this.env.XORUS_SUPPORT_EMAIL), ok: !!this.one("SELECT 1 AS x"), version: VERSION, studio: this.env.XORUS_STUDIO==="1",
       studioMedia: this.env.XORUS_STUDIO==="1" && this.studioMediaReady, errors24h: this.one("SELECT COUNT(*) AS n FROM errlog WHERE src='api' AND created_at>?", Date.now() - DAY).n, market:true, registrationOpen: this.registrationOpen, emailLoginEnabled: mailChallengeAvailable(this.env), demoLogin: this.env.DEMO_LOGIN === "1", payments: this.paymentMode(), paymentsConfigured:this.paymentMode()==="test" || new LiveMoneyProvider(this.env).isConfigured(), kupolRules: validRules(this.rules), kupolVersion:4, realtime:this.live.supported(), tgAlerts: this.tgOn(), tg: this.tgOn(), ai: getPublicAiStatus(this.env) };
+    }
 
     if (p==="/public/support" && M==="POST") {
       if (b.website || b.hp) throw bad("Не удалось отправить обращение");

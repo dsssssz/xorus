@@ -55,8 +55,9 @@ if (updateOnly) {
   if (plain.some(b => typeof b.text !== "string")) throw new Error("Не удалось прочитать все текстовые привязки.");
   meta.bindings = meta.bindings.filter((b:any) => b.type !== "plain_text" || fixed.includes(b.name)).concat(plain);
   if (studio !== "keep") {
-    meta.bindings = meta.bindings.filter((binding:any) => binding.name !== "XORUS_STUDIO");
+    meta.bindings = meta.bindings.filter((binding:any) => !["XORUS_STUDIO","XORUS_STUDIO_MEDIA"].includes(binding.name));
     meta.bindings.push({ type: "plain_text", name: "XORUS_STUDIO", text: studio === "disable" ? "0" : "1" });
+    meta.bindings.push({ type: "plain_text", name: "XORUS_STUDIO_MEDIA", text: studio === "enable" ? "1" : "0" });
   }
   if (studio === "enable") {
     const binding = existing.find(item => item.name === "STUDIO_IMAGES");
