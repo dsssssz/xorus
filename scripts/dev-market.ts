@@ -138,7 +138,8 @@ for(let i=0;i<30;i++){
   const task=api.run("INSERT INTO tasks(customer_id,title,price,days,status,created_at) VALUES(2,?,?,3,'closed',?)",titles[i%5],price,at-3600000);
   const chat=api.run("INSERT INTO chats(task_id,teen_id,customer_id,created_at,last_at) VALUES(?,1,2,?,?)",task,at-3000000+i*30000,at);
   const deal=api.run("INSERT INTO deals(task_id,chat_id,customer_id,teen_id,amount,fee,payout,stage,created_at,updated_at,due_at) VALUES(?,?,2,1,?,?,?,?,?,?,?)",task,chat,price,fee,price,stage,at,at,at+3*86400000);
-  api.run("INSERT INTO offers(chat_id,task_id,customer_id,teen_id,amount,days,status,created_at,deal_id) VALUES(?,?,2,1,?,3,'accepted',?,?)",chat,task,price,at,deal);
+  const offer=api.run("INSERT INTO offers(chat_id,task_id,customer_id,teen_id,amount,days,status,created_at,deal_id) VALUES(?,?,2,1,?,3,'accepted',?,?)",chat,task,price,at,deal);
+  if(process.env.XORUS_REVIEW==="1")api.run("UPDATE deals SET offer_id=? WHERE id=?",offer,deal);
   api.run("INSERT INTO ledger(user_id,deal_id,type,amount,note,created_at) VALUES(?,?,?,?,?,?)",
     stage==="paid"?-1:stage==="refunded"?2:0,deal,stage==="paid"?"fee":stage==="refunded"?"refund":"escrow_in",stage==="paid"?fee:price+fee,titles[i%5],at);
 }
