@@ -19,7 +19,7 @@ type Props = {rates?:Platform; market?:boolean; uid:number; cats:string[]; onPub
 
 function Preview({f,rates}:{f:Draft;rates?:Platform}) {
   const price=+f.price || 0, days=+f.days;
-  const fee=rates?.fee ?? 5, payoutFee=rates?.withdraw ?? 3;
+  const fee=rates?.fee ?? 5;
   return <aside className="live-preview">
     <header><strong>КОНТРАКТ · ЧЕРНОВИК</strong><b>Черновик контракта</b><span>Сейф-сделка · 72ч</span></header>
     <div className="live-meta">
@@ -34,7 +34,7 @@ function Preview({f,rates}:{f:Draft;rates?:Platform}) {
     <dl>
       <dt>Бюджет задачи</dt><dd>{rub(price)}</dd>
       <dt>Исполнителю на руки <small>Комиссия площадки 0%</small></dt><dd>{rub(price)}</dd>
-      <dt>Вывод через СБП (−{payoutFee}%)</dt><dd>{rub(price-Math.round(price*payoutFee/100))}</dd>
+      <dt>Сбор с заказчика</dt><dd>{rub(Math.round(price*fee/100))}</dd>
       <dt>К оплате заказчику (+{fee}%)</dt><dd>{rub(price+Math.round(price*fee/100))}</dd>
     </dl>
     <small>Автоприёмка через 72 ч после сдачи без спора. Выплаты через СБП скоро будут доступны.</small>

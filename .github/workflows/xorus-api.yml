@@ -6,6 +6,15 @@ on:
         description: Cloudflare Account ID (оставь пустым для автоопределения)
         required: false
         type: string
+      studio:
+        description: Режим студии Радара
+        type: choice
+        default: keep
+        options:
+          - keep
+          - enable
+          - enable_without_media
+          - disable
   push:
     branches: [main]
     paths:
@@ -54,13 +63,18 @@ jobs:
           CF_ACCOUNT_ID: ${{ inputs.account_id || secrets.CF_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           XORUS_UPDATE_ONLY: "1"
+          XORUS_STUDIO_RELEASE: ${{ inputs.studio }}
         run: bun scripts/deploy-worker.ts
       - name: Check public API
         shell: bash
         run: |
           for i in {1..12}; do
             if curl -fsS --max-time 10 "https://xorus-api.pitlane-taksimaga.workers.dev/api/health?release=$GITHUB_SHA-$i" |
-               jq -e '.ok == true and .market == true and .kupolRules == true and .kupolVersion == 4 and .realtime == true' >/dev/null; then
+               jq -e --arg studio "${{ inputs.studio }}" '
+                 .ok == true and .market == true and .kupolRules == true and .kupolVersion == 4 and .realtime == true and
+                 (if $studio == "enable" then .studio == true and .studioMedia == true
+                  elif $studio == "enable_without_media" then .studio == true
+                  elif $studio == "disable" then .studio == false else true end)' >/dev/null; then
               echo "XORUS API is ready"
               exit 0
             fi

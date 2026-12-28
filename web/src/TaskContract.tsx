@@ -23,9 +23,9 @@ export function TaskContract({t,rates,beginner,compact}:{compact?:boolean;t:Brie
     <details className="brief-cost num">
       <summary>Условия сделки</summary>
       <dl>
-        <dt>Чистыми на баланс исполнителя <small>0% при получении</small></dt><dd>{rub(t.price)}</dd>
+        <dt>Исполнителю без комиссии</dt><dd>{rub(t.price)}</dd>
         {rates && <>
-          <dt>Вывод через СБП (−{rates.withdraw}%)</dt><dd>{rub(t.price-Math.round(t.price*rates.withdraw/100))}</dd>
+          <dt>Сбор с заказчика</dt><dd>{rub(Math.round(t.price*rates.fee/100))}</dd>
           <dt>К оплате заказчику (+{rates.fee}%)</dt><dd>{rub(t.price+Math.round(t.price*rates.fee/100))}</dd>
         </>}
         <dt>Защита</dt><dd>Безопасная сделка</dd>

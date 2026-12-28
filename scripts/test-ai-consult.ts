@@ -59,7 +59,7 @@ for(let i=0;i<7;i++)await ask("help","Карта XORUS",0,i===6?429:200);
 token=(await request("auth/demo",{role:"customer"})).token;
 assert.equal((await request("ai/consult/profile")).profile,null);
 const originalFetch=globalThis.fetch;
-db.env.OPENROUTER_API_KEY=crypto.randomUUID();
+Object.assign(db.env,{ISOLATED_TEST:"1"}).OPENROUTER_API_KEY=crypto.randomUUID();
 const calls:Request[]=[];
 let redirect=false;
 try {
@@ -120,7 +120,7 @@ for(const configured of [false,true]){
   const payloads:any[]=[];
   let content="";
   let nextFailure: "unsupported" | "empty" | undefined;
-  if(configured)api.env.OPENROUTER_API_KEY=crypto.randomUUID();
+  if(configured)Object.assign(api.env,{ISOLATED_TEST:"1"}).OPENROUTER_API_KEY=crypto.randomUUID();
   try{
     globalThis.fetch=async (_url,opts)=>{
       payloads.push(JSON.parse(String(opts?.body)));
@@ -251,7 +251,7 @@ for(const group of ["inbound","outbound","conversation","references","catalog"])
   let calls=0;
   let reply="Обсуди цену, резерв и этапы оплаты до начала работы.";
   try{
-    api.env.OPENROUTER_API_KEY="fixture-only";
+    Object.assign(api.env,{ISOLATED_TEST:"1"}).OPENROUTER_API_KEY="fixture-only";
     globalThis.fetch=async ()=>{
       calls++;
       return Response.json({choices:[{message:{content:JSON.stringify({reply,items:[{id:-1},{id:999999,title:"Фантом"}]})}}]});

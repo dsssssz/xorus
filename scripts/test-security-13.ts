@@ -214,10 +214,10 @@ assert.equal(teenBalAfter - teenBalBefore, 2000);
 // Teen tries to tamper withdraw rate -> 409
 const teenWallet = await req("/wallet", teenA.token);
 const teenLastId = teenWallet.items[0].id;
-await req("/wallet/withdraw", teenA.token, { amount: 1000, walletVersion: teenLastId, rate: 0 }, 409);
+await req("/wallet/withdraw", teenA.token, { amount: 1000, walletVersion: teenLastId, rate: 0.05 }, 409);
 // Valid withdraw succeeds once; replay with same walletVersion -> 409
-await req("/wallet/withdraw", teenA.token, { amount: 1000, walletVersion: teenLastId, rate: 0.03 });
-await req("/wallet/withdraw", teenA.token, { amount: 1000, walletVersion: teenLastId, rate: 0.03 }, 409);
+await req("/wallet/withdraw", teenA.token, { amount: 1000, walletVersion: teenLastId, rate: 0 });
+await req("/wallet/withdraw", teenA.token, { amount: 1000, walletVersion: teenLastId, rate: 0 }, 409);
 assert.equal((await req("/wallet", teenA.token)).balance, teenBalAfter - 1000);
 
 // 8. Админ при регистрации (Mass Assignment & Prototype Pollution)

@@ -4,7 +4,7 @@
 //  • минимальный заказ и минимальный вывод - 500 ₽ (выплаты через СБП);
 //  • заказчик платит цену + комиссию сервиса 5% сверху (fee = round(price × 0.05));
 //  • исполнитель получает цену целиком;
-//  • при выводе через СБП исполнитель платит ровно 3% от суммы вывода;
+//  • при выводе через СБП комиссии с исполнителя нет;
 //  • автоприёмка срабатывает через 72 часа после сдачи работы, если заказчик не ответил и не открыл спор;
 //  • сценарий «Заказчик не отвечает» доступен через 48 часов после сдачи работы.
 export interface LedgerWriter {
@@ -23,7 +23,7 @@ export interface PaymentProvider {
   refund(deal: D, sum?: number): number;
 }
 export const FEE_RATE = 0.05;
-export const WITHDRAW_RATE = 0.03;
+export const WITHDRAW_RATE = 0;
 export const WITHDRAW_MIN = 500;
 export { TASK_MIN } from "../../shared/delivery";
 export const AUTO_ACCEPT_HOURS = 72;

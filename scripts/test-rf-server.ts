@@ -21,7 +21,7 @@ async function until(check: () => boolean) {
 }
 async function start() {
   const proc = Bun.spawn([process.execPath, join(import.meta.dir, "../server/rf-server.ts")], {
-    env: { HOST:"127.0.0.1", PORT:"0", XORUS_DATA_DIR:dataDir, XORUS_BACKUP_DIR:backupDir,
+    env: { ISOLATED_TEST:"1", HOST:"127.0.0.1", PORT:"0", XORUS_DATA_DIR:dataDir, XORUS_BACKUP_DIR:backupDir,
       XORUS_KUPOL_RULES_FILE:rules, XORUS_ALARM_POLL_MS:"30", PAYMENTS_MODE:"test" },
     stdout:"pipe", stderr:"inherit",
   });

@@ -72,6 +72,7 @@ export async function openRfDatabase(opts: Options = {}) {
     };
     let server: Bun.Server<Socket> | undefined;
     const env: Env = { DEMO_LOGIN: "0", ...config, PRIV: kv,
+      studioImage:config.XORUS_STUDIO==="1"?(await import("./studio-image")).studioImage:undefined,
       DB: { idFromName: (name: string) => name, get: () => api } };
     const api = new XorusDB(state, env);
     await api.ready;

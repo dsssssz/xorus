@@ -5,6 +5,9 @@ let acc = process.env.CF_ACCOUNT_ID?.trim();
 const tok = process.env.CLOUDFLARE_API_TOKEN;
 if (!tok || /\s/.test(tok)) throw new Error("Проверь секрет CLOUDFLARE_API_TOKEN");
 const updateOnly = process.env.XORUS_UPDATE_ONLY === "1";
+const studio = process.env.XORUS_STUDIO_RELEASE || "keep";
+if (!["keep","enable","enable_without_media","disable"].includes(studio) || (studio !== "keep" && !updateOnly))
+  throw new Error("Проверь режим студии");
 if (!acc && updateOnly) {
   // A scoped token can identify a unique account without any additional input.
   const list = await fetch("https://api.cloudflare.com/client/v4/accounts?per_page=2", {
@@ -51,6 +54,15 @@ if (updateOnly) {
   const plain = existing.filter(b => b.type === "plain_text" && !fixed.includes(b.name) && !["XORUS_TEST_STAND", "XORUS_TEST_MAIL", "ISOLATED_TEST"].includes(b.name));
   if (plain.some(b => typeof b.text !== "string")) throw new Error("Не удалось прочитать все текстовые привязки.");
   meta.bindings = meta.bindings.filter((b:any) => b.type !== "plain_text" || fixed.includes(b.name)).concat(plain);
+  if (studio !== "keep") {
+    meta.bindings = meta.bindings.filter((binding:any) => binding.name !== "XORUS_STUDIO");
+    meta.bindings.push({ type: "plain_text", name: "XORUS_STUDIO", text: studio === "disable" ? "0" : "1" });
+  }
+  if (studio === "enable") {
+    const binding = existing.find(item => item.name === "STUDIO_IMAGES");
+    if (binding && binding.type !== "images") throw new Error("Привязка STUDIO_IMAGES уже используется");
+    if (!binding) meta.bindings.push({ type: "images", name: "STUDIO_IMAGES" });
+  }
   meta.keep_bindings = [...new Set(["secret_text", ...existing.filter(b => b.type !== "plain_text" && b.name !== "DB" && b.name !== "PRIV").map(b => b.type)])];
   if (settings.result.compatibility_date) meta.compatibility_date = settings.result.compatibility_date;
   if (settings.result.compatibility_flags) meta.compatibility_flags = settings.result.compatibility_flags;

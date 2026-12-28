@@ -204,13 +204,6 @@ export function renderRadarPreviewPage(data: PublicRadarPreviewData): Response {
             `<div class="svc"><span>${escHtml(s.service)}</span><strong>${s.price > 0 ? escHtml(formatRub(s.price)) : "По запросу"}</strong></div>`
         )
         .join("")
-    : `<div class="svc"><span>Основной пакет услуг</span><strong>По запросу</strong></div>
-       <div class="svc"><span>Онлайн-запись и расчёт стоимости</span><strong>Включено в концепт</strong></div>`;
-
-  const issuesHtml = data.issues.length
-    ? `<section class="card"><h3>Что улучшит новый сайт</h3><div class="chips">${data.issues
-        .map((i) => `<span class="chip">${escHtml(i)}</span>`)
-        .join("")}</div></section>`
     : "";
 
   const html = `<!doctype html>
@@ -271,12 +264,9 @@ export function renderRadarPreviewPage(data: PublicRadarPreviewData): Response {
       </div>
     </section>
 
-    <section class="card">
-      <h3>${escHtml(format.sectionTitle)}</h3>
-      ${servicesHtml}
-    </section>
+    ${servicesHtml ? `<section class="card"><h3>${escHtml(format.sectionTitle)}</h3>${servicesHtml}</section>` : ""}
 
-    ${issuesHtml}
+
 
     <div class="grid">
       <div class="ph"><strong>Отзывы клиентов</strong>Блок реальных отзывов после запуска сайта</div>

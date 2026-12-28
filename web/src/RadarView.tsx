@@ -1,4 +1,5 @@
 import { OperationPill, type OperationPhase } from "./OperationPill";
+import {PreviewStudio} from "./PreviewStudio";
 import { useCompactLayout } from "./useCompactLayout";
 import { LoadError } from "./LoadError";
 import { SilverBubble } from "./SilverBubble";
@@ -94,23 +95,34 @@ export function RadarView({ me }: { me?: any }) {
   const [adding, setAdding] = useState(false);
   const [currentId, setCurrentId] = useState<number | null>(null);
 
-  const load = useCallback(async () => {
-    if (!me) return;
-    setLoading(true);
-    setErr("");
-    try {
-      const res = await call<{ companies: RadarCompany[] }>("/radar/companies");
-      setCompanies(res.companies || []);
-    } catch (e) {
-      setErr(e instanceof ApiError ? e.message : "Не удалось загрузить базу компаний");
-    } finally {
-      setLoading(false);
-    }
-  }, [me]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const [next,setNext]=useState<string|null>(null);
+  const [counts,setCounts]=useState<Record<string,number>>({});
+  const [cities,setCities]=useState<string[]>([]);
+  const [studio,setStudio]=useState(false);
+  const [project,setProject]=useState<RadarCompany|null>(null);
+  const request=useRef(0);
+  const owner=me?.user?.id;
+  const load=useCallback(async(cursor?:string)=>{
+    if(!owner)return;
+    const seq=++request.current;
+    setLoading(true);setErr("");
+    try{
+      const params=new URLSearchParams({stage:stageFilter==="all"?"":stageFilter,city:cityFilter==="Все города"?"":cityFilter,
+        q:query,niche:nicheFilter,siteStatus:siteFilter,cursor:cursor||""});
+      const result=await call("/radar/companies?"+params);
+      if(seq!==request.current)return;
+      setCompanies(old=>cursor?[...old,...result.companies]:result.companies);
+      setCounts(result.counts||{});setCities(result.cities||[]);setNext(result.next);
+      setStudio(!!result.studio);
+    }catch(e){if(seq===request.current)setErr(e instanceof ApiError?e.message:"Не удалось загрузить базу компаний")}
+    finally{if(seq===request.current)setLoading(false)}
+  },[owner,cityFilter,nicheFilter,query,siteFilter,stageFilter]);
+  useEffect(()=>{
+    setLoading(!!owner);
+    const timer=setTimeout(()=>void load(),150);
+    return ()=>{clearTimeout(timer);request.current++}
+  },[load]);
+  const total=Object.values(counts).reduce((a,b)=>a+b,0);
 
   if (!me) {
     return (
@@ -123,43 +135,26 @@ export function RadarView({ me }: { me?: any }) {
             </p>
           </div>
         </div>
-        <div className="s5-empty">
-          <h3>Личная база компаний</h3>
-          <p>
-            После входа будут доступны заметки и статусы клиентов.
-          </p>
-          <a className="s5-btn-pos" href="#/login">Открыть базу</a>
+        <div className="xr-steps"><ol><li>Добавь компанию</li><li>Собери превью</li><li>Создай ссылку для клиента</li></ol>
+          <a className="s5-btn-pos" href="#/login">Войти в Радар</a>
         </div>
       </section>
     );
   }
 
-  const allCities = ["Все города", ...Array.from(new Set([...DEFAULT_CITIES, ...companies.map((c) => c.city).filter(Boolean)]))];
-  const q = query.trim().toLowerCase();
-  const qDigits = q.replace(/\D/g, "");
-
-  const visible = companies.filter((c) => {
-    if (stageFilter !== "all" && c.stage !== stageFilter) return false;
-    if (cityFilter !== "Все города" && c.city !== cityFilter) return false;
-    if (nicheFilter && c.niche !== nicheFilter) return false;
-    if (siteFilter && c.siteStatus !== siteFilter) return false;
-    if (q) {
-      const hay = [c.name, c.city, c.address, c.niche, c.contactName, c.notes].join(" ").toLowerCase();
-      const phoneMatch = Boolean(qDigits) && c.phone.replace(/\D/g, "").includes(qDigits);
-      if (!hay.includes(q) && !phoneMatch) return false;
-    }
-    return true;
-  });
-
+  const allCities=["Все города",...new Set([...DEFAULT_CITIES,...cities])];
+  const visible=companies;
   const stageCounts: { id: "all" | Stage; label: string; count: number }[] = [
-    { id: "all", label: "Все", count: companies.length },
-    { id: "saved", label: "В базе", count: companies.filter((c) => c.stage === "saved").length },
-    { id: "working", label: "В работе", count: companies.filter((c) => c.stage === "working").length },
-    { id: "demo_sent", label: "Превью отправлено", count: companies.filter((c) => c.stage === "demo_sent").length },
-    { id: "meeting", label: "Ждут встречи", count: companies.filter((c) => c.stage === "meeting").length },
-    { id: "closed", label: "Закрыто", count: companies.filter((c) => c.stage === "closed").length },
+    { id: "all", label: "Все", count: total },
+    { id: "saved", label: "В базе", count: counts.saved??0 },
+    { id: "working", label: "В работе", count: counts.working??0 },
+    { id: "demo_sent", label: "Превью отправлено", count: counts.demo_sent??0 },
+    { id: "meeting", label: "Ждут встречи", count: counts.meeting??0 },
+    { id: "closed", label: "Закрыто", count: counts.closed??0 },
   ];
 
+  if(studio&&project)return <PreviewStudio owner={owner} company={project} close={()=>{setProject(null);void load()}}/>;
+  const previewButton=(c:RadarCompany)=>studio?<button className="s5-btn-pos" type="button" aria-label={"Превью "+c.name} onClick={e=>{e.stopPropagation();setProject(c)}}>Превью</button>:null;
   const current = currentId ? companies.find((c) => c.id === currentId) || null : null;
 
   const stages = (
@@ -242,7 +237,7 @@ export function RadarView({ me }: { me?: any }) {
             Твоя база компаний и ссылки на превью для клиентов.
           </p>
         </div>
-        {!!companies.length && <button type="button" className="s5-btn-pos" onClick={() => setAdding(true)}>
+        {!!total && <button type="button" className="s5-btn-pos" onClick={() => setAdding(true)}>
           {compact ? "+ Добавить" : "+ Добавить компанию"}
         </button>}
       </div>
@@ -277,12 +272,17 @@ export function RadarView({ me }: { me?: any }) {
       ) : locationControls}
 
       {compact && stages}
+      {!!filterCount && <div className="xr-clear">
+        {siteFilter&&<button onClick={()=>setSiteFilter("")}>{siteFilter} ×</button>}
+        {nicheFilter&&<button onClick={()=>setNicheFilter("")}>{nicheFilter} ×</button>}
+        {cityFilter!=="Все города"&&<button onClick={()=>setCityFilter("Все города")}>{cityFilter} ×</button>}
+      </div>}
 
-      {err ? <LoadError message={err} retry={load} /> : loading && !companies.length ? (
+      {err ? <LoadError message={err} retry={()=>void load()} /> : loading && !companies.length ? (
         <div className="s5-empty">
           <p>Загрузка компаний…</p>
         </div>
-      ) : !companies.length ? (
+      ) : !total ? (
         <div className="s5-empty">
           <h3>В базе нет компаний</h3>
           <p>
@@ -324,6 +324,7 @@ export function RadarView({ me }: { me?: any }) {
                 <div>
                   <span>{c.siteStatus}</span>
                   {activePv ? <span>Превью · {activePv.views}</span> : c.issues[0] && <span>{c.issues[0]}</span>}
+                  {previewButton(c)}
                   <button type="button" aria-label={"Открыть карточку " + c.name}>Открыть →</button>
                 </div>
               </article>
@@ -354,6 +355,7 @@ export function RadarView({ me }: { me?: any }) {
                   </div>
                 )}
                 <footer>
+                  {previewButton(c)}
                   <button
                     type="button"
                     className="s5-btn-silver"
@@ -373,11 +375,13 @@ export function RadarView({ me }: { me?: any }) {
         </CardGrid>
       )}
 
+      {next && <button className="s5-btn-silver" disabled={loading} onClick={()=>load(next)}>Ещё компании</button>}
       {adding && (
         <AddCompanyDialog
           close={() => setAdding(false)}
           onCreated={async (id) => {
             setAdding(false);
+            setQuery("");setCityFilter("Все города");setSiteFilter("");setNicheFilter("");setStageFilter("all");
             await load();
             setCurrentId(id);
           }}
@@ -387,6 +391,7 @@ export function RadarView({ me }: { me?: any }) {
       {current && (
         <CompanyDialog
           company={current}
+          openStudio={studio?()=>{setCurrentId(null);setProject(current)}:undefined}
           close={() => setCurrentId(null)}
           onChanged={load}
           onDeleted={async () => {
@@ -534,12 +539,14 @@ function AddCompanyDialog({ close, onCreated }: { close: () => void; onCreated: 
 }
 
 function CompanyDialog({
+  openStudio,
   company,
   close,
   onChanged,
   onDeleted,
 }: {
   company: RadarCompany;
+  openStudio?:()=>void;
   close: () => void;
   onChanged: () => Promise<void>;
   onDeleted: () => Promise<void>;
@@ -606,6 +613,7 @@ function CompanyDialog({
   }
 
   async function removeCompany() {
+    if(!confirm("Удалить компанию вместе с проектом и фото? Все ссылки перестанут работать."))return;
     setSaving(true);
     try {
       await call("/radar/companies/" + company.id, undefined, "DELETE");
@@ -689,9 +697,10 @@ function CompanyDialog({
           <button type="button" aria-pressed={tab === "card"} onClick={() => setTab("card")}>
             Карточка и заметки
           </button>
-          <button type="button" aria-pressed={tab === "preview"} onClick={() => setTab("preview")}>
-            Превью ({activePreviews.length})
-          </button>
+          {(!openStudio || activePreviews.length>0) && <button type="button" aria-pressed={tab === "preview"} onClick={()=>setTab("preview")}>
+            {openStudio?"Старые ссылки":"Превью"} ({activePreviews.length})
+          </button>}
+          {openStudio && <button type="button" onClick={openStudio}>Студия превью</button>}
         </div>
 
         {tab === "card" ? (
@@ -759,6 +768,7 @@ function CompanyDialog({
             <p className="s5-sub" style={{ margin: 0 }}>
               Клиенту доступно только превью без заметок, контактов и доступа к аккаунту. Рассылок нет.
             </p>
+            {!openStudio && <>
             <div className="s5-form-grid">
               <label className="s5-field">
                 Фон превью
@@ -813,6 +823,7 @@ function CompanyDialog({
               label={previewPhase === "processing" ? "Создаём ссылку…" : previewPhase === "success" ? "Ссылка готова" : "Ссылка не создана"}
               onRetry={() => void createPreview()} />}
 
+            </>}
             {activePreviews.map((pv) => {
               const url = previewUrl(pv.token);
               return (

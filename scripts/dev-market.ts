@@ -134,11 +134,12 @@ const titles=["Обложка подкаста","Монтаж интервью",
 for(let i=0;i<30;i++){
   const at=now-i*86400000;
   const price=900+((17*i+7)%31)*150, fee=Math.round(price*.05);
-  const stage=i===0?"in_progress":i===1?"delivered":i===6?"refunded":"paid";
+  const stage=i===0?(process.env.XORUS_REVIEW==="1"?"held":"in_progress"):i===1?"delivered":i===6?"refunded":"paid";
   const task=api.run("INSERT INTO tasks(customer_id,title,price,days,status,created_at) VALUES(2,?,?,3,'closed',?)",titles[i%5],price,at-3600000);
   const chat=api.run("INSERT INTO chats(task_id,teen_id,customer_id,created_at,last_at) VALUES(?,1,2,?,?)",task,at-3000000+i*30000,at);
   const deal=api.run("INSERT INTO deals(task_id,chat_id,customer_id,teen_id,amount,fee,payout,stage,created_at,updated_at,due_at) VALUES(?,?,2,1,?,?,?,?,?,?,?)",task,chat,price,fee,price,stage,at,at,at+3*86400000);
-  api.run("INSERT INTO offers(chat_id,task_id,customer_id,teen_id,amount,days,status,created_at,deal_id) VALUES(?,?,2,1,?,3,'accepted',?,?)",chat,task,price,at,deal);
+  const offer=api.run("INSERT INTO offers(chat_id,task_id,customer_id,teen_id,amount,days,status,created_at,deal_id) VALUES(?,?,2,1,?,3,'accepted',?,?)",chat,task,price,at,deal);
+  if(process.env.XORUS_REVIEW==="1")api.run("UPDATE deals SET offer_id=? WHERE id=?",offer,deal);
   api.run("INSERT INTO ledger(user_id,deal_id,type,amount,note,created_at) VALUES(?,?,?,?,?,?)",
     stage==="paid"?-1:stage==="refunded"?2:0,deal,stage==="paid"?"fee":stage==="refunded"?"refund":"escrow_in",stage==="paid"?fee:price+fee,titles[i%5],at);
 }
@@ -147,7 +148,8 @@ api.ledgerAdd(1,null,"withdraw",-1000,"Вывод через СБП, комис�
 api.ledgerAdd(-1,null,"withdraw_fee",30,"Комиссия за вывод");
 api.newOp("payout:test:1:demo","payout",1,970,30);
 
-const root = join(import.meta.dir, "../docs");
+const root = join(import.meta.dir, process.env.XORUS_REVIEW==="1"?"../.wbuild/docs":"../docs");
+if(process.env.XORUS_REVIEW==="1"){api.env.XORUS_STUDIO="1";api.env.studioImage=(await import("../server/studio-image")).studioImage;}
 api.env.XORUS_TG_TOKEN = "local-only";
 api.env.XORUS_TG_SECRET = crypto.randomUUID();
 const messages = new Map<string,string>();
@@ -195,7 +197,7 @@ export async function marketRequest(req: Request) {
   }
   const name = path === "/" ? "/index.html" : path;
   if (/^\/assets\/ocr\/(worker\.min\.js|core\.js|(?:rus|eng)\.traineddata\.gz)$/.test(name)) return new Response(Bun.file(join(root, name)));
-  if (!/^\/(index\.html|version\.json|manifest\.webmanifest|img\/[\w.-]+\.webp|fonts\/onest-(latin|cyrillic)-wght-normal\.woff2|icons\/[\w.-]+\.png|assets\/[\w.-]+\.(js|css))$/.test(name)) return new Response("404", { status: 404 });
+  if (!/^\/(index\.html|version\.json|manifest\.webmanifest|img\/[\w.-]+\.webp|fonts\/(?:inter|onest)-(latin|cyrillic)-wght-normal\.woff2|icons\/[\w.-]+\.png|assets\/[\w.-]+\.(js|css))$/.test(name)) return new Response("404", { status: 404 });
   const file = Bun.file(join(root, name));
   if (!(await file.exists())) return new Response("404", { status: 404 });
   if (name.endsWith(".html")) return new Response((await file.text()).replace(/<script>if\("serviceWorker".*?<\/script>/, "").replace(/<link rel="preconnect".*>/, "").replace("<body>", '<body><style>body:has(.convo) .demo-label{display:none}</style><div class="demo-label" style="background:#181a20;color:#fff;padding:6px;text-align:center;font-size:12px">Изолированный тестовый стенд XORUS · Только вымышленные данные</div>'), { headers: { "Content-Type": "text/html;charset=utf-8" } });

@@ -21,3 +21,6 @@ PAYMENTS_MODE = "test"
 XORUS_ENV = "staging"
 XORUS_TEST_STAND = "1"
 ALLOWED_ORIGINS = "http://localhost:3487,http://127.0.0.1:3487,https://xorus-staging.pages.dev"
+
+[env.staging.images]
+binding = "STUDIO_IMAGES"

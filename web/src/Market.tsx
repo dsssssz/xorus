@@ -186,7 +186,10 @@ export function Services({publish,resetFilters,createService,serviceOpened,role,
     if (teen && consent) edit(true);
     serviceOpened?.();
   },[createService,serviceOpened,teen,consent]);
-  const path=role?"/services":"/public/services?summary=1";
+  const query=new URLSearchParams({cat,q,budget,days:String(days),sort,mine:mode==="Мои услуги"?"1":"0"}).toString();
+  const [position,jump]=useState({query,page:1});
+  const page=position.query===query?position.page:1;
+  const path=(role?"/services?":"/public/services?summary=1&")+query+"&page="+page;
   const revision=React.useRef(0);
   const reload=async()=>{
     const request=++revision.current;
@@ -194,6 +197,7 @@ export function Services({publish,resetFilters,createService,serviceOpened,role,
       const x=await call(path);
       if(request!==revision.current)return;
       if (!Array.isArray(x.services)) throw new Error("Список услуг недоступен");
+      if(page>1&&!x.services.length){jump({query,page:page-1});return}
       set(x);
       onCatalog(x.services);
       fail("");
@@ -203,9 +207,9 @@ export function Services({publish,resetFilters,createService,serviceOpened,role,
   };
   useReconnect(reload,!!error);
   useEffect(()=>{
-    reload();
+    const start=setTimeout(reload,150);
     const id=setInterval(()=>{if(!document.hidden&&!open&&!order)reload();},20000);
-    return ()=>clearInterval(id);
+    return ()=>{revision.current++;clearTimeout(start);clearInterval(id)};
   },[path,open,!!order]);
   async function act(url:string,body:any={},ok=""){
     if(requestConsent && (url==="/service-orders" || url.endsWith("/accept")))return requestConsent();
@@ -238,13 +242,14 @@ export function Services({publish,resetFilters,createService,serviceOpened,role,
     if(hit){confirm(hit);onPickHandled?.();}
   },[pickId,services,onPickHandled]);
   const scope=mode==="Мои услуги"?services.filter(s=>s.mine):services;
-  const items=searchItems(scope.filter(s=>
+  const paginated = !examples && Number.isSafeInteger(data?.total);
+  const items=paginated ? [...scope] : searchItems(scope.filter(s=>
     (!cat||cat===s.cat)&&(!days||s.days<=days)&&(!budget||(budget==="lt1"?s.price<1000:budget==="gt3"?s.price>=3000:s.price>=1000&&s.price<3000))),q);
   if(sort==="price")items.sort((a,b)=>b.price-a.price);
   if(sort==="cheap")items.sort((a,b)=>a.price-b.price);
   if(sort==="fast")items.sort((a,b)=>a.days-b.days);
   useEffect(()=>onMode(mode),[onMode,mode]);
-  useEffect(()=>onCount(items.length),[items.length,onCount]);
+  useEffect(()=>onCount(paginated?data.total:examples||data?items.length:-1),[items.length,examples,data,onCount]);
   const pending=data?.orders?.filter((o:any)=>o.state==="pending").length;
   const missing = form.title.trim().length < 5 ? "Добавь название от 5 символов."
     : !form.cat ? "Выбери категорию."
@@ -293,12 +298,15 @@ export function Services({publish,resetFilters,createService,serviceOpened,role,
       </article>)}
     </> : <CardGrid className={"grid tgrid"+(mode==="Мои услуги"?" market-mine":"")}>
       {!items.length && !error && <div className="empty">
-        <h3>{scope.length ? "Услуги не найдены" : "Нет услуг"}</h3>
+        <h3>{(scope.length||cat||q||days||budget) ? "Услуги не найдены" : "Нет услуг"}</h3>
         
-        {scope.length ? <button className="btn black sm" onClick={resetFilters}>Сбросить фильтры</button> :
+        {(scope.length||cat||q||days||budget) ? <button className="btn black sm" onClick={resetFilters}>Сбросить фильтры</button> :
           customer ? <a className="btn black sm" href="#/">К задачам</a> :
           <button className="btn black sm" onClick={!role ? publish : requestConsent ?? (()=>consent?edit(true):toast("Для публикации заверши проверки в профиле"))}>Разместить услугу</button>}
       </div>}
+      {paginated && (page>1||data.total>24) && <nav style={{gridColumn:"1/-1"}} aria-label="Страницы услуг">
+        <button className="btn line" disabled={page<=1} onClick={()=>jump({query,page:page-1})}>Назад</button> {page} / {Math.ceil(data.total/24)} <button className="btn line" disabled={page*24>=data.total} onClick={()=>jump({query,page:page+1})}>Дальше</button>
+      </nav>}
       {items.map(s=><article key={s.id} className="card tcard service" onClick={(e) => {
           if ((e.target as Element).closest("button,a,input,select,textarea")) return;
           if (!s.mine) confirm(s);

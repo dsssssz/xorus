@@ -229,7 +229,7 @@ function Controls({c,reload}:{c:Control,reload:()=>Promise<void>}){
           save("platform",{revision:c.revision,fee:Number(fields.get("fee")),withdraw:Number(fields.get("withdraw")),terms_version:Number(fields.get("version"))});
         }}>
           <label>Комиссия заказчика, %<input type="number" min={0} max={100} name="fee" defaultValue={c.feePercent} required/></label>
-          <label>Вывод, %<input type="number" min={0} max={100} name="withdraw" defaultValue={c.withdrawFeePercent} required/></label>
+          <label>Вывод, %<input type="number" min={0} max={100} name="withdraw" value={0} readOnly/></label>
           <label>Версия условий<input type="number" min={c.termsVersion} max={c.termsVersion+1} name="version" defaultValue={c.termsVersion} required/></label>
           <small>При изменении комиссии версия увеличится на один.</small>
           <button className="oc-primary" disabled={busy}>Сохранить</button>

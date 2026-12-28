@@ -60,7 +60,6 @@ import "./finder.css";
 import "./titanium.css";
 import "./audit.css";
 import "./feed-refine.css";
-import "./section-nav.css";
 import "./silverBubble.css";
 import "./safety-pack.css";
 import "./product-pilot.css";
@@ -91,6 +90,8 @@ import "./auth.css";
 import "./feed-pills.css";
 import "./studio.css";
 import "./unified-pills.css";
+import "./handoff.css";
+import {SearchDock} from "./SearchDock";
 import { useCompactLayout } from "./useCompactLayout";
 import { HowItWorks, PublicProfile, ShareProfile, ProfileQr } from "./Trust";
 
@@ -218,6 +219,7 @@ function TaskSheet({open, children}: {open:boolean; children:React.ReactNode}) {
 
 function AuthForm(p: { customer?: boolean; onIn: (role?: string) => void }) {
   const [register,setRegister]=useState(false);
+  const [registrationOpen,allowRegistration]=useState<boolean>();
   const [step, setStep] = useState<"start"|"code"|"cloud"|"join"|"login">("start");
   const [challenge, setChallenge] = useState<any>({});
   const [code,setCode]=useState("");
@@ -234,6 +236,7 @@ function AuthForm(p: { customer?: boolean; onIn: (role?: string) => void }) {
   useEffect(() => {
     call("/health").then(h => {
       setSupport(h.supportEmail||"");
+      allowRegistration(h.registrationOpen===true);
       setEmailLoginEnabled(!!h.emailLoginEnabled);
       enableBrowserCheck(h.kupolVersion>=3);
     }).catch(() => {});
@@ -269,6 +272,7 @@ function AuthForm(p: { customer?: boolean; onIn: (role?: string) => void }) {
         : action==="code" ? await call("/auth/tg/verify",{token:challenge.token,code})
         : action==="cloud" ? await call("/auth/tg/cloud-password",{challengeId:challenge.challengeId,password:f.password})
         : await call("/auth/tg/complete",{onboardingToken:challenge.onboardingToken,name:f.name,role:f.role,ageBand:f.ageBand,terms:f.terms,browserKey:device});
+      if(result.needOnboarding && !registrationOpen){setStep("start");setE("Регистрация закрыта");return}
       if (result.needOnboarding || result.needCloudPassword) {
         setChallenge(result); setStep(result.needOnboarding?"join":"cloud");
         set("name",result.suggestedName||""); set("password","");
@@ -294,7 +298,7 @@ function AuthForm(p: { customer?: boolean; onIn: (role?: string) => void }) {
       {register
         ? <button type="button" className="btn text wide sm auth-switch" disabled={busy} onClick={()=>setRegister(false)}><span>Уже есть аккаунт? <b>Войти</b></span></button>
         : <>
-            <button type="button" className="btn text wide sm auth-switch" disabled={busy} onClick={()=>setRegister(true)}><span>Нет аккаунта? <b>Зарегистрироваться</b></span></button>
+            {registrationOpen?<button type="button" className="btn text wide sm auth-switch" disabled={busy} onClick={()=>setRegister(true)}><span>Нет аккаунта? <b>Зарегистрироваться</b></span></button>:registrationOpen===false&&<p className="sub">Регистрация закрыта. Лента открыта для просмотра.</p>}
             <button className="btn text wide sm auth-login-link" disabled={busy} onClick={()=>{setE("");setStep("login");}}>Войти по логину</button>
           </>}
     </>}
@@ -417,26 +421,12 @@ function GuestActions() {
     <MagneticButton className="btn black sm" onClick={() => askAuth({ kind: "generic" })}>Войти</MagneticButton>
   </div>;
 }
-function MobileSectionBar({ route }: { route: string }) {
-  const seg = route.split("/").filter(Boolean)[0] || "";
-  if (seg && !["services", "radar", "sites", "task"].includes(seg)) return null;
-  const onFeed = !seg || seg === "services" || seg === "task";
-  return (
-    <div className="xm-secbar-wrap">
-      <nav className="xm-secbar" aria-label="Разделы">
-        <SilverBubble />
-        <a className={onFeed ? "on" : ""} href="#/" aria-current={onFeed ? "page" : undefined}>Лента</a>
-        <a className={seg === "radar" ? "on" : ""} href="#/radar" {...warmNavigation("/radar")} aria-current={seg === "radar" ? "page" : undefined}>Радар</a>
-        <a className={seg === "sites" ? "on" : ""} href="#/sites" {...warmNavigation("/sites")} aria-current={seg === "sites" ? "page" : undefined}>Сайты</a>
-      </nav>
-    </div>
-  );
-}
 function GuestHead() {
   return (
     <header className="mhead">
       <Wordmark size={24} /><div style={{flex:1}}/>
       <GuestActions />
+    <span id="x-assistant-slot"/>
     </header>
   );
 }
@@ -453,11 +443,39 @@ function GuestNav(p: { route: string }) {
       <div style={{flex:1}}/>
       {r.startsWith("/task/") && <button className="btn black sm nav-post-btn" onClick={() => askAuth({ kind: "post", route: "/new" })}><Icon n="plus" s={15} /> Разместить задачу</button>}
       <GuestActions />
+    <span id="x-assistant-slot"/>
     </header>
   );
 }
 function useCreatePress(task:()=>void,service:()=>void){
   return usePress([["Новая задача",task],["Новая услуга",service],["ИИ-подбор",()=>consult()]]);
+}
+function MobileMore({ route, guest = false }: { route: string; guest?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const onSites = route === "/sites";
+  const onDeals = route === "/deals" || route.startsWith("/deal/");
+  return <>
+    <button type="button" className={"tab" + (onSites || onDeals ? " on" : "")}
+      aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
+      <span className="ti"><Icon n="more" s={21} /></span>Ещё
+    </button>
+    <Sheet open={open} onClose={() => setOpen(false)} label="Ещё разделы">
+      <div className="mobile-actions">
+        <button type="button" {...warmNavigation("/sites")} aria-current={onSites ? "page" : undefined}
+          onClick={() => { setOpen(false); go("/sites"); }}>
+          <Icon n="browser" s={19} /> Сайты
+        </button>
+        <button type="button" {...warmNavigation("/deals")} aria-current={onDeals ? "page" : undefined}
+          onClick={() => {
+            setOpen(false);
+            if (guest) askAuth({ kind: "deals", route: "/deals" });
+            else go("/deals");
+          }}>
+          <Icon n="case" s={19} /> Сделки
+        </button>
+      </div>
+    </Sheet>
+  </>;
 }
 function GuestTabBar(p: { route: string }) {
   const press=useCreatePress(()=>askAuth({kind:"post",route:"/new"}),()=>askAuth({kind:"publishService",route:"/services"}));
@@ -467,9 +485,10 @@ function GuestTabBar(p: { route: string }) {
     <nav className="tabbar">
       <div className="tabbar-capsule">
         <a className={"tab" + (r === "/" || r === "/services" || r.startsWith("/task") ? " on" : "")} href="#/" aria-label="Лента"><span className="ti"><Icon n="grid" s={21} /></span>Лента</a>
-        <a className={"tab" + (r === "/radar" || r === "/sites" ? " on" : "")} href="#/radar" {...warmNavigation("/radar")}><span className="ti"><Icon n="radar" s={21} /></span>Радар</a>
+        <a className={"tab" + (r === "/radar" ? " on" : "")} href="#/radar" {...warmNavigation("/radar")}><span className="ti"><Icon n="radar" s={21} /></span>Радар</a>
         {B("chats", "chat", "Чаты", "/chats")}
         {B("profile", "user", "Профиль", "/profile")}
+        <MobileMore route={r} guest />
       </div>
       <button {...press} className="plus" aria-label={r==="/services"?"Создать услугу":"Создать задачу"} onClick={() => askAuth(r==="/services"?{kind:"publishService",route:r}:{kind:"post",route:"/new"})}><Icon n="plus" s={24} sw={2.4} /></button>
     </nav>
@@ -502,6 +521,7 @@ function TopNav(p: { me: Me; route: string; chats: number; onBell: () => void })
       <button className="iconbtn" style={{ width: 40, height: 40 }} aria-label="Уведомления" onClick={p.onBell}><Icon n="bell" s={19} />{p.me.unread ? <span className="badge">{p.me.unread}</span> : null}</button>
       {role === "customer" && r !== "/services" && <MagneticButton className="btn black sm create-task" onClick={() => go("/new")}><Icon n="plus" s={17} /> Разместить задачу</MagneticButton>}
       <a href="#/profile" {...warmNavigation("/profile")} aria-label="Профиль"><Avatar name={p.me.user.name} size={38} img={p.me.user.avatar} /></a>
+    <span id="x-assistant-slot"/>
     </header>
   );
 }
@@ -512,6 +532,7 @@ function MobileHead(p: { me: Me; onBell: () => void }) {
       <div style={{ display: "flex", gap: 10 }}>
         <button className="iconbtn" aria-label="Уведомления" onClick={p.onBell}><Icon n="bell" s={20} />{p.me.unread ? <span className="badge">{p.me.unread}</span> : null}</button>
       </div>
+    <span id="x-assistant-slot"/>
     </header>
   );
 }
@@ -534,9 +555,10 @@ function TabBar(p: { createTask:()=>void; me: Me; route: string; chats: number; 
     <nav className="tabbar">
       <div className="tabbar-capsule">
         {T("/", "grid", "Лента", r === "/" || r === "/services" || r.startsWith("/task"))}
-        {T("/radar", "radar", "Радар", r === "/radar" || r === "/sites")}
+        {T("/radar", "radar", "Радар", r === "/radar")}
         {T("/chats", "chat", "Чаты", r.startsWith("/chats"), p.chats)}
         {T("/profile", "user", "Профиль", r === "/profile")}
+        <MobileMore route={r} />
       </div>
       {role === "teen" && <button {...press} className="plus" aria-label="Создать услугу" onClick={p.createService}><Icon n="plus" s={24} sw={2.4} /></button>}
       {role === "customer" && <a {...press} className="plus" href="#/new" aria-label="Создать задачу"><Icon n="plus" s={24} sw={2.4} /></a>}
@@ -768,10 +790,21 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
   const setup = useRef<HTMLElement>(null);
 
   useEffect(() => {
+    let alive=true;
+    if(uid)pullUserSync(uid).then(sync=>{
+      if(!alive || !sync?.updatedAt || !sync.settings.interestMeta && !sync.interests.length)return;
+      try{
+        localStorage.setItem(interestsKey,JSON.stringify(sync.interests));
+        localStorage.setItem(metaKey,JSON.stringify(sync.settings.interestMeta??{saved:true}));
+        setInterestsMeta(readInterestMeta(metaKey));
+        window.dispatchEvent(new Event("xorus-list"));
+      }catch{}
+    });
     setInterestsMeta(readInterestMeta(metaKey));
     setEditingInterests(false);
     setDraftCats(null);
     setDraftFocus(null);
+    return ()=>{alive=false};
   }, [metaKey]);
 
   function saveInterests() {
@@ -780,6 +813,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
       localStorage.setItem(interestsKey, JSON.stringify(selected));
       localStorage.setItem(metaKey, JSON.stringify(meta));
       window.dispatchEvent(new Event("xorus-list"));
+      pushUserSync(uid,{interests:selected,settings:{interestMeta:meta}});
       setInterestsMeta(meta);
       setEditingInterests(false);
       setSetupOpen(false);
@@ -867,7 +901,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
     if (sort === "fast") l = [...l].sort((a, b) => a.days - b.days);
     return l;
   }, [all, cat, q, budget, minBudget, maxBudget, sort, days, easy, mode, saved, matches]);
-  const taskPage=useTaskPage(uid,!customBudget && !services && mode==="Все",{q,cat,budget,sort,days,easy},data?.stats?.open);
+  const taskPage=useTaskPage(uid,!services && mode!=="Для тебя",{q,cat,budget,sort,days,easy,minBudget,maxBudget,ids:mode==="Избранное"?[...saved]:undefined},data?.stats?.open);
   const list=taskPage.data?.tasks ?? (taskPage.loading || taskPage.error ? [] : localList);
   const pageInfo=taskPage.data;
   const entries=services ? catalog:all;
@@ -893,7 +927,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
     else dialog.close();
     return () => dialog.close();
   }, [options]);
-  const [serviceCount,setServiceCount]=useState(0);
+  const [serviceCount,setServiceCount]=useState(-1);
   const total=services ? serviceCount : pageInfo?.total ?? list.length;
   const beginnerCount = useMemo(() => all.filter(beginner).length, [all]);
   const filterActions = <>
@@ -988,7 +1022,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
         <button type="button" className="btn line sm" onClick={() => setEditingInterests(true)}>Настроить интересы</button>
       </div>
     ))}
-    {mode === "Избранное" && <p className="mut">Открытые задачи, сохранённые в этом браузере{!uid && " без входа"}.</p>}
+    {mode === "Избранное" && <p className="mut">{uid?"Задачи, сохранённые в профиле":"Задачи, сохранённые в этом браузере"}{!uid && " без входа"}.</p>}
     {retrying && !data && !down && <div role="status" className="note" style={{marginBottom:12}}>Повторная загрузка ленты…</div>}
     {taskPage.error && <div className="note" role="status">{taskPage.error} <button type="button" className="btn line sm" onClick={taskPage.retry}>Повторить</button></div>}
     <CardGrid className="grid tgrid" desktopKey={[cat,sort,mode,q.trim()].join("|")}>
@@ -1020,7 +1054,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
   </>;
   const count=!services && !cat && !q.trim() && !days && !budget && !customBudget && !easy ? pageInfo?.total ?? entries?.length ?? 0 : entries?.length ?? 0;
   const categories = data?.cats || data?.platform?.cats || CATS;
-  const showCategories = browsing && (!services || !!count);
+  const showCategories = browsing;
   const visibleChips = !p.wide && showCategories && categories.includes(cat)
     ? chips.filter(chip => !chip.category)
     : chips;
@@ -1052,8 +1086,10 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
     e.currentTarget.style.setProperty("--gy", "20%");
     setPassHover(null);
   };
+  const testMoney = p.me?.testMoney ?? data?.testMoney ?? true;
+  const paymentLabel = testMoney ? "Тестовый режим · без выплат" : "Защищённая сделка";
   const featuredAboveFilters = p.wide && !services;
-  const showFeaturedTasks = browsing && (!services || svcMode === "Каталог") && passAll.length > 0;
+  const showFeaturedTasks = browsing && (!services || svcMode === "Каталог") && passAll.length >= 3;
   const feedStats = data?.stats;
   const featured = ((featuredAboveFilters || showFeaturedTasks) && <div className={featuredAboveFilters ? "feed-featured feed-featured--top" : "feed-featured"}>
     <section className="feed-hero feed-hero--vx5" onPointerMove={onVx5Move} onPointerLeave={onVx5Leave} style={passHover ? ({ "--sync-tone": vx5Tone(passHover.cat) } as React.CSSProperties) : undefined}>
@@ -1062,11 +1098,11 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
         <div className="feed-hero-copy">
           {featuredAboveFilters ? <>
             <h1>Лента задач</h1>
-            <p className="test-status">Защищённая сделка</p>
+            <p className="test-status">{paymentLabel}</p>
             {!u && list.length > 0 && <button className="btn black sm" onClick={()=>askAuth({kind:"post",route:"/new"})}>Разместить задачу</button>}
             {feedStats && <div className="feed-stats num">
               <span><FeedNumber value={feedStats.open} /> {plural(feedStats.open, "задача", "задачи", "задач")}</span>
-              {feedStats.paid > 0 && <span>Выплачено <FeedNumber money value={feedStats.paid} /></span>}
+              {feedStats.paid > 0 && <span>{testMoney ? "В тесте" : "Выплачено"} <FeedNumber money value={feedStats.paid} /></span>}
               {feedStats.open > 0 && <span>Средний бюджет <FeedNumber money value={feedStats.avg} /></span>}
             </div>}
           </> : <h2>{services ? "Подборка услуг" : "Подборка задач"}</h2>}
@@ -1085,7 +1121,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
         )}
         {p.wide && <div className={"vx5-sculp" + (passHover ? " glowing" : "")}><Sculpture /></div>}
       </div>
-      {p.wide && showFeaturedTasks && !!passTickerTasks.length && <div className="vx5-hairline" aria-label="Живая лента предложений и условий">
+      {p.wide && showFeaturedTasks && passTickerTasks.length >= 6 && <div className="vx5-hairline" aria-label="Живая лента предложений и условий">
         <div className="vx5-hairline-track">
           {[0, 1].map(copy => <React.Fragment key={copy}>
             {passTickerTasks.map(t => <React.Fragment key={copy + "-" + t.id}>
@@ -1112,34 +1148,9 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
       />
     )}
   </div>);
-  return <main className="page feed">
-    {banner}
-    {!!uid && !services && <GuestBookmarks key={uid} uid={uid}/>}
-    {!featuredAboveFilters && <header className="feed-entry">
-      <div>
-        <h1>{services ? "Услуги" : "Лента задач"}</h1>
-        <p>Защищённая сделка</p>
-      </div>
-      {!services && list.length > 0 && (!u || u.role === "customer") && <button className="btn black sm" type="button"
-        onClick={() => u ? go("/new") : askAuth({kind:"post", route:"/new"})}>
-        <Icon n="plus" s={16}/> <span>{p.wide ? "Разместить задачу" : "Создать задачу"}</span>
-      </button>}
-    </header>}
-    {featuredAboveFilters && featured}
-    <div className="feed-controls">
-      <div className="feed-modes">
-        {market && p.wide && <nav className="market-switch has-bubble" aria-label="Раздел ленты">
-          <SilverBubble memory={p.marketMotion} />
-          <a href="#/" aria-current={!services ? "page" : undefined}><Icon n="case" s={16} />Задачи</a>
-          <a href="#/services" aria-current={services ? "page" : undefined}><Icon n="grid" s={16} />Услуги</a>
-        </nav>}
-        {!services && <div className="discovery-tabs has-bubble">
-          <SilverBubble />
-          {["Все", "Для тебя", "Избранное"].map(v => <button key={v} type="button" aria-pressed={mode === v} onClick={() => change(v)}>{v}</button>)}
-        </div>}
-      </div>
-      {browsing && <div className="feed-tools">
-        <Finder query={finderQuery} change={!services && aiMode ? editAi : search} ai={services?undefined:{
+  const tools = browsing && (
+      <div className="feed-tools">
+        <Finder category={p.wide ? undefined : cat} query={finderQuery} change={!services && aiMode ? editAi : search} ai={services?undefined:{
           active:aiMode || !!aiRes,busy:aiBusy,
           onToggle:()=>{
             if(finderQuery.trim().length>=2)void runAiSearch();
@@ -1156,14 +1167,42 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
           {!p.wide && chips.length > 0 && <span className="filter-count">{chips.length}</span>}
           <span className="filters-label">Фильтры{chips.length > 0 && " · " + chips.length}</span>
         </button>
-      </div>}
+      </div>
+  );
+  return <main className="page feed">
+    {banner}
+    {!!uid && !services && <GuestBookmarks key={uid} uid={uid}/>}
+    {p.wide ? <>
+    {services && <header className="feed-entry"><div><h1>Услуги</h1><p>{paymentLabel}</p></div></header>}
+    {featuredAboveFilters && featured}
+    <div className="feed-controls">
+      <div className="feed-modes">
+        {market && p.wide && <nav className="market-switch has-bubble" aria-label="Раздел ленты">
+          <SilverBubble memory={p.marketMotion} />
+          <a href="#/" aria-current={!services ? "page" : undefined}><Icon n="case" s={16} />Задачи</a>
+          <a href="#/services" aria-current={services ? "page" : undefined}><Icon n="grid" s={16} />Услуги</a>
+        </nav>}
+        {!services && <div className="discovery-tabs has-bubble">
+          <SilverBubble />
+          {["Все", "Для тебя", "Избранное"].map(v => <button key={v} type="button" aria-pressed={mode === v} onClick={() => change(v)}>{v}</button>)}
+        </div>}
+      </div>
+      {tools}
     </div>
-    {!p.wide && featured}
-    {!p.wide && market && <nav className="market-switch has-bubble xm-market-switch" aria-label="Раздел ленты">
-      <SilverBubble memory={p.marketMotion} />
-      <a href="#/" aria-current={!services ? "page" : undefined}><Icon n="case" s={15} />Задачи</a>
-      <a href="#/services" aria-current={services ? "page" : undefined}><Icon n="grid" s={15} />Услуги</a>
-    </nav>}
+    </> : <>
+    {featured}
+    <div className="x-title">
+      <div><h1>{services?"Услуги":"Лента"}</h1><small>{paymentLabel}</small></div>
+      {market && <nav className="market-switch has-bubble" aria-label="Раздел ленты">
+        <SilverBubble memory={p.marketMotion}/>
+        <a href="#/" aria-current={!services?"page":undefined}>Задачи</a>
+        <a href="#/services" aria-current={services?"page":undefined}>Услуги</a>
+      </nav>}
+    </div>
+    {showCategories && <SearchDock cat={cat} cats={categories} select={setCat}>
+      {tools}
+    </SearchDock>}
+    </>}
     {!services && (aiMode || aiBusy || aiRes) && (
       <>
       <OperationPill phase={aiBusy?"processing":aiError?"error":aiRes?"success":"idle"}
@@ -1186,7 +1225,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
       )}
       </>
     )}
-    {showCategories && <div className="category-scroll">
+    {p.wide && showCategories && <div className="category-scroll">
       <div className="category-track">
         <SilverBubble />
         {["", ...categories].map(c =>
@@ -1200,7 +1239,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
     <div className="results-bar xref-bar">
       {services && p.wide && <div id="svc-tabs-slot" className="svc-tabs-slot" />}
       <b className="xref-count num" role="status">
-        {data === null ? <><XLoader h={14} />Загружаем…</> : total + " " + (services ? plural(total, "услуга", "услуги", "услуг") : plural(total, "задача", "задачи", "задач"))}{cat ? " · " + cat : ""}
+        {down && !data || taskPage.error ? "Нет данных" : data === null || (!services && taskPage.loading) || (services&&serviceCount<0) ? <><XLoader h={14} />Загружаем…</> : total + " " + (services ? plural(total, "услуга", "услуги", "услуг") : plural(total, "задача", "задачи", "задач"))}{cat ? " · " + cat : ""}
       </b>
       <div className="xref-sort" role="group" aria-label="Быстрая сортировка">
         <SilverBubble />
@@ -2464,7 +2503,7 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
                   setMenu(false);
                   setSettings(true);
                 }}>Настройки</button>
-                <button onClick={p.onLogout}>Выйти</button>
+
               </div>
             </Sheet>
           </> : <ShareProfile name={u.name} id={u.id} />}
@@ -2505,9 +2544,9 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
                 action={walletError ? <button onClick={load}><Icon n="rotate"/>Повторить</button>
                   : <button onClick={()=>{
                     if(u.role==="teen" && requestConsent)return requestConsent();
-                    setWalletAction(u.role==="customer"?"Пополнение баланса":"Вывод через СБП");
+                    setWalletAction("Вывод через СБП");
                   }}>
-                    <span className="xwallet-arrow" aria-hidden="true">↑</span>{u.role==="customer"?"Пополнить":"Вывести"}
+                    <span className="xwallet-arrow" aria-hidden="true">↑</span>Вывести
                   </button>}
               >
                 <Suspense fallback={<XLoader/>}>
@@ -2515,8 +2554,8 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
                   <WalletHistorySection role={u.role} refreshKey={w?.balance}/>
                 </Suspense>
                 <Sheet open={!!walletAction} onClose={()=>setWalletAction("")} label={walletAction}>
-                  <AmountPreview key={walletAction} title={walletAction} limit={u.role==="teen"?w?.balance:undefined} close={()=>setWalletAction("")}/>
-                  <p className="sub">{u.role==="customer"?"Пополнение баланса скоро будет доступно.":"Выплаты через СБП подключаются и скоро будут доступны."}</p>
+                  <AmountPreview key={walletAction} title={walletAction} limit={w?.balance} close={()=>setWalletAction("")}/>
+                  <p className="sub">Вывод без комиссии. Выплаты через СБП пока недоступны.</p>
                 </Sheet>
               </XorusWalletCard>
             </div>
@@ -2550,10 +2589,11 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
                 <CompanionSwitch /><TgBlock />
                 <CloudPassword />
                 <button className="btn line wide" style={{minHeight:44,marginTop:14}} onClick={()=>exportMyData().catch(x=>toast(err(x)))}>Выгрузить мои данные</button>
+                <button className="profile-logout" onClick={p.onLogout}>Выйти</button>
               </div>
             </Sheet>
             {p.me.securityCenter && <SecurityCenter onLogout={p.onLogout}/>}
-            {!compact && <button className="profile-logout" onClick={p.onLogout}>Выйти</button>}
+
           </section>
         </div>
       </div>
@@ -2721,7 +2761,6 @@ function CaseCard(p: { id: number; onChanged: () => void; wide: boolean }) {
         <b>Только для модератора</b>
         {c.evidenceFiles.map((e:any)=><div className="evi" key={e.id}><small>{dateTime(e.at)}</small>{e.text}</div>)}
       </div>}
-      {c.teenHasParent && c.chatId && c.type!=="selfharm" && (open||c.parentShared) && <ShareParent c={c} onDone={load} />}
       {c.partyEvidence?.length > 0 && (
         <div className="card" style={{ marginTop: 12 }}>
           <div className="eyebrow" style={{ marginBottom: 8 }}>Доказательства сторон ({c.partyEvidence.length})</div>
@@ -2843,11 +2882,10 @@ function ParentJoin(p: { token: string; me: Me | null; onIn: () => void }) {
   );
 }
 function ParentHome() {
-  const [d, setD] = useState<any>(null); const [busy, setBusy] = useState(false); const [chat, setChat] = useState<any>(null);
+  const [d, setD] = useState<any>(null); const [busy, setBusy] = useState(false);
   const load = useCallback(() => { call("/parent/overview").then(setD).catch((x) => toast(err(x))); }, []);
   usePoll(load, 20000, []);
   const act = async (path: string, body: any, ok: string, confirmText?: string) => { if (confirmText && !confirm(confirmText)) return; setBusy(true); try { setD(await call(path, body)); toast(ok); } catch (x) { toast(err(x)); } finally { setBusy(false); } };
-  const openChat = async (id: number) => { try { setChat(await call("/parent/cases/" + id)); } catch (x) { toast(err(x)); } };
   if (!d) return <div className="empty"><XLoader />Загружаем…</div>;
   if (!d.teens.length) return <div className="page view"><div className="empty">Нет подключённых аккаунтов. Ссылка для подключения — в профиле подростка.</div></div>;
   return (
@@ -2873,30 +2911,12 @@ function ParentHome() {
           <div className="eyebrow" style={{ margin: "16px 0 8px" }}>Выплаты и выводы</div>
           <div className="card">{t.payouts.length ? t.payouts.map((x: any, i: number) => <div key={i} className="logi" style={{ display: "flex", justifyContent: "space-between" }}><span>{x.label} · <span className="mut">{dateShort(x.at)}</span></span><b>{x.amount > 0 ? "+" : ""}{rub(x.amount)}</b></div>) : <div className="mut">Выплат пока нет</div>}</div>
           <div className="eyebrow" style={{ margin: "16px 0 8px" }}>Проверки</div>
-          <div className="card">{t.cases.length || t.sharedCases.length ? (<>
-            {t.cases.map((c: any) => <div key={c.id} className="logi"><b>№ {c.id} · {c.what}</b> <span className="mut">· идёт с {dateShort(c.at)}</span>{!c.shared && <div className="mut" style={{ fontSize: 13 }}>Доступ к переписке открывает модератор.</div>}</div>)}
-            {t.sharedCases.map((c: any) => <div key={"s" + c.id} className="logi" style={{ display: "flex", alignItems: "center", gap: 8 }}><div style={{ flex: 1 }}><b>№ {c.id} · {c.what}</b><div className="mut" style={{ fontSize: 13 }}>Модератор открыл переписку{c.status === "decided" ? " · проверка завершена" : ""}</div></div><button className="btn line sm" onClick={() => openChat(c.id)}>Читать</button></div>)}
-          </>) : <div className="mut">Активных проверок нет</div>}</div>
+          <div className="card">{t.cases.length ? (<>
+            {t.cases.map((c: any) => <div key={c.id} className="logi"><b>№ {c.id} · {c.what}</b> <span className="mut">· идёт с {dateShort(c.at)}</span></div>)}
+            </>) : <div className="mut">Активных проверок нет</div>}</div>
         </div>
       ))}
-      <Sheet open={!!chat} onClose={() => setChat(null)} label="Переписка по проверке">
-        {chat && <div><div className="eyebrow">Проверка № {chat.caseId} · открыто модератором</div><h2 className="h2" style={{ margin: "4px 0 12px" }}>{chat.what}</h2>{chat.messages.map((x: any, i: number) => <div key={i} className="ev"><small>{x.from} · {dateTime(x.at)}</small>{x.text}</div>)}</div>}
-      </Sheet>
-    </div>
-  );
-}
-function ShareParent(p: { c: any; onDone: () => void }) {
-  const [open, setOpen] = useState(false); const [reason, setReason] = useState(""); const [busy, setBusy] = useState(false);
-  if (p.c.parentShared) return <div className="note" style={{ marginTop: 12 }}><b style={{ color: "var(--text)" }}>Переписка открыта родителю.</b> Записано в журнал.</div>;
-  const go2 = async () => { setBusy(true); try { await call("/mod/cases/" + p.c.id + "/share-parent", { reason: reason.trim() }); toast("Переписка открыта родителю"); setOpen(false); p.onDone(); } catch (x) { toast(err(x)); } finally { setBusy(false); } };
-  return (
-    <div style={{ marginTop: 12 }}>
-      {!open ? <button className="btn line wide" onClick={() => setOpen(true)}><Icon n="people" s={18} /> Показать переписку родителю</button> : (
-        <div className="card"><div className="mut" style={{ fontSize: 14 }}>{p.c.parentSnapshot?"Родитель увидит только сохранённые для проверки сообщения. Новые сообщения останутся закрыты.":"Доступ может включать и будущие сообщения этого чата."} Основание — угроза или риск для подростка, требующие участия родителя.</div>
-          <textarea className="input" rows={2} style={{ marginTop: 8 }} value={reason} onChange={(x) => setReason(x.target.value)} placeholder="Зачем родителю переписка (в журнал)" />
-          <div style={{ display: "flex", gap: 8, marginTop: 8 }}><button className="btn ghost" onClick={() => setOpen(false)}>Отмена</button><button className="btn black" style={{ flex: 1 }} disabled={busy || reason.trim().length < 5} onClick={go2}>Открыть родителю</button></div>
-        </div>
-      )}
+
     </div>
   );
 }
@@ -3201,7 +3221,7 @@ function App() {
     return (
       <div className="app">
         {palette}<Consultant/>
-        {wide ? <GuestNav route={route}/> : <><GuestHead /><MobileSectionBar route={route} /></>}
+        {wide ? <GuestNav route={route}/> : <GuestHead />}
         <div className="route-view" key={gtid ? "feed" : gseg[0] || "feed"}><Suspense fallback={<RouteFallback />}>{gscreen}</Suspense></div>
         {wide ? (<>
           <div className={"scrim" + (gtid ? " on" : "")} style={{ top: 64, zIndex: 39 }} onClick={() => go("/")} />
@@ -3221,7 +3241,7 @@ function App() {
   const role = me.user.role; const seg = route.split("/").filter(Boolean);
   const logout = async () => { try { await call("/auth/logout", {}); } catch {} auth.set(""); setMe(null); go("/"); };
   if (me.mfa?.required) return <><MfaScreen me={me} onLogout={logout} onDone={refreshMe} /><Toaster /></>;
-  if (role === "teen" && me.parent?.blockedUntil) return <><div className="view" style={{ minHeight: "100dvh", padding: "calc(20px + var(--safe-t)) 18px" }}><div style={{ maxWidth: 520, margin: "0 auto" }}><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><Wordmark size={24} /><div style={{flex:1}}/><button className="btn ghost sm" onClick={logout}><Icon n="logout" s={18} /> Выйти</button></div><div className="paused" style={{ marginTop: 22, textAlign: "left" }}><Lock s={22} /><div style={{ fontWeight: 800, fontSize: 22, marginTop: 8 }}>Аккаунт приостановлен родителем</div><div className="mut" style={{ marginTop: 6, lineHeight: 1.5 }}>До {dateTime(me.parent.blockedUntil)}. Деньги остаются на удержании. Помощь — в разделе «Безопасность» профиля.</div></div></div></div><Toaster /></>;
+  if (me.parent?.blockedUntil) return <><div className="view" style={{ minHeight: "100dvh", padding: "calc(20px + var(--safe-t)) 18px" }}><div style={{ maxWidth: 520, margin: "0 auto" }}><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><Wordmark size={24} /><div style={{flex:1}}/><button className="btn ghost sm" onClick={logout}><Icon n="logout" s={18} /> Выйти</button></div><div className="paused" style={{ marginTop: 22, textAlign: "left" }}><Lock s={22} /><div style={{ fontWeight: 800, fontSize: 22, marginTop: 8 }}>Аккаунт приостановлен родителем</div><div className="mut" style={{ marginTop: 6, lineHeight: 1.5 }}>До {dateTime(me.parent.blockedUntil)}. Деньги остаются на удержании. Помощь — в разделе «Безопасность» профиля.</div></div></div></div><Toaster /></>;
   if (me.user.status === "banned") return <><BannedScreen me={me} onLogout={logout} onChanged={refreshMe} /><Toaster /><PhotoViewer /></>;
   const onReportDone = (r:any)=>{
     if(r.frozen && report.chatId)window.dispatchEvent(new CustomEvent("xorus-chat-paused",{detail:report.chatId}));
@@ -3267,7 +3287,7 @@ function App() {
     <div className="app">
       {me.user.status === "review" && <div className="statusbar">Аккаунт на проверке</div>}
       {palette}<Consultant/>
-      {wide ? <TopNav me={me} route={route} chats={me.unreadMessages || me.unreadChats || 0} onBell={() => setBell(true)} /> : chrome && <><MobileHead me={me} onBell={() => setBell(true)} />{role !== "parent" && role !== "moderator" && <MobileSectionBar route={route} />}</>}
+      {wide ? <TopNav me={me} route={route} chats={me.unreadMessages || me.unreadChats || 0} onBell={() => setBell(true)} /> : chrome && <MobileHead me={me} onBell={() => setBell(true)} />}
       <Sheet open={gate===me.user.id && !!requestConsent} onClose={()=>{setGate(null);refreshMe()}} label="Согласие родителей">
         <ConsentPrompt linked={!!me.parent?.linked}/>
       </Sheet>

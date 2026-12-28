@@ -111,10 +111,11 @@ export async function handleAiSmartSearch(
   env: AiEnv,
   rawQuery: string,
   allowedCats: readonly string[],
-  openTasks: AiTaskItem[],
+  openTasks: AiTaskItem[] | ((filters:SmartSearchFilters)=>AiTaskItem[]),
 ) {
   const q = String(rawQuery || "").trim().slice(0, 300);
   if (!q) {
+    if(typeof openTasks==="function")openTasks=openTasks(parseRussianSearchFallback("",allowedCats));
     return {
       ok: true,
       mode: "fallback" as const,
@@ -148,7 +149,7 @@ export async function handleAiSmartSearch(
     .filter((w) => w.length >= 2);
 
   // Strictly filter ONLY real existing tasks from DB
-  const filtered = openTasks.filter((t) => {
+  const filtered = (typeof openTasks==="function"?openTasks(filters):openTasks).filter((t) => {
     if (filters.category && t.cat !== filters.category) return false;
     if (filters.maxBudget != null && t.price > filters.maxBudget) return false;
     if (filters.minBudget != null && t.price < filters.minBudget) return false;
@@ -851,7 +852,8 @@ function unsafeConsultReply(text:string){
 }
 
 type ConsultItem={id:number;serviceId?:number;title:string};
-type ConsultCatalog=(kind:"hire"|"work")=>Candidate[];
+export type ConsultFilter={category?:string|null;min?:number|null;max?:number|null;days?:number;traits:string[]};
+type ConsultCatalog=(kind:"hire"|"work",filter?:ConsultFilter)=>Candidate[];
 const listingText=(value:string)=>normalizeConsult(value).replace(/[*~_]/g,"");
 
 function hasUnknownListing(text:string,items:ConsultItem[],catalog:ConsultCatalog){
@@ -991,7 +993,7 @@ export async function handleConsult(env:AiEnv, mode:"hire"|"work"|"help"|"analyz
   const criteria=[filters.category,availability,min && "от "+min+" ₽",max && "до "+max+" ₽",days && "до "+days+" дн.",...traits.map(t=>({динамич:"динамика",субтитр:"субтитры",обложк:"обложка",анимац:"анимация"}[t]??t))].filter(Boolean);
   if(!criteria.length)criteria.push(work?"Открытые задачи":"Услуги");
   const validId=(id:number)=>Number.isSafeInteger(id)&&id>0;
-  const pool=catalog(mode).filter(row=>validId(row.id)&&(row.teen_id===undefined||validId(row.teen_id)));
+  const pool=catalog(mode,{category:filters.category,min,max,days:quick&&clean==="быстрые задачи"?3:days,traits}).filter(row=>validId(row.id)&&(row.teen_id===undefined||validId(row.teen_id)));
   const avg=pool.reduce((n,r)=>n+r.price,0)/Math.max(1,pool.length);
   const preferred=quick && clean==="лучшие под меня" ? context.categories?.() ?? [] : [];
   if(quick && clean==="выше рынка")criteria.splice(0,criteria.length,"Выше среднего по ленте");
