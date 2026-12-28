@@ -44,6 +44,5 @@
 @media(prefers-reduced-motion:no-preference){
  .activity-bars button i{transform-origin:bottom;animation:earn-grow .5s cubic-bezier(.21,.72,.28,1) backwards}
  @keyframes earn-grow{from{transform:scaleY(.04)}}
- .paid-mark span:after{content:"";position:absolute;inset:-14px;background:repeating-conic-gradient(var(--text) 0 2deg,transparent 2deg 30deg);mask:radial-gradient(circle,#0000 49%,#000 50% 64%,#0000 65%);animation:deal-rays .68s .32s ease-out both}
  @keyframes deal-rays{0%{opacity:0;transform:scale(.52)}30%{opacity:.82}100%{opacity:0;transform:scale(1.2) rotate(12deg)}}
 }

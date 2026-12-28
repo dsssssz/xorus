@@ -36,12 +36,6 @@
 .emoji-row{margin:15px 0 20px;justify-content:space-evenly}
 .emoji-row button{font-size:26px;padding:8px;border-radius:12px}
 .emoji-row button[aria-pressed=true]{background:var(--card2);box-shadow:0 0 0 1px var(--text)}
-.paid-mark{display:flex;align-items:center;justify-content:center;gap:14px;font-weight:700;margin:14px 0;background:var(--card);padding:12px;border-radius:18px}
-.paid-mark span{display:block;position:relative;width:52px;height:52px;filter:drop-shadow(0 3px 2px #0003)}
-.paid-mark i{display:block;position:absolute;top:21px;left:2px;width:48px;height:10px;background:linear-gradient(165deg,#26282e,#bdc1c6 25%,#fff 39%,#6e717a 50%,#34373e 86%,#aaa);border:1px solid #878b92;transform:translate(-14px,5px) rotate(45deg) scaleX(.48);animation:mark-left 1s var(--ease)}
-.paid-mark i+i{transform:translate(6px,0) rotate(-45deg) scaleX(.88);animation-name:mark-right}
-@keyframes mark-left{0%,30%{transform:rotate(45deg)}}
-@keyframes mark-right{0%,30%{transform:rotate(-45deg)}}
 .profile-grid[data-material="Титан"] .wallet-body{background:repeating-linear-gradient(5deg,transparent 0 2px,#ffffff08 2px 3px),linear-gradient(115deg,#353941,#555b64 52%,#979da9 78%,#40454c)}
 .profile-grid[data-material="Оникс"] .wallet-body{background:linear-gradient(124deg,#050505 20%,#232429 49%,#101013 49.4%,#000 73%,#43464c 74%,#0a0a0b 96%)}
 .profile-grid[data-material="Оникс"] .wallet-ridges{opacity:.08}
@@ -82,7 +76,7 @@
  .chat-terms{font-size:12px}
 }
 @media(prefers-reduced-motion:reduce){
- .paid-mark i,.bub{animation:none}
+ .bub{animation:none}
  .activity-bars i{transition:none}
 }
 

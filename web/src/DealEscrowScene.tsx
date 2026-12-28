@@ -1,5 +1,6 @@
-import {SilverSeal} from "./SilverSeal";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { XorusVerified, confirmedPayout } from "./SilverSeal";
+import {GlassShell} from "./GlassShell";
+import { useEffect, useRef, useState } from "react";
 import { studioTilt, useStudioDialog } from "./studio";
 import { CARD_SKINS, useCardSkin } from "./cardSkins";
 import { Lock, type Deal } from "./offer";
@@ -65,7 +66,10 @@ export function DealEscrowTracker(props: {
     if(previous.current!==stage)setTransition(stage);
     previous.current=stage;
   },[stage]);
-  const [done, status] = stages[stage] ?? [0, "Ожидание"];
+  const [done, stageLabel] = stages[stage] ?? [0, "Ожидание"];
+  const settled = confirmedPayout(deal);
+  const status = done === 4 && settled === null || stage === "refunded" && !deal.settlement?.refunded
+    ? "Проверяем расчёт" : stageLabel;
   const paid = done === 4;
   const active = stage === "cancelled" || stage === "refunded" ? -1 : done;
   const delivery = deliveredAt ?? deal.deliveredAt;
@@ -82,7 +86,7 @@ export function DealEscrowTracker(props: {
       </div>
       <dl className="vault-amounts num">
         <div><dt>Сумма сделки</dt><dd>{rub(total)}</dd></div>
-        <div><dt>Исполнителю</dt><dd>{rub(settlement?.paid ?? payout)}</dd></div>
+        <div><dt>Исполнителю</dt><dd>{settlement ? rub(settlement.paid) : paid || stage==="refunded" ? "—" : rub(payout)}</dd></div>
         <div><dt>Комиссия сервиса · {feePct}%</dt><dd>{rub(settlement?.fee ?? fee)}</dd></div>
         {!!settlement?.refunded && <div><dt>Возврат заказчику</dt><dd>{rub(settlement.refunded)}</dd></div>}
       </dl>
@@ -106,9 +110,9 @@ export function DealEscrowTracker(props: {
           <button type="button" className="btn" onClick={props.onReplayVault}><Lock s={16}/>Показать сейф</button>
         </div>
       )}
-      {paid && (
+      {settled !== null && (
         <div className="vault-receipt vault-receipt--paid">
-          <span>Зачислено на карту XORUS · {CARD_SKINS[skinId].name}</span>
+          <span>Начислено исполнителю{deal.role==="teen" && " · " + CARD_SKINS[skinId].name}</span>
           {onReplayPayout && <button type="button" className="btn" onClick={onReplayPayout}>Показать на карте</button>}
         </div>
       )}
@@ -119,81 +123,41 @@ export function DealEscrowTracker(props: {
 type PayoutProps = {
   open: boolean;
   onClose: () => void;
-  payoutAmount: number;
-  currentBalance: number;
+  deal: Deal;
   holderName: string;
-  dealId: number;
-  dealTitle: string;
+  testMode?: boolean;
 };
 
 export function DealPayoutOverlay(props: PayoutProps) {
-  return props.open ? <PayoutScene key={props.dealId} {...props} /> : null;
+  const paid = confirmedPayout(props.deal);
+  return props.open && paid !== null ? <PayoutScene key={props.deal.id} {...props} paid={paid} /> : null;
 }
 
-function PayoutScene({ onClose, payoutAmount, currentBalance, holderName, dealId, dealTitle }: PayoutProps) {
+function PayoutScene({ onClose, deal, paid, holderName, testMode }: PayoutProps & { paid: number }) {
   const dialog = useStudioDialog();
   const [skinId] = useCardSkin();
   const skin = CARD_SKINS[skinId];
-  const initial = Math.max(0, currentBalance - payoutAmount);
-  const balance = useAmount(initial, currentBalance, 1100, 280);
-  const serial = String(dealId).padStart(4, "0");
+  const serial = String(deal.id).padStart(4, "0");
 
   return (
-    <dialog ref={dialog} className="deal-payout" aria-label={`Зачислено ${rub(payoutAmount)}`}
+    <dialog ref={dialog} className="deal-payout" aria-label="Выплата по сделке"
       onCancel={e => { e.preventDefault(); onClose(); }}
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="payout-scene">
-        <strong className="payout-credit num">+ {rub(payoutAmount)}</strong>
-        <div className="payout-stage" role="img" aria-label={`Карта XORUS ${skin.name}, баланс ${rub(currentBalance)}`}
-          {...studioTilt}>
+        <XorusVerified deal={deal} testMode={testMode} forceStrike />
+        {deal.role === "teen" && <div className="payout-stage" role="img"
+          aria-label={`Карта XORUS ${skin.name}, начислено ${rub(paid)}`} {...studioTilt}>
           <div className="payout-card">
-            <XorusCardVisual skin={skin} variant="wallet" primaryValue={rub(balance)}
-              isLongValue={currentBalance >= 1_000_000} secondaryLine={holderName}
-              ribbonTop="SAFE DEAL" ribbonBottom="72H" serial={serial}
-              backStats={[
-                { strong: rub(currentBalance), label: "доступно" },
-                { strong: rub(payoutAmount), label: "зачислено" },
-                { strong: serial, label: "сделка" },
-              ]} />
+            <XorusCardVisual skin={skin} variant="wallet" primaryValue={rub(paid)}
+              isLongValue={paid >= 1_000_000} secondaryLine={holderName}
+              ribbonTop="СДЕЛКА" ribbonBottom={serial} />
           </div>
-        </div>
-        <div className="payout-reference">
-          <div className="eyebrow">XORUS · {skin.name}</div>
-          Сделка № {serial} · {dealTitle}
-        </div>
+        </div>}
+        <div className="payout-reference">Сделка № {serial} · {deal.title}</div>
         <button type="button" className="btn" onClick={onClose}>Продолжить</button>
       </div>
     </dialog>
   );
-}
-
-function useAmount(initial: number, currentBalance: number, duration: number, delay = 0) {
-  const [balance, setBalance] = useState(initial);
-  useLayoutEffect(() => {
-    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let frame = 0;
-    const finish = () => {
-      cancelAnimationFrame(frame);
-      setBalance(currentBalance);
-    };
-    if (motion.matches) return finish();
-    setBalance(initial);
-    const start = performance.now() + delay;
-    function tick(now: number) {
-      const t = Math.max(0, (now - start) / duration);
-      if (t >= 1) return finish();
-      setBalance(Math.round(currentBalance - (currentBalance - initial) * (1 - t) ** 3));
-      frame = requestAnimationFrame(tick);
-    }
-    frame = requestAnimationFrame(tick);
-    motion.addEventListener("change", finish);
-    return () => {
-      cancelAnimationFrame(frame);
-      motion.removeEventListener("change", finish);
-    };
-  }, [initial, currentBalance, duration, delay]);
-
-  return balance;
 }
 
 type VaultProps = {
@@ -222,17 +186,9 @@ function VaultScene({ onClose, lockedAmount, dealAmount, feeAmount, feePct, deal
         <header className="lock-heading">
           <h2 id="locked-vault-title">Сейф XORUS</h2>
           <p>Сделка №{String(dealId).padStart(4, "0")} · {dealTitle}</p>
+          {testMode && <p>Тестовая операция</p>}
         </header>
-        <div className="lock-orb" aria-hidden="true">
-          <div className="lock-orb-gyro" />
-          <div className="lock-orb-grid">
-            {[0, 30, 60, 90, 120, 150].map(angle => <i key={angle} style={{transform: `rotateY(${angle}deg)`}} />)}
-            <i className="lock-orb-equator" />
-            <i className="lock-orb-lat-n" />
-            <i className="lock-orb-lat-s" />
-          </div>
-          <SilverSeal />
-        </div>
+        <GlassShell vault />
         <div className="lock-funds">
           <div className="lock-state-pill"><Lock s={15}/> Сейф закрыт</div>
           <strong className="num">{rub(lockedAmount)}</strong>

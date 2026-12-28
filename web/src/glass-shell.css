@@ -1,0 +1,42 @@
+.glass-shell {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 48px;
+  max-width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: #435365;
+  background: radial-gradient(circle at 30% 23%, #f9fcff, #d6e0e9 46%, #bac8d7 70%, #f1f5f9 87%, #8a9cad);
+  box-shadow: inset 0 0 0 1px #8f9dad73, inset .8px 1.7px 3px #fff, 0 5px 10px -7px #141a25;
+}
+.glass-shell--vault {
+  width: min(60vw, 240px, 33dvh);
+  color: #c4d6e9;
+  background: radial-gradient(circle at 34% 24%, #606a77, #373f4a 39%, #1d232c 65%, #596372 84%, #b1bdcb);
+  box-shadow: inset 0 0 0 1px #e2eeff6e, inset 0 2px 6px #ebf5ff62, 0 15px 25px -20px #000;
+}
+.glass-shell > canvas, .glass-shell-grid {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.glass-shell-grid { stroke: currentColor; stroke-width: .8; opacity: .53; }
+.glass-shell:has(> canvas[data-rendering]) .glass-shell-grid { visibility: hidden; }
+.glass-shell > canvas:not([data-rendering]) { visibility: hidden; }
+.glass-shell > .silver-seal {
+  position: relative;
+  width: 64%;
+  height: auto;
+  filter: drop-shadow(0 1px 2px #15181f68);
+}
+.glass-shell--vault > .silver-seal {
+  width: 61%;
+  filter: brightness(1.24) drop-shadow(0 4px 5px #090e198c);
+}

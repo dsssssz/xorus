@@ -1,3 +1,4 @@
+import { OperationPill, type OperationPhase } from "./OperationPill";
 import { useCompactLayout } from "./useCompactLayout";
 import { LoadError } from "./LoadError";
 import { SilverBubble } from "./SilverBubble";
@@ -555,6 +556,11 @@ function CompanyDialog({
   const [notes, setNotes] = useState(company.notes);
   const [saving, setSaving] = useState(false);
 
+  const [savePhase, setSavePhase] = useState<OperationPhase>("idle");
+  const [previewPhase, setPreviewPhase] = useState<OperationPhase>("idle");
+  const savingRequest = useRef(false);
+  const previewRequest = useRef(false);
+
   // Preview creator state
   const [theme, setTheme] = useState("white");
   const [accent, setAccent] = useState("monochrome");
@@ -570,11 +576,14 @@ function CompanyDialog({
     return () => el.close();
   }, []);
 
-  async function saveCard(e: React.FormEvent) {
-    e.preventDefault();
+  async function saveCard(e?: React.FormEvent) {
+    e?.preventDefault();
+    if (saving || savingRequest.current) return;
+    savingRequest.current = true;
     setSaving(true);
+    setSavePhase("processing");
     try {
-      await call("/radar/companies/" + company.id, {
+      const result = await call("/radar/companies/" + company.id, {
         stage,
         siteStatus,
         contactName,
@@ -584,11 +593,14 @@ function CompanyDialog({
         issues,
         notes,
       }, "PATCH");
-      toast("Изменения сохранены в аккаунте");
+      if (!result.ok || result.company?.id !== company.id) throw new Error("Сохранение не подтверждено");
+      setSavePhase("success");
       await onChanged();
     } catch (err) {
+      setSavePhase("error");
       toast(err instanceof ApiError ? err.message : "Не удалось сохранить изменения");
     } finally {
+      savingRequest.current = false;
       setSaving(false);
     }
   }
@@ -606,9 +618,12 @@ function CompanyDialog({
   }
 
   async function createPreview() {
+    if (previewRequest.current) return;
+    previewRequest.current = true;
     setCreatingPv(true);
+    setPreviewPhase("processing");
     try {
-      await call("/radar/companies/" + company.id + "/previews", {
+      const result = await call("/radar/companies/" + company.id + "/previews", {
         theme,
         accent,
         format,
@@ -616,11 +631,14 @@ function CompanyDialog({
         ttlHours,
         revokePrevious: true,
       });
-      toast("Защищённая ссылка на превью создана");
+      if (!result.ok || !result.preview?.token) throw new Error("Создание ссылки не подтверждено");
+      setPreviewPhase("success");
       await onChanged();
     } catch (err) {
+      setPreviewPhase("error");
       toast(err instanceof ApiError ? err.message : "Не удалось создать ссылку");
     } finally {
+      previewRequest.current = false;
       setCreatingPv(false);
     }
   }
@@ -724,6 +742,9 @@ function CompanyDialog({
               Личная заметка (скрыта в клиентском превью)
               <textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} />
             </label>
+            {savePhase !== "idle" && <OperationPill phase={savePhase}
+              label={savePhase === "processing" ? "Сохраняем изменения…" : savePhase === "success" ? "Изменения сохранены" : "Изменения не сохранены"}
+              onRetry={!saving ? () => void saveCard() : undefined} />}
             <div className="s5-pv-actions">
               <button type="submit" className="s5-btn-pos" disabled={saving}>
                 {saving ? "Сохраняем..." : "Сохранить изменения"}
@@ -787,6 +808,10 @@ function CompanyDialog({
                   ? "Перевыпустить защищённую ссылку"
                   : "Создать защищённую ссылку"}
             </button>
+
+            {previewPhase !== "idle" && <OperationPill phase={previewPhase}
+              label={previewPhase === "processing" ? "Создаём ссылку…" : previewPhase === "success" ? "Ссылка готова" : "Ссылка не создана"}
+              onRetry={() => void createPreview()} />}
 
             {activePreviews.map((pv) => {
               const url = previewUrl(pv.token);

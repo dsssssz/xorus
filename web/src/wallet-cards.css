@@ -985,3 +985,62 @@
 .xwallet-swatch[data-skin-pick="centurion"] .xwallet-swatch-card {
   border-color: rgba(201, 177, 123, 0.55);
 }
+
+/* Brushed edges and a softbox reflection on the same layer driven by Tilt. */
+.xcard-face[data-variant="wallet"] .xcard-inner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border-radius: 19px;
+  pointer-events: none;
+  box-shadow: inset 0 1px 0 #fff8, inset 1px 0 0 #fff3, inset 0 -2px 2px #05070a82,
+    inset -1px 0 0 #05070a50;
+}
+.xcard-face[data-variant="wallet"] .xcard-sheen {
+  background:
+    linear-gradient(118deg, transparent 34%, var(--xc-sheen-glow) 42%, var(--xc-sheen-hi) 48%,
+      var(--xc-sheen-glow) 51%, transparent 58%),
+    radial-gradient(ellipse at 34% 32%, var(--xc-sheen-glow), transparent 49%);
+  opacity: .8;
+}
+.xcard-face[data-variant="wallet"] .xcard-medallion-svg {
+  filter: drop-shadow(0 -1px 0 #ffffff34) drop-shadow(0 2px 1px #05070a9c);
+}
+.wallet-level-award {
+  width: min(94%, 382px);
+  margin: 8px auto 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  border: 1px solid #d5d9df;
+  border-radius: 14px;
+  background: linear-gradient(112deg, #f8f9fa, #e5e9ee 48%, #fff 68%, #edf0f3);
+  color: #242a32;
+  font: 550 13px/1.35 Inter, sans-serif;
+}
+.wallet-level-award b { display: block; font-size: 15px; }
+.wallet-level-award-mark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: var(--xc-sig-text);
+  background: var(--xc-bg);
+  box-shadow: inset 0 1px 0 #fff9, inset 0 -2px 2px #0007, 0 2px 5px #1a202b25;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wallet-level-award[data-reveal] { animation: level-reveal 580ms cubic-bezier(.15,.83,.3,1) both; }
+  .wallet-level-award[data-reveal] .wallet-level-award-mark { animation: level-mint 700ms cubic-bezier(.15,.83,.3,1) both; }
+}
+@keyframes level-reveal {
+  0% { opacity: 0; clip-path: inset(0 50% round 14px); }
+  100% { opacity: 1; clip-path: inset(0 round 14px); }
+}
+@keyframes level-mint {
+  0% { opacity: 0; transform: perspective(300px) rotateY(-100deg) scale(.72); }
+  62% { opacity: 1; transform: perspective(300px) rotateY(12deg) scale(1.05); }
+  100% { transform: none; }
+}

@@ -1,12 +1,12 @@
 import {NumberFlip} from "./NumberFlip";
-import { CARD_TIERS, skinThreshold, type CardProgress } from "../../shared/card-tiers";
+import { CARD_TIERS, cardProgress, skinThreshold, type CardProgress, type CardTierId } from "../../shared/card-tiers";
 import React, { useEffect, useId, useRef, useState, useLayoutEffect } from "react";
 import { WalletAccordion } from "./WalletPanel";
 import { CARD_SKIN_ORDER as styles, CARD_SKINS, useCardSkin, type CardSkin } from "./cardSkins";
 import { createPortal } from "react-dom";
 import { Privacy } from "./Money";
 import type { CardSkinId } from "../../shared/card-tiers";
-import { Icon, rub, toast } from "./ui";
+import { CategoryIcon, Icon, rub, toast } from "./ui";
 
 // Preload Centurion botanical artwork once so skin switching never flickers
 if (typeof window !== "undefined" && typeof Image !== "undefined") {
@@ -354,10 +354,11 @@ export function XorusCardVisual({
 }
 
 type WalletCardProps = {
+  accountId: number;
   balance?: number;
   held?: number;
   holderName: string;
-  progress: CardProgress;
+  progress?: CardProgress;
   action: React.ReactNode;
   children: React.ReactNode;
 };
@@ -447,7 +448,8 @@ function Tilt({children,onFlip}:{children:React.ReactNode;onFlip:()=>void}){
   return <div ref={ref} className="metal-tilt">{children}</div>;
 }
 
-export function XorusWalletCard({balance,held,holderName,progress,action,children}:WalletCardProps){
+export function XorusWalletCard({accountId,balance,held,holderName,progress:confirmed,action,children}:WalletCardProps){
+  const progress = confirmed ?? cardProgress(0, undefined);
   const [active,save]=useCardSkin();
   const [preview,setPreview]=useState<CardSkinId>(active);
   const [open,setOpen]=useState(false);
@@ -460,6 +462,35 @@ export function XorusWalletCard({balance,held,holderName,progress,action,childre
   const pocket=useRef<HTMLDivElement>(null),stack=useRef<HTMLDivElement>(null),hero=useRef<HTMLDivElement>(null),sheet=useRef<HTMLDivElement>(null);
   const closing=useRef(false);
   const money=hidden?()=>"•••• ₽":rub;
+  const [unlocked, setUnlocked] = useState<CardTierId>();
+  const award = useRef<HTMLDivElement>(null);
+  const observed = useRef(-1);
+  useEffect(() => {
+    if (!confirmed) return;
+    const level = CARD_TIERS.findIndex(tier => tier.name === confirmed.level);
+    if (level < 0) return;
+    const key = "xorus-card-level:" + accountId;
+    let previous = observed.current;
+    try {
+      const stored = sessionStorage.getItem(key);
+      if (stored !== null) previous = Math.max(previous, CARD_TIERS.findIndex(tier => tier.id === stored));
+      sessionStorage.setItem(key, CARD_TIERS[Math.max(previous, level)].id);
+    } catch { /* The same mount still tracks upgrades without storage. */ }
+    observed.current = Math.max(previous, level);
+    if (previous >= 0 && level > previous) setUnlocked(CARD_TIERS[level].id);
+  }, [accountId, confirmed?.level]);
+  useLayoutEffect(() => {
+    if (unlocked && !reduced()) award.current?.setAttribute("data-reveal", "");
+  }, [unlocked]);
+
+  function celebrate() {
+    if (!unlocked) return null;
+    const skin = CARD_SKINS[unlocked];
+    return <div key={unlocked} ref={award} className="wallet-level-award" role="status" style={skinCssVars(skin)}>
+      <span className="wallet-level-award-mark"><CategoryIcon size={24} /></span>
+      <span>Открыт уровень <b>{skin.name}</b></span>
+    </div>;
+  }
   const nextTier=CARD_TIERS.find(tier=>tier.threshold>progress.earned);
   const target=nextTier??CARD_TIERS[CARD_TIERS.length-1];
   const percent=nextTier?Math.max(0,Math.min(100,100*progress.earned/nextTier.threshold)):100;
@@ -528,6 +559,7 @@ export function XorusWalletCard({balance,held,holderName,progress,action,childre
         {card(active)}
       </div>
     </div>
+    {!open && celebrate()}
     {open&&createPortal(<div className="finance-mask" onClick={e=>{if(e.target===e.currentTarget)close()}}>
       <div className="finance" role="dialog" aria-modal="true" aria-label="Карта и финансы"
         onKeyDown={e=>{
@@ -552,6 +584,7 @@ export function XorusWalletCard({balance,held,holderName,progress,action,childre
           <Tilt onFlip={toggle}>{card(preview,!back)}</Tilt>
         </div>
         <div className="finance-body" ref={sheet}>
+          {celebrate()}
           <div className="metal-actions">{action}
             <button onClick={()=>flip(!back)}><Icon n="rotate"/>{back?"Лицевая":"Оборот"}</button>
             <button aria-expanded={picker} onClick={()=>{if(picker)setPreview(active);customize(!picker)}}><Icon n="grid"/>{picker?"Готово":"Изменить"}</button>
