@@ -73,6 +73,9 @@
   .app:has(.tabbar):not(:has(.convo)) .page:is(.view, .feed) {
     padding-bottom: calc(96px + env(safe-area-inset-bottom));
   }
+  .app:has(.mobile-create-dock .ai-float):not(:has(.convo)) .page:is(.view, .feed) {
+    padding-bottom: calc(128px + env(safe-area-inset-bottom));
+  }
 
   .app .profile-header { grid-template-columns: minmax(0, 1fr) 40px }
   .app .profile-page .profile-header .profile-edit { display: none !important }

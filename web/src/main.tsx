@@ -426,7 +426,6 @@ function GuestHead() {
     <header className="mhead">
       <Wordmark size={24} /><div style={{flex:1}}/>
       <GuestActions />
-    <span id="x-assistant-slot"/>
     </header>
   );
 }
@@ -449,6 +448,12 @@ function GuestNav(p: { route: string }) {
 }
 function useCreatePress(task:()=>void,service:()=>void){
   return usePress([["Новая задача",task],["Новая услуга",service],["ИИ-подбор",()=>consult()]]);
+}
+function MobileCreateDock({children}:{children:React.ReactNode}) {
+  return <div className="mobile-create-dock">
+    <span id="x-assistant-slot" />
+    {children}
+  </div>;
 }
 function MobileMore({ route, guest = false }: { route: string; guest?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -490,7 +495,9 @@ function GuestTabBar(p: { route: string }) {
         {B("profile", "user", "Профиль", "/profile")}
         <MobileMore route={r} guest />
       </div>
-      <button {...press} className="plus" aria-label={r==="/services"?"Создать услугу":"Создать задачу"} onClick={() => askAuth(r==="/services"?{kind:"publishService",route:r}:{kind:"post",route:"/new"})}><Icon n="plus" s={24} sw={2.4} /></button>
+      <MobileCreateDock>
+        <button {...press} className="plus" aria-label={r==="/services"?"Создать услугу":"Создать задачу"} onClick={() => askAuth(r==="/services"?{kind:"publishService",route:r}:{kind:"post",route:"/new"})}><Icon n="plus" s={24} sw={2.4} /></button>
+      </MobileCreateDock>
     </nav>
   );
 }
@@ -526,13 +533,14 @@ function TopNav(p: { me: Me; route: string; chats: number; onBell: () => void })
   );
 }
 function MobileHead(p: { me: Me; onBell: () => void }) {
+  const role = p.me.user.role;
   return (
     <header className="mhead">
       <Wordmark size={24} /><div style={{flex:1}}/>
       <div style={{ display: "flex", gap: 10 }}>
         <button className="iconbtn" aria-label="Уведомления" onClick={p.onBell}><Icon n="bell" s={20} />{p.me.unread ? <span className="badge">{p.me.unread}</span> : null}</button>
       </div>
-    <span id="x-assistant-slot"/>
+      {role !== "teen" && role !== "customer" && <span id="x-assistant-slot" />}
     </header>
   );
 }
@@ -560,8 +568,12 @@ function TabBar(p: { createTask:()=>void; me: Me; route: string; chats: number; 
         {T("/profile", "user", "Профиль", r === "/profile")}
         <MobileMore route={r} />
       </div>
-      {role === "teen" && <button {...press} className="plus" aria-label="Создать услугу" onClick={p.createService}><Icon n="plus" s={24} sw={2.4} /></button>}
-      {role === "customer" && <a {...press} className="plus" href="#/new" aria-label="Создать задачу"><Icon n="plus" s={24} sw={2.4} /></a>}
+      {role === "teen" && <MobileCreateDock>
+        <button {...press} className="plus" aria-label="Создать услугу" onClick={p.createService}><Icon n="plus" s={24} sw={2.4} /></button>
+      </MobileCreateDock>}
+      {role === "customer" && <MobileCreateDock>
+        <a {...press} className="plus" href="#/new" aria-label="Создать задачу"><Icon n="plus" s={24} sw={2.4} /></a>
+      </MobileCreateDock>}
     </nav>
   );
 }

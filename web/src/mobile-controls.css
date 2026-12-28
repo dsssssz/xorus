@@ -12,7 +12,7 @@
   .btn.black, .xbtn-ok, .xbtn-titanium, .s5-btn-pos, .s2-action-positive,
   .deal-positive, .brief-swipe, .cd-primary, .email-action, .ops-state button, .respond-quick,
   .demo-btn[data-demo="moderator"], .trust-actions a, .send, .tabbar .plus
-):not([aria-pressed]:not(.dock-ai), [role="tab"], [role="switch"], .text, .market-tabs *,
+):not([aria-pressed], [role="tab"], [role="switch"], .text, .market-tabs *,
   .seg *, .x-seg *, .xsilver-seg *, .market-switch *, .deal-payout *,
   .deal-vault-lock *, .vault-receipt *) {
   position: relative;

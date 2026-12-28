@@ -86,7 +86,7 @@ export function consumeService(){const id=selectedService;selectedService=null;r
 function FloatingOrb({open}:{open:()=>void}){
   const [slot,dock]=useState<HTMLElement|null>(null);
   React.useLayoutEffect(()=>{dock(document.getElementById("x-assistant-slot"))});
-  const orb=<button className="ai-float" aria-label="ИИ-компаньон XORUS" onClick={open}>
+  const orb=<button type="button" className="ai-float" aria-label="ИИ-компаньон XORUS" aria-haspopup="dialog" onClick={open}>
     <ParticleSphere variant="mini" state="idle" size={slot?42:62}/>
   </button>;
   return slot?createPortal(orb,slot):orb;

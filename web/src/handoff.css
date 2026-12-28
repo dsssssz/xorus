@@ -20,8 +20,6 @@
 }
 #root .app .feed .x-dock .filter-count{top:2px;right:2px;min-width:14px;padding:0 2px;line-height:14px;font-size:9px;text-align:center}
 #root .feed .x-dock .filters-label{display:none!important}
-.x-dock .dock-ai{flex:none;inline-size:62px;white-space:nowrap;--action-padding:10px}
-.x-dock .dock-ai[aria-pressed=true]{text-decoration:underline;text-underline-offset:3px}
 .filter-panel .filter-panel-close{display:grid;flex:0 0 44px;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:#f2f4f7;color:#15191f;line-height:0}
 .filter-panel-close svg{display:block}
 .x-rail{display:flex;overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:none;gap:6px;justify-content:space-between;padding-top:calc(10px - 6px * var(--p));padding-inline-end:4px}
@@ -65,5 +63,8 @@
 @media(max-width:768px){
  #root .app .xm-feed-modes button:not(.on){color:#566171!important;opacity:1!important}
  #root .app .mhead{min-height:48px}
+ .mobile-create-dock{position:relative;display:grid;place-items:center;flex:none}
+ .mobile-create-dock #x-assistant-slot{position:absolute;inset:auto auto calc(100% + 6px) 50%;translate:-50% 0}
+ .mobile-create-dock .ai-float{pointer-events:auto}
 }
 .account-preferences .profile-logout{display:block!important;min-height:44px;margin:12px auto 0;color:#a62329!important;background:none;border:none;font-weight:600}
