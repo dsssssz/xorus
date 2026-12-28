@@ -2596,7 +2596,7 @@ export class XorusDB {
         }
         const u = this.one("SELECT * FROM users WHERE id=? AND status<>'deleted' AND role<>'moderator' AND demo=0", row.user_id);
         this.run("DELETE FROM email_challenges WHERE id=?", row.id);
-        if (!u || u.locked_until > Date.now()) return { result: "expired" };
+        if (!u || u.verified_email !== row.email || u.locked_until > Date.now()) return { result: "expired" };
         const token = this.startSession(req, u.id, u.status === "banned" ? DAY : SESSION_TTL, true);
         return { result: "verified", token, user: this.pub(u) };
       });

@@ -24,3 +24,8 @@ kupol-rules.json
 /data/
 /backups/
 *.sqlite-*
+
+# Operator copies and encrypted snapshots stay outside the release
+/deploy/staging/*.env
+*.cms
+*.cms.partial

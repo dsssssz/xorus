@@ -6,6 +6,7 @@ import worker, { XorusDB, type Env } from "../worker/src/index";
 import { FileKV } from "./file-kv";
 
 type Options = {
+  guard?: (req: Request) => Response | undefined;
   env?: Record<string, string | undefined>;
   dataDir?: string; backupDir?: string; port?: number; host?: string;
 };
@@ -100,6 +101,8 @@ export async function startRfServer(opts: Options = {}) {
       hostname: opts.host ?? config.HOST ?? "0.0.0.0",
       port: opts.port ?? Number(config.PORT ?? 8787),
       async fetch(req, srv) {
+        const denied = opts.guard?.(req);
+        if (denied) return denied;
         if (config.XORUS_TRUST_PROXY !== "1")
           req.headers.set("CF-Connecting-IP", srv.requestIP(req)?.address ?? "?");
         const response = await worker.fetch(req, env);

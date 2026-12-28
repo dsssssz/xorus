@@ -1,0 +1,39 @@
+[Unit]
+Description=XORUS private RF API
+After=network.target
+RequiresMountsFor=/var/lib/xorus-stage
+StartLimitBurst=5
+StartLimitIntervalSec=120
+
+[Service]
+User=xorus-stage
+Group=xorus-stage
+WorkingDirectory=/opt/xorus/current
+Environment=STAGE_SYSTEMD=1
+EnvironmentFile=/etc/xorus-stage/network.env
+EnvironmentFile=/etc/xorus-stage/api.env
+ExecStart=/usr/local/bin/bun --no-env-file server/staging.ts serve
+ExecStartPost=/bin/bash deploy/staging/ready.sh
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
+ReadWritePaths=/var/lib/xorus-stage
+InaccessiblePaths=-/mnt/xorus-vault
+LimitCORE=0
+StandardError=null
+
+[Install]
+WantedBy=multi-user.target
