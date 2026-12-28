@@ -53,7 +53,6 @@
   }
 }
 @layer actions {
-  #root .app :is(.feed,.site-hub,.xr-root,.topnav,.mhead,.tabbar,.trust) :is(.btn.black,.s5-btn-pos,.plus,.respond-quick)::before{content:none!important}
   #root .app :is(.market-tabs,.xr-row,.s5-sites-tabs,.xm-secbar,.topnav nav){background:transparent!important;box-shadow:none!important}
   #root .app :is(.navlink,.xm-secbar a,.market-switch a,.category-track .chip,.discovery-tabs button,
     .xref-sort-btn,.market-tabs button,.s5-sites-tabs button,.s5-btn-silver,.filters-button,.site-filter,.xr-toggle,

@@ -10,9 +10,9 @@
 
 :is(button, a, label):is(
   .btn.black, .xbtn-ok, .xbtn-titanium, .s5-btn-pos, .s2-action-positive,
-  .deal-positive, .brief-swipe, .cd-primary, .email-action, .ops-state button,
+  .deal-positive, .brief-swipe, .cd-primary, .email-action, .ops-state button, .respond-quick,
   .demo-btn[data-demo="moderator"], .trust-actions a, .send, .tabbar .plus
-):not([aria-pressed], [role="tab"], [role="switch"], .text, .market-tabs *,
+):not([aria-pressed]:not(.dock-ai), [role="tab"], [role="switch"], .text, .market-tabs *,
   .seg *, .x-seg *, .xsilver-seg *, .market-switch *, .deal-payout *,
   .deal-vault-lock *, .vault-receipt *) {
   position: relative;
@@ -26,11 +26,15 @@
     border-radius: inherit;
     padding: 1px;
     background: conic-gradient(from var(--platinum-angle), transparent 5%, #e3e6ea 19%,
-      #fff 22%, transparent 25%, transparent 55%, #e3e6ea 69%, #fff 72%, transparent 75%);
+      #fff 22%, transparent 25%, transparent 55%, #e3e6ea 69%, #fff 72%, transparent 75%),
+      linear-gradient(155deg,#c1c7d1,#505561 55%,#aeb6c4);
     mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
     mask-composite: exclude;
     animation: platinum-edge 4s linear infinite;
   }
+
+  &:active::before { filter: brightness(1.2) }
+  &:is(:disabled,[aria-disabled="true"])::before { animation-play-state: paused }
 
   &:is(.tabbar .plus, .send)::before {
     padding: 2px;

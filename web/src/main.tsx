@@ -937,7 +937,7 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
   const refinements = <dialog ref={panel} className="filter-panel" aria-label="Фильтры"
     onCancel={()=>showOptions(false)} onClick={e=>{if(e.target===panel.current)showOptions(false)}}>
     <div className="refine">
-    <header>Фильтры<button aria-label="Закрыть" onClick={()=>showOptions(false)}><Icon n="x"/></button></header>
+    <header>Фильтры<button type="button" className="filter-panel-close" aria-label="Закрыть" onClick={()=>showOptions(false)}><Icon n="x" s={22} sw={2}/></button></header>
     {!services && <fieldset className="filter-modes">
       <legend>Подборка</legend>
       <div className="seg has-bubble">
@@ -1163,8 +1163,8 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
           if(!services){clearTimeout(searchTimer.current);rememberSearch([cat]);}
         }} uid={uid} route={services ? "/services" : "/"} mobile={!p.wide} hits={data ? list : undefined} onCommand={openPalette} />
         <button className="filters-button" aria-label="Фильтры" aria-haspopup="dialog" aria-expanded={options} onClick={() => showOptions(true)}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M2 7h5m5 0h10M2 17h11m5 0h4" /><circle cx="9.5" cy="7" r="2.5" /><circle cx="15.5" cy="17" r="2.5" /></svg>
-          {!p.wide && chips.length > 0 && <span className="filter-count">{chips.length}</span>}
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M3 7h4m5 0h9M3 17h9m5 0h4" /><circle cx="9.5" cy="7" r="2.5" /><circle cx="14.5" cy="17" r="2.5" /></svg>
+          {!p.wide && chips.length > 0 && <span className="filter-count" aria-hidden="true">{chips.length}</span>}
           <span className="filters-label">Фильтры{chips.length > 0 && " · " + chips.length}</span>
         </button>
       </div>

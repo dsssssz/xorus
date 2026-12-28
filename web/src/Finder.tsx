@@ -62,7 +62,13 @@ export function Finder({category,ai,uid=0,route,mobile,hits,onCommand,query,chan
   useEffect(()=>{
     if(active)document.getElementById(id+"-"+active.id)?.scrollIntoView({block:"nearest"});
   },[active?.id,id]);
-  return <div onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))close();}} className={"search finder"+(mobile?" mobile-finder":"")}>
+  const aiButton=ai && <button type="button" className={mobile?"dock-ai btn black sm":"finder-ai"}
+    aria-label="ИИ-поиск" aria-pressed={ai.active} disabled={ai.busy} onClick={()=>{
+      close();
+      ai.onToggle();
+      if(!ai.active && query.trim().length<2)input.current?.focus();
+    }}>{ai.busy?"…":<><span aria-hidden="true">✦</span>{" ИИ"}</>}</button>;
+  return <><div onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))close();}} className={"search finder"+(mobile?" mobile-finder":"")}>
     <Icon n="search" s={mobile?20:18}/>
     <input ref={input} role="combobox" aria-label={label} aria-autocomplete="list" aria-expanded={show}
       aria-controls={show?id:undefined} aria-activedescendant={active?id+"-"+active.id:undefined}
@@ -88,12 +94,7 @@ export function Finder({category,ai,uid=0,route,mobile,hits,onCommand,query,chan
         }
       }}/>
     {query?<button type="button" className="clear-query" aria-label="Очистить поиск" onMouseDown={e=>e.preventDefault()} onClick={()=>{if(ai?.active)ai.onClear();else change("");input.current?.focus();open();}}><Icon n="x" s={15}/></button>:!mobile&&<button type="button" className="kbd kbd-btn" aria-label="Быстрый поиск и команды" title={shortcut} onMouseDown={e=>e.preventDefault()} onClick={()=>{close();onCommand?.();}}>{shortcut}</button>}
-    {ai && <button type="button" className="finder-ai" aria-label="ИИ-поиск"
-      aria-pressed={ai.active} disabled={ai.busy} onClick={()=>{
-        close();
-        ai.onToggle();
-        if(!ai.active && query.trim().length<2)input.current?.focus();
-      }}>{ai.busy?"…":"✦ ИИ"}</button>}
+    {!mobile && aiButton}
     {show && <div className="suggest" onMouseDown={e=>e.preventDefault()}>
       <div className="suggest-title">{typed?"Найдено · "+hits!.length:"Недавно открывали"}
         {typed?<span>Бюджет</span>:<button onClick={()=>{try{sessionStorage.removeItem("xorus-recent:"+uid);}catch{}setRecent([]);close();}}>Очистить</button>}
@@ -106,7 +107,7 @@ export function Finder({category,ai,uid=0,route,mobile,hits,onCommand,query,chan
       </div>
       {typed && results.length>0 && <button className="all-hits" onClick={submit}>К результатам <Icon n="chev" s={15}/></button>}
     </div>}
-  </div>;
+  </div>{mobile && aiButton}</>;
 }
 
 export function ShareTask({task}:{task:TaskHit & {shareUrl?:string}}){

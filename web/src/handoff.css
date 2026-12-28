@@ -9,12 +9,21 @@
 #root .app .page.feed .x-title .market-switch{display:inline-flex!important;flex:none;margin:0!important;position:relative;width:auto!important}
 #root .app .page.feed .x-title .market-switch a{min-height:44px!important;display:grid;place-items:center;padding-inline:20px!important}
 .x-dock{--p:0;--icon:calc(54px - 26px * var(--p));position:sticky;top:var(--dock-top);z-index:16;background:var(--studio-bg,#fff);padding:5px 0 7px;border-bottom:1px solid var(--x-hair);margin-bottom:10px}
-#root .app .feed .x-dock .feed-tools{display:flex!important;position:relative;align-items:center;gap:0;margin:0!important;min-width:0;width:100%;height:calc(52px - 6px * var(--p));border:1px solid var(--x-hair);border-radius:var(--x-radius);background:white;z-index:3}
-#root .app .feed .x-dock .feed-tools:focus-within{box-shadow:0 0 0 2px #788594}
-#root .app .feed .x-dock .finder{position:relative!important;flex:1;min-width:0;max-width:none!important;width:auto!important;border:0!important;border-radius:inherit;box-shadow:none!important;background:transparent!important;margin:0!important}
+#root .app .feed .x-dock .feed-tools{display:flex!important;position:relative;align-items:center;gap:6px;margin:0!important;min-width:0;width:100%;z-index:3}
+#root .app .feed .x-dock .finder{position:relative!important;flex:1 1 0;min-width:0;max-width:none!important;width:auto!important;border:1px solid var(--x-hair)!important;border-radius:var(--x-radius);background:#fff!important;margin:0!important;box-shadow:none!important}
+#root .app .feed .x-dock .finder:focus-within{box-shadow:0 0 0 2px #788594!important}
 #root .app .feed .x-dock .finder input{outline:none!important;min-width:0!important;font-size:16px!important;background:transparent}
-#root .app .feed .x-dock button.filters-button{display:flex!important;align-items:center;justify-content:center;height:44px!important;width:52px!important;min-width:44px!important;border-radius:0 14px 14px 0!important;border:0!important;border-left:1px solid var(--x-hair)!important;background:none!important;box-shadow:none!important;margin:0!important}
+#root .app .feed .x-dock .finder .suggest{left:-1px;width:calc(100vw - 2 * var(--page-pad-x))}
+#root .app .feed .x-dock button.filters-button{flex:0 0 44px;margin:0!important}
+@layer actions {
+ #root .app .feed .x-dock button.filters-button{width:44px!important;height:44px!important;min-height:44px!important;padding:0!important;border:1px solid var(--x-hair)!important;border-radius:var(--x-radius)!important;background:#fff!important}
+}
+#root .app .feed .x-dock .filter-count{top:2px;right:2px;min-width:14px;padding:0 2px;line-height:14px;font-size:9px;text-align:center}
 #root .feed .x-dock .filters-label{display:none!important}
+.x-dock .dock-ai{flex:none;inline-size:62px;white-space:nowrap;--action-padding:10px}
+.x-dock .dock-ai[aria-pressed=true]{text-decoration:underline;text-underline-offset:3px}
+.filter-panel .filter-panel-close{display:grid;flex:0 0 44px;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:#f2f4f7;color:#15191f;line-height:0}
+.filter-panel-close svg{display:block}
 .x-rail{display:flex;overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:none;gap:6px;justify-content:space-between;padding-top:calc(10px - 6px * var(--p));padding-inline-end:4px}
 .x-rail button{display:grid;justify-items:center;align-content:center;flex:1 0 auto;gap:3px;white-space:nowrap;min-width:74px;min-height:44px;font:550 13px/1.3 Inter,sans-serif;cursor:pointer;background:none;color:var(--x-quiet);padding:2px 6px;border:0}
 .x-rail button[aria-pressed=true]{color:var(--x-ink)}
@@ -22,7 +31,7 @@
 .x-rail button[aria-pressed=true] .x-rail-icon{background:linear-gradient(145deg,#fff,#e3e7ed 60%,#c9d0d9);border-color:#b9c3cf;box-shadow:inset 0 1px #fff}
 .x-rail button svg{width:var(--icon);height:var(--icon);display:block}
 .x-rail :is(path,rect,g,circle){transform-box:fill-box;transform-origin:center}
-.x-rail .clapper{transform-origin:left center}
+.x-rail .clapper{transform-box:view-box;transform-origin:10px 25px}
 .x-rail button:focus-visible{outline-offset:-2px}
 @media(hover:hover){.x-rail button[aria-pressed=false]:hover .x-rail-icon{background:#e6ebf0}}
 #root .app .page.feed .results-bar{scroll-margin-top:210px}
