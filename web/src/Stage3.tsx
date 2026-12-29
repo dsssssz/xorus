@@ -77,12 +77,14 @@ export function TaskManagePanel(p: {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
-  useEffect(() => {
+  const resetDraft = useCallback(() => {
     setTitle(t.title || "");
     setDesc(t.desc || "");
     setPrice(String(t.price || 500));
     setDays(String(t.days || 3));
   }, [t.id, t.title, t.desc, t.price, t.days]);
+
+  useEffect(resetDraft,[resetDraft]);
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -160,7 +162,11 @@ export function TaskManagePanel(p: {
           <p className="mut" style={{ margin: 0, fontSize: 12.5 }}>Откликнувшиеся получат уведомление об изменении цены, срока или существенных правках ТЗ. Принятые офферы не изменятся.</p>
           <div className="xpanel-actions">
             <button type="button" className="xbtn xbtn-ok sm" disabled={busy} onClick={saveEdit}>Сохранить изменения</button>
-            <button type="button" className="xbtn xbtn-silver sm" disabled={busy} onClick={() => setEditing(false)}>Отмена</button>
+            <button type="button" className="xbtn xbtn-silver sm" disabled={busy} onClick={() => {
+              resetDraft();
+              setErr("");
+              setEditing(false);
+            }}>Отмена</button>
           </div>
         </div>
       )}
@@ -287,7 +293,19 @@ export function PortfolioShowcase3D(p: { userId: number; editable?: boolean; dea
 
   const completedDeals = (p.deals || []).filter((d: any) => ["paid", "split"].includes(d.stage));
 
+  const clearDraft = () => {
+    setOpen(false);
+    setTitle("");
+    setDescr("");
+    setDealId("");
+    setVoluntary(false);
+    setFile(null);
+    setErr("");
+  };
+  const cancel = () => { if (!busy) clearDraft(); };
+
   const submit = async () => {
+    if (busy || !voluntary) return;
     if (!file) { setErr("Выбери фото (PNG/JPG/WebP) или видео (MP4/WebM/MOV)"); return; }
     setBusy(true); setErr("");
     try {
@@ -305,7 +323,7 @@ export function PortfolioShowcase3D(p: { userId: number; editable?: boolean; dea
         data,
       });
       setItems(r.items || []);
-      setOpen(false); setTitle(""); setDescr(""); setDealId(""); setVoluntary(false); setFile(null);
+      clearDraft();
       toast("Пример опубликован в портфолио");
     } catch (x) {
       setErr(errMsg(x));
@@ -363,13 +381,13 @@ export function PortfolioShowcase3D(p: { userId: number; editable?: boolean; dea
         </div>
       )}
 
-      <Sheet open={open} onClose={() => setOpen(false)} label="Новый пример в портфолио">
+      <Sheet open={open} onClose={cancel} label="Новый пример в портфолио">
         <h2 className="h2">Добавить в портфолио</h2>
         <label className="field"><span>Название работы</span><input className="input" maxLength={80} placeholder="Обложка YouTube-выпуска" value={title} onChange={e => setTitle(e.target.value)} /></label>
         <label className="field"><span>Короткое описание</span><textarea className="input" rows={2} maxLength={300} placeholder="Результат работы" value={descr} onChange={e => setDescr(e.target.value)} /></label>
         <label className="field">
           <span>Фото (PNG/JPG/WebP) или видео (MP4/WebM/MOV)</span>
-          <input className="input" type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,video/quicktime" onChange={e => setFile(e.target.files?.[0] || null)} />
+          <input className="input" type="file" disabled={busy} accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,video/quicktime" onChange={e => setFile(e.target.files?.[0] || null)} />
         </label>
         {completedDeals.length > 0 && (
           <label className="field">
@@ -385,7 +403,7 @@ export function PortfolioShowcase3D(p: { userId: number; editable?: boolean; dea
           </label>
         )}
         <label style={{ display: "flex", alignItems: "flex-start", gap: 10, margin: "10px 0 12px", fontSize: 13.5, cursor: "pointer" }}>
-          <input type="checkbox" checked={voluntary} onChange={e => setVoluntary(e.target.checked)} style={{ width: 20, height: 20, marginTop: 1 }} />
+          <input type="checkbox" disabled={busy} checked={voluntary} onChange={e => setVoluntary(e.target.checked)} style={{ width: 22, height: 22, flexShrink: 0, marginTop: 1 }} />
           <span>Публикую добровольно и подтверждаю, что не раскрываю чужие личные данные или материалы клиента без разрешения.</span>
         </label>
         {err && <div className="err" style={{ marginBottom: 8 }}>{err}</div>}
@@ -393,8 +411,8 @@ export function PortfolioShowcase3D(p: { userId: number; editable?: boolean; dea
           {title.trim().length < 3 ? "Введи название от 3 символов." : !file ? "Прикрепи фото или видео." : !voluntary ? "Подтверди условия публикации." : null}
         </div>
         <div className="xpanel-actions">
-          <button type="button" className="xbtn xbtn-ok wide" disabled={busy || !voluntary || title.trim().length < 3 || !file} onClick={submit}>Опубликовать пример</button>
-          <button type="button" className="xbtn xbtn-silver wide" onClick={() => setOpen(false)}>Отмена</button>
+          <button type="button" className="xbtn xbtn-ok wide" disabled={busy || !voluntary || title.trim().length < 3 || !file} onClick={submit}>{busy ? "Публикуем…" : "Опубликовать пример"}</button>
+          <button type="button" className="xbtn xbtn-silver wide" disabled={busy} onClick={cancel}>Отмена</button>
         </div>
       </Sheet>
     </section>

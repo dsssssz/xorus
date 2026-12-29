@@ -21,8 +21,8 @@
 #root .uw-name{font-size:12px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:capitalize}
 #root .uw-author small{font-size:10px;line-height:1.1;color:#696d73}
 #root .uw-action{appearance:none;display:flex;align-items:center;justify-content:center;height:44px;min-height:44px;padding:0 4px;box-sizing:border-box;border:1px solid #24282b;border-radius:7px;background:white;color:#1c2023;font:600 12px/1 Inter,system-ui,sans-serif;white-space:nowrap;transition:background .16s ease,color .16s ease,transform .15s ease;width:100%}
-#root .uw-action:hover{background:#1b1e21;color:#fff}
-#root .uw-action:active{transform:scale(.97)}
+@media(hover:hover) and (pointer:fine){#root .uw-action:enabled:hover{background:#1b1e21;color:#fff}}
+#root .uw-action:enabled:active{transform:scale(.97)}
 #root .uw-action:focus-visible,#root .uw-title:focus-visible{outline:2px solid #34383d;outline-offset:2px}
 #root .uw-text .uw-lead{background:#fff;aspect-ratio:auto;flex:1;min-height:0}
 #root .uw-brief{padding:14px 11px 10px}

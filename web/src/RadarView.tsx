@@ -136,7 +136,8 @@ export function RadarView({ me }: { me?: any }) {
           </div>
         </div>
         <div className="xr-steps"><ol><li>Добавь компанию</li><li>Собери превью</li><li>Создай ссылку для клиента</li></ol>
-          <a className="s5-btn-pos" href="#/login">Войти в Радар</a>
+          <button className="s5-btn-pos" onClick={()=>window.dispatchEvent(new CustomEvent("xorus-auth",
+            {detail:{kind:"generic",route:"/radar"}}))}>Войти в Радар</button>
         </div>
       </section>
     );
@@ -417,6 +418,7 @@ function AddCompanyDialog({ close, onCreated }: { close: () => void; onCreated: 
   const [issues, setIssues] = useState("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState("");
 
   useEffect(() => {
     const el = ref.current!;
@@ -426,6 +428,8 @@ function AddCompanyDialog({ close, onCreated }: { close: () => void; onCreated: 
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return;
+    setFailure("");
     setBusy(true);
     try {
       const res = await call<{ ok: boolean; id: number }>("/radar/companies", {
@@ -443,7 +447,7 @@ function AddCompanyDialog({ close, onCreated }: { close: () => void; onCreated: 
       toast("Компания добавлена");
       onCreated(res.id);
     } catch (err) {
-      toast(err instanceof ApiError ? err.message : "Не удалось сохранить компанию");
+      setFailure(err instanceof ApiError ? err.message : "Не удалось сохранить компанию");
     } finally {
       setBusy(false);
     }
@@ -516,7 +520,7 @@ function AddCompanyDialog({ close, onCreated }: { close: () => void; onCreated: 
             </label>
             <label className="s5-field">
               Найденные проблемы сайта
-              <input value={issues} onChange={(e) => setIssues(e.target.value)} placeholder="Через запятую: нет записи, нет прайса" />
+              <input value={issues} onChange={(e) => setIssues(e.target.value)} placeholder="Нет записи, нет прайса" />
             </label>
           </div>
           <label className="s5-field">
@@ -524,6 +528,7 @@ function AddCompanyDialog({ close, onCreated }: { close: () => void; onCreated: 
             <textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} placeholder="Договорённости и бюджет" />
             <small>Заметки и контакты видны только тебе.</small>
           </label>
+          {failure && <div className="err" role="alert" ref={el => { el?.nextElementSibling?.scrollIntoView({block:"nearest"}); }}>{failure}</div>}
           <div className="s5-pv-actions">
             <button type="submit" className="s5-btn-pos" disabled={busy}>
               {busy ? "Сохраняем..." : "Сохранить в базу"}

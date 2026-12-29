@@ -178,13 +178,15 @@ function syncSheets(){
     panel.classList.toggle("sheet-behind",behind);
     panel.inert=behind;
     const scrim=panel.previousElementSibling;
-    if(!panel.matches(".task-sheet") && scrim instanceof HTMLElement && scrim.matches(".scrim")){
+    if(!panel.matches(".task-sheet,.drawer") && scrim instanceof HTMLElement && scrim.matches(".scrim")){
       scrim.style.zIndex=String(60+index*2);
       panel.style.zIndex=String(61+index*2);
     }
   });
 }
-export function useSheetLock(open: boolean) {
+export function useSheetLock(open: boolean, dismiss?:()=>void) {
+  const close=useRef(dismiss);
+  close.current=dismiss;
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const panel = ref.current;
@@ -206,6 +208,29 @@ export function useSheetLock(open: boolean) {
       };
     }
 
+    const previous=document.activeElement;
+    const manageFocus=!!close.current;
+    if(manageFocus && !panel.contains(previous))panel.focus({preventScroll:true});
+    function keys(e:KeyboardEvent){
+      if (!panel || panels.at(-1)!==panel || e.defaultPrevented || e.isComposing ||
+          document.querySelector("dialog:modal,.photoview")) return;
+      if(e.key==="Escape" && close.current){
+        e.preventDefault();
+        close.current();
+        return;
+      }
+      if(e.key!=="Tab")return;
+      const nodes=Array.from(panel.querySelectorAll<HTMLElement>(
+        'a[href],button,input,textarea,select,summary,[tabindex],[contenteditable="true"]'
+      )).filter(el=>el.tabIndex>=0 && !el.matches(":disabled") && !el.closest("[inert],[aria-hidden=true]") &&
+        el.getClientRects().length && getComputedStyle(el).visibility!=="hidden");
+      const index=nodes.indexOf(document.activeElement as HTMLElement);
+      if(index===-1 || index===(e.shiftKey?0:nodes.length-1)){
+        e.preventDefault();
+        (nodes[e.shiftKey?nodes.length-1:0]||panel).focus();
+      }
+    }
+    window.addEventListener("keydown",keys);
     let x = 0, y = 0;
     const start = (e: TouchEvent) => {
       x = e.touches[0].clientX;
@@ -230,6 +255,7 @@ export function useSheetLock(open: boolean) {
     panel.addEventListener("touchstart", start, {passive:true});
     panel.addEventListener("touchmove", move, {passive:false});
     return () => {
+      window.removeEventListener("keydown",keys);
       panel.removeEventListener("touchstart", start);
       panel.removeEventListener("touchmove", move);
       panels.splice(panels.indexOf(panel),1);
@@ -237,6 +263,7 @@ export function useSheetLock(open: boolean) {
       panel.inert=false;
       syncSheets();
       if (--sheetCount === 0) releasePage();
+      if(manageFocus && previous instanceof HTMLElement && previous.isConnected) previous.focus({preventScroll:true});
     };
   }, [open]);
   return ref;
@@ -249,7 +276,7 @@ export function Sheet(p: { open: boolean; onClose: () => void; children: React.R
     if (p.open) { setMounted(true); const t = setTimeout(() => setOn(true), 20); return () => clearTimeout(t); } // таймер, а не кадры анимации: в фоновой вкладке кадры не идут, и шторка не открывалась
     else { setOn(false); const t = setTimeout(() => setMounted(false), 380); return () => clearTimeout(t); }
   }, [p.open]);
-  useEffect(() => { if (!p.open) return; const k = (e: KeyboardEvent) => { if (e.key === "Escape" && panels.at(-1)===ref.current) p.onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [p.open,p.onClose]);
+  useEffect(() => { if (!p.open) return; const k = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented && !e.isComposing && !document.querySelector("dialog:modal,.photoview") && panels.at(-1)===ref.current) p.onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [p.open,p.onClose]);
   const ref=useSheetLock(mounted);
   useEffect(()=>{
     const panel=ref.current;

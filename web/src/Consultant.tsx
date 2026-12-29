@@ -184,7 +184,7 @@ function ConsultForm({query,context,close}:{query:string;context:ReturnType<type
   const [busy,wait]=useState(false);
   const [result,set]=useState<Result>();
   const [error,setError]=useState("");
-  const panel=useSheetLock(true);
+  const panel=useSheetLock(true,close);
   const dialog=useRef<HTMLDivElement>(null);
   const content=useRef<HTMLDivElement>(null);
   const seq=useRef(0),last=useRef<{value:string;mode:Mode;priority?:number}>({value:"",mode:"analyze"});
@@ -235,13 +235,11 @@ function ConsultForm({query,context,close}:{query:string;context:ReturnType<type
       t1=window.setTimeout(syncViewport,80);
       t2=window.setTimeout(syncViewport,280);
     }
-    function onKey(e:KeyboardEvent){if(e.key==="Escape"){e.preventDefault();close()}}
     syncViewport();
     viewport?.addEventListener("resize",syncViewport);
     viewport?.addEventListener("scroll",syncViewport);
     el.addEventListener("focusin",onFocus);
     el.addEventListener("focusout",onFocus);
-    window.addEventListener("keydown",onKey);
     void submit(query,"work");
     return ()=>{
       seq.current++;
@@ -250,7 +248,6 @@ function ConsultForm({query,context,close}:{query:string;context:ReturnType<type
       viewport?.removeEventListener("scroll",syncViewport);
       el.removeEventListener("focusin",onFocus);
       el.removeEventListener("focusout",onFocus);
-      window.removeEventListener("keydown",onKey);
     };
   },[]);
   const chips=context.taskId?["Оценить бюджет","Проверить риски","Разбери задачу"]:
@@ -264,7 +261,7 @@ function ConsultForm({query,context,close}:{query:string;context:ReturnType<type
     window.dispatchEvent(new Event("consultSelection"));
   }
   return createPortal(<div ref={dialog} className={keyboard?"ai-studio text-chat":"ai-studio"} role="dialog" aria-modal="true" aria-label="XORUS">
-    <div ref={panel} className="ai-viewport">
+    <div ref={panel} tabIndex={-1} className="ai-viewport">
       <div className="ai-status">
         {keyboard && <ParticleSphere variant="mini" state={state} size={72}/>}
         <OperationPill phase={busy?"processing":error?"error":answer?"success":voice.listening?"pending":"idle"}

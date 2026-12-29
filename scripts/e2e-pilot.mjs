@@ -111,6 +111,21 @@ async function run() {
   await buyer.locator("select").selectOption("txt");
   await click(buyer,"Проверить");
   await click(buyer,"Опубликовать");
+  const manage=buyer.getByRole("region",{name:"Управление объявлением"});
+  await click(manage,"Редактировать");
+  const description=manage.getByLabel("Описание и ТЗ");
+  const published=await description.inputValue();
+  await description.fill("Отменённый черновик изменения задачи.");
+  await click(manage,"Отмена");
+  await click(manage,"Редактировать");
+  assert.equal(await description.inputValue(),published);
+  const revised=published+" Указать длительность сцен.";
+  await description.fill(revised);
+  await click(manage,"Сохранить изменения");
+  await buyer.getByText(revised,{exact:true}).first().waitFor();
+  await buyer.reload();
+  await buyer.getByText(revised,{exact:true}).first().waitFor();
+  console.log("PASS edit cancellation and persisted revision");
   await buyer.locator(".task-sheet.on").getByRole("button",{name:"Назад"}).click();
   console.log("PASS mobile switch to customer and publish task");
 
