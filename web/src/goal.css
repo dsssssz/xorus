@@ -75,3 +75,7 @@
   .goal-body{animation:viewIn .16s var(--ease)}
   .goal-path :is(button,a){transition:opacity .15s var(--ease)}
 }
+/* Avoid a one-pixel feedback loop between scroll anchoring and the shrinking category rail. */
+@media(max-width:768px){
+  .feed:has(.goal-body){overflow-anchor:none}
+}
