@@ -206,22 +206,34 @@ const AGE: Record<string, string> = { under18: "14–17 лет", "18+": "18 и �
 const STAGE: Record<string, string> = { accepted: "Ждёт оплаты", held: "На удержании", delivered: "Сдано, на проверке", dispute: "Спор", paid: "Выплачено", split: "Решено 50/50", refunded: "Возврат", cancelled: "Отменена" };
 const REPORT_REASONS = ["Просят фото или встречу", "Просят личные данные", "Зовут в другой мессенджер", "Просят платить вне XORUS", "Угрозы или шантаж", "Оскорбления или давление", "Неподходящий контент (18+)", "Обман или подозрительная задача", "Другое"];
 
-type Intent = { kind: "respond" | "write" | "chats" | "deals" | "profile" | "post" | "publishService" | "report" | "generic"; route?: string; taskId?: number; text?: string };
+type Intent = { site?: "asset" | "order" | number; kind: "respond" | "write" | "chats" | "deals" | "profile" | "post" | "publishService" | "report" | "generic"; route?: string; taskId?: number; text?: string };
 let pendingIntent: Intent | null = null; // что человек хотел сделать до входа (в памяти: страница при входе не перезагружается)
 const askAuth = (i: Intent) => {
   productEvent("auth_started",i.kind);
   window.dispatchEvent(new CustomEvent("xorus-auth", { detail: i }));
 };
-function TaskSheet({open, children}: {open:boolean; children:React.ReactNode}) {
-  const ref = useSheetLock(open);
-  return <div ref={ref} className={"sheet task-sheet" + (open ? " on" : "")} aria-hidden={!open}>
-    <div className="sheet-grab" aria-hidden="true" />
+// Only use Back when this document actually navigated to a task.
+let enteredTask=false;
+window.addEventListener("hashchange",event=>{
+  enteredTask=/^#\/task\//.test(new URL(event.newURL).hash);
+});
+function closeTask(){
+  if(enteredTask && history.length>1)history.back();
+  else go("/");
+}
+function TaskSheet({open, children, drawer=false}: {open:boolean; children:React.ReactNode; drawer?:boolean}) {
+  const ref = useSheetLock(open,closeTask);
+  return <div ref={ref} role="dialog" aria-modal={open} tabIndex={-1} aria-label="Задача"
+    className={(drawer?"drawer":"sheet task-sheet") + (open ? " on" : "")} aria-hidden={!open}>
+    {!drawer && <div className="sheet-grab" aria-hidden="true" />}
     {children}
   </div>;
 }
 
 function AuthForm(p: { customer?: boolean; onIn: (role?: string) => void }) {
   const [register,setRegister]=useState(false);
+  const alive=useRef(false);
+  const [telegram,setTelegram]=useState<"loading"|"ready"|"off"|"error">("loading");
   const [registrationOpen,allowRegistration]=useState<boolean>();
   const [step, setStep] = useState<"start"|"code"|"cloud"|"join"|"login">("start");
   const [challenge, setChallenge] = useState<any>({});
@@ -236,13 +248,21 @@ function AuthForm(p: { customer?: boolean; onIn: (role?: string) => void }) {
   const [f, setF] = useState<any>({ login: "", password: "", name: "", role: p.customer ? "customer" : "teen", ageBand: "", terms: false });
   const [e, setE] = useState(""); const [busy, setBusy] = useState(false); const [resetMode, setResetMode] = useState(false);
   const [browserCheck,enableBrowserCheck]=useState(false);
-  useEffect(() => {
+  const methods = () => {
+    setTelegram("loading");
     call("/health").then(h => {
+      if(!alive.current)return;
+      setTelegram(h.tg===true?"ready":"off");
       setSupport(h.supportEmail||"");
       allowRegistration(h.registrationOpen===true);
       setEmailLoginEnabled(!!h.emailLoginEnabled);
       enableBrowserCheck(h.kupolVersion>=3);
-    }).catch(() => {});
+    }).catch(() => {if(alive.current)setTelegram("error")});
+  };
+  useEffect(() => {
+    alive.current=true;
+    methods();
+    return ()=>{alive.current=false};
   }, []);
   const startEmailLogin = async () => {
     if (busy || !emailInput.trim()) return;
@@ -255,7 +275,7 @@ function AuthForm(p: { customer?: boolean; onIn: (role?: string) => void }) {
   };
   const set = (k: string, v: any) => setF((x: any) => ({ ...x, [k]: v }));
   const submit = async (action: typeof step) => {
-    if (busy) return;
+    if (busy || (action==="login" && (!f.login.trim() || !f.password)) || (action==="start" && telegram!=="ready")) return;
     setBusy(true); setE("");
     let popup:Window|null=null;
     try {
@@ -265,6 +285,7 @@ function AuthForm(p: { customer?: boolean; onIn: (role?: string) => void }) {
           if (popup) popup.opener=null;
         } catch { popup=null; }
         const ch=await call("/auth/tg/start",{});
+        if(!alive.current){popup?.close();return}
         setChallenge(ch); setStep("code"); setCode("");
         if (popup) popup.location.replace(ch.url);
         else window.location.assign(ch.url);
@@ -275,6 +296,7 @@ function AuthForm(p: { customer?: boolean; onIn: (role?: string) => void }) {
         : action==="code" ? await call("/auth/tg/verify",{token:challenge.token,code})
         : action==="cloud" ? await call("/auth/tg/cloud-password",{challengeId:challenge.challengeId,password:f.password})
         : await call("/auth/tg/complete",{onboardingToken:challenge.onboardingToken,name:f.name,role:f.role,ageBand:f.ageBand,terms:f.terms,browserKey:device});
+      if(!alive.current)return;
       if(result.needOnboarding && !registrationOpen){setStep("start");setE("Регистрация закрыта");return}
       if (result.needOnboarding || result.needCloudPassword) {
         setChallenge(result); setStep(result.needOnboarding?"join":"cloud");
@@ -292,17 +314,19 @@ function AuthForm(p: { customer?: boolean; onIn: (role?: string) => void }) {
     <div className="auth-mark"><PlatinumX animated h={step==="start" ? 54 : 34} /></div>
     <h1 className="h1">{step==="join"?"Имя":step==="cloud"?"Облачный пароль":step==="code"?"Код из Telegram":step==="start" && register?"Регистрация в XORUS":"Вход в XORUS"}</h1>
     {step==="start" && <>
-      <button className="btn black wide" disabled={busy} onClick={()=>submit("start")}>
+      {telegram==="ready" ? <button className="btn black wide" disabled={busy} aria-busy={busy} onClick={()=>submit("start")}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <path d="M21.8 2.4 2.3 10c-1.3.5-1.3 1.3-.2 1.7l5 1.6 1.9 6c.2.6.6.7 1.1.2l2.8-2.7 5.2 3.8c.9.5 1.5.2 1.7-.8L23 3.5c.2-1-.3-1.5-1.2-1.1ZM9.7 17.6l-1.1-4.7 10.6-6.6-8.8 8.1Z"/>
         </svg>
-        {register?"Создать аккаунт через Telegram":"Получить код в Telegram"}
-      </button>
+        {busy?"Запрашиваем код…":register?"Создать аккаунт через Telegram":"Получить код в Telegram"}
+      </button> : telegram==="error" ? <div role="alert">Не удалось проверить способы входа.
+        <button className="btn line wide" onClick={methods}>Повторить</button>
+      </div> : <p role="status" className="sub">{telegram==="loading"?"Проверяем способы входа…":"Вход через Telegram недоступен."}</p>}
       {register
         ? <button type="button" className="btn text wide sm auth-switch" disabled={busy} onClick={()=>setRegister(false)}><span>Уже есть аккаунт? <b>Войти</b></span></button>
         : <>
-            {registrationOpen?<button type="button" className="btn text wide sm auth-switch" disabled={busy} onClick={()=>setRegister(true)}><span>Нет аккаунта? <b>Зарегистрироваться</b></span></button>:registrationOpen===false&&<p className="sub">Регистрация закрыта. Лента открыта для просмотра.</p>}
-            <button className="btn text wide sm auth-login-link" disabled={busy} onClick={()=>{setE("");setStep("login");}}>Войти по логину</button>
+            {registrationOpen && telegram==="ready"?<button type="button" className="btn text wide sm auth-switch" disabled={busy} onClick={()=>setRegister(true)}><span>Нет аккаунта? <b>Зарегистрироваться</b></span></button>:registrationOpen===false&&<p className="sub">Регистрация закрыта. Лента открыта для просмотра.</p>}
+            <button className={telegram==="ready"?"btn text wide sm auth-login-link":"btn black wide"} disabled={busy} onClick={()=>{setE("");setStep("login");}}>Войти по логину</button>
           </>}
     </>}
     {step==="code" && <>
@@ -381,8 +405,10 @@ function AuthForm(p: { customer?: boolean; onIn: (role?: string) => void }) {
         ) : (<>
           <label className="field"><span>Логин</span><input className="input" autoComplete="username" value={f.login} autoCapitalize="none" autoCorrect="off" onChange={(x) => set("login", x.target.value)} /></label>
           <label className="field"><span>Пароль</span><input className="input" type="password" autoComplete="current-password" value={f.password} onChange={(x) => set("password", x.target.value)} onKeyDown={(x) => { if (x.key === "Enter") submit("login"); }} /></label>
-          <button className="btn black wide" disabled={busy} onClick={()=>submit("login")}>Войти</button>
-          <button className="btn text wide" onClick={()=>setResetMode(true)}>Не помнишь пароль?</button>
+          <button className="btn black wide" disabled={busy||!f.login.trim()||!f.password} aria-busy={busy} onClick={()=>submit("login")}>{busy?"Входим…":"Войти"}</button>
+          {telegram==="ready" || emailLoginEnabled
+            ? <button className="btn text wide" disabled={busy} onClick={()=>setResetMode(true)}>Не помнишь пароль?</button>
+            : <p className="sub">Восстановление по коду недоступно. Обратись в поддержку.</p>}
         </>)}
     </>}
     {e && <div role="alert" className="err">{e}</div>}
@@ -1428,7 +1454,7 @@ function TaskDetail(p: { id: number; me: Me | null; onReport: (t: { taskId: numb
   const body = !t ? <div className="empty">{detailError ? <><p role="status">{detailError}</p><a className="btn line sm" href="#/">К ленте задач</a></> : <><XLoader />Загружаем…</>}</div> : (
     <div className="view brief-contract">
       <div className="task-tools">
-        <button className="iconbtn" aria-label="Назад" onClick={() => history.length > 1 ? history.back() : go("/")}><Icon n={p.asDrawer ? "x" : "back"} /></button>
+        <button className="iconbtn" aria-label="Назад" onClick={closeTask}><Icon n={p.asDrawer ? "x" : "back"} /></button>
         {compact && <div className="brief-meta"><span>{t.cat}</span>{ago(t.createdAt)}</div>}
         <Bookmark active={saved.includes(t.id)} toggle={() => toggle(t.id)} />
         {shareable && <ShareTask task={t}/>}
@@ -2345,7 +2371,7 @@ function CloudPassword() {
 
 function TgBlock() {
   const [st, setSt] = useState<any>(null); const [url, setUrl] = useState(""); const [busy, setBusy] = useState(false);
-  const load = useCallback(() => { call("/tg/status").then(setSt).catch(() => setSt({ enabled: false, linked: false })); }, []);
+  const load = useCallback(() => { call("/health").then(h => h.tg ? call("/tg/status") : { enabled: false, linked: false }).then(setSt).catch(() => setSt({ enabled: false, linked: false })); }, []);
   useEffect(load, []);
   usePoll(() => { if (url && st && !st.linked) load(); }, 3000, [url, st?.linked],false,load);
   useEffect(() => { if (st?.linked && url) { setUrl(""); toast("Telegram подключён"); } }, [st?.linked]);
@@ -2369,7 +2395,7 @@ function TgBlock() {
         <p style={{ margin: 0 }}>Бот уведомляет о сообщениях, офферах, оплате, выплатах и проверках без текста переписки.</p>
         {st?.identity && <p className="mut">Отключение уведомлений не меняет вход через Telegram.</p>}
         {!st ? <div className="mut" style={{ marginTop: 8 }}>Проверяем…</div> : !st.enabled ? (
-          <div className="tgrow"><button className="btn line" disabled>Скоро</button></div>
+          <p className="mut">Подключение Telegram сейчас недоступно.</p>
         ) : action ? (
           <form onSubmit={e=>{e.preventDefault();submit();}}>
             <label className="field"><span>Текущий пароль XORUS</span>
@@ -2568,8 +2594,19 @@ function Profile(p: { me: Me; refreshMe: () => void; onLogout: () => void }) {
 }
 
 function Notifications(p: { open: boolean; onClose: () => void; onRead: () => void }) {
-  const [items, setItems] = useState<any[]>([]);
-  useEffect(() => { if (p.open) call("/notifications", {}).then((r: any) => { setItems(r.items); p.onRead(); }).catch(() => {}); }, [p.open]);
+  const [items, setItems] = useState<any[] | null>(null);
+  const [failure,setFailure] = useState("");
+  const [retry,setRetry] = useState(0);
+  useEffect(() => {
+    if (!p.open) return;
+    let current=true;
+    setItems(null);
+    setFailure("");
+    call("/notifications", {}).then(r => {
+      if(current){ setItems(r.items); p.onRead(); }
+    }).catch(x=>{ if(current)setFailure(err(x)); });
+    return ()=>{ current=false; };
+  }, [p.open,retry]);
   const goLink = (l: string, id?: number) => {
     if (id) call("/notifications/" + id + "/read", {}).catch(() => {});
     p.onClose();
@@ -2584,8 +2621,12 @@ function Notifications(p: { open: boolean; onClose: () => void; onRead: () => vo
   };
   return (
     <Sheet open={p.open} onClose={p.onClose} label="Уведомления">
-      <h2 className="h2" style={{ marginBottom: 10 }}>Уведомления</h2>
-      {items.length ? items.map((n) => <button key={n.id} className="logi" style={{ display: "block", width: "100%", textAlign: "left", fontWeight: n.read ? 400 : 700 }} onClick={() => goLink(n.link, n.id)}>{n.text}<br /><span className="mut" style={{ fontWeight: 400 }}>{ago(n.at)} назад</span></button>) : <div className="empty">Нет уведомлений</div>}
+      <div className="sect">
+        <h2 className="h2">Уведомления</h2>
+        <button className="iconbtn" aria-label="Закрыть" onClick={p.onClose}><Icon n="x"/></button>
+      </div>
+      {failure ? <DownNote big message={failure} onRetry={()=>setRetry(n=>n+1)}/> :
+        !items ? <RouteFallback/> : items.length ? items.map((n) => <button key={n.id} className="logi" style={{ display: "block", width: "100%", textAlign: "left", fontWeight: n.read ? 400 : 700 }} onClick={() => goLink(n.link, n.id)}>{n.text}<br /><span className="mut" style={{ fontWeight: 400 }}>{ago(n.at)} назад</span></button>) : <div className="empty">Нет уведомлений</div>}
     </Sheet>
   );
 }
@@ -3047,16 +3088,23 @@ function ModLog() {
   return <div className="page view" style={{ maxWidth: 900 }}><h1 className="h1" style={{ margin: "14px 0" }}>Журнал</h1><div className="note" style={{ marginBottom: 12 }}>Журнал фиксирует все действия по делам. Изменение и удаление записей запрещены.</div><div className="card">{log.map((l) => <div key={l.id} className="logi"><b>{dateTime(l.at)}</b> · {l.caseId ? <a href={"#/mod/case/" + l.caseId}>дело № {l.caseId}</a> : l.action === "verify_customer" ? "Профиль подтверждён" : "Отметка снята"} · <Nick name={l.actor} role={l.actorRole} /> · {l.detail}</div>)}</div></div>;
 }
 function ModUsers() {
-  const [users, setUsers] = useState<any[]>([]);
-  const load = () => call("/mod/users").then((r: any) => setUsers(r.users)).catch(() => {});
+  const [users, setUsers] = useState<any[] | null>(null);
+  const [failure, setFailure] = useState("");
+  const load = () => {
+    setFailure("");
+    return call("/mod/users").then((r: any) => setUsers(r.users)).catch(x => setFailure(err(x)));
+  };
   useEffect(() => { load(); }, []);
   return (
     <div className="page view" style={{ maxWidth: 900 }}>
       <h1 className="h1" style={{ margin: "14px 0" }}>Аккаунты</h1>
-      <div className="card">{users.map((u) => (
-        <div key={u.id} className="logi" style={{ display: "flex", alignItems: "center", gap: 10 }}>
+      {failure ? <DownNote big message={failure} onRetry={load}/> : !users ? <RouteFallback/> :
+       !users.length ? <p className="empty">Нет аккаунтов</p> :
+       <div className="card mod-accounts">{users.map((u) => (
+        <div key={u.id} className="logi">
           <Avatar name={u.name} size={34} />
           <div style={{ flex: 1, minWidth: 0 }}><b><Nick name={u.name} role={u.role} /></b> <span className="mut">@{u.login} · {ROLE[u.role]}{u.ageBand ? " · " + AGE[u.ageBand] : ""} · {UST[u.status] || u.status}{u.falseReports ? " · ложных жалоб: " + u.falseReports : ""}</span></div>
+          <div className="mod-user-actions">
           {u.role === "customer" && u.status === "active" && typeof u.verified === "boolean" &&
             <button className="btn line sm" onClick={async () => {
               if (!confirm((u.verified ? "Снять отметку проверки у " : "Подтвердить проверку профиля ") + u.name + "?")) return;
@@ -3076,8 +3124,9 @@ function ModUsers() {
             </div>}
           {u.role === "teen" && !u.consent && <button className="btn sm black" onClick={async () => { try { await call("/mod/users/" + u.id + "/consent", {}); toast("Согласие отмечено"); load(); } catch (x) { toast(err(x)); } }}>Отметить согласие</button>}
           {(u.role === "teen" || u.role === "customer") && <button className="btn sm line" onClick={async () => { const reason = window.prompt("Что насторожило? Это попадёт в журнал дела"); if (!reason) return; try { const r: any = await call("/mod/users/" + u.id + "/case", { reason }); go("/mod/case/" + r.id); } catch (x) { toast(err(x)); } }}>Открыть дело</button>}
+          </div>
         </div>
-      ))}</div>
+      ))}</div>}
     </div>
   );
 }
@@ -3092,6 +3141,7 @@ function App() {
   useEffect(initTelegramWebApp, []);
   useEffect(() => syncTelegramBackButton(route), [route]);
   const [me, setMe] = useState<Me | null>(null); const [ready, setReady] = useState(false);
+  const [siteIntent, setSiteIntent] = useState<Intent["site"]>();
   const [createService, setCreateService] = useState(false);
   const marketMotion = useRef<SilverMemory>(null);
   const filters = useFeedFilters(me?.user.id??0,route==="/services");
@@ -3104,7 +3154,15 @@ function App() {
   const [gate,setGate]=useState<number|null>(null);
   const [bell, setBell] = useState(false); const [qOpen, setQOpen] = useState(false); const [report, setReport] = useState<any>(null);
   const [authIntent, setAuthIntent] = useState<Intent | null>(null); const [down, setDown] = useState("");
-  const refreshMe = useCallback(() => { if (!auth.token) { setMe(null); setReady(true); return; } call<Me>(document.visibilityState === "visible" ? "/me?visible=1" : "/me").then((m) => { setMe(m); setDown(""); setReady(true); }).catch((x) => { setDown(err(x)); setReady(true); }); }, []);
+  const meRequest = useRef(0);
+  const refreshMe = useCallback(() => {
+    const token=auth.token, id=++meRequest.current;
+    if (!token) { setMe(null); setReady(true); return; }
+    const current = () => token===auth.token && id===meRequest.current;
+    call<Me>(document.visibilityState === "visible" ? "/me?visible=1" : "/me")
+      .then(m => { if(current()){setMe(m);setDown("");setReady(true);} })
+      .catch(x => { if(current()){setDown(err(x));setReady(true);} });
+  }, []);
   useLive(me?.live && !me.mfa?.required && me.user.status!=="banned"?me.user.id:undefined);
   usePoll(refreshMe, 20000, [],true);
   useEffect(()=>{
@@ -3115,7 +3173,15 @@ function App() {
     navigator.serviceWorker?.addEventListener("message",open);
     return ()=>navigator.serviceWorker?.removeEventListener("message",open);
   },[me?.user.id]);
-  useEffect(() => { const f = () => setMe(null); window.addEventListener("xorus-logout", f); const g = () => setQOpen(true); window.addEventListener("xorus-questions", g); return () => { window.removeEventListener("xorus-logout", f); window.removeEventListener("xorus-questions", g); }; }, []);
+  useEffect(() => {
+    const f = () => {
+      pendingIntent=null;
+      setMe(null);
+      setSiteIntent(undefined);
+      setDown("");
+      setReady(true);
+    };
+    window.addEventListener("xorus-logout", f); const g = () => setQOpen(true); window.addEventListener("xorus-questions", g); return () => { window.removeEventListener("xorus-logout", f); window.removeEventListener("xorus-questions", g); }; }, []);
   const scrollSection = route.startsWith("/task/") ? "" : route.split("/")[1];
   useEffect(() => { window.scrollTo({ top: 0 }); }, [scrollSection]);
   useEffect(() => { const f = (e: any) => setAuthIntent(e.detail as Intent); window.addEventListener("xorus-auth", f); return () => window.removeEventListener("xorus-auth", f); }, []);
@@ -3133,7 +3199,7 @@ function App() {
     if (role === "teen" && (i.kind === "respond" || i.kind === "write")) return;
     pendingIntent = null;
     if ((i.kind === "respond" || i.kind === "write") && role === "customer") toast("Отклики доступны исполнителям. Для публикации задачи — «+».");
-    else if (i.kind === "post" && role === "teen") { toast("Задачи публикуют заказчики. Выбирай задачу в ленте."); go("/"); }
+    else if (i.kind === "post" && role === "teen") void createTask();
     else if (i.kind === "publishService" && role === "teen") setCreateService(true);
     else if (i.kind === "report") toast("Отправка жалобы доступна.");
   }, [me]);
@@ -3142,8 +3208,8 @@ function App() {
   const onGuestIn = (role?: string) => {
     const i = authIntent; pendingIntent = i; setAuthIntent(null);
     if (role === "moderator") { pendingIntent = null; go("/mod"); }
-    else if (i?.route) go(i.route);
-    else if ((route.split("/").filter(Boolean)[0] || "") !== "task") go("/");
+    else if (i?.route) {setSiteIntent(i.site);go(i.route);}
+    else if (!/^\/(task\/|radar$|sites$)/.test(route)) go("/");
     refreshMe();
   };
   if (!me && auth.token && down) return <><div className="view" style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: "24px 18px" }}><div style={{ maxWidth: 420, textAlign: "center" }}><Wordmark size={30} /><DownNote big message={down} onRetry={refreshMe} /></div></div><Toaster /></>;
@@ -3188,10 +3254,10 @@ function App() {
         {wide ? <GuestNav route={route}/> : <GuestHead />}
         <div className="route-view" key={gtid ? "feed" : gseg[0] || "feed"}><Suspense fallback={<RouteFallback />}>{gscreen}</Suspense></div>
         {wide ? (<>
-          <div className={"scrim" + (gtid ? " on" : "")} style={{ top: 64, zIndex: 39 }} onClick={() => go("/")} />
-          <aside className={"drawer" + (gtid ? " on" : "")} aria-hidden={!gtid}>{gtid ? <Suspense fallback={<InlineFallback />}><TaskDetail id={gtid} me={null} onReport={() => {}} asDrawer /></Suspense> : null}</aside>
+          <div className={"scrim" + (gtid ? " on" : "")} style={{ top: 64, zIndex: 39 }} onClick={closeTask} />
+          <TaskSheet drawer open={!!gtid}>{gtid ? <Suspense fallback={<InlineFallback />}><TaskDetail id={gtid} me={null} onReport={() => {}} asDrawer /></Suspense> : null}</TaskSheet>
         </>) : (<>
-          <div className={"scrim" + (gtid ? " on" : "")} style={{ zIndex: 59 }} onClick={() => go("/")} />
+          <div className={"scrim" + (gtid ? " on" : "")} style={{ zIndex: 59 }} onClick={closeTask} />
           <TaskSheet open={!!gtid}>
             {gtid ? <Suspense fallback={<InlineFallback />}><TaskDetail id={gtid} me={null} onReport={() => {}} asDrawer /></Suspense> : null}
           </TaskSheet>
@@ -3234,7 +3300,7 @@ function App() {
   else if (seg[0] === "profile") screen = <Profile me={me} refreshMe={refreshMe} onLogout={logout} />;
   else if (seg[0] === "appeal") screen = <div className="page view" style={{ maxWidth: 680 }}><div style={{ display: "flex", alignItems: "center", gap: 12, margin: "14px 0" }}><button className="iconbtn" aria-label="Назад" onClick={() => go("/profile")}><Icon n="back" /></button><h1 className="h2" style={{ margin: 0 }}>Обжаловать решение</h1></div><Appeals onChanged={refreshMe} /></div>;
   else if (seg[0] === "radar") screen = <RadarView me={me} />;
-  else if (seg[0] === "sites") screen = <SitesView me={me} />;
+  else if (seg[0] === "sites") screen = <SitesView me={me} resume={siteIntent} consumed={()=>setSiteIntent(undefined)} />;
   else if (seg[0] === "new" && role === "customer") screen = <LiveContractComposer onPublished={id=>go("/task/"+id)} rates={me.platform} key={me.user.id} uid={me.user.id} cats={me.platform?.cats||CATS} market={me.market}/>;
   else screen = <Feed createService={createService} serviceOpened={() => setCreateService(false)} marketMotion={marketMotion} filters={filters} me={me} wide={wide} onQuestions={() => setQOpen(true)} />;
   const selectSkin = async (id: CardSkinId) => {
@@ -3258,10 +3324,10 @@ function App() {
       {!!me.until&&me.until>Date.now()&&<div className="note ops-hold">Проверка до {dateTime(me.until)} · общение и новые заказы временно ограничены. <a className="btn line sm" href="#/help">Поддержка</a></div>}
       <div className="route-view" key={tid ? "feed" : route.split("/").slice(1,3).join("/") || "feed"}><Suspense fallback={<RouteFallback />}>{screen}</Suspense></div>
       {role !== "moderator" && (wide ? (<>
-        <div className={"scrim" + (tid ? " on" : "")} style={{ top: 64, zIndex: 39 }} onClick={() => go("/")} />
-        <aside className={"drawer" + (tid ? " on" : "")} aria-hidden={!tid}>{tid ? <Suspense fallback={<InlineFallback />}><TaskDetail id={tid} me={me} onReport={setReport} asDrawer /></Suspense> : null}</aside>
+        <div className={"scrim" + (tid ? " on" : "")} style={{ top: 64, zIndex: 39 }} onClick={closeTask} />
+        <TaskSheet drawer open={!!tid}>{tid ? <Suspense fallback={<InlineFallback />}><TaskDetail id={tid} me={me} onReport={setReport} asDrawer /></Suspense> : null}</TaskSheet>
       </>) : (<>
-        <div className={"scrim" + (tid ? " on" : "")} style={{ zIndex: 59 }} onClick={() => go("/")} />
+        <div className={"scrim" + (tid ? " on" : "")} style={{ zIndex: 59 }} onClick={closeTask} />
         <TaskSheet open={!!tid}>
           {tid ? <Suspense fallback={<InlineFallback />}><TaskDetail id={tid} me={me} onReport={setReport} asDrawer /></Suspense> : null}
         </TaskSheet>

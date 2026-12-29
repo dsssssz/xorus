@@ -204,7 +204,11 @@ function Popup({ title, close, children }: { title: string; close: () => void; c
   );
 }
 
-export function SitesView({ me }: { me?: any }) {
+type SiteIntent = "asset" | "order" | number;
+function signIn(site:SiteIntent) {
+  window.dispatchEvent(new CustomEvent("xorus-auth",{detail:{kind:"generic",route:"/sites",site}}));
+}
+export function SitesView({ me, resume, consumed }: { me?: any; resume?: SiteIntent; consumed?:()=>void }) {
   const compact = useCompactLayout();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [kind, setKind] = useState<"asset" | "order">("asset");
@@ -220,7 +224,16 @@ export function SitesView({ me }: { me?: any }) {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [demoPreview, setDemoPreview] = useState<DemoExample | null>(null);
 
+  useEffect(()=>{
+    if (!me || resume===undefined) return;
+    if (typeof resume==="number") setSelectedId(resume);
+    else { setKind(resume); setPublishing(true); }
+    consumed?.();
+  },[me,resume,consumed]);
+
+  const request = useRef(0);
   const load = useCallback(async () => {
+    const seq=++request.current;
     setLoading(true);
     setErr("");
     try {
@@ -232,16 +245,17 @@ export function SitesView({ me }: { me?: any }) {
       if (sort) qs.set("sort", sort);
       if (query.trim()) qs.set("q", query.trim());
       const res = await call<{ listings: SiteListing[] }>("/sites?" + qs.toString());
-      setListings(res.listings || []);
+      if (seq===request.current) setListings(res.listings || []);
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : "Не удалось загрузить каталог «Сайты»");
+      if (seq===request.current) setErr(e instanceof ApiError ? e.message : "Не удалось загрузить каталог «Сайты»");
     } finally {
-      setLoading(false);
+      if (seq===request.current) setLoading(false);
     }
   }, [kind, mine, me, niche, budget, sort, query]);
 
   useEffect(() => {
     void load();
+    return () => { request.current++; };
   }, [load]);
 
   const filtered = mine || query.trim() || budget || niche !== "Все ниши";
@@ -261,9 +275,7 @@ export function SitesView({ me }: { me?: any }) {
             + Разместить лот
           </button>
         ) : (
-          <a className="s5-btn-pos" href="#/login">
-            Разместить лот
-          </a>
+          <button className="s5-btn-pos" onClick={()=>signIn(kind)}>Разместить лот</button>
         ))}
       </div>
 
@@ -271,10 +283,10 @@ export function SitesView({ me }: { me?: any }) {
         <div className="s5-sites-tabs" role="group" aria-label="Раздел каталога">
           <SilverBubble />
           <button type="button" aria-pressed={kind === "asset" && !mine} onClick={() => { setKind("asset"); setMine(false); }}>
-            Готовые сайты
+            <span className="s5-tab-full">Готовые сайты</span><span className="s5-tab-short">Готовые</span>
           </button>
           <button type="button" aria-pressed={kind === "order" && !mine} onClick={() => { setKind("order"); setMine(false); }}>
-            Заказы на сайты
+            <span className="s5-tab-full">Заказы на сайты</span><span className="s5-tab-short">Заказы</span>
           </button>
           {me && (
             <button type="button" aria-pressed={mine} onClick={() => setMine((m) => !m)}>
@@ -288,7 +300,7 @@ export function SitesView({ me }: { me?: any }) {
         <input
           type="search"
           aria-label="Поиск по сайтам"
-          placeholder="Название, город или ниша"
+          placeholder={compact ? "Название или город" : "Название, город или ниша"}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
@@ -331,7 +343,7 @@ export function SitesView({ me }: { me?: any }) {
               + Разместить лот
             </button>
           ) : (
-            <a className="s5-btn-pos" href="#/login">Разместить лот</a>
+            <button className="s5-btn-pos" onClick={()=>signIn(kind)}>Разместить лот</button>
           )}
         </div>
       ) : (
@@ -505,9 +517,12 @@ function PublishListingDialog({
   const [cover, setCover] = useState("detailing");
   const [description, setDescription] = useState("");
   const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState("");
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return;
+    setFailure("");
     setBusy(true);
     try {
       const res = await call<{ ok: boolean; id: number }>("/sites", {
@@ -528,7 +543,7 @@ function PublishListingDialog({
       toast("Лот опубликован в каталоге «Сайты»");
       onCreated(kind, res.id);
     } catch (err) {
-      toast(err instanceof ApiError ? err.message : "Не удалось опубликовать лот");
+      setFailure(err instanceof ApiError ? err.message : "Не удалось опубликовать лот");
     } finally {
       setBusy(false);
     }
@@ -549,7 +564,7 @@ function PublishListingDialog({
 
         <label className="s5-field">
           Заголовок *
-          <input value={title} onChange={(e) => setTitle(e.target.value)} required minLength={5} maxLength={120} placeholder={kind === "asset" ? "Сайт автосервиса с калькулятором ТО" : "Лендинг студии полировки в Краснодаре"} />
+          <input value={title} onChange={(e) => setTitle(e.target.value)} required minLength={5} maxLength={120} placeholder={kind === "asset" ? "Сайт автосервиса" : "Лендинг студии полировки"} />
         </label>
 
         <div className="s5-form-grid">
@@ -621,6 +636,7 @@ function PublishListingDialog({
           <textarea value={description} onChange={(e) => setDescription(e.target.value)} required minLength={15} maxLength={1500} placeholder="Состав проекта, требования и результат" />
         </label>
 
+        {failure && <div className="err" role="alert" ref={el => { el?.nextElementSibling?.scrollIntoView({block:"nearest"}); }}>{failure}</div>}
         <div className="s5-pv-actions">
           <button type="submit" className="s5-btn-pos" disabled={busy}>
             {busy ? "Публикуем..." : "Опубликовать лот"}
@@ -836,7 +852,7 @@ function ListingDetailsDialog({
           ) : !me ? (
             <div className="s5-pv-box" style={{ marginTop: 14 }}>
               <strong>Войди, чтобы забронировать или откликнуться</strong>
-              <a className="s5-btn-pos" href="#/login" onClick={close}>Разместить лот</a>
+              <button className="s5-btn-pos" onClick={()=>{close();signIn(listing.id)}}>Войти и продолжить</button>
             </div>
           ) : listing.status === "open" ? (
             <div className="s5-bookings">

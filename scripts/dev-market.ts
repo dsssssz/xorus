@@ -211,6 +211,12 @@ if (import.meta.main) {
     // Fixture-only adult with synthetic verification. Strict eligibility is enabled
     // after demo seeding, before the first browser request. No real mail or gateway.
     api.env.XORUS_PILOT = "1";
+    if (process.env.XORUS_E2E_UI==="1") {
+      api.env.XORUS_STUDIO="1";
+      api.env.XORUS_STUDIO_MEDIA="0";
+      api.env.XORUS_TG_TOKEN=undefined;
+      api.env.XORUS_TG_SECRET=undefined;
+    }
     api.env.PAYMENTS_MODE = "test";
     const pw = makeHash("Pilot-Fixture!42");
     api.run(

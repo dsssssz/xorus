@@ -14,6 +14,8 @@
     pointer-events: none;
   }
 
+  .app .tabbar .ai-float { pointer-events:auto }
+
   .tabbar-capsule {
     flex: 1;
     min-width: 0;

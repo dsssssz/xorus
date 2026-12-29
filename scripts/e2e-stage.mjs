@@ -21,7 +21,10 @@ try {
     const button=name=>page.getByRole("button",{name,exact:true});
     await page.goto(origin);
     await button("Войти").first().click();
+    await page.getByText("Вход через Telegram недоступен.",{exact:true}).waitFor();
+    assert.equal(await button("Получить код в Telegram").count(),0);
     await button("Войти по логину").first().click();
+    await page.getByText("Восстановление по коду недоступно.",{exact:false}).waitFor();
     await page.locator("[autocomplete=username]").fill(login);
     await page.locator("[autocomplete=current-password]").fill(process.env["TEST_"+login.toUpperCase()]);
     const result=page.waitForResponse(origin+"/api/auth/login");

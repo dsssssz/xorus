@@ -43,3 +43,66 @@
  #root .app .mhead{min-height:48px}
 }
 .account-preferences .profile-logout{display:block!important;min-height:44px;margin:12px auto 0;color:#a62329!important;background:none;border:none;font-weight:600}
+
+/* A fixed nav needs space both at the end of a page and above sticky actions. */
+@media (max-width:768px) {
+  html:has(.tabbar) { scroll-padding-bottom:calc(90px + var(--safe-b)) }
+  #root .app .tabbar { bottom:calc(12px + var(--safe-b)) }
+  .app:has(.tabbar) .modbar {
+    bottom:calc(82px + var(--safe-b));
+    padding:8px 0;
+    grid-template-columns:repeat(auto-fit,minmax(84px,1fr));
+    z-index:2;
+  }
+  .app:has(.tabbar) .modbar .btn { white-space:normal; overflow-wrap:normal }
+  #root .app .site-hub .s5-sites-tools {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) var(--x-hit);
+    align-items:center;
+    gap:8px;
+  }
+  #root .app .site-hub .s5-sites-tools input { width:100%; grid-column:1 }
+  #root .app .site-hub .s5-sites-tools select { width:100%; grid-column:1/-1 }
+  #root .app .site-hub .s5-sites-tools .site-filter { width:var(--x-hit); height:var(--x-hit) }
+}
+@media (max-width:354px) {
+  #root .app .tabbar { left:8px; right:8px; gap:6px }
+  #root .app .tabbar .plus { width:48px; height:48px }
+  #root .app .tabbar #x-assistant-bottom-slot { flex-basis:48px }
+  #root .app .tabbar .tabbar-capsule .tab { letter-spacing:-.02em }
+}
+.mod-accounts .logi { display:grid; grid-template-columns:34px minmax(0,1fr) minmax(0,55%); align-items:center; gap:10px; padding-block:14px }
+.mod-accounts .logi > div { overflow-wrap:anywhere }
+.mod-user-actions { display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end }
+.mod-user-actions .pilot-review { display:contents }
+.mod-user-actions .btn { max-width:100%; white-space:normal; text-align:center }
+.mod-user-actions:empty { display:none }
+@media(max-width:680px) {
+  .mod-accounts .logi { grid-template-columns:34px minmax(0,1fr) }
+  .mod-user-actions { grid-column:1/-1 }
+  .mod-user-actions .btn { flex:1 1 auto }
+}
+@layer actions {
+  #root .modbar .btn, #root .mod-user-actions .btn {
+    height:auto!important; min-height:var(--x-hit)!important; white-space:normal!important;
+    padding:8px 10px!important; line-height:1.25!important; overflow-wrap:normal!important;
+  }
+  @media(max-width:768px) {
+    #root .app .modbar button.btn:is(.black,.line,.ghost) { padding-inline:3px!important; font-size:13px!important }
+    #root .app .site-hub .s5-sites-tabs button { min-height:var(--x-hit)!important }
+  }
+  #root .app :is(.tabbar button,.tabbar a,.mhead button,.ai-float,.uw-title,.uw-action,.bookmark,.filters-button,.s5-sites-tabs button,.mobile-more):focus-visible,
+  #root .app .feed .x-dock .finder:has(input:focus-visible),
+  .sheet .mobile-actions button:focus-visible,.ai-controls button:focus-visible {
+    outline:2px solid #465568!important; outline-offset:2px!important;
+  }
+  #root .app .uw-title:focus-visible { outline-offset:-2px!important }
+  @media(prefers-reduced-motion:reduce) {
+    #root .app :is(.tabbar .tab,.plus,.uw-action,.bookmark,.filters-button,.s5-sites-tabs button),
+    .sheet,.drawer,.scrim { transition:none!important; animation:none!important }
+  }
+}
+
+.xr-dialog .xr-sheet { padding:0 clamp(14px,4vw,22px) calc(16px + var(--safe-b)) }
+.sh-popup .sh-inner { padding-bottom:calc(16px + var(--safe-b)) }
+.logi > a { display:inline-flex; align-items:center; min-height:24px }

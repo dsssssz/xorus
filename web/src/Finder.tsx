@@ -1,6 +1,6 @@
 import {shortcut} from "./CommandPalette";
 import React,{useEffect,useId,useRef,useState} from "react";
-import {Icon,rub,plural,toast} from "./ui";
+import {Icon,rub,plural,toast,useWide} from "./ui";
 
 import type {TaskHit} from "./taskSearch";
 
@@ -36,7 +36,8 @@ export function Finder({category,ai,uid=0,route,mobile,hits,onCommand,query,chan
   const active=show?results[selected]:undefined;
   const services=route==="/services";
   const label=(services?"Поиск услуг":"Поиск объявлений")+(category?": "+category:"");
-  const placeholder=ai?.active?"Опиши задачу для ИИ…":mobile?label:
+  const {w}=useWide();
+  const placeholder=ai?.active?"Опиши задачу…":mobile?(w<375||category ? (services?"Поиск услуг":"Поиск") : label):
     services?"Найти услугу":ai?"Найти объявление или описать для ИИ":"Найти объявление";
   useEffect(()=>{
     const el=input.current;
