@@ -654,6 +654,16 @@ export class XorusDB {
       this.sql.exec("ALTER TABLE files ADD COLUMN upload_key TEXT");
     this.sql.exec("CREATE UNIQUE INDEX IF NOT EXISTS deal_upload_key ON files(owner_id,ref_id,upload_key) WHERE upload_key IS NOT NULL");
   }
+  // Match the keys used by service cards, conversations and deal history.
+  private ensureHistoryIndexes() {
+    this.sql.exec("CREATE INDEX IF NOT EXISTS artist_history ON deals(teen_id,stage,customer_id)");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS deals_by_chat ON deals(chat_id)");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS offers_by_chat ON offers(chat_id)");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS events_by_deal ON deal_events(deal_id)");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS versions_by_deal ON deal_versions(deal_id)");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS visible_turns ON messages(chat_id,id,sender_id,created_at) WHERE deleted=0 AND held=0");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS attachment_history ON files(ref_id,kind)");
+  }
   initSchema() {
     // Сохраняем отметки предыдущих версий для отката.
     if (this.one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_v12'") &&
@@ -661,13 +671,16 @@ export class XorusDB {
         this.one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_v19'") &&
         this.one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_v22'")) {
       // Do not replay historical migrations, which also clean up legacy data.
-      if (!this.one("SELECT 1 FROM sqlite_master WHERE type='index' AND name='deal_upload_key'"))
-        this.tx(() => this.ensureUploadKey());
+      this.tx(() => {
+        this.ensureUploadKey();
+        this.ensureHistoryIndexes();
+      });
       return;
     }
     this.tx(() => {
       for (const stmt of SCHEMA) this.sql.exec(stmt);
       this.migrate();
+      this.ensureHistoryIndexes();
       this.sql.exec("CREATE TABLE IF NOT EXISTS schema_v11(version INTEGER)");
       this.sql.exec("CREATE TABLE IF NOT EXISTS schema_v12(version INTEGER)");
     });
@@ -5119,13 +5132,15 @@ export class XorusDB {
     const rows = this.q(`SELECT u.id, f.id AS customerAvatar, u.verified_by IS NOT NULL AS verified,
       (SELECT COUNT(*) FROM deals WHERE customer_id=u.id AND stage='paid'${paidFilter}) AS customerDeals,
       (SELECT COUNT(*) FROM deals WHERE customer_id=u.id AND stage IN ('held','delivered','dispute','paid','split')${paidFilter}) AS customerPaidDeals,
-      (SELECT CAST(ROUND(AVG(delay)/60000.0) AS INTEGER) FROM (
-        SELECT m.sender_id, c.teen_id, LAG(m.sender_id) OVER w AS previous,
-          m.created_at-LAG(m.created_at) OVER w AS delay
-        FROM chats c JOIN messages m ON m.chat_id=c.id
-        WHERE c.customer_id=u.id AND m.sender_id IN (c.teen_id,c.customer_id) AND m.deleted=0 AND m.held=0
-        WINDOW w AS (PARTITION BY c.id ORDER BY m.id)
-      ) WHERE previous=teen_id AND sender_id=u.id AND delay>=0) AS customerAvgReplyMin,
+      (SELECT CAST(ROUND(AVG(m.created_at-prior.created_at)/60000.0) AS INTEGER)
+       FROM chats c JOIN messages m ON m.chat_id=c.id
+       -- Seek the preceding visible turn, including consecutive replies from the customer.
+       JOIN messages prior ON prior.id=(
+         SELECT p.id FROM messages p WHERE p.chat_id=c.id AND p.id<m.id
+           AND p.deleted=0 AND p.held=0 AND p.sender_id IN (c.teen_id,c.customer_id)
+         ORDER BY p.id DESC LIMIT 1)
+       WHERE c.customer_id=u.id AND m.sender_id=c.customer_id AND m.deleted=0 AND m.held=0
+         AND prior.sender_id=c.teen_id AND m.created_at>=prior.created_at) AS customerAvgReplyMin,
       (SELECT ROUND(AVG(score),1) FROM reviews WHERE recipient=u.id) AS rating
       FROM users u LEFT JOIN files f ON f.id=u.avatar_id AND f.astatus='approved'
       WHERE u.role IN ('customer','teen') AND u.status='active' AND ` +

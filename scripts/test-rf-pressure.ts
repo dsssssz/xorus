@@ -21,6 +21,8 @@ const opts={host:"127.0.0.1",port:0,dataDir:root+"/db",backupDir:root+"/kv",
   env:{XORUS_PILOT:"1",XORUS_KUPOL_RULES_FILE:root+"/rules",PAYMENTS_MODE:"test"}};
 // Recreate the previous v22 schema only in this disposable directory.
 const old=await openRfDatabase(opts);
+const indexes=["artist_history","deals_by_chat","offers_by_chat","events_by_deal","versions_by_deal","visible_turns","attachment_history"];
+for(const name of indexes)old.api.sql.exec("DROP INDEX "+name);
 old.api.sql.exec("DROP INDEX deal_upload_key");
 old.api.sql.exec("ALTER TABLE files DROP COLUMN upload_key");
 old.api.sql.exec("INSERT INTO consult_profiles(user_id,query) VALUES(987654,'synthetic')");
@@ -33,6 +35,7 @@ await old.close();
 for(let i=0;i<2;i++){
   const upgrade=await openRfDatabase(opts);
   try{
+    for(const name of indexes)assert(upgrade.api.one("SELECT 1 FROM sqlite_master WHERE type='index' AND name=?",name));
     assert(upgrade.api.one("SELECT 1 FROM pragma_table_info('files') WHERE name='upload_key'"));
     assert(upgrade.api.one("SELECT 1 FROM sqlite_master WHERE type='index' AND name='deal_upload_key'"));
     assert(upgrade.api.one("SELECT 1 FROM consult_profiles WHERE user_id=987654 AND query='synthetic'"));
