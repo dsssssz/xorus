@@ -1,0 +1,507 @@
+{
+  "feed": {
+    "us": 2449,
+    "top": [
+      {
+        "select": "SELECT t.cat,count(*) AS n,total(t.price) AS amount,count(t.price) AS prices FROM tasks t JOIN u",
+        "calls": 1,
+        "us": 1389,
+        "plan": [
+          "SEARCH t USING INDEX task_open_catalog (status=? AND private_teen=?)",
+          "CORRELATED SCALAR SUBQUERY 1",
+          "MULTI-INDEX OR",
+          "INDEX 1",
+          "SEARCH b USING COVERING INDEX sqlite_autoindex_blocks_1 (owner=? AND peer=?)",
+          "INDEX 2",
+          "SEARCH b USING COVERING INDEX sqlite_autoindex_blocks_1 (owner=? AND peer=?)",
+          "SEARCH u USING INTEGER PRIMARY KEY (rowid=?)",
+          "USE TEMP B-TREE FOR GROUP BY"
+        ]
+      },
+      {
+        "select": "SELECT u.id, f.id AS customerAvatar, u.verified_by IS NOT NULL AS verified, (SELECT COUNT(*) FRO",
+        "calls": 1,
+        "us": 504,
+        "plan": [
+          "SEARCH u USING INTEGER PRIMARY KEY (rowid=?)",
+          "LIST SUBQUERY 10",
+          "SCAN json_each VIRTUAL TABLE INDEX 1:",
+          "SEARCH f USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+          "CORRELATED SCALAR SUBQUERY 3",
+          "SEARCH deals USING COVERING INDEX customer_history (customer_id=? AND stage=?)",
+          "SEARCH l EXISTS USING COVERING INDEX pilot_ledger (deal_id=? AND test=? AND type=?)",
+          "SEARCH performer EXISTS USING INTEGER PRIMARY KEY (rowid=?)",
+          "CORRELATED SCALAR SUBQUERY 6",
+          "SEARCH deals USING COVERING INDEX customer_history (customer_id=? AND stage=?)",
+          "SEARCH l EXISTS USING COVERING INDEX pilot_ledger (deal_id=? AND test=? AND type=?)",
+          "SEARCH performer EXISTS USING INTEGER PRIMARY KEY (rowid=?)",
+          "CORRELATED SCALAR SUBQUERY 8",
+          "CO-ROUTINE (subquery-7)",
+          "CO-ROUTINE (subquery-12)",
+          "SEARCH c USING INDEX chat_customer (customer_id=?)",
+          "SEARCH m USING INDEX chat_turns (chat_id=?)",
+          "SCAN (subquery-12)",
+          "SCAN (subquery-7)",
+          "CORRELATED SCALAR SUBQUERY 9",
+          "SEARCH reviews USING INDEX recipient_reviews (recipient=?)"
+        ]
+      },
+      {
+        "select": "SELECT t.*, (SELECT COUNT(*) FROM chats c WHERE c.task_id=t.id AND c.inquiry=0 AND c.withdrawn=0",
+        "calls": 1,
+        "us": 213,
+        "plan": [
+          "SEARCH t USING INDEX task_open_catalog (status=? AND private_teen=?)",
+          "CORRELATED SCALAR SUBQUERY 3",
+          "MULTI-INDEX OR",
+          "INDEX 1",
+          "SEARCH b USING COVERING INDEX sqlite_autoindex_blocks_1 (owner=? AND peer=?)",
+          "INDEX 2",
+          "SEARCH b USING COVERING INDEX sqlite_autoindex_blocks_1 (owner=? AND peer=?)",
+          "SEARCH u USING INTEGER PRIMARY KEY (rowid=?)",
+          "CORRELATED SCALAR SUBQUERY 1",
+          "SEARCH c USING INDEX response_count (task_id=?)",
+          "CORRELATED SCALAR SUBQUERY 2",
+          "SEARCH s USING INDEX session_activity (user_id=?)"
+        ]
+      },
+      {
+        "select": "SELECT u.*, s.mfa AS s_mfa, s.confirmed AS staff_confirmed, s.token AS s_token, s.live_id AS s_l",
+        "calls": 1,
+        "us": 104,
+        "plan": [
+          "SEARCH s USING INDEX sqlite_autoindex_sessions_1 (token=?)",
+          "SEARCH u USING INTEGER PRIMARY KEY (rowid=?)"
+        ]
+      },
+      {
+        "select": "SELECT MAX(quarantine_until) until_at FROM cases WHERE (adult_id=? OR teen_id=?) AND quarantine_",
+        "calls": 1,
+        "us": 32,
+        "plan": [
+          "SEARCH cases USING INDEX case_quarantine (quarantine_user=? AND status=? AND quarantine_until>?)"
+        ]
+      }
+    ]
+  },
+  "filter": {
+    "us": 1448,
+    "top": [
+      {
+        "select": "SELECT t.cat,count(*) AS n,total(t.price) AS amount,count(t.price) AS prices FROM tasks t JOIN u",
+        "calls": 1,
+        "us": 576,
+        "plan": [
+          "SEARCH t USING INDEX task_open_catalog (status=? AND private_teen=?)",
+          "SEARCH u USING INTEGER PRIMARY KEY (rowid=?)"
+        ]
+      },
+      {
+        "select": "SELECT u.id, f.id AS customerAvatar, u.verified_by IS NOT NULL AS verified, (SELECT COUNT(*) FRO",
+        "calls": 1,
+        "us": 308,
+        "plan": [
+          "SEARCH u USING INTEGER PRIMARY KEY (rowid=?)",
+          "LIST SUBQUERY 10",
+          "SCAN json_each VIRTUAL TABLE INDEX 1:",
+          "SEARCH f USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+          "CORRELATED SCALAR SUBQUERY 3",
+          "SEARCH deals USING COVERING INDEX customer_history (customer_id=? AND stage=?)",
+          "SEARCH l EXISTS USING COVERING INDEX pilot_ledger (deal_id=? AND test=? AND type=?)",
+          "SEARCH performer EXISTS USING INTEGER PRIMARY KEY (rowid=?)",
+          "CORRELATED SCALAR SUBQUERY 6",
+          "SEARCH deals USING COVERING INDEX customer_history (customer_id=? AND stage=?)",
+          "SEARCH l EXISTS USING COVERING INDEX pilot_ledger (deal_id=? AND test=? AND type=?)",
+          "SEARCH performer EXISTS USING INTEGER PRIMARY KEY (rowid=?)",
+          "CORRELATED SCALAR SUBQUERY 8",
+          "CO-ROUTINE (subquery-7)",
+          "CO-ROUTINE (subquery-12)",
+          "SEARCH c USING INDEX chat_customer (customer_id=?)",
+          "SEARCH m USING INDEX chat_turns (chat_id=?)",
+          "SCAN (subquery-12)",
+          "SCAN (subquery-7)",
+          "CORRELATED SCALAR SUBQUERY 9",
+          "SEARCH reviews USING INDEX recipient_reviews (recipient=?)"
+        ]
+      },
+      {
+        "select": "SELECT t.*, (SELECT COUNT(*) FROM chats c WHERE c.task_id=t.id AND c.inquiry=0 AND c.withdrawn=0",
+        "calls": 1,
+        "us": 198,
+        "plan": [
+          "SEARCH t USING INDEX task_open_catalog (status=? AND private_teen=?)",
+          "SEARCH u USING INTEGER PRIMARY KEY (rowid=?)",
+          "CORRELATED SCALAR SUBQUERY 1",
+          "SEARCH c USING INDEX response_count (task_id=?)",
+          "CORRELATED SCALAR SUBQUERY 2",
+          "SEARCH s USING INDEX session_activity (user_id=?)"
+        ]
+      },
+      {
+        "select": "SELECT MAX(quarantine_until) until_at FROM cases WHERE (adult_id=? OR teen_id=?) AND quarantine_",
+        "calls": 1,
+        "us": 124,
+        "plan": [
+          "SEARCH cases USING INDEX case_quarantine (quarantine_user=? AND status=? AND quarantine_until>?)"
+        ]
+      },
+      {
+        "select": "SELECT u.*, s.mfa AS s_mfa, s.confirmed AS staff_confirmed, s.token AS s_token, s.live_id AS s_l",
+        "calls": 1,
+        "us": 84,
+        "plan": [
+          "SEARCH s USING INDEX sqlite_autoindex_sessions_1 (token=?)",
+          "SEARCH u USING INTEGER PRIMARY KEY (rowid=?)"
+        ]
+      }
+    ]
+  },
+  "search": {
+    "us": 4104,
+    "top": [
+      {
+        "select": "SELECT t.cat,count(*) AS n,total(t.price) AS amount,count(t.price) AS prices FROM tasks t JOIN u",
+        "calls": 1,
+        "us": 2795,
+        "plan": [
+          "SEARCH t USING INDEX task_open_catalog (status=? AND private_teen=?)",
+          "CORRELATED SCALAR SUBQUERY 1",
+          "MULTI-INDEX OR",
+          "INDEX 1",
+          "SEARCH b USING COVERING INDEX sqlite_autoindex_blocks_1 (owner=? AND peer=?)",
+          "INDEX 2",
+          "SEARCH b USING COVERING INDEX sqlite_autoindex_blocks_1 (owner=? AND peer=?)",
+          "SEARCH u USING INTEGER PRIMARY KEY (rowid=?)",
+          "USE TEMP B-TREE FOR GROUP BY"
+        ]
+      },
+      {
+        "select": "SELECT t.*, (SELECT COUNT(*) FROM chats c WHERE c.task_id=t.id AND c.inquiry=0 AND c.withdrawn=0",
+        "calls": 1,
+        "us": 599,
+        "plan": [
+          "SEARCH t USING INDEX task_open_catalog (status=? AND private_teen=?)",
+          "CORRELATED SCALAR SUBQUERY 3",
+          "MULTI-INDEX OR",
+          "INDEX 1",
+          "SEARCH b USING COVERING INDEX sqlite_autoindex_blocks_1 (owner=? AND peer=?)",
+          "INDEX 2",
+          "SEARCH b USING COVERING INDEX sqlite_autoindex_blocks_1 (owner=? AND peer=?)",
+          "SEARCH u USING INTEGER PRIMARY KEY (rowid=?)",
+          "CORRELATED SCALAR SUBQUERY 1",
+          "SEARCH c USING INDEX response_count (task_id=?)",
+          "CORRELATED SCALAR SUBQUERY 2",
+          "SEARCH s USING INDEX session_activity (user_id=?)"
+        ]
+      },
+      {
+        "select": "SELECT u.id, f.id AS customerAvatar, u.verified_by IS NOT NULL AS verified, (SELECT COUNT(*) FRO",
+        "calls": 1,
+        "us": 489,
+        "plan": [
+          "SEARCH u USING INTEGER PRIMARY KEY (rowid=?)",
+          "LIST SUBQUERY 10",
+          "SCAN json_each VIRTUAL TABLE INDEX 1:",
+          "SEARCH f USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+          "CORRELATED SCALAR SUBQUERY 3",
+          "SEARCH deals USING COVERING INDEX customer_history (customer_id=? AND stage=?)",
+          "SEARCH l EXISTS USING COVERING INDEX pilot_ledger (deal_id=? AND test=? AND type=?)",
+          "SEARCH performer EXISTS USING INTEGER PRIMARY KEY (rowid=?)",
+          "CORRELATED SCALAR SUBQUERY 6",
+          "SEARCH deals USING COVERING INDEX customer_history (customer_id=? AND stage=?)",
+          "SEARCH l EXISTS USING COVERING INDEX pilot_ledger (deal_id=? AND test=? AND type=?)",
+          "SEARCH performer EXISTS USING INTEGER PRIMARY KEY (rowid=?)",
+          "CORRELATED SCALAR SUBQUERY 8",
+          "CO-ROUTINE (subquery-7)",
+          "CO-ROUTINE (subquery-12)",
+          "SEARCH c USING INDEX chat_customer (customer_id=?)",
+          "SEARCH m USING INDEX chat_turns (chat_id=?)",
+          "SCAN (subquery-12)",
+          "SCAN (subquery-7)",
+          "CORRELATED SCALAR SUBQUERY 9",
+          "SEARCH reviews USING INDEX recipient_reviews (recipient=?)"
+        ]
+      },
+      {
+        "select": "SELECT u.*, s.mfa AS s_mfa, s.confirmed AS staff_confirmed, s.token AS s_token, s.live_id AS s_l",
+        "calls": 1,
+        "us": 77,
+        "plan": [
+          "SEARCH s USING INDEX sqlite_autoindex_sessions_1 (token=?)",
+          "SEARCH u USING INTEGER PRIMARY KEY (rowid=?)"
+        ]
+      },
+      {
+        "select": "SELECT blocked_until FROM parent_links WHERE teen_id=?",
+        "calls": 1,
+        "us": 52,
+        "plan": [
+          "SEARCH parent_links USING INDEX sqlite_autoindex_parent_links_1 (teen_id=?)"
+        ]
+      }
+    ]
+  },
+  "servicesBuyer": {
+    "us": 3111,
+    "top": [
+      {
+        "select": "SELECT s.*,u.name,count(*) OVER() total FROM services s JOIN users u ON u.id=s.teen_id WHERE s.a",
+        "calls": 1,
+        "us": 928,
+        "plan": [
+          "CO-ROUTINE (subquery-5)",
+          "SCAN s",
+          "SEARCH u USING INTEGER PRIMARY KEY (rowid=?)",
+          "CORRELATED SCALAR SUBQUERY 1",
+          "SEARCH parent_links USING INDEX sqlite_autoindex_parent_links_1 (teen_id=?)",
+          "CORRELATED SCALAR SUBQUERY 2",
+          "MULTI-INDEX OR",
+          "INDEX 1",
+          "SEARCH blocks USING COVERING INDEX sqlite_autoindex_blocks_1 (owner=? AND peer=?)",
+          "INDEX 2",
+          "SEARCH blocks USING COVERING INDEX sqlite_autoindex_blocks_1 (owner=? AND peer=?)",
+          "CORRELATED SCALAR SUBQUERY 3",
+          "SEARCH chats USING INDEX chat_customer (customer_id=?)",
+          "SCAN (subquery-5)",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ]
+      },
+      {
+        "select": "SELECT t.title,t.cat FROM showcase s JOIN deals d ON s.deal_id=d.id JOIN tasks t ON t.id=d.task_",
+        "calls": 24,
+        "us": 857,
+        "plan": [
+          "SCAN d",
+          "SEARCH s USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH c USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ]
+      },
+      {
+        "select": "SELECT * FROM portfolio_items WHERE user_id=? ORDER BY id DESC LIMIT 3",
+        "calls": 24,
+        "us": 352,
+        "plan": [
+          "SEARCH portfolio_items USING INDEX portfolio_user (user_id=?)",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ]
+      },
+      {
+        "select": "SELECT COUNT(*) AS n FROM deals WHERE stage='paid' AND teen_id=?",
+        "calls": 24,
+        "us": 199,
+        "plan": [
+          "SCAN deals USING COVERING INDEX customer_history"
+        ]
+      },
+      {
+        "select": "SELECT score,note FROM reviews WHERE recipient=? ORDER BY created_at DESC LIMIT 5",
+        "calls": 24,
+        "us": 193,
+        "plan": [
+          "SEARCH reviews USING INDEX recipient_reviews (recipient=?)"
+        ]
+      }
+    ]
+  },
+  "servicesArtist": {
+    "us": 791,
+    "top": [
+      {
+        "select": "SELECT s.*,u.name,count(*) OVER() total FROM services s JOIN users u ON u.id=s.teen_id WHERE s.a",
+        "calls": 1,
+        "us": 588,
+        "plan": [
+          "CO-ROUTINE (subquery-3)",
+          "SCAN s",
+          "SEARCH u USING INTEGER PRIMARY KEY (rowid=?)",
+          "CORRELATED SCALAR SUBQUERY 1",
+          "SEARCH parent_links USING INDEX sqlite_autoindex_parent_links_1 (teen_id=?)",
+          "SCAN (subquery-3)",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ]
+      },
+      {
+        "select": "SELECT u.*, s.mfa AS s_mfa, s.confirmed AS staff_confirmed, s.token AS s_token, s.live_id AS s_l",
+        "calls": 1,
+        "us": 73,
+        "plan": [
+          "SEARCH s USING INDEX sqlite_autoindex_sessions_1 (token=?)",
+          "SEARCH u USING INTEGER PRIMARY KEY (rowid=?)"
+        ]
+      },
+      {
+        "select": "SELECT MAX(quarantine_until) until_at FROM cases WHERE (adult_id=? OR teen_id=?) AND quarantine_",
+        "calls": 1,
+        "us": 47,
+        "plan": [
+          "SEARCH cases USING INDEX case_quarantine (quarantine_user=? AND status=? AND quarantine_until>?)"
+        ]
+      },
+      {
+        "select": "SELECT o.*, u.name AS other FROM service_orders o JOIN users u ON u.id=CASE WHEN o.teen_id=? THE",
+        "calls": 1,
+        "us": 45,
+        "plan": [
+          "SCAN o",
+          "SEARCH u USING INTEGER PRIMARY KEY (rowid=?)",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ]
+      },
+      {
+        "select": "SELECT teen_id FROM favorite_people WHERE customer_id=?",
+        "calls": 1,
+        "us": 4,
+        "plan": [
+          "SEARCH favorite_people USING COVERING INDEX sqlite_autoindex_favorite_people_1 (customer_id=?)"
+        ]
+      }
+    ]
+  },
+  "chat": {
+    "us": 1156,
+    "top": [
+      {
+        "select": "SELECT * FROM offers WHERE chat_id=? ORDER BY id",
+        "calls": 1,
+        "us": 197,
+        "plan": [
+          "SCAN offers"
+        ]
+      },
+      {
+        "select": "SELECT u.*, s.mfa AS s_mfa, s.confirmed AS staff_confirmed, s.token AS s_token, s.live_id AS s_l",
+        "calls": 1,
+        "us": 176,
+        "plan": [
+          "SEARCH s USING INDEX sqlite_autoindex_sessions_1 (token=?)",
+          "SEARCH u USING INTEGER PRIMARY KEY (rowid=?)"
+        ]
+      },
+      {
+        "select": "SELECT * FROM tasks WHERE id=?",
+        "calls": 1,
+        "us": 164,
+        "plan": [
+          "SEARCH tasks USING INTEGER PRIMARY KEY (rowid=?)"
+        ]
+      },
+      {
+        "select": "SELECT t.title,t.cat FROM showcase s JOIN deals d ON s.deal_id=d.id JOIN tasks t ON t.id=d.task_",
+        "calls": 1,
+        "us": 148,
+        "plan": [
+          "SCAN d",
+          "SEARCH s USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH c USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ]
+      },
+      {
+        "select": "SELECT m.*, f.orig_name, f.size AS file_size FROM messages m LEFT JOIN files f ON m.kind='file' ",
+        "calls": 1,
+        "us": 122,
+        "plan": [
+          "SEARCH m USING INDEX chat_turns (chat_id=? AND id>?)",
+          "SEARCH f USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN"
+        ]
+      }
+    ]
+  },
+  "state": {
+    "us": 302,
+    "top": [
+      {
+        "select": "SELECT * FROM deal_events WHERE deal_id=? ORDER BY id",
+        "calls": 1,
+        "us": 132,
+        "plan": [
+          "SCAN deal_events"
+        ]
+      },
+      {
+        "select": "SELECT MAX(quarantine_until) until_at FROM cases WHERE (adult_id=? OR teen_id=?) AND quarantine_",
+        "calls": 1,
+        "us": 111,
+        "plan": [
+          "SEARCH cases USING INDEX case_quarantine (quarantine_user=? AND status=? AND quarantine_until>?)"
+        ]
+      },
+      {
+        "select": "SELECT u.*, s.mfa AS s_mfa, s.confirmed AS staff_confirmed, s.token AS s_token, s.live_id AS s_l",
+        "calls": 1,
+        "us": 55,
+        "plan": [
+          "SEARCH s USING INDEX sqlite_autoindex_sessions_1 (token=?)",
+          "SEARCH u USING INTEGER PRIMARY KEY (rowid=?)"
+        ]
+      },
+      {
+        "select": "SELECT d.*, t.title,t.delivery_format FROM deals d JOIN tasks t ON t.id=d.task_id WHERE d.id=?",
+        "calls": 1,
+        "us": 25,
+        "plan": [
+          "SEARCH d USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)"
+        ]
+      },
+      {
+        "select": "SELECT type,SUM(amount) AS amount FROM ledger WHERE deal_id=? AND type IN ('release','refund','f",
+        "calls": 1,
+        "us": 21,
+        "plan": [
+          "SEARCH ledger USING INDEX pilot_ledger (deal_id=?)",
+          "USE TEMP B-TREE FOR GROUP BY"
+        ]
+      }
+    ]
+  },
+  "file": {
+    "us": 127,
+    "top": [
+      {
+        "select": "SELECT u.*, s.mfa AS s_mfa, s.confirmed AS staff_confirmed, s.token AS s_token, s.live_id AS s_l",
+        "calls": 1,
+        "us": 39,
+        "plan": [
+          "SEARCH s USING INDEX sqlite_autoindex_sessions_1 (token=?)",
+          "SEARCH u USING INTEGER PRIMARY KEY (rowid=?)"
+        ]
+      },
+      {
+        "select": "SELECT data FROM file_chunks WHERE file_id=? ORDER BY idx",
+        "calls": 1,
+        "us": 26,
+        "plan": [
+          "SEARCH file_chunks USING INDEX sqlite_autoindex_file_chunks_1 (file_id=?)"
+        ]
+      },
+      {
+        "select": "SELECT MAX(quarantine_until) until_at FROM cases WHERE (adult_id=? OR teen_id=?) AND quarantine_",
+        "calls": 1,
+        "us": 13,
+        "plan": [
+          "SEARCH cases USING INDEX case_quarantine (quarantine_user=? AND status=? AND quarantine_until>?)"
+        ]
+      },
+      {
+        "select": "SELECT * FROM files WHERE id=?",
+        "calls": 1,
+        "us": 3,
+        "plan": [
+          "SEARCH files USING INTEGER PRIMARY KEY (rowid=?)"
+        ]
+      },
+      {
+        "select": "SELECT blocked_until FROM parent_links WHERE teen_id=?",
+        "calls": 1,
+        "us": 2,
+        "plan": [
+          "SEARCH parent_links USING INDEX sqlite_autoindex_parent_links_1 (teen_id=?)"
+        ]
+      }
+    ]
+  }
+}
