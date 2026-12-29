@@ -1,4 +1,5 @@
 // Linux + Bun. No remote target, credential, data directory or proxy is accepted.
+import {lab} from "./rf-hour";
 import {profileReads} from "./profile-rf-reads";
 import {Database} from "bun:sqlite";
 import assert from "node:assert/strict";
@@ -25,12 +26,14 @@ if(process.argv[2]==="--serve"){
 }
 
 const profile=process.argv[2]||"smoke";
-assert(["smoke","full","race","sustain","endurance","fault"].includes(profile));
+assert(["smoke","full","race","sustain","endurance","fault","hour","hour-smoke"].includes(profile));
 const out=".wbuild/rf-"+profile;
 mkdirSync(out,{recursive:true});
-const root=mkdtempSync(tmpdir()+"/xorus-bench-");
+const hour=profile==="hour"||profile==="hour-smoke";
+const root=mkdtempSync((hour?process.cwd()+"/.wbuild":tmpdir())+"/xorus-bench-");
 const env={...config,XORUS_KUPOL_RULES_FILE:root+"/rules"};
 writeFileSync(env.XORUS_KUPOL_RULES_FILE,JSON.stringify(testRules));
+let stage:ReturnType<typeof lab>|undefined;
 const options={dataDir:root+"/db",backupDir:root+"/kv",env};
 const password=randomBytes(18).toString("hex");
 const tokens=Array.from({length:1000},()=>randomBytes(24).toString("hex"));
@@ -67,14 +70,14 @@ async function seed(){
         const id=a.run(`INSERT INTO users(login,name,role,age_band,pw_hash,pw_salt,consent,demo,created_at,
           terms_at,age_verified_at,verified_email) VALUES(?,?,?,'18+',?,?,1,0,?,?,?,?)`,
           "fixture"+i,i%2?"Автор":"Студия",i%2?"teen":"customer",hash,salt.toString("base64"),ts,ts,ts,i+"@example.invalid");
-        assert.equal(id,i+1);
-        a.run("INSERT INTO sessions(token,user_id,created_at,expires_at,mfa) VALUES(?,?,?,?,1)",tokens[i],id,ts,ts+3600000);
+        assert.equal(id,i+1+(hour?3:0));
+        a.run("INSERT INTO sessions(token,user_id,created_at,expires_at,mfa) VALUES(?,?,?,?,1)",tokens[i],id,ts,ts+(hour?7200000:3600000));
         if(i%2===0)a.ledgerAdd(id,null,"topup",30000,"Синтетический баланс");
         else if(i%4===1)a.run("INSERT INTO services(teen_id,title,descr,cat,price,days,created_at) VALUES(?,?,?,?,?,?,?)",
           id,"Напишу сценарий",task.desc,task.cat,1200,2,ts-i);
       }
       for(let i=0;i<1500;i++){
-        const buyer=1+(i%500)*2;
+        const buyer=(hour?4:1)+(i%500)*2;
         a.run("INSERT INTO tasks(customer_id,title,descr,cat,price,days,created_at,expires_at) VALUES(?,?,?,?,?,?,?,?)",
           buyer,i%3?"Текст для канала":"Сценарий о маяке",task.desc,["Тексты","Монтаж","Оформление"][i%3],
           800+i*2,2,ts-i*1000,ts+86400000);
@@ -88,6 +91,11 @@ async function seed(){
   }finally{await db.close()}
 }
 async function start(){
+  if(stage){
+    proc=await stage.start();
+    base=stage.origin+"/api/";
+    return;
+  }
   const child=Bun.spawn([process.execPath,"--no-env-file",import.meta.path,"--serve"],{
     cwd:root,env:{},stdout:"pipe",stderr:"inherit"});
   proc=child;
@@ -101,6 +109,7 @@ async function start(){
   assert(h.ok&&h.kupolRules&&!h.registrationOpen&&!h.demoLogin&&!h.emailLoginEnabled&&!h.ai.active&&h.payments==="test");
 }
 async function stop(signal:"SIGTERM"|"SIGKILL"="SIGTERM"){
+  if(stage){await stage.stop();proc=undefined;return}
   if(!proc)return;
   const p=proc;
   p.kill(signal);
@@ -115,8 +124,8 @@ async function request(tag:string,i:number,path:string,body?:any,expected=true){
   let status=0,bytes=0,data:any;
   peak=Math.max(peak,++active);
   try{
-    const res=await fetch(base+path,{redirect:"error",method:body?"POST":"GET",signal:AbortSignal.timeout(5000),
-      headers:{Origin:origin,Authorization:"Bearer "+tokens[i],"Content-Type":binary?"text/plain":"application/json"},
+    const res=await fetch(base+path,{tls:stage?.tls,redirect:"error",method:body?"POST":"GET",signal:AbortSignal.timeout(5000),
+      headers:{Origin:stage?.origin??origin,Authorization:"Bearer "+tokens[i],"Content-Type":binary?"text/plain":"application/json"},
       body:binary?body:JSON.stringify(body)});
     const buf=await res.arrayBuffer();
     bytes=buf.byteLength;
@@ -146,9 +155,9 @@ async function lifecycle(i:number){
 }
 
 const ticks=Number(Bun.spawnSync(["getconf","CLK_TCK"]).stdout.toString());
-function usage(){
-  const fields=readFileSync("/proc/"+proc!.pid+"/stat","utf8").split(" ");
-  const mem=readFileSync("/proc/"+proc!.pid+"/status","utf8").match(/VmRSS:\s+(\d+)/);
+function usage(pid=proc!.pid){
+  const fields=readFileSync("/proc/"+pid+"/stat","utf8").split(" ");
+  const mem=readFileSync("/proc/"+pid+"/status","utf8").match(/VmRSS:\s+(\d+)/);
   return {cpu:(+fields[13]+ +fields[14])/ticks,rss:Number(mem?.[1])/1024};
 }
 const pct=(a:number[],p:number)=>round(a.slice().sort((x,y)=>x-y)[Math.ceil(a.length*p)-1]);
@@ -174,22 +183,25 @@ async function probe(number=0){
       "file_chunks","rl","ops_events","security_events","sessions","notifications"];
     const counts=Object.fromEntries(tables.filter(t=>db.query("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(t))
       .map(t=>[t,(db.query("SELECT count(*) n FROM "+t).get() as any).n]));
-    if(snapshots.includes(number)){
+    if(!hour&&snapshots.includes(number)){
       const dir=root+"/copy"+number;
       mkdirSync(dir);
       writeFileSync(dir+"/xorus.sqlite",db.serialize());
     }
-    const metrics=await (await fetch(origin+":"+new URL(base).port+"/_rf/metrics",
+    const metrics=await (await fetch((stage?.local??origin+":"+new URL(base).port)+"/_rf/metrics",
       {redirect:"error",signal:AbortSignal.timeout(3000)})).json();
     return {counts,metrics,bytes:statSync(path).size,wal:statSync(path+"-wal",{throwIfNoEntry:false})?.size??0};
   }finally{db.close()}
 }
 async function bench(){
+  if(stage)for(const token of tokens.slice(0,12))await stage.connect(token);
   const first=await lifecycle(0);
   let index=0,deals=0,logins=0;
   const full=profile==="full",long=profile==="sustain"||endurance;
-  if(endurance)report.initial=await probe();
-  const phases:[string,number,number,number][] = long?
+  if(endurance||hour)report.initial=await probe();
+  const phases:[string,number,number,number][] = hour?
+    (profile==="hour"?["fixed1","fixed2",...Array.from({length:120},(_,i)=>"mixed"+(i+1)),"grown1","grown2"]:["fixed1","mixed1","grown1"])
+      .map(name=>[name,1000,5000,profile==="hour"?6:1] as [string,number,number,number]):long?
     Array.from({length:endurance?30:6},(_,i)=>["window"+(i+1),1000,5000,6] as [string,number,number,number]):full?
     [...[10,50,100,250,500,1000].map(n=>["step"+n,n,5000,1] as [string,number,number,number]),
      ["steady",250,5000,4],["spike",1000,1000,1],["recover",100,5000,2],["soak",100,5000,12]]:
@@ -197,8 +209,21 @@ async function bench(){
   for(const [name,vu,interval,cycles] of phases){
     samples=[];peak=0;begin=now();
     const u=usage(),lag:number[]=[];
+    const edge=stage?usage(stage.edgePid()):undefined;
+    let edgeRss=edge?.rss??0;
+    const mixed=name.startsWith("mixed"),fixed=hour&&!mixed;
+    const number=Number(name.replace(/^\D+/,""));
+    let archive:Promise<void>|undefined;
+    if(stage&&mixed&&(profile==="hour-smoke"||[10,60,110].includes(number))){
+      const lab=stage;
+      archive=Bun.sleep(2000).then(()=>lab.backup(number));
+      archive.catch(()=>{}); // awaited after the measured window
+    }
     let rss=u.rss,failures=0;
-    const timer=setInterval(()=>rss=Math.max(rss,usage().rss),100);
+    const timer=setInterval(()=>{
+      rss=Math.max(rss,usage().rss);
+      if(stage)edgeRss=Math.max(edgeRss,usage(stage.edgePid()).rss);
+    },100);
     async function run(id:number){
       for(let k=0;k<cycles;k++){
         const due=begin+k*interval+id*interval/vu;
@@ -206,22 +231,24 @@ async function bench(){
         lag.push(now()-due);
         const seq=index++;
         // Rotate actions across sessions for the long run. Stay within the single-IP login quota.
-        const cycle=endurance?6*report.phases.length+k:Math.floor(seq/1000);
-        const op=long?(id*37+cycle)%100:seq%100;
+        const cycle=hour?6*(number-1)+k:endurance?6*report.phases.length+k:Math.floor(seq/1000);
+        const op=hour||long?(id*37+cycle)%100:seq%100;
+        // Half as many coordinated publications as endurance, within 10 per buyer per hour.
+        const workflow=op===0 && (!hour || (mixed&&id<500));
         // Independent sessions. Deal workflows explicitly coordinate a buyer and an artist.
         try{
-          if(op===0)await lifecycle(2*(++deals%500));
-          else if(long ? (op===1 && id<100 && (!endurance||cycle%4===0)) : seq%200===1){
-            const i=900+ ++logins;
+          if(workflow)await lifecycle(2*(++deals%500));
+          else if(hour ? (mixed&&op===1&&id<100&&cycle%4===0) : long ? (op===1 && id<100 && (!endurance||cycle%4===0)) : seq%200===1){
+            const i=hour?800+(++logins%200):900+ ++logins;
             const r=await request("login",i,"auth/login",{login:"fixture"+i,password});
-            assert.equal(r.user.id,i+1);tokens[i]=r.token;
+            assert.equal(r.user.id,i+1+(hour?3:0));tokens[i]=r.token;
           }
-          else if(op<30)await request("feed",id,"task-feed?page="+(seq%4+1));
+          else if(op<30)await request("feed",id,"task-feed?page="+((hour?id+cycle:seq)%4+1));
           else if(op<45)await request("filter",id,"task-feed?cat="+encodeURIComponent("Тексты")+"&minBudget=1000");
           else if(op<60)await request("search",id,"task-feed?q="+encodeURIComponent("маяк"));
           else if(op<70)await request("services",id,"services?page=1");
           else if(op<80)await request("state",0,"deals/"+first.d);
-          else if(op<90)await request("chat",id,"chats/"+(1+(id>>1)));
+          else if(op<(fixed?96:90))await request("chat",id,"chats/"+(1+(id>>1)));
           else if(op<96)await request("message",id,"chats/"+(1+(id>>1))+"/messages",{text:"Обсудим результат",clientMsgId:"load-"+seq});
           else await request("file",0,"files/"+first.f);
         }catch(e){ if(++failures<=2)console.error(name,String(e).slice(0,140)) }
@@ -235,7 +262,13 @@ async function bench(){
       rps:round(samples.length*1000/elapsed),p50:pct(lat,.5),p95:pct(lat,.95),p99:pct(lat,.99),lag95:pct(lag,.95),
       errors:samples.filter(s=>s[2]!==200).length,timeouts:samples.filter(s=>s[2]===-1).length,failures,
       cpu:round((end.cpu-u.cpu)*1e5/elapsed),rss:round(Math.max(rss,end.rss))};
-    if(endurance){
+    if(stage&&edge){
+      const last=usage(stage.edgePid());
+      await archive;
+      Object.assign(row,{edgeCpu:round((last.cpu-edge.cpu)*1e5/elapsed),edgeRss:round(Math.max(last.rss,edgeRss)),live:stage.live()});
+      report.archives=stage.archives;
+    }
+    if(endurance||hour){
       const byType=Object.fromEntries([...new Set(samples.map(s=>s[1]))].sort().map(tag=>{
         const a=samples.filter(s=>s[1]===tag),ms=a.map(s=>s[3]/1000);
         return [tag,{n:a.length,p50:pct(ms,.5),p95:pct(ms,.95),p99:pct(ms,.99),
@@ -247,6 +280,11 @@ async function bench(){
     console.log(JSON.stringify({...row,byType:undefined,metrics:undefined}));
     writeFileSync(out+"/summary.json",JSON.stringify(report,null,2)+"\n");
     writeFileSync(out+"/"+name+".jsonl",samples.map(s=>JSON.stringify(s)).join("\n")+"\n");
+    if(stage){
+      assert(!failures,"Stop on first failed window");
+      assert(stage.live().open===12,"Lost live channel");
+      if(report.phases.length>=4&&report.phases.slice(-4).every((p:any)=>p.p95>250))throw Error("Latency gate, p95 > 250ms for 2 minutes");
+    }
   }
 }
 
@@ -410,6 +448,7 @@ async function races(){
 }
 
 try{
+  if(hour)stage=lab(root);
   await seed();
   report.dbBytes=dbSize();
   if(profile!=="fault")await start();
@@ -417,10 +456,15 @@ try{
   else if(profile==="race")await races();
   else {
     await bench();
-    const res=await fetch(origin+":"+new URL(base).port+"/_rf/metrics",{redirect:"error"});
+    const res=await fetch((stage?.local??origin+":"+new URL(base).port)+"/_rf/metrics",{redirect:"error"});
     if(res.ok)report.metrics=await res.json();
     await stop();
     await inspectMoney();
+    if(stage){
+      assert(stage.live().sync>0);
+      assert.equal(report.checks.paid,profile==="hour"?3601:6);
+      report.restore=stage.restore(file);
+    }
     if(endurance)await profileCopies();
     assert(report.phases.every((p:any)=>p.failures===0),"Failed operations, inspect summary");
   }
