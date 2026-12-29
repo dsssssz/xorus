@@ -1,3 +1,4 @@
+import type {GoalFields} from "./goal";
 import {useParentConsent} from "./parentConsent";
 import {PriceInput} from "./Money";
 import { useCompactLayout } from "./useCompactLayout";
@@ -170,7 +171,7 @@ function ServiceCover({service:s}:{service:any}) {
   return src ? <img key={src} className="service-cover" src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e=>e.currentTarget.removeAttribute("src")}/> : null;
 }
 
-export function Services({publish,resetFilters,createService,serviceOpened,role,consent,cats,q,cat,budget,days,sort,login,onCatalog,onCount,onMode,pickId,pickedListing,onPickHandled}:{publish:()=>void;resetFilters:()=>void;createService?:boolean;serviceOpened?:()=>void;pickId?:number|null;pickedListing?:any;onPickHandled?:()=>void;onMode:(mode:string)=>void;onCount:(n:number)=>void;onCatalog:(list:any[])=>void;role?:string;consent?:boolean;cats:string[];q:string;cat:string;budget:string;days:number;sort:string;login:()=>void}){
+export function Services({publish,resetFilters,createService,serviceOpened,role,consent,cats,q,cat,budget,days,sort,login,onCatalog,onCount,onMode,pickId,pickedListing,onPickHandled}:{publish:()=>void;resetFilters:()=>void;createService?:boolean|GoalFields;serviceOpened?:()=>void;pickId?:number|null;pickedListing?:any;onPickHandled?:()=>void;onMode:(mode:string)=>void;onCount:(n:number)=>void;onCatalog:(list:any[])=>void;role?:string;consent?:boolean;cats:string[];q:string;cat:string;budget:string;days:number;sort:string;login:()=>void}){
   const requestConsent=useParentConsent();
   const [data,set]=useState<any>(),[error,fail]=useState(""),[busy,wait]=useState(false);
   const [mode,tab]=useState("Каталог"),[open,edit]=useState(false);
@@ -184,7 +185,13 @@ export function Services({publish,resetFilters,createService,serviceOpened,role,
   const customer=role==="customer",teen=role==="teen";
   useEffect(()=>{
     if (!createService) return;
-    if (teen && consent) edit(true);
+    if (teen && consent) {
+      if(typeof createService==="object"){
+        const {cat,price,days}=createService;
+        change({...fresh,cat,price,days});
+      }
+      edit(true);
+    }
     serviceOpened?.();
   },[createService,serviceOpened,teen,consent]);
   const query=new URLSearchParams({cat,q,budget,days:String(days),sort,mine:mode==="Мои услуги"?"1":"0"}).toString();
