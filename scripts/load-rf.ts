@@ -119,7 +119,8 @@ async function stop(signal:"SIGTERM"|"SIGKILL"="SIGTERM"){
 let active=0,peak=0,begin=0;
 type Sample=[number,string,number,number,number];
 let samples:Sample[]=[];
-async function request(tag:string,i:number,path:string,body?:any,expected=true){
+let attempts:{tag:string;status:number;reason:string;retry:boolean;at:number}[]=[];
+async function request(tag:string,i:number,path:string,body?:any,expected=true,retried=false){
   const t=now(),binary=body instanceof Uint8Array;
   let status=0,bytes=0,data:any;
   peak=Math.max(peak,++active);
@@ -132,8 +133,21 @@ async function request(tag:string,i:number,path:string,body?:any,expected=true){
     data=res.headers.get("content-type")?.includes("json")?JSON.parse(new TextDecoder().decode(buf)):new Uint8Array(buf);
     status=res.status;
     if(status===200&&data.ok===false)status=-2;
-  }catch(e:any){status=e.name==="TimeoutError"?-1:0}
+  }catch(e:any){
+    status=e.name==="TimeoutError"?-1:0;
+    if(stage){
+      // A lost response can follow a committed write. Only replay a read or a keyed submit once.
+      const retry=!retried&&(!body||tag==="message"||tag==="publish"||tag==="upload");
+      const reason=["TimeoutError","AbortError","SyntaxError","ConnectionClosed","ECONNRESET","EPIPE","ECONNREFUSED","ETIMEDOUT","ERR_SSL_SSLV3_ALERT_BAD_CERTIFICATE","TypeError"]
+        .find(name=>name===e.code||name===e.name)??"other";
+      attempts.push({tag,status,reason,retry,at:Math.round(t-begin)});
+    }
+  }
   finally{active--;samples.push([Math.round(t-begin),tag,status,Math.round((now()-t)*1000),bytes])}
+  if(stage&&!retried&&(status===0||status===-1)&&(!body||tag==="message"||tag==="publish"||tag==="upload")){
+    await Bun.sleep(100);
+    return request(tag,i,path,body,expected,true);
+  }
   if(!expected)return {status,data};
   if(status!==200)throw Error(tag+" "+status+" "+(data?.error||data?.reason||""));
   return data;
@@ -141,7 +155,7 @@ async function request(tag:string,i:number,path:string,body?:any,expected=true){
 const publish=(i:number,id=crypto.randomUUID())=>request("publish",i,"tasks",{...task,requestId:id});
 const respond=(i:number,t:number)=>request("respond",i,"tasks/"+t+"/respond",{text:"Предложу два варианта"});
 const offer=(i:number,c:number)=>request("offer",i,"chats/"+c+"/offers",{amount:1500,days:3,doneText:"Сценарий для видео"});
-const upload=(i:number,d:number,expected=true)=>request("upload",i,"deals/"+d+"/files?role=delivery&name=scene.txt",file,expected);
+const upload=(i:number,d:number,expected=true)=>request("upload",i,"deals/"+d+"/files?role=delivery&name=scene.txt"+(stage?"&requestId="+crypto.randomUUID():""),file,expected);
 const pay=(i:number,d:number)=>request("reserve",i,"deals/"+d+"/pay",{});
 async function lifecycle(i:number){
   const t=await publish(i),c=await respond(i+1,t.id),o=await offer(i,c.chatId);
@@ -207,7 +221,7 @@ async function bench(){
      ["steady",250,5000,4],["spike",1000,1000,1],["recover",100,5000,2],["soak",100,5000,12]]:
     [["smoke",100,1000,1]];
   for(const [name,vu,interval,cycles] of phases){
-    samples=[];peak=0;begin=now();
+    samples=[];attempts=[];peak=0;begin=now();
     const u=usage(),lag:number[]=[];
     const edge=stage?usage(stage.edgePid()):undefined;
     let edgeRss=edge?.rss??0;
@@ -265,7 +279,7 @@ async function bench(){
     if(stage&&edge){
       const last=usage(stage.edgePid());
       await archive;
-      Object.assign(row,{edgeCpu:round((last.cpu-edge.cpu)*1e5/elapsed),edgeRss:round(Math.max(last.rss,edgeRss)),live:stage.live()});
+      Object.assign(row,{attempts,edgeCpu:round((last.cpu-edge.cpu)*1e5/elapsed),edgeRss:round(Math.max(last.rss,edgeRss)),live:stage.live()});
       report.archives=stage.archives;
     }
     if(endurance||hour){
