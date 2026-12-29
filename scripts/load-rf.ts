@@ -22,7 +22,7 @@ if(process.argv[2]==="--serve"){
 }
 
 const profile=process.argv[2]||"smoke";
-assert(["smoke","full","race"].includes(profile));
+assert(["smoke","full","race","sustain"].includes(profile));
 const out=".wbuild/rf-"+profile;
 mkdirSync(out,{recursive:true});
 const root=mkdtempSync(tmpdir()+"/xorus-bench-");
@@ -153,8 +153,9 @@ const report:any={bun:Bun.version,cpu:availableParallelism(),ram:totalmem(),phas
 async function bench(){
   const first=await lifecycle(0);
   let index=0,deals=0,logins=0;
-  const full=profile==="full";
-  const phases:[string,number,number,number][] = full?
+  const full=profile==="full",long=profile==="sustain";
+  const phases:[string,number,number,number][] = long?
+    Array.from({length:6},(_,i)=>["window"+(i+1),1000,5000,6] as [string,number,number,number]):full?
     [...[10,50,100,250,500,1000].map(n=>["step"+n,n,5000,1] as [string,number,number,number]),
      ["steady",250,5000,4],["spike",1000,1000,1],["recover",100,5000,2],["soak",100,5000,12]]:
     [["smoke",100,1000,1]];
@@ -168,11 +169,13 @@ async function bench(){
         const due=begin+k*interval+id*interval/vu;
         await Bun.sleep(Math.max(0,due-now()));
         lag.push(now()-due);
-        const seq=index++,op=seq%100;
+        const seq=index++;
+        // Rotate actions across sessions for the long run. Stay within the single-IP login quota.
+        const op=long?(id*37+Math.floor(seq/1000))%100:seq%100;
         // Independent sessions. Deal workflows explicitly coordinate a buyer and an artist.
         try{
           if(op===0)await lifecycle(2*(++deals));
-          else if(seq%200===1){
+          else if(long ? (op===1 && id<100) : seq%200===1){
             const i=900+ ++logins;
             const r=await request("login",i,"auth/login",{login:"fixture"+i,password});
             assert.equal(r.user.id,i+1);tokens[i]=r.token;

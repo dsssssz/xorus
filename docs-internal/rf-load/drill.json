@@ -1,0 +1,16 @@
+{
+  "bun": "1.5.0",
+  "cpu": 9,
+  "ram": 10451402752,
+  "phases": [],
+  "dbBytes": 1912832,
+  "drill": {
+    "restartMs": 115.3,
+    "backupMs": 84.8,
+    "lostWindowMs": 208.3,
+    "restoreDbMs": 157.2,
+    "chunks": 52,
+    "final": "dispute"
+  },
+  "finalBytes": 1933312
+}

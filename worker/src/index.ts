@@ -649,12 +649,22 @@ export class XorusDB {
   }
 
   // Bump the marker name whenever SCHEMA or migrate() changes.
+  private ensureUploadKey() {
+    if (!this.one("SELECT 1 FROM pragma_table_info('files') WHERE name='upload_key'"))
+      this.sql.exec("ALTER TABLE files ADD COLUMN upload_key TEXT");
+    this.sql.exec("CREATE UNIQUE INDEX IF NOT EXISTS deal_upload_key ON files(owner_id,ref_id,upload_key) WHERE upload_key IS NOT NULL");
+  }
   initSchema() {
     // Сохраняем отметки предыдущих версий для отката.
     if (this.one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_v12'") &&
         this.one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_v17'") &&
         this.one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_v19'") &&
-        this.one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_v22'")) return;
+        this.one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_v22'")) {
+      // Do not replay historical migrations, which also clean up legacy data.
+      if (!this.one("SELECT 1 FROM sqlite_master WHERE type='index' AND name='deal_upload_key'"))
+        this.tx(() => this.ensureUploadKey());
+      return;
+    }
     this.tx(() => {
       for (const stmt of SCHEMA) this.sql.exec(stmt);
       this.migrate();
@@ -677,6 +687,8 @@ export class XorusDB {
     if(current==null || current>scheduled) await this.storage.setAlarm(scheduled);
   }
 
+  // Some per-job failures are intentionally caught so that the other jobs still run.
+  alarmJobErrors = 0;
   async alarm() {
     const began=Date.now();
     const day=Math.floor(began/DAY);
@@ -688,19 +700,20 @@ export class XorusDB {
     try {
       for (const deal of this.q("SELECT d.*, t.title,t.delivery_format FROM deals d JOIN tasks t ON t.id=d.task_id WHERE d.stage='delivered' AND d.case_id IS NULL")) {
         try { this.autoAcceptIfDue(deal); }
-        catch (e) { console.log("auto-accept failed", deal.id, String(e)); }
+        catch (e) { this.alarmJobErrors++; console.log("auto-accept failed", deal.id, String(e)); }
       }
       for (const deal of this.q("SELECT d.*, t.title,t.delivery_format FROM deals d JOIN tasks t ON t.id=d.task_id WHERE d.stage='accepted' AND d.pay_due_at>0 AND d.pay_due_at<=?", Date.now())) {
         try { this.expireUnpaidIfDue(deal); }
-        catch (e) { console.log("expire-unpaid failed", deal.id, String(e)); }
+        catch (e) { this.alarmJobErrors++; console.log("expire-unpaid failed", deal.id, String(e)); }
       }
-    } catch (e) { console.log("delivery scan failed", String(e)); }
+    } catch (e) { this.alarmJobErrors++; console.log("delivery scan failed", String(e)); }
     if(doBackup)try {
       const {manifest} = await this.exportChunkedBackup();
       this.recordOps({ level: "info", category: "backup", event: "scheduled_backup_ok", message: "Плановый снимок создан", meta: { key: manifest.backupId, bytes: manifest.totalBytes } });
       await this.storage.put("last-backup-day",day);
       lastDay=day;
     } catch (e) {
+      this.alarmJobErrors++;
       console.log("backup failed", sanitizeForLog(e));
       await sendOwnerAlert(this.env,"backup_failed",this);
       this.recordOps({ level: "error", category: "backup", event: "scheduled_backup_failed", message: String(e) });
@@ -858,6 +871,7 @@ export class XorusDB {
           const legacyColumns=Object.hasOwn(addedSnapshotColumns,part.table) ? addedSnapshotColumns[part.table] : [];
           const optional=legacy ? [...legacyColumns] : [];
           if((legacy||manifest.schema<13) && part.table==="radar_previews")optional.push("public_name");
+          if(part.table==="files")optional.push("upload_key");
           if(part.table==="platform")optional.push("new_deals_paused");
           if(["platform","offers","deals"].includes(part.table))optional.push("terms_version");
           if (part.table==="users" && !cols.some(c=>c==="tg_user_id" || c.startsWith("cloud_pw_")))
@@ -1094,8 +1108,7 @@ export class XorusDB {
     add("files", "file_role", "TEXT");
     add("files", "file_version", "INTEGER DEFAULT 0");
     add("files", "orig_name", "TEXT");
-    add("files", "upload_key", "TEXT");
-    this.sql.exec("CREATE UNIQUE INDEX IF NOT EXISTS deal_upload_key ON files(owner_id,ref_id,upload_key) WHERE upload_key IS NOT NULL");
+    this.ensureUploadKey();
     add("chats", "withdrawn", "INTEGER DEFAULT 0");
     add("chats","response_plan","TEXT");
     add("chats","response_experience","TEXT");

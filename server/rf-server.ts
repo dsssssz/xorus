@@ -101,7 +101,7 @@ export async function startRfServer(opts: Options = {}) {
   function snapshot(){
     let healthy=false;
     try { healthy=!!api.one("SELECT EXISTS(SELECT 1 FROM users) AS populated") && api.rulesFresh; } catch {}
-    return metrics.snapshot(healthy);
+    return {...metrics.snapshot(healthy),alarmJobErrors:api.alarmJobErrors};
   }
   let server: Bun.Server<Socket>;
   try {
