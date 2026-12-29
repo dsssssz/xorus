@@ -27,6 +27,9 @@ https://{$STAGE_HOST}:{$STAGE_PORT} {
 		Cache-Control "private, no-store"
 		Content-Security-Policy "connect-src 'self' wss://{$STAGE_HOST}:{$STAGE_PORT}; frame-ancestors 'none'; form-action 'self'; base-uri 'self'"
 	}
+	handle /_rf/* {
+		respond 404
+	}
 	@backend path /api/* /preview/*
 	handle @backend {
 		reverse_proxy 127.0.0.1:{$STAGE_API_PORT} {

@@ -157,8 +157,18 @@ async function run() {
   });
   await seller.locator(".brief-swipe").dblclick();
   await click(seller,"Открыть чат");
+  // Lose the HTTP response *after* the stand has committed the message.
+  let savedMessage;
+  await seller.route("**/api/chats/*/messages",async r=>{
+    savedMessage=await (await r.fetch()).json();
+    await r.abort();
+  },{times:1});
   await seller.getByPlaceholder("Сообщение").fill(ready);
   await click(seller,"Отправить");
+  const replay=seller.waitForResponse(r=>r.url().endsWith("/messages") && r.request().method()==="POST");
+  await click(seller,"Повторить");
+  const duplicate=await (await replay).json();
+  assert(duplicate.duplicate&&duplicate.id===savedMessage.id);
   await click(seller,"Зафиксировать условия");
   await seller.locator('textarea[name="scope"]').fill(scope);
   await click(seller,"Предложить условия");
@@ -179,6 +189,22 @@ async function run() {
   await deliver(seller,1);
   await buyer.locator('a[href*="deal"]').first().click();
   await button(buyer,"Принять работу").waitFor();
+  await buyer.locator("details.deal-attachments summary").click();
+  const vault=buyer.getByRole("region",{name:"Файлы сделки"});
+  let uploaded;
+  await buyer.route("**/api/deals/*/files?*",async r=>{
+    uploaded=await (await r.fetch()).json();
+    await r.abort();
+  },{times:1});
+  const chooser=buyer.waitForEvent("filechooser");
+  await click(vault,"Загрузить файл");
+  await (await chooser).setFiles({name:"source.txt",mimeType:"text/plain",buffer:Buffer.from("Synthetic source")});
+  const retry=buyer.waitForResponse(r=>r.url().includes("/files?role=source"));
+  await click(vault,"Повторить");
+  const retried=await (await retry).json();
+  assert(retried.duplicate && retried.file.id===uploaded.file.id);
+  await shown(vault,"Исходники (1)");
+  console.log("PASS retries after lost message and file acknowledgements");
   const download = buyer.waitForEvent("download");
   await buyer.getByRole("button",{name:/Скачать файл 1/}).first().click();
   const file = await download;

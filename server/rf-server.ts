@@ -2,7 +2,8 @@ import { Database } from "bun:sqlite";
 import { timingSafeEqual } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import worker, { XorusDB, type Env } from "../worker/src/index";
+import {rfMetrics} from "./rf-metrics";
+import worker, { XorusDB, type Env, overloadResponse } from "../worker/src/index";
 import { FileKV } from "./file-kv";
 
 type Options = {
@@ -95,18 +96,43 @@ export async function startRfServer(opts: Options = {}) {
   if (!Number.isInteger(poll) || poll < 1 || poll > 2147483647) throw Error("Invalid XORUS_ALARM_POLL_MS");
   const runtime = await openRfDatabase(opts);
   const { api, env, storage, sockets, kv } = runtime;
+  const metrics=rfMetrics();
+  const hostname=opts.host ?? config.HOST ?? "0.0.0.0";
+  function snapshot(){
+    let healthy=false;
+    try { healthy=!!api.one("SELECT EXISTS(SELECT 1 FROM users) AS populated") && api.rulesFresh; } catch {}
+    return metrics.snapshot(healthy);
+  }
   let server: Bun.Server<Socket>;
   try {
     server = Bun.serve<Socket>({
-      hostname: opts.host ?? config.HOST ?? "0.0.0.0",
+      hostname,
       port: opts.port ?? Number(config.PORT ?? 8787),
       async fetch(req, srv) {
+        const path=new URL(req.url).pathname;
+        if (path==="/_rf/ready" || path==="/_rf/metrics") {
+          // Only a local probe on an explicitly loopback-bound listener. No proxy forwarding.
+          if (hostname!=="127.0.0.1" || srv.requestIP(req)?.address!=="127.0.0.1" ||
+              req.method!=="GET" || req.headers.has("Origin") || req.headers.has("X-Forwarded-For") ||
+              req.headers.get("host")!=="127.0.0.1:"+srv.port) return new Response(null,{status:404});
+          const status=snapshot(),probe=path==="/_rf/ready";
+          return Response.json(probe?{ready:status.ready}:status,{status:probe&&!status.ready?503:200,
+            headers:{"Cache-Control":"no-store"}});
+        }
         const denied = opts.guard?.(req);
         if (denied) return denied;
         if (config.XORUS_TRUST_PROXY !== "1")
           req.headers.set("CF-Connecting-IP", srv.requestIP(req)?.address ?? "?");
-        const response = await worker.fetch(req, env);
-        if (response.status !== 101) return response;
+        const length = req.headers.get("content-length");
+        const large = req.method!=="GET" && req.method!=="OPTIONS" && (length===null || Number(length)>1024*1024);
+        const done=metrics.enter(large);
+        if (!done) return overloadResponse(req,env);
+        let status=500;
+        try {
+          const response = await worker.fetch(req, env);
+          status=response.status;
+          if (status !== 101) return response;
+        } finally { done(status); }
       },
       websocket: {
         open(ws) { ws.data.ws = ws; },
@@ -128,16 +154,20 @@ export async function startRfServer(opts: Options = {}) {
     }
   }
   function pollAlarm() {
-    running ??= tick().catch(e => console.error("RF alarm failed", e)).finally(() => { running = undefined; });
+    running ??= tick().then(()=>metrics.alarm(true),()=>metrics.alarm(false)).finally(() => { running = undefined; });
   }
+  const log = () => process.stdout.write(JSON.stringify(snapshot())+"\n");
+  const monitor=setInterval(log,30000);
   const timer = setInterval(pollAlarm, poll);
   pollAlarm();
   let stopping: Promise<void> | undefined;
   async function shutdown() {
+    clearInterval(monitor);
     clearInterval(timer);
     for (const socket of sockets.keys()) socket.close(1001, "shutdown");
     await server.stop(false);
     await running;
+    log();
     await runtime.close();
   }
   return { server, api, kv, stop: () => stopping ??= shutdown() };
@@ -145,7 +175,7 @@ export async function startRfServer(opts: Options = {}) {
 
 if (import.meta.main) {
   const { server, stop } = await startRfServer();
-  const shutdown = () => void stop().catch(e => { console.error(e); process.exitCode = 1; });
+  const shutdown = () => void stop().catch(() => { console.error("RF shutdown failed"); process.exitCode = 1; });
   process.once("SIGTERM", shutdown);
   process.once("SIGINT", shutdown);
   console.log("RF listening", server.port);

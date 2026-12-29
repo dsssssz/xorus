@@ -3,6 +3,9 @@ Description=XORUS private mTLS edge
 After=network-online.target xorus-stage.service
 Wants=network-online.target xorus-stage.service
 
+StartLimitBurst=5
+StartLimitIntervalSec=120
+
 [Service]
 User=xorus-edge
 Group=xorus-edge
@@ -12,7 +15,9 @@ EnvironmentFile=/etc/xorus-stage/tls.env
 ExecStartPre=/usr/local/bin/caddy validate --config deploy/staging/Caddyfile
 ExecStart=/usr/local/bin/caddy run --config deploy/staging/Caddyfile
 Restart=on-failure
-RestartSec=5
+RestartSec=3
+RestartSteps=4
+RestartMaxDelaySec=24
 UMask=0077
 NoNewPrivileges=yes
 CapabilityBoundingSet=

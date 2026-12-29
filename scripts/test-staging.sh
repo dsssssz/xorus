@@ -65,10 +65,15 @@ client --retry 5 --retry-connrefused "$url/api/health" >/dev/null
 kill -0 "$proxy"
 reject curl --noproxy '*' --cacert "$STAGE_CLIENT_CA" --max-time 3 -fsS "$url/api/health"
 reject client "$url/api/admin/backups"
+reject client "$url/_rf/metrics"
+reject client "$url/_rf/ready"
+curl --noproxy '*' -fsS http://127.0.0.1:18787/_rf/metrics | python3 -c 'import sys,json; m=json.load(sys.stdin); assert m["ready"] and m["completed"]>0 and not m["failed"]'
 reject client -H 'Origin: https://example.invalid' "$url/api/health"
 bun --no-env-file scripts/test-stage-api.ts
 timeout 65 node scripts/e2e-stage.mjs
 archive() { python3 deploy/staging/archive.py "$@"; }
+millis() { python3 -c 'import time;print(time.monotonic_ns()//1000000)'; }
+backup_start=$(millis)
 echo "start archive"
 archive backup "$root/state" "$root/vault" "$root/vault.pem"
 reject archive backup "$root/state" "$root/missing" "$root/vault.pem"
@@ -86,20 +91,26 @@ with open(sys.argv[1],"r+b") as f:
 PYTHON
 reject archive restore "$root/corrupt" "$root/recovery" "$root/vault.key"
 reject archive restore "$root/broken" "$root/recovery" "$root/vault.key"
+restore_start=$(millis)
 archive restore "${files[0]}" "$root/recovery" "$root/vault.key"
+restore_ms=$(($(millis)-restore_start))
+crash_at=$(millis)
 kill -KILL "$api"
 wait "$api" || true
 api=
 reject client "$url/api/health"
 start
 bun --no-env-file scripts/test-stage-api.ts restart
+echo "RF crash through API and data checks ms $(($(millis)-crash_at)), snapshot age upper bound at crash ms $((crash_at-backup_start))"
 kill "$api"
 wait "$api"
 api=
 export XORUS_DATA_DIR="$root/recovery" XORUS_BACKUP_DIR="$root/empty-kv"
 mkdir "$XORUS_BACKUP_DIR"
+boot_at=$(millis)
 start
 bun --no-env-file scripts/test-stage-api.ts restored
+echo "RF encrypted archive restore ms $restore_ms, clean boot and checks ms $(($(millis)-boot_at))"
 client "$url/api/health" >/dev/null
 timeout 65 node scripts/e2e-stage.mjs
 echo 'PASS mTLS, isolated accounts, restart and encrypted recovery'

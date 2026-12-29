@@ -193,6 +193,12 @@ export default {
   },
 };
 
+export function overloadResponse(req:Request,env:Env) {
+  return Response.json({error:"Сервер занят. Повтори запрос чуть позже."},{
+    status:503,headers:{...corsHeaders(req,env),...SEC_HEADERS,"Retry-After":"2","X-Xorus-Busy":"1","Access-Control-Expose-Headers":"Retry-After, X-Xorus-Busy"}
+  });
+}
+
 function unavailable(headers: Record<string, string>) {
   return Response.json({ error: "Сервис временно недоступен, попробуй позже" }, {
     status: 503, headers,
@@ -1088,6 +1094,8 @@ export class XorusDB {
     add("files", "file_role", "TEXT");
     add("files", "file_version", "INTEGER DEFAULT 0");
     add("files", "orig_name", "TEXT");
+    add("files", "upload_key", "TEXT");
+    this.sql.exec("CREATE UNIQUE INDEX IF NOT EXISTS deal_upload_key ON files(owner_id,ref_id,upload_key) WHERE upload_key IS NOT NULL");
     add("chats", "withdrawn", "INTEGER DEFAULT 0");
     add("chats","response_plan","TEXT");
     add("chats","response_experience","TEXT");
@@ -3640,6 +3648,8 @@ export class XorusDB {
       if (clientMsgId) {
         const existing = this.one("SELECT * FROM messages WHERE chat_id=? AND sender_id=? AND client_msg_id=?", c.id, me.id, clientMsgId);
         if (existing) {
+          if (existing.body !== text || existing.reply_id !== (b.replyId == null ? null : integer(b.replyId)))
+            throw new HttpError(409,"Повтор с другим сообщением. Проверь чат перед отправкой.");
           return { ok: true, id: existing.id, duplicate: true, kupol: existing.held ? "held" : "ok", chat: this.chatOut(me, this.one("SELECT * FROM chats WHERE id=?", c.id), +(b.after || 0)) };
         }
       }
@@ -3807,11 +3817,32 @@ export class XorusDB {
       const now = Date.now();
       const targetVersion = fileRole === "delivery" ? (Number(d.delivery_version || 0) + (d.stage === "delivered" ? 0 : 1)) : 0;
       const CHUNK = 256 * 1024;
+      const uploadKey = url.searchParams.get("requestId");
+      if (uploadKey !== null && !/^[a-f0-9-]{36}$/.test(uploadKey)) throw bad("Проверь идентификатор загрузки");
+      // No await between authorization, lookup and insert. Compare even equal-length bodies.
+      if (uploadKey) {
+        const prior = this.one("SELECT id,size,mime,orig_name,file_role,file_version,created_at FROM files WHERE owner_id=? AND ref_id=? AND upload_key=? AND kind='deal_file'", me.id,d.id,uploadKey);
+        if (prior) {
+          const conflict = new HttpError(409,"Файл или версия изменились. Проверь файлы сделки.");
+          if (prior.file_role!==fileRole || prior.file_version!==targetVersion || prior.orig_name!==guard.safeName ||
+              prior.mime!==guard.mime || prior.size!==bytes.length) throw conflict;
+          let offset=0;
+          for (const part of this.q("SELECT data FROM file_chunks WHERE file_id=? ORDER BY idx",prior.id)) {
+            const stored = new Uint8Array(part.data);
+            if (!stored.every((v,i)=>bytes[offset+i]===v)) throw conflict;
+            offset+=stored.length;
+          }
+          if (offset!==bytes.length) throw conflict;
+          return {ok:true,duplicate:true,file:{id:prior.id,name:guard.safeName,ext:guard.ext,mime:guard.mime,size:bytes.length,
+            role:fileRole,version:targetVersion,previewable:guard.previewable,at:prior.created_at}};
+        }
+      }
       const id = this.tx(() => {
         const fid = this.run(
           "INSERT INTO files(owner_id,kind,ref_id,mime,size,w,h,flagged,created_at,astatus,file_role,file_version,orig_name) VALUES(?,?,?,?,?,0,0,0,?,'approved',?,?,?)",
           me.id, "deal_file", d.id, guard.mime, bytes.length, now, fileRole, targetVersion, guard.safeName
         );
+        if (uploadKey) this.sql.exec("UPDATE files SET upload_key=? WHERE id=?",uploadKey,fid);
         let idx = 0;
         for (let off = 0; off < bytes.length; off += CHUNK) {
           const slice = bytes.slice(off, Math.min(off + CHUNK, bytes.length));
@@ -5132,10 +5163,14 @@ export class XorusDB {
     const {where:filters,args,order,page:requested,size:batch}=taskFeedQuery(params,me);
     const size=limit??batch;
     const where=this.taskVisibility+" AND ("+filters+")";
-    const {total,average}=this.one("SELECT count(*) AS total,COALESCE(ROUND(AVG(t.price)),0) AS average FROM tasks t JOIN users u ON u.id=t.customer_id WHERE "+where,...args);
+    // One pass over the same visibility/search predicate for category counts, total and mean.
+    const groups=this.q("SELECT t.cat,count(*) AS n,total(t.price) AS amount,count(t.price) AS prices FROM tasks t JOIN users u ON u.id=t.customer_id WHERE "+where+" GROUP BY t.cat",...args);
+    const counts=Object.fromEntries(groups.map(row=>[row.cat,row.n]));
+    const total=groups.reduce((n,row)=>n+row.n,0);
+    const priced=groups.reduce((n,row)=>n+row.prices,0);
+    const average=priced?Math.round(groups.reduce((n,row)=>n+row.amount,0)/priced):0;
     const page=Math.min(requested,Math.max(1,Math.ceil(total/size)));
     const rows=this.q(TASK_SELECT+" WHERE "+where+" ORDER BY "+order+" LIMIT ? OFFSET ?",Date.now(),...args,size,(page-1)*size);
-    const counts=Object.fromEntries(this.q("SELECT t.cat,count(*) AS n FROM tasks t JOIN users u ON u.id=t.customer_id WHERE "+where+" GROUP BY t.cat",...args).map(row=>[row.cat,row.n]));
     const people=this.customerCards(rows.map(t=>t.customer_id));
     if(!me) {
       const tasks=rows.map(t=>this.publicTask(t,people.get(t.customer_id)));

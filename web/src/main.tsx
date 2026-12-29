@@ -1669,7 +1669,7 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
     };
   }, [loaded, p.wide]);
   const [newCount, setNewCount] = useState(0);
-  const pendingClientId = useRef<string>("");
+  const pendingClientId = useRef<{content:string;id:string} | null>(null);
   const [sendErr, setSendErr] = useState("");
   const lastReadSent = useRef(0);
   const markRead = useCallback((lastId?: number) => {
@@ -1755,14 +1755,15 @@ function ChatView(p: { id: number; me: Me; wide: boolean; desk: boolean; onRepor
   } catch (x) { toast(err(x)); load(); } finally { setBusy(false); } };
   const send = async () => {
     const t = text.trim(); if (!t || busy || warning || c.view!=="open") return; setBusy(true);
-    if (!pendingClientId.current) {
-      pendingClientId.current = "m_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 10);
+    const content = JSON.stringify([p.id,t,quoted?.id]);
+    if (pendingClientId.current?.content !== content) {
+      pendingClientId.current = {content,id:crypto.randomUUID()};
     }
     setSendErr("");
     try {
-      const r: any = await call("/chats/" + p.id + "/messages", { text: t, replyId: quoted?.id, clientMsgId: pendingClientId.current });
+      const r: any = await call("/chats/" + p.id + "/messages", { text: t, replyId: quoted?.id, clientMsgId: pendingClientId.current.id });
       ++revision.current;
-      pendingClientId.current = "";
+      pendingClientId.current = null;
       setC((old:any)=>old?.frozen?old:r.chat);
       setText(""); reply(undefined); ping.current=0;
       if (r.kupol === "masked") toast("Контакты и ссылки скрыты: общайся в XORUS");
