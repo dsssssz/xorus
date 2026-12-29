@@ -1,6 +1,9 @@
 // Linux + Bun. No remote target, credential, data directory or proxy is accepted.
+import {profileReads} from "./profile-rf-reads";
+import {Database} from "bun:sqlite";
 import assert from "node:assert/strict";
-import {mkdtempSync,readFileSync,writeFileSync,rmSync,statSync,mkdirSync} from "node:fs";
+import {getOpsHealthSummary} from "../worker/src/monitoring";
+import {renameSync,unlinkSync,mkdtempSync,readFileSync,writeFileSync,rmSync,statSync,mkdirSync} from "node:fs";
 import {availableParallelism,totalmem,tmpdir} from "node:os";
 import {randomBytes,pbkdf2Sync} from "node:crypto";
 import {openRfDatabase,startRfServer} from "../server/rf-server";
@@ -22,7 +25,7 @@ if(process.argv[2]==="--serve"){
 }
 
 const profile=process.argv[2]||"smoke";
-assert(["smoke","full","race","sustain"].includes(profile));
+assert(["smoke","full","race","sustain","endurance","fault"].includes(profile));
 const out=".wbuild/rf-"+profile;
 mkdirSync(out,{recursive:true});
 const root=mkdtempSync(tmpdir()+"/xorus-bench-");
@@ -150,12 +153,44 @@ function usage(){
 }
 const pct=(a:number[],p:number)=>round(a.slice().sort((x,y)=>x-y)[Math.ceil(a.length*p)-1]);
 const report:any={bun:Bun.version,cpu:availableParallelism(),ram:totalmem(),phases:[]};
+const endurance=profile==="endurance";
+const snapshots=[1,10,20,29];
+async function profileCopies(){
+  for(const number of snapshots){
+    const dataDir=root+"/copy"+number;
+    const copy=await openRfDatabase({...options,dataDir,backupDir:dataDir+"/kv"});
+    try{
+      const result=await profileReads(copy.api,dataDir+"/xorus.sqlite");
+      writeFileSync(out+"/profile"+number+".json",JSON.stringify(result,null,2)+"\n");
+    }finally{await copy.close()}
+  }
+}
+async function probe(number=0){
+  // A short, read-only connection between windows. Never request a checkpoint.
+  const path=root+"/db/xorus.sqlite";
+  const db=new Database(path,{readonly:true});
+  try{
+    const tables=["tasks","messages","ledger","deals","deal_events","chats","offers","files",
+      "file_chunks","rl","ops_events","security_events","sessions","notifications"];
+    const counts=Object.fromEntries(tables.filter(t=>db.query("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(t))
+      .map(t=>[t,(db.query("SELECT count(*) n FROM "+t).get() as any).n]));
+    if(snapshots.includes(number)){
+      const dir=root+"/copy"+number;
+      mkdirSync(dir);
+      writeFileSync(dir+"/xorus.sqlite",db.serialize());
+    }
+    const metrics=await (await fetch(origin+":"+new URL(base).port+"/_rf/metrics",
+      {redirect:"error",signal:AbortSignal.timeout(3000)})).json();
+    return {counts,metrics,bytes:statSync(path).size,wal:statSync(path+"-wal",{throwIfNoEntry:false})?.size??0};
+  }finally{db.close()}
+}
 async function bench(){
   const first=await lifecycle(0);
   let index=0,deals=0,logins=0;
-  const full=profile==="full",long=profile==="sustain";
+  const full=profile==="full",long=profile==="sustain"||endurance;
+  if(endurance)report.initial=await probe();
   const phases:[string,number,number,number][] = long?
-    Array.from({length:6},(_,i)=>["window"+(i+1),1000,5000,6] as [string,number,number,number]):full?
+    Array.from({length:endurance?30:6},(_,i)=>["window"+(i+1),1000,5000,6] as [string,number,number,number]):full?
     [...[10,50,100,250,500,1000].map(n=>["step"+n,n,5000,1] as [string,number,number,number]),
      ["steady",250,5000,4],["spike",1000,1000,1],["recover",100,5000,2],["soak",100,5000,12]]:
     [["smoke",100,1000,1]];
@@ -171,11 +206,12 @@ async function bench(){
         lag.push(now()-due);
         const seq=index++;
         // Rotate actions across sessions for the long run. Stay within the single-IP login quota.
-        const op=long?(id*37+Math.floor(seq/1000))%100:seq%100;
+        const cycle=endurance?6*report.phases.length+k:Math.floor(seq/1000);
+        const op=long?(id*37+cycle)%100:seq%100;
         // Independent sessions. Deal workflows explicitly coordinate a buyer and an artist.
         try{
-          if(op===0)await lifecycle(2*(++deals));
-          else if(long ? (op===1 && id<100) : seq%200===1){
+          if(op===0)await lifecycle(2*(++deals%500));
+          else if(long ? (op===1 && id<100 && (!endurance||cycle%4===0)) : seq%200===1){
             const i=900+ ++logins;
             const r=await request("login",i,"auth/login",{login:"fixture"+i,password});
             assert.equal(r.user.id,i+1);tokens[i]=r.token;
@@ -199,11 +235,101 @@ async function bench(){
       rps:round(samples.length*1000/elapsed),p50:pct(lat,.5),p95:pct(lat,.95),p99:pct(lat,.99),lag95:pct(lag,.95),
       errors:samples.filter(s=>s[2]!==200).length,timeouts:samples.filter(s=>s[2]===-1).length,failures,
       cpu:round((end.cpu-u.cpu)*1e5/elapsed),rss:round(Math.max(rss,end.rss))};
+    if(endurance){
+      const byType=Object.fromEntries([...new Set(samples.map(s=>s[1]))].sort().map(tag=>{
+        const a=samples.filter(s=>s[1]===tag),ms=a.map(s=>s[3]/1000);
+        return [tag,{n:a.length,p50:pct(ms,.5),p95:pct(ms,.95),p99:pct(ms,.99),
+          avgBytes:round(a.reduce((n,s)=>n+s[4],0)/a.length)}];
+      }));
+      Object.assign(row,{byType,...await probe(report.phases.length+1)});
+    }
     report.phases.push(row);
-    console.log(JSON.stringify(row));
+    console.log(JSON.stringify({...row,byType:undefined,metrics:undefined}));
     writeFileSync(out+"/summary.json",JSON.stringify(report,null,2)+"\n");
     writeFileSync(out+"/"+name+".jsonl",samples.map(s=>JSON.stringify(s)).join("\n")+"\n");
   }
+}
+
+async function faults(){
+  // Run in-process only for this test so the limit is scoped to the throwaway SQLite connection.
+  const app=await startRfServer({...options,host:"127.0.0.1",port:0});
+  base=origin+":"+app.server.port+"/api/";
+  const a=app.api,kv=root+"/kv";
+  try{
+    const health=await request("health",0,"health");
+    assert(health.payments==="test"&&!health.registrationOpen&&!health.ai.active&&!health.emailLoginEnabled);
+    const t=await publish(0),c=await respond(1,t.id),o=await offer(0,c.chatId);
+    const d=(await request("choose",1,"offers/"+o.offerId+"/accept",{})).dealId;
+    assert.equal((await pay(0,d)).deal.stage,"held");
+    const saved=(await upload(1,d)).file.id;
+    const key=crypto.randomUUID();
+    const path="deals/"+d+"/files?role=delivery&name=chapter.txt&requestId="+key;
+    const body=new TextEncoder().encode("A synthetic chapter for the pilot.\n".repeat(30000));
+    const retry=()=>request("chapter",1,path,body,false);
+    const state=()=>a.one(`SELECT (SELECT COUNT(*) FROM files) files,
+      (SELECT COUNT(*) FROM file_chunks) chunks,
+      (SELECT COUNT(*) FROM deal_events) events,
+      (SELECT COUNT(*) FROM ledger) entries,
+      (SELECT COUNT(*) FROM ledger WHERE type='hold') holds`);
+    const initial=state();
+    assert(initial.files===1 && initial.holds===1);
+    const limit=a.one("PRAGMA main.max_page_count").max_page_count;
+    const pages=a.one("PRAGMA main.page_count").page_count;
+    const cap=pages+16;
+    assert.equal(a.one("PRAGMA main.max_page_count="+cap).max_page_count,cap);
+    const full=await retry();
+    assert.equal(full.status,503);
+    assert.deepEqual(state(),initial);
+    a.sql.exec("PRAGMA main.max_page_count="+limit);
+    a.sql.exec("PRAGMA query_only=ON");
+    const readOnly=await retry();
+    assert.equal(readOnly.status,503);
+    assert.deepEqual(state(),initial);
+    a.sql.exec("PRAGMA query_only=OFF");
+    assert.deepEqual(await request("preserved",0,"files/"+saved),file);
+    const ok=await retry();
+    assert.equal(ok.status,200);
+    assert.equal((await retry()).data.file.id,ok.data.file.id);
+    assert.deepEqual(await request("download",0,"files/"+ok.data.file.id),body);
+    assert.deepEqual(state(),{...initial,files:2,chunks:1+Math.ceil(body.length/262144),events:initial.events+1});
+    assert.equal(a.one("PRAGMA integrity_check").integrity_check,"ok");
+    // Lose only the temporary KV path. The previous manifest must still be readable on recovery.
+    const previous=await a.exportChunkedBackup();
+    renameSync(kv,kv+".saved");
+    writeFileSync(kv,"unavailable");
+    try{await assert.rejects(a.exportChunkedBackup())}
+    finally{unlinkSync(kv);renameSync(kv+".saved",kv)}
+    const restored=await openRfDatabase({...options,dataDir:root+"/restored",env:{...env,ISOLATED_TEST:"1"}});
+    try{
+      await restored.api.restoreChunked({backupId:previous.manifest.backupId});
+      assert.equal(restored.api.one("SELECT COUNT(*) n FROM files").n,2);
+      const chunks=restored.api.q("SELECT data FROM file_chunks WHERE file_id=? ORDER BY idx",ok.data.file.id);
+      assert.deepEqual(Buffer.concat(chunks.map(x=>Buffer.from(x.data))),Buffer.from(body));
+    }finally{await restored.close()}
+    // Exercise cleanup and the actual health reader, without issuing an alarm on any other process.
+    const ts=Date.now();
+    a.tx(()=>{
+      for(let i=0;i<1100;i++)a.recordOps({category:"system",level:"info",event:"fixture",message:"sample"+i});
+      for(let i=0;i<520;i++)a.run("INSERT INTO rl(k,n,start,win) VALUES(?,1,0,1)","fixture"+i);
+      a.run("INSERT INTO rl(k,n,start,win) VALUES('keep',1,?,60000)",ts);
+      a.run("INSERT INTO security_events(user_id,event,created_at) VALUES(1,'login',0),(1,'login',?)",ts);
+    });
+    const journal=getOpsHealthSummary(a,{version:"fixture",backupStatus:null,recentLimit:30});
+    assert(journal.recentEvents.length===30 && journal.recentEvents[0].message==="sample1099");
+    const retained=a.one("SELECT COUNT(*) n FROM ops_events").n;
+    assert(retained<=1001 && retained>=1000);
+    const expired=()=>a.one("SELECT COUNT(*) n FROM rl WHERE k GLOB 'fixture*'").n;
+    await a.alarm();
+    assert.equal(expired(),20);
+    await a.alarm();
+    assert.equal(expired(),0);
+    assert(a.one("SELECT 1 FROM rl WHERE k='keep'"));
+    assert.equal(a.one("SELECT COUNT(*) n FROM security_events WHERE created_at=?",ts).n,1);
+    assert(!a.one("SELECT 1 FROM security_events WHERE created_at=0"));
+    report.fault={full:full.status,readOnly:readOnly.status,retry:ok.status,bytes:body.length,
+      before:initial,after:state(),kvRestored:true,journalRows:retained,expiredCleared:520};
+    console.log(report.fault);
+  }finally{await app.stop()}
 }
 
 async function races(){
@@ -286,14 +412,16 @@ async function races(){
 try{
   await seed();
   report.dbBytes=dbSize();
-  await start();
-  if(profile==="race")await races();
+  if(profile!=="fault")await start();
+  if(profile==="fault")await faults();
+  else if(profile==="race")await races();
   else {
     await bench();
     const res=await fetch(origin+":"+new URL(base).port+"/_rf/metrics",{redirect:"error"});
     if(res.ok)report.metrics=await res.json();
     await stop();
     await inspectMoney();
+    if(endurance)await profileCopies();
     assert(report.phases.every((p:any)=>p.failures===0),"Failed operations, inspect summary");
   }
 }finally{
