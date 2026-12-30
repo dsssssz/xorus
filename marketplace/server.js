@@ -35,6 +35,24 @@ const read = (id) =>
     db.query("select data from items where id=?").get(id)?.data || "null",
   );
 const tickets = new Map();
+db.run(
+  "CREATE TABLE IF NOT EXISTS orders(oid TEXT PRIMARY KEY, listing INTEGER UNIQUE, buyer TEXT, contract TEXT, passport TEXT, bytes BLOB)",
+);
+db.run(
+  "CREATE TABLE IF NOT EXISTS journal(event TEXT PRIMARY KEY, listing INTEGER, actor TEXT, action TEXT, prior TEXT, next TEXT, stamp TEXT, reason TEXT)",
+);
+function delivery(x) {
+  if (!x.contract?.order) return payload(x);
+  const record = db
+    .query("SELECT * FROM orders WHERE oid=? AND buyer=? AND listing=?")
+    .get(x.contract.order, x.buyer, x.contract.id);
+  requireOk(
+    record &&
+      record.contract === JSON.stringify(x.contract) &&
+      record.passport === JSON.stringify(x.reports.at(-1)),
+  );
+  return record.bytes;
+}
 const requireOk = (value) => {
   if (!value) throw Error("denied");
 };
@@ -240,6 +258,13 @@ function quote(id, x) {
     coverage: report?.coverage || "архив",
     reviewed: report?.reviewed,
     price: x.price,
+    totalKopecks: x.price * 100,
+    feeKopecks: 0,
+    currency: "RUB",
+    exclusive: false,
+    artifact: x.version + "-" + report?.sha,
+    checkedAt: report?.date,
+    complete: !!report?.complete,
     fee: 0,
     total: x.price,
     license: x.license,
@@ -251,8 +276,8 @@ function quote(id, x) {
 }
 function validDelivery(x) {
   return (
-    fresh(x) &&
-    x.contract?.sha === hash(payload(x)) &&
+    x.contract?.sha &&
+    x.contract.sha === hash(delivery(x)) &&
     x.contract.version === x.version &&
     x.contract.price === x.price
   );
@@ -357,10 +382,11 @@ const rules = {
   reserve: ["buyer", "live"],
   send: ["seller", "reserved revision"],
   fix: ["buyer", "sent"],
-  dispute: ["buyer", "sent"],
+  dispute: ["buyer", "sent reserved revision"],
   return: ["admin", "dispute"],
   accept: ["buyer", "sent"],
-  help: ["buyer", "reserved sent revision dispute done"],
+  help: ["buyer", "reserved sent revision dispute done cancelled refunded"],
+  received: ["buyer", "sent"],
   resolve: ["admin", "reserved sent revision dispute done cancelled refunded"],
   cancel: ["buyer", "reserved"],
   refund: ["admin", "dispute"],
@@ -428,7 +454,7 @@ const mutate = db.transaction((user, p) => {
   requireOk(
     x &&
       rule &&
-      rule[0] === role &&
+      (rule[0] === role || (action === "help" && role === "seller")) &&
       (role !== "buyer" || action === "reserve" || x.buyer === uid) &&
       rule[1].split(" ").includes(x.state) &&
       x.rev === rev,
@@ -528,22 +554,45 @@ const mutate = db.transaction((user, p) => {
       if (action === "reserve") {
         const terms = quote(id, x);
         requireOk(p.agreed === true && p.digest === terms.digest && !x.buyer);
-        x.contract = { ...terms, accepted: new Date().toISOString() };
+        requireOk(
+          p.price === undefined &&
+            p.total === undefined &&
+            p.fee === undefined &&
+            p.buyer === undefined,
+        );
+        x.contract = {
+          ...terms,
+          order: crypto.randomUUID(),
+          accepted: new Date().toISOString(),
+        };
         x.buyer = uid;
+        x.deadline = Date.now() + windowMs;
+        db.query("INSERT INTO orders VALUES(?,?,?,?,?,?)").run(
+          x.contract.order,
+          id,
+          uid,
+          JSON.stringify(x.contract),
+          JSON.stringify(last),
+          Buffer.from(payload(x)),
+        );
       }
       x.state = action === "publish" ? "live" : "reserved";
       break;
     case "send":
-      requireOk(validDelivery(x));
+      requireOk(validDelivery(x) && (!x.deadline || Date.now() <= x.deadline));
+      delete x.deadline;
+      delete x.sentNonce;
       x.due = Date.now() + windowMs;
       x.state = "sent";
       x.downloaded = false;
       break;
     case "fix":
     case "return":
+      x.deadline = Date.now() + windowMs;
       x.state = "revision";
       break;
     case "dispute":
+      x.deadline = Date.now() + windowMs;
       x.state = "dispute";
       break;
     case "accept":
@@ -558,10 +607,23 @@ const mutate = db.transaction((user, p) => {
       );
       x.acceptance = { checks: p.checks, stamp: new Date().toISOString() };
       x.state = "done";
-      shelf.freeze(id, x, payload(x));
+      shelf.freeze(id, x, delivery(x));
+      break;
+    case "received":
+      requireOk(
+        !x.downloaded &&
+          Date.now() <= x.due &&
+          validDelivery(x) &&
+          p.sha === x.contract.sha &&
+          x.sentNonce &&
+          x.sentNonce === hash(p.receipt || ""),
+      );
+      x.downloaded = true;
+      delete x.sentNonce;
       break;
     case "help":
-      requireOk(!x.help);
+      requireOk(!x.help || x.help.status === "answered");
+      if (x.help) (x.pastHelp ??= []).push(x.help);
       x.help = {
         question: reason(p),
         status: "open",
@@ -569,7 +631,18 @@ const mutate = db.transaction((user, p) => {
       };
       break;
   }
-  save(id, x, action, role);
+  const event = crypto.randomUUID();
+  db.query("INSERT INTO journal VALUES(?,?,?,?,?,?,?,?)").run(
+    event,
+    id,
+    uid,
+    action,
+    read(id).state,
+    x.state,
+    new Date().toISOString(),
+    ["reject", "refund", "return"].includes(action) ? reason(p) : null,
+  );
+  save(id, x, action === "received" ? "download" : action, role);
   return id;
 });
 function save(id, x, action, role) {
@@ -691,6 +764,7 @@ Bun.serve({
               const v = view(id, x, role);
               if (role === "buyer" && x.state === "done")
                 v.owned = shelf.has(id);
+              delete v.sentNonce;
               delete v.key;
               delete v.fingerprint;
               return [v];
@@ -738,19 +812,25 @@ Bun.serve({
             Date.now() < t.end,
         );
         tickets.delete(p.key);
+        const receipt = crypto.randomUUID();
         db.transaction(() => {
           const locked = read(p.id);
           requireOk(
             locked.rev === x.rev &&
+              locked.state === "sent" &&
               !locked.downloaded &&
               Date.now() <= locked.due,
           );
-          locked.downloaded = true;
-          save(p.id, locked, "download", "buyer");
+          locked.sentNonce = hash(receipt);
+          db.query("UPDATE items SET data=? WHERE id=?").run(
+            JSON.stringify(locked),
+            p.id,
+          );
         }).immediate();
-        return new Response(payload(x), {
+        return new Response(delivery(x), {
           headers: {
             ...headers,
+            "X-Receipt": receipt,
             "Content-Type": "application/octet-stream",
             "Content-Disposition": 'attachment; filename="index.html"',
           },

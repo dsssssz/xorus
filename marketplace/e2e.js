@@ -552,6 +552,7 @@ try {
   await click(b, "Открыть спор");
   await wait(b, "Спор");
   await show(a, "XORUS Demo");
+  await a.fill("#reason", "Повторить передачу файла");
   await click(a, "Вернуть на правки");
   await wait(a, "Пока пусто");
   await show(s, "XORUS Demo");
@@ -571,6 +572,35 @@ try {
   await shot(b, "accept");
   await click(b, "Принять сайт");
   await wait(b, "Оставить отзыв");
+  await click(b, "Сделки");
+  await click(b, "Мои покупки (1)");
+  await wait(b, "Скачать версию");
+  await shot(b, "library");
+  async function downloadFromLibrary(label) {
+    const pending = b.waitForEvent("download");
+    await click(b, label);
+    return (await pending).path();
+  }
+  const doc = await downloadFromLibrary("Документ JSON"),
+    artifact = await downloadFromLibrary("Скачать версию");
+  const proof = await Bun.file(doc).json();
+  assert.equal(hash(await Bun.file(artifact).bytes()), hash(source(0)));
+  const verified = Bun.spawnSync([
+    process.execPath,
+    "receipt.js",
+    doc,
+    artifact,
+    join(dir, proof.manifest.issuer + ".pub"),
+  ]);
+  assert.equal(verified.exitCode, 0);
+  await click(b, "Диалог");
+  await wait(b, "Спасибо за ответ");
+  await click(b, "← Назад");
+  await click(b, "Сделка и поддержка");
+  await wait(b, "Оставить отзыв");
+  console.log(
+    "PASS mobile purchase library, downloads, offline Ed25519 CLI, prior chat and deal",
+  );
   await b.fill("#text", "Нужны правки");
   await click(b, "Оставить отзыв");
   await wait(b, "Демо-отзыв №");

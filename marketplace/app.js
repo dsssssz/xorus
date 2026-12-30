@@ -70,7 +70,9 @@ async function api(action, p = {}) {
         ? "Файл отклонён. Проверьте согласие, структуру по example.html и допустимые теги."
         : "Действие недоступно. Проверьте поля и обновите список.",
     );
-  return action === "download" ? res.blob() : res.json();
+  if (action === "download")
+    return { file: await res.blob(), receipt: res.headers.get("X-Receipt") };
+  return action === "copyFile" ? res.blob() : res.json();
 }
 const btn = (a, t = labels[a], on = false) =>
   `<button data-a="${a}" class="${on ? "primary" : ""}">${t}</button>`;
@@ -344,6 +346,22 @@ function filters(grid) {
   };
   sync();
 }
+let purchases = false;
+function purchaseCard(x) {
+  const c = x.contract;
+  return `<article data-id="${x.id}"><small>Покупка №${x.id} / ${date(x.acceptance.stamp)}</small>
+ <h2>${x.name} <span>v${c.version}</span></h2>
+ <p>${c.delivery}　${c.total.toLocaleString("ru")} ₽<br>${c.license}<br>${c.support}</p>
+ <div class="row">${btn("copy", "Скачать версию", true)}${btn("proof", "Документ JSON")}</div>
+ <small>Тестовое подтверждение Ed25519. Не счёт и не юридический сертификат.</small>
+ <details><summary>Состав и инструкция</summary>Только index.html. Домен и хостинг не входят. Сверьте файл с документом и открытым ключом оператора. До проверки кода не открывайте HTML. Для размещения согласованной копии нужен корень статического хостинга с UTF-8. Обновления требуют отдельного соглашения.</details>
+ <details><summary>Версия и проверка</summary>${separate(c.scope)}<br>Покрытие ${c.coverage}<br>SHA256 ${c.sha}<p>Подпись фиксирует содержимое, не гарантирует права или безопасность.</p>${x.history
+   .filter((h) => ["edit", "reserve", "send", "accept"].includes(h.action))
+   .map((h) => `<p>v${h.version}　${labels[h.action]}<br>${date(h.time)}</p>`)
+   .join("")}</details>
+ <div class="row">${btn("write", "Диалог")}${btn("purchase", "Сделка и поддержка")}</div>
+ <small>${x.help ? (x.help.status === "open" ? "Заявка открыта" : "Есть ответ") : "Заявок нет"}</small></article>`;
+}
 function card(x, full = false) {
   const { id, name, price, state, summary: s, design: d } = x;
   const preview = x.upload
@@ -372,7 +390,7 @@ function card(x, full = false) {
   return `<article data-id="${id}">${x.upload ? "" : preview}<small><span>Демо</span>　${data.designs[d][1]}　${labels[state]}</small>
  <h2>${name} <span>${cost}</span></h2>${seller}
  <div>${terms}</div>
- <details><summary>Права и развёртывание</summary>Лицензия по заявлению продавца. ${x.license === "Один проект" ? "Разрешено использовать в одном проекте." : "Разрешена адаптация для собственных проектов."} Перепродажа не включена. Нужен статический хостинг с UTF-8. Сборка, сервер и база не входят. Обновления и сопровождение отсутствуют.</details>
+ <details><summary>Права и развёртывание</summary>Лицензия по заявлению продавца. ${x.license === "Один проект" ? "Разрешено использовать в одном проекте." : "Разрешена адаптация для собственных проектов."} Перепродажа не включена. Нужен статический хостинг с UTF-8. Сборка, сервер и база не входят. Неисключительная лицензия. Обновления и сопровождение отсутствуют.</details>
  <p>${s ? `<em>${s.verified ? "✓ " : ""}${x.status} ${s.coverage}</em><br>${scope}<br>${date(s.date)}` : x.status}</p>
  <p>Поставка v${x.version}, index.html${x.upload ? ", " + x.upload.size + " Б, " + (x.upload.quarantine ? "Карантин" : "Статический файл") + ". Без запуска и превью" : " со стилями"}. Сохраните в корне статического хостинга.</p>
  ${x.upload ? "" : btn("mobile", mobile ? "Десктоп" : "Мобильный вид")}${meta}${actions(x)}</article>`;
@@ -438,7 +456,12 @@ function actions(x) {
   }
   if (role === "seller" && s === "archived") a.push("restore");
   if (role === "seller" && s === "queue") a.push("archive");
-  if (role === "seller" && ["reserved", "revision"].includes(s)) a.push("send");
+  if (
+    role === "seller" &&
+    ["reserved", "revision"].includes(s) &&
+    (!x.deadline || Date.now() <= x.deadline)
+  )
+    a.push("send");
   if (role === "reviewer") {
     a.push("review");
     extra = `<label>Решение<select id="outcome"><option value="clear">Без дополнительных замечаний</option><option value="failed">Есть замечание</option><option value="na">Форма отсутствует, N/A</option></select></label><label>Важность<select id="severity"><option>Высокая</option><option>Средняя</option><option>Блокирует</option></select></label><label>Наблюдение или основание N/A, от 10 знаков, без секретов<input id="note" maxlength="240"></label><label><input type="checkbox"> Сверил ${x.upload ? "метаданные" : "оба снимка"}, состав и результаты</label>`;
@@ -452,6 +475,7 @@ function actions(x) {
   if (role === "buyer") {
     if (s === "live" && x.offer) a.push("reserve");
     if (s === "reserved") a.push("cancel");
+    if (["reserved", "revision"].includes(s)) a.push("disputeAction");
     if (s === "sent") {
       if (Date.now() <= x.due) a.push(x.downloaded ? "accept" : "download");
       a.push("fix", "disputeAction");
@@ -465,12 +489,19 @@ function actions(x) {
         .map((t) => '<label><input type="checkbox"> ' + t + "</label>")
         .join("");
     }
-    if (
-      ["reserved", "sent", "revision", "dispute", "done"].includes(s) &&
-      !x.help
-    )
-      a.push("help");
   }
+  if (
+    role !== "admin" &&
+    x.contract &&
+    (!x.help || x.help.status === "answered")
+  )
+    a.push("help");
+  const limit =
+    s === "sent"
+      ? x.due
+      : ["reserved", "revision", "dispute"].includes(s)
+        ? x.deadline
+        : null;
   const terms = x.offer || x.contract;
   const quote = terms
     ? `<div class="quote"><b>${terms.legacy ? "Старый заказ" : x.offer ? "Условия тестовой покупки" : "Условия заказа"} №${x.id}</b><p>${terms.delivery} v${terms.version}<br>${terms.license}<br>${terms.support}<br>Комиссия ${terms.fee} ₽. Итого ${terms.total} ₽</p><small>На приёмку ${terms.hours} ч с момента передачи. После срока доступны правки и спор. Списаний нет.</small><details><summary>Проверяемая версия</summary>${separate(terms.scope || "Нет отчёта")}<br>Покрытие ${terms.coverage}<br>SHA256 ${terms.sha}</details>${x.offer ? '<label><input type="checkbox" id="agree"> Принимаю условия теста</label>' : ""}</div>`
@@ -478,12 +509,20 @@ function actions(x) {
   const support = x.help
     ? `<p>Заявка №${x.id} / ${x.help.status === "open" ? "Открыта" : "Есть ответ"}<br>${x.help.stamp ? date(x.help.stamp) : ""} ${x.help.question}<br>${x.help.answer ? date(x.help.answered) + " " + x.help.answer : ""}</p>`
     : "";
-  if (a.some((k) => ["help", "resolve", "reject", "refund"].includes(k)))
+  if (
+    a.some((k) => ["help", "resolve", "reject", "refund", "return"].includes(k))
+  )
     extra +=
       '<label>Вопрос, ответ или причина (5–350 знаков, без личных данных)<textarea id="reason" rows="2" maxlength="350"></textarea></label>';
   return (
     reports(x) +
     quote +
+    (x.pastHelp || [])
+      .map(
+        (h) =>
+          `<details><summary>Заявка от ${date(h.stamp)}</summary>${h.question}<br>${h.answer}</details>`,
+      )
+      .join("") +
     support +
     (x.rejection ? "<p>Причина отказа — " + x.rejection + "</p>" : "") +
     (x.refund
@@ -493,7 +532,14 @@ function actions(x) {
         x.refund.reason +
         "</p>"
       : "") +
-    (s === "sent" ? "<p>Приёмка до " + date(x.due) + "</p>" : "") +
+    (limit
+      ? "<p>" +
+        (Date.now() > limit
+          ? "Срок истёк. Нужен ручной разбор через поддержку. "
+          : "Следующий этап до ") +
+        date(limit) +
+        "</p>"
+      : "") +
     extra +
     (role === "buyer"
       ? "<small>Тест без оплаты и эскроу. Правки — повторная выдача файла. Заявку видят стороны и куратор.</small>"
@@ -788,6 +834,19 @@ function render() {
   }
   const ext = tab === "Verified";
   main.innerHTML = `<h1>${tab === "Сайты" ? "Готовые сайты" : ext ? "XORUS Verified" : tab}</h1>`;
+  if (buyer && tab === "Сделки") {
+    const library = items.filter((x) => x.owned);
+    main.innerHTML += `<div class="row">${btn("library", purchases ? "Все сделки" : "Мои покупки (" + library.length + ")")}</div>`;
+    if (purchases) {
+      $("main h1").textContent = "Мои покупки";
+      main.innerHTML +=
+        library.map(purchaseCard).join("") ||
+        "<p>Здесь появятся версии после приёмки.</p>";
+      main.innerHTML +=
+        "<small>При отмене или возврате выдача закрыта. Уже сохранённые копии отозвать нельзя. Старые сделки без снимка доступны в истории сделок.</small>";
+      return;
+    }
+  }
   if (ext || tab === "Продать") {
     main.innerHTML += `<form><h2>${ext ? "Проверить сайт вне XORUS" : "Новый листинг"}</h2>Только синтетические файлы. 18+. Без оплаты.
 ${ext ? '<label>Объём<select name="profile"><option value="base">Приёмка HTML</option><option value="extended">Extended — план проверки приложения</option></select></label><small>В Extended модули входа, данных и оплаты остаются непроверенными. Знак не выдаётся.</small>' : ""}
@@ -796,7 +855,7 @@ ${ext ? '<label>Объём<select name="profile"><option value="base">Приём
 ${ext ? "" : '<label>Цена, ₽<input name="price" type="number" min="1" max="1000000" required></label>'}
 <label>Лицензия<select name="license"><option>Один проект</option><option>Свободная адаптация</option></select></label>
 index.html, статический хостинг, без домена, сервера и поддержки
-<label><input required type="checkbox" name="rights"> Владею правами и разрешаю проверку</label><button class="primary">Создать черновик</button></form>`;
+<label><input required type="checkbox" name="rights"> Владею правами и разрешаю проверку. Нет паролей, аккаунтов, личных данных или чужих материалов</label><button class="primary">Создать черновик</button></form>`;
     bindPicker();
     const key = crypto.randomUUID();
     $("form").onsubmit = async (e) => {
@@ -901,6 +960,18 @@ document.onclick = async (e) => {
   if (!a) return;
   const id = Number(e.target.closest("article")?.dataset.id);
   try {
+    if (a === "library") {
+      purchases = !purchases;
+      await load();
+      main.scrollTop = 0;
+      return;
+    }
+    if (a === "purchase") {
+      selected = id;
+      render();
+      main.scrollTop = 0;
+      return;
+    }
     if (a === "reset") {
       q = filter = "";
       order = 0;
@@ -941,7 +1012,10 @@ document.onclick = async (e) => {
         q = filter = "";
         order = 0;
       }
-      if (a === "tab") tab = e.target.closest("button").dataset.tab;
+      if (a === "tab") {
+        purchases = false;
+        tab = e.target.closest("button").dataset.tab;
+      }
       await load();
     } else if (a === "open") {
       const button = e.target.closest("button");
@@ -974,10 +1048,38 @@ document.onclick = async (e) => {
         rev = currentItem.rev;
       if (a === "reserve" && !$("#agree").checked)
         return alert("Подтвердите условия теста");
+      if (a === "proof" || a === "copy") {
+        const doc = await api("proof", { id, rev });
+        let file = new Blob([JSON.stringify(doc, null, 2)], {
+          type: "application/json",
+        });
+        if (a === "copy") {
+          const { key } = await api("copyTicket", { id, rev });
+          file = await api("copyFile", { id, rev, key });
+          const digest = Array.from(
+            new Uint8Array(
+              await crypto.subtle.digest("SHA-256", await file.arrayBuffer()),
+            ),
+            (b) => b.toString(16).padStart(2, "0"),
+          ).join("");
+          if (
+            digest !== doc.manifest.sha256 ||
+            digest !== currentItem.contract.sha
+          )
+            throw Error("Версия не совпала");
+        }
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(file);
+        link.download =
+          a === "copy" ? "index.html" : "purchase-" + id + ".json";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+        return;
+      }
       if (a === "download") {
         const { key } = await api("ticket", { id }),
           el = document.createElement("a");
-        const file = await api("download", { key, id });
+        const { file, receipt } = await api("download", { key, id });
         const digest = Array.from(
           new Uint8Array(
             await crypto.subtle.digest("SHA-256", await file.arrayBuffer()),
@@ -986,6 +1088,7 @@ document.onclick = async (e) => {
         ).join("");
         if (digest !== currentItem.contract.sha)
           throw Error("Файл не совпал с согласованной версией");
+        await api("received", { id, rev, sha: digest, receipt });
         el.href = URL.createObjectURL(file);
         el.download = "index.html";
         el.click();

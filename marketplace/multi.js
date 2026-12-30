@@ -140,7 +140,31 @@ try {
   );
   assert.deepEqual(downloads.map((r) => r.status).sort(), [200, 403]);
   assert.equal(hash(await downloads.find((r) => r.ok).bytes()), two.offer.sha);
+  const retry = await call("buyer", "ticket", { id: 2 });
+  await call(
+    "buyer",
+    "accept",
+    { id: 2, rev: 2, checked: true, checks: Array(5).fill(true) },
+    403,
+  );
+  const delivered = await request("buyer", "download", { id: 2, ...retry });
+  const ack = {
+    id: 2,
+    rev: 2,
+    sha: hash(await delivered.bytes()),
+    receipt: delivered.headers.get("X-Receipt"),
+  };
+  await call(
+    "buyer",
+    "received",
+    { ...ack, receipt: downloads.find((r) => r.ok).headers.get("X-Receipt") },
+    403,
+  );
+  await call("buyer", "received", ack);
   await call("buyer", "ticket", { id: 2 }, 403);
+  console.log(
+    "PASS interrupted delivery, new ticket, stale acknowledgement denied, separate SHA receipt",
+  );
   const confirm = { id: 2, rev: 3, checked: true, checks: Array(5).fill(true) };
   await call("third", "accept", confirm, 403);
   await race([1, 2].map(() => request("buyer", "accept", confirm)));

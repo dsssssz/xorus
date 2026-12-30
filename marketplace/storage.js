@@ -34,8 +34,41 @@ export function verify(file) {
       counts[t] = db.query("SELECT count(*) AS n FROM " + t).get().n;
     for (const row of db.query("SELECT sha,payload FROM attachments").all())
       assert.equal(sha(row.payload), row.sha);
-    for (const { data } of db.query("SELECT data FROM items").all()) {
+    const exists = (t) =>
+      db
+        .query("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?")
+        .get(t);
+    const account = (id) =>
+      db.query("SELECT uid FROM accounts WHERE uid=?").get(id);
+    for (const row of db
+      .query("SELECT item,sender,recipient FROM mail")
+      .all()) {
+      assert(
+        account(row.recipient) &&
+          (row.sender === "system" || account(row.sender)),
+      );
+      assert(db.query("SELECT 1 FROM items WHERE id=?").get(row.item));
+    }
+    for (const { id, data } of db.query("SELECT id,data FROM items").all()) {
       const x = JSON.parse(data);
+      assert(account(x.owner) && (!x.buyer || account(x.buyer)));
+      if (x.contract?.order) {
+        const order = db
+          .query("SELECT * FROM orders WHERE listing=? AND oid=? AND buyer=?")
+          .get(id, x.contract.order, x.buyer);
+        assert(
+          order &&
+            order.contract === JSON.stringify(x.contract) &&
+            order.passport === JSON.stringify(x.reports.at(-1)) &&
+            sha(order.bytes) === x.contract.sha,
+        );
+        if (x.state === "done")
+          assert(
+            db
+              .query("SELECT 1 FROM purchases WHERE id=? AND buyer=?")
+              .get(id, x.buyer),
+          );
+      }
       if (x.upload)
         assert(
           db
@@ -55,7 +88,17 @@ export function verify(file) {
       for (const row of db.query("SELECT * FROM purchases").all()) {
         const proof = JSON.parse(row.proof);
         const m = validate(proof, row.bytes, proof.manifest.issuer);
-        assert(m.purchase === row.id && m.buyer === row.buyer);
+        const sale = JSON.parse(
+          db.query("SELECT data FROM items WHERE id=?").get(row.id).data,
+        );
+        assert(
+          m.purchase === row.id &&
+            m.buyer === row.buyer &&
+            sale.buyer === m.buyer &&
+            sale.state === "done" &&
+            m.sha256 === sale.contract.sha,
+        );
+        assert.deepEqual(m.terms, sale.contract);
       }
     }
     return counts;
