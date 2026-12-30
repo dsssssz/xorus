@@ -540,7 +540,7 @@ function showRay(item, trigger) {
   };
   dialog.onclose = () => {
     dialog.remove();
-    trigger.focus({ preventScroll: true });
+    if (document.activeElement === document.body) trigger.focus({ preventScroll: true });
   };
   document.body.append(dialog);
   dialog.showModal();

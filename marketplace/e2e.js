@@ -499,6 +499,8 @@ try {
   await wait(b, "Как читать паспорт");
   await b.locator("#ray .panelHead button").click();
   await favorite.focus();
+  await b.waitForTimeout(50);
+  assert(await favorite.evaluate((el) => el === document.activeElement));
   await b.keyboard.press("Space");
   await comparison.click();
   await b.evaluate(() => {
