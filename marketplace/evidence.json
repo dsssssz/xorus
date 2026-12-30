@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-30T14:33:14.482Z",
+  "date": "2026-12-30T14:50:22.826Z",
   "chromium": "156.0.8078.79",
   "bun": "1.5.0",
   "widths": [
@@ -12,9 +12,9 @@
   "contrast": 12.976827938098184,
   "bad": {
     "sha": "f972f5b61a776a3a235c8171e7246986b0ced5d307f1c3e2302032a80ccd56dd",
-    "date": "2026-12-30T14:32:18.674Z",
+    "date": "2026-12-30T14:49:07.306Z",
     "matrixVersion": "2026.12-pilot-2",
-    "expires": 1801233138674,
+    "expires": 1801234147306,
     "issues": [
       {
         "severity": "Ошибка",
@@ -68,7 +68,7 @@
         "result": "failed",
         "evidence": "Нет раздела контактов · Ссылка из меню ведёт в отсутствующий раздел",
         "required": true,
-        "date": "2026-12-30T14:32:18.674Z",
+        "date": "2026-12-30T14:49:07.306Z",
         "source": "Локальный Chromium и статические признаки"
       },
       {
@@ -82,7 +82,7 @@
         "result": "failed",
         "evidence": "Нет title — вкладку сложно найти",
         "required": true,
-        "date": "2026-12-30T14:32:18.674Z",
+        "date": "2026-12-30T14:49:07.306Z",
         "source": "Локальный Chromium и статические признаки"
       },
       {
@@ -96,7 +96,7 @@
         "result": "failed",
         "evidence": "Горизонтальная прокрутка при 320 px · Горизонтальная прокрутка при 375 px · Горизонтальная прокрутка при 390 px · Горизонтальная прокрутка при 430 px",
         "required": true,
-        "date": "2026-12-30T14:32:18.674Z",
+        "date": "2026-12-30T14:49:07.306Z",
         "source": "Локальный Chromium и статические признаки"
       },
       {
@@ -110,7 +110,7 @@
         "result": "passed",
         "evidence": "Нет pageerror и console.error при открытии",
         "required": true,
-        "date": "2026-12-30T14:32:18.674Z",
+        "date": "2026-12-30T14:49:07.306Z",
         "source": "Локальный Chromium и статические признаки"
       },
       {
@@ -124,7 +124,7 @@
         "result": "failed",
         "evidence": "Похожее на ключ значение в HTML [скрыто]. Удалите до публикации · Отладка отмечена включённой",
         "required": true,
-        "date": "2026-12-30T14:32:18.674Z",
+        "date": "2026-12-30T14:49:07.306Z",
         "source": "Локальный Chromium и статические признаки"
       },
       {
@@ -138,7 +138,7 @@
         "result": "passed",
         "evidence": "Рецензент подтвердил снимки и состав",
         "required": true,
-        "date": "2026-12-30T14:32:40.041Z",
+        "date": "2026-12-30T14:49:33.637Z",
         "source": "Решение рецензента"
       },
       {
@@ -222,20 +222,20 @@
         "result": "not applicable",
         "evidence": "Отсутствуют в демо",
         "required": false,
-        "date": "2026-12-30T14:32:40.041Z",
+        "date": "2026-12-30T14:49:33.637Z",
         "source": "Решение рецензента"
       }
     ],
     "manual": true,
     "coverage": "2/6",
     "complete": false,
-    "reviewed": "2026-12-30T14:32:40.041Z"
+    "reviewed": "2026-12-30T14:49:33.637Z"
   },
   "good": {
     "sha": "cbab198b619630804d0d522b7884c06a37b2467023f5125362b41f8c8e1497c7",
-    "date": "2026-12-30T14:32:16.490Z",
+    "date": "2026-12-30T14:49:05.417Z",
     "matrixVersion": "2026.12-pilot-2",
-    "expires": 1801233136490,
+    "expires": 1801234145417,
     "issues": [],
     "scope": "Standard v1 · HTML, контакты, ссылки, консоль, ширина 320–1366, маркеры debug/token",
     "extended": false,
@@ -252,7 +252,7 @@
         "result": "passed",
         "evidence": "#contacts найден, все цели меню существуют",
         "required": true,
-        "date": "2026-12-30T14:32:16.490Z",
+        "date": "2026-12-30T14:49:05.417Z",
         "source": "Локальный Chromium и статические признаки"
       },
       {
@@ -266,7 +266,7 @@
         "result": "passed",
         "evidence": "document.title заполнен",
         "required": true,
-        "date": "2026-12-30T14:32:16.490Z",
+        "date": "2026-12-30T14:49:05.417Z",
         "source": "Локальный Chromium и статические признаки"
       },
       {
@@ -280,7 +280,7 @@
         "result": "passed",
         "evidence": "scrollWidth ≤ innerWidth на 320, 375, 390, 430, 1366",
         "required": true,
-        "date": "2026-12-30T14:32:16.490Z",
+        "date": "2026-12-30T14:49:05.417Z",
         "source": "Локальный Chromium и статические признаки"
       },
       {
@@ -294,7 +294,7 @@
         "result": "passed",
         "evidence": "Нет pageerror и console.error при открытии",
         "required": true,
-        "date": "2026-12-30T14:32:16.490Z",
+        "date": "2026-12-30T14:49:05.417Z",
         "source": "Локальный Chromium и статические признаки"
       },
       {
@@ -308,7 +308,7 @@
         "result": "passed",
         "evidence": "Нет token=, debug=true и внешних запросов",
         "required": true,
-        "date": "2026-12-30T14:32:16.490Z",
+        "date": "2026-12-30T14:49:05.417Z",
         "source": "Локальный Chromium и статические признаки"
       },
       {
@@ -322,7 +322,7 @@
         "result": "passed",
         "evidence": "Рецензент подтвердил снимки и состав",
         "required": true,
-        "date": "2026-12-30T14:32:41.244Z",
+        "date": "2026-12-30T14:49:35.286Z",
         "source": "Решение рецензента"
       },
       {
@@ -406,21 +406,21 @@
         "result": "not applicable",
         "evidence": "Отсутствуют в демо",
         "required": false,
-        "date": "2026-12-30T14:32:41.244Z",
+        "date": "2026-12-30T14:49:35.286Z",
         "source": "Решение рецензента"
       }
     ],
     "manual": true,
     "coverage": "6/6",
     "complete": true,
-    "reviewed": "2026-12-30T14:32:41.244Z"
+    "reviewed": "2026-12-30T14:49:35.286Z"
   },
   "uploaded": [
     {
       "sha": "b4484de673e20f328209c46de3a0a5b43ed6cd575da768b1366cf7616cd6a9a3",
-      "date": "2026-12-30T14:33:02.308Z",
+      "date": "2026-12-30T14:50:01.451Z",
       "matrixVersion": "2026.12-pilot-2",
-      "expires": 1801233182308,
+      "expires": 1801234201451,
       "issues": [
         {
           "severity": "Высокая",
@@ -442,7 +442,7 @@
           "result": "passed",
           "evidence": "parse5 · UTF-8 · элементов 11 · html × 1, head × 1, meta × 1, title × 1, body × 1, main × 1, h1 × 1, a × 1, section × 1, h2 × 1, p × 1",
           "required": true,
-          "date": "2026-12-30T14:33:02.308Z",
+          "date": "2026-12-30T14:50:01.451Z",
           "source": "Статический парсер"
         },
         {
@@ -456,7 +456,7 @@
           "result": "passed",
           "evidence": "Нужны один main и один h1 с текстом. Найдено 1 и 1",
           "required": true,
-          "date": "2026-12-30T14:33:02.308Z",
+          "date": "2026-12-30T14:50:01.451Z",
           "source": "Статический парсер"
         },
         {
@@ -470,7 +470,7 @@
           "result": "passed",
           "evidence": "lang и непустой title · проверка наличия",
           "required": true,
-          "date": "2026-12-30T14:33:02.308Z",
+          "date": "2026-12-30T14:50:01.451Z",
           "source": "Статический парсер"
         },
         {
@@ -484,7 +484,7 @@
           "result": "passed",
           "evidence": "Идентификаторов 1 · уникальных 1",
           "required": true,
-          "date": "2026-12-30T14:33:02.308Z",
+          "date": "2026-12-30T14:50:01.451Z",
           "source": "Статический парсер"
         },
         {
@@ -498,7 +498,7 @@
           "result": "passed",
           "evidence": "Ссылок 1 · без текста или цели 0",
           "required": true,
-          "date": "2026-12-30T14:33:02.308Z",
+          "date": "2026-12-30T14:50:01.451Z",
           "source": "Статический парсер"
         },
         {
@@ -512,7 +512,7 @@
           "result": "not applicable",
           "evidence": "Полей 0 · без имени или подписи 0",
           "required": false,
-          "date": "2026-12-30T14:33:02.308Z",
+          "date": "2026-12-30T14:50:01.451Z",
           "source": "Статический парсер"
         },
         {
@@ -526,7 +526,7 @@
           "result": "passed",
           "evidence": "Совпадений по эвристике нет",
           "required": true,
-          "date": "2026-12-30T14:33:02.308Z",
+          "date": "2026-12-30T14:50:01.451Z",
           "source": "Статический парсер"
         },
         {
@@ -540,7 +540,7 @@
           "result": "passed",
           "evidence": "Явного debug=true нет",
           "required": true,
-          "date": "2026-12-30T14:33:02.308Z",
+          "date": "2026-12-30T14:50:01.451Z",
           "source": "Статический парсер"
         },
         {
@@ -554,7 +554,7 @@
           "result": "not tested",
           "evidence": "Файл не запускался. Сервер не проверялся",
           "required": false,
-          "date": "2026-12-30T14:33:02.308Z",
+          "date": "2026-12-30T14:50:01.451Z",
           "source": "Нет данных"
         },
         {
@@ -568,7 +568,7 @@
           "result": "not tested",
           "evidence": "Файл не запускался. Сервер не проверялся",
           "required": false,
-          "date": "2026-12-30T14:33:02.308Z",
+          "date": "2026-12-30T14:50:01.451Z",
           "source": "Нет данных"
         },
         {
@@ -652,7 +652,7 @@
           "result": "not applicable",
           "evidence": "Нет форм и полей",
           "required": false,
-          "date": "2026-12-30T14:33:02.309Z",
+          "date": "2026-12-30T14:50:01.451Z",
           "source": "Решение рецензента"
         },
         {
@@ -666,7 +666,7 @@
           "result": "passed",
           "evidence": "Рецензент сверил метаданные и отчёт",
           "required": true,
-          "date": "2026-12-30T14:33:02.309Z",
+          "date": "2026-12-30T14:50:01.451Z",
           "source": "Решение рецензента"
         },
         {
@@ -680,20 +680,20 @@
           "result": "failed",
           "evidence": "В структуре нет списка ul для групп",
           "required": true,
-          "date": "2026-12-30T14:33:02.309Z",
+          "date": "2026-12-30T14:50:01.451Z",
           "source": "Решение рецензента"
         }
       ],
       "manual": true,
       "coverage": "8/9",
       "complete": false,
-      "reviewed": "2026-12-30T14:33:02.309Z"
+      "reviewed": "2026-12-30T14:50:01.451Z"
     },
     {
       "sha": "eb6ae4e890f09773bc0b740c0472941bffd66763bc039bf33a3d8089a14dc862",
-      "date": "2026-12-30T14:33:03.516Z",
+      "date": "2026-12-30T14:50:03.105Z",
       "matrixVersion": "2026.12-pilot-2",
-      "expires": 1801233183516,
+      "expires": 1801234203105,
       "issues": [],
       "scope": "Static v1 · статический разбор HTML без запуска",
       "extended": false,
@@ -710,7 +710,7 @@
           "result": "passed",
           "evidence": "parse5 · UTF-8 · элементов 13 · html × 1, head × 1, meta × 1, title × 1, body × 1, main × 1, h1 × 1, a × 1, section × 1, h2 × 1, ul × 1, li × 2",
           "required": true,
-          "date": "2026-12-30T14:33:03.516Z",
+          "date": "2026-12-30T14:50:03.105Z",
           "source": "Статический парсер"
         },
         {
@@ -724,7 +724,7 @@
           "result": "passed",
           "evidence": "Нужны один main и один h1 с текстом. Найдено 1 и 1",
           "required": true,
-          "date": "2026-12-30T14:33:03.516Z",
+          "date": "2026-12-30T14:50:03.105Z",
           "source": "Статический парсер"
         },
         {
@@ -738,7 +738,7 @@
           "result": "passed",
           "evidence": "lang и непустой title · проверка наличия",
           "required": true,
-          "date": "2026-12-30T14:33:03.516Z",
+          "date": "2026-12-30T14:50:03.105Z",
           "source": "Статический парсер"
         },
         {
@@ -752,7 +752,7 @@
           "result": "passed",
           "evidence": "Идентификаторов 1 · уникальных 1",
           "required": true,
-          "date": "2026-12-30T14:33:03.516Z",
+          "date": "2026-12-30T14:50:03.105Z",
           "source": "Статический парсер"
         },
         {
@@ -766,7 +766,7 @@
           "result": "passed",
           "evidence": "Ссылок 1 · без текста или цели 0",
           "required": true,
-          "date": "2026-12-30T14:33:03.516Z",
+          "date": "2026-12-30T14:50:03.105Z",
           "source": "Статический парсер"
         },
         {
@@ -780,7 +780,7 @@
           "result": "not applicable",
           "evidence": "Полей 0 · без имени или подписи 0",
           "required": false,
-          "date": "2026-12-30T14:33:03.516Z",
+          "date": "2026-12-30T14:50:03.105Z",
           "source": "Статический парсер"
         },
         {
@@ -794,7 +794,7 @@
           "result": "passed",
           "evidence": "Совпадений по эвристике нет",
           "required": true,
-          "date": "2026-12-30T14:33:03.516Z",
+          "date": "2026-12-30T14:50:03.105Z",
           "source": "Статический парсер"
         },
         {
@@ -808,7 +808,7 @@
           "result": "passed",
           "evidence": "Явного debug=true нет",
           "required": true,
-          "date": "2026-12-30T14:33:03.516Z",
+          "date": "2026-12-30T14:50:03.105Z",
           "source": "Статический парсер"
         },
         {
@@ -822,7 +822,7 @@
           "result": "not tested",
           "evidence": "Файл не запускался. Сервер не проверялся",
           "required": false,
-          "date": "2026-12-30T14:33:03.516Z",
+          "date": "2026-12-30T14:50:03.105Z",
           "source": "Нет данных"
         },
         {
@@ -836,7 +836,7 @@
           "result": "not tested",
           "evidence": "Файл не запускался. Сервер не проверялся",
           "required": false,
-          "date": "2026-12-30T14:33:03.516Z",
+          "date": "2026-12-30T14:50:03.105Z",
           "source": "Нет данных"
         },
         {
@@ -920,7 +920,7 @@
           "result": "not applicable",
           "evidence": "Нет форм и полей",
           "required": false,
-          "date": "2026-12-30T14:33:03.516Z",
+          "date": "2026-12-30T14:50:03.105Z",
           "source": "Решение рецензента"
         },
         {
@@ -934,7 +934,7 @@
           "result": "passed",
           "evidence": "Рецензент сверил метаданные и отчёт",
           "required": true,
-          "date": "2026-12-30T14:33:03.516Z",
+          "date": "2026-12-30T14:50:03.105Z",
           "source": "Решение рецензента"
         },
         {
@@ -948,14 +948,14 @@
           "result": "not applicable",
           "evidence": "В документе отсутствуют поля и формы",
           "required": false,
-          "date": "2026-12-30T14:33:03.516Z",
+          "date": "2026-12-30T14:50:03.105Z",
           "source": "Решение рецензента"
         }
       ],
       "manual": true,
       "coverage": "8/8",
       "complete": true,
-      "reviewed": "2026-12-30T14:33:03.516Z"
+      "reviewed": "2026-12-30T14:50:03.105Z"
     }
   ],
   "packageVersions": [
@@ -977,9 +977,9 @@
           }
         ]
       },
-      "date": "2026-12-30T14:33:10.511Z",
+      "date": "2026-12-30T14:50:15.616Z",
       "matrixVersion": "2026.12-pilot-2",
-      "expires": 1801233190511,
+      "expires": 1801234215616,
       "issues": [
         {
           "severity": "Высокая",
@@ -1001,7 +1001,7 @@
           "result": "passed",
           "evidence": "index.html — parse5 · UTF-8 · элементов 8 · html × 1, head × 1, meta × 1, title × 1, body × 1, main × 1, h1 × 1, a × 1. about.html — parse5 · UTF-8 · элементов 8 · html × 1, head × 1, meta × 1, title × 1, body × 1, main × 1, h1 × 1, a × 1",
           "required": true,
-          "date": "2026-12-30T14:33:10.511Z",
+          "date": "2026-12-30T14:50:15.616Z",
           "source": "Статический парсер"
         },
         {
@@ -1015,7 +1015,7 @@
           "result": "passed",
           "evidence": "index.html — Нужны один main и один h1 с текстом. Найдено 1 и 1. about.html — Нужны один main и один h1 с текстом. Найдено 1 и 1",
           "required": true,
-          "date": "2026-12-30T14:33:10.511Z",
+          "date": "2026-12-30T14:50:15.616Z",
           "source": "Статический парсер"
         },
         {
@@ -1029,7 +1029,7 @@
           "result": "passed",
           "evidence": "index.html — lang и непустой title · проверка наличия. about.html — lang и непустой title · проверка наличия",
           "required": true,
-          "date": "2026-12-30T14:33:10.511Z",
+          "date": "2026-12-30T14:50:15.616Z",
           "source": "Статический парсер"
         },
         {
@@ -1043,7 +1043,7 @@
           "result": "passed",
           "evidence": "index.html — Идентификаторов 0 · уникальных 0. about.html — Идентификаторов 1 · уникальных 1",
           "required": true,
-          "date": "2026-12-30T14:33:10.511Z",
+          "date": "2026-12-30T14:50:15.616Z",
           "source": "Статический парсер"
         },
         {
@@ -1057,7 +1057,7 @@
           "result": "failed",
           "evidence": "index.html — Ссылок 1, без текста или цели 1. about.html — Ссылок 1, без текста или цели 0",
           "required": true,
-          "date": "2026-12-30T14:33:10.511Z",
+          "date": "2026-12-30T14:50:15.616Z",
           "source": "Статический парсер"
         },
         {
@@ -1071,7 +1071,7 @@
           "result": "not applicable",
           "evidence": "index.html — Полей 0 · без имени или подписи 0. about.html — Полей 0 · без имени или подписи 0",
           "required": false,
-          "date": "2026-12-30T14:33:10.511Z",
+          "date": "2026-12-30T14:50:15.616Z",
           "source": "Статический парсер"
         },
         {
@@ -1085,7 +1085,7 @@
           "result": "passed",
           "evidence": "index.html — Совпадений по эвристике нет. about.html — Совпадений по эвристике нет",
           "required": true,
-          "date": "2026-12-30T14:33:10.511Z",
+          "date": "2026-12-30T14:50:15.616Z",
           "source": "Статический парсер"
         },
         {
@@ -1099,7 +1099,7 @@
           "result": "passed",
           "evidence": "index.html — Явного debug=true нет. about.html — Явного debug=true нет",
           "required": true,
-          "date": "2026-12-30T14:33:10.511Z",
+          "date": "2026-12-30T14:50:15.616Z",
           "source": "Статический парсер"
         },
         {
@@ -1113,7 +1113,7 @@
           "result": "not tested",
           "evidence": "index.html — Файл не запускался. Сервер не проверялся. about.html — Файл не запускался. Сервер не проверялся",
           "required": false,
-          "date": "2026-12-30T14:33:10.511Z",
+          "date": "2026-12-30T14:50:15.616Z",
           "source": "Нет данных"
         },
         {
@@ -1127,7 +1127,7 @@
           "result": "not tested",
           "evidence": "index.html — Файл не запускался. Сервер не проверялся. about.html — Файл не запускался. Сервер не проверялся",
           "required": false,
-          "date": "2026-12-30T14:33:10.511Z",
+          "date": "2026-12-30T14:50:15.616Z",
           "source": "Нет данных"
         },
         {
@@ -1211,7 +1211,7 @@
           "result": "not applicable",
           "evidence": "index.html — Нет форм и полей. about.html — Нет форм и полей",
           "required": false,
-          "date": "2026-12-30T14:33:10.511Z",
+          "date": "2026-12-30T14:50:15.616Z",
           "source": "Решение рецензента"
         },
         {
@@ -1225,7 +1225,7 @@
           "result": "passed",
           "evidence": "Связаны все страницы, всего 2",
           "required": true,
-          "date": "2026-12-30T14:33:10.511Z",
+          "date": "2026-12-30T14:50:15.616Z",
           "source": "Статический парсер"
         },
         {
@@ -1239,14 +1239,14 @@
           "result": "passed",
           "evidence": "Рецензент сверил метаданные и отчёт",
           "required": true,
-          "date": "2026-12-30T14:33:10.511Z",
+          "date": "2026-12-30T14:50:15.616Z",
           "source": "Решение рецензента"
         }
       ],
       "manual": true,
       "coverage": "8/9",
       "complete": false,
-      "reviewed": "2026-12-30T14:33:10.511Z"
+      "reviewed": "2026-12-30T14:50:15.616Z"
     },
     {
       "sha": "30792910a66fb36cfa9d14f1f519d3908aa558426b03eb5699ceec50c44d7de2",
@@ -1266,9 +1266,9 @@
           }
         ]
       },
-      "date": "2026-12-30T14:33:11.609Z",
+      "date": "2026-12-30T14:50:17.785Z",
       "matrixVersion": "2026.12-pilot-2",
-      "expires": 1801233191609,
+      "expires": 1801234217785,
       "issues": [],
       "scope": "Static пакет v1 / страницы и локальные ссылки",
       "extended": false,
@@ -1285,7 +1285,7 @@
           "result": "passed",
           "evidence": "index.html — parse5 · UTF-8 · элементов 8 · html × 1, head × 1, meta × 1, title × 1, body × 1, main × 1, h1 × 1, a × 1. about.html — parse5 · UTF-8 · элементов 8 · html × 1, head × 1, meta × 1, title × 1, body × 1, main × 1, h1 × 1, a × 1",
           "required": true,
-          "date": "2026-12-30T14:33:11.609Z",
+          "date": "2026-12-30T14:50:17.785Z",
           "source": "Статический парсер"
         },
         {
@@ -1299,7 +1299,7 @@
           "result": "passed",
           "evidence": "index.html — Нужны один main и один h1 с текстом. Найдено 1 и 1. about.html — Нужны один main и один h1 с текстом. Найдено 1 и 1",
           "required": true,
-          "date": "2026-12-30T14:33:11.609Z",
+          "date": "2026-12-30T14:50:17.785Z",
           "source": "Статический парсер"
         },
         {
@@ -1313,7 +1313,7 @@
           "result": "passed",
           "evidence": "index.html — lang и непустой title · проверка наличия. about.html — lang и непустой title · проверка наличия",
           "required": true,
-          "date": "2026-12-30T14:33:11.609Z",
+          "date": "2026-12-30T14:50:17.785Z",
           "source": "Статический парсер"
         },
         {
@@ -1327,7 +1327,7 @@
           "result": "passed",
           "evidence": "index.html — Идентификаторов 0 · уникальных 0. about.html — Идентификаторов 1 · уникальных 1",
           "required": true,
-          "date": "2026-12-30T14:33:11.609Z",
+          "date": "2026-12-30T14:50:17.785Z",
           "source": "Статический парсер"
         },
         {
@@ -1341,7 +1341,7 @@
           "result": "passed",
           "evidence": "index.html — Ссылок 1, без текста или цели 0. about.html — Ссылок 1, без текста или цели 0",
           "required": true,
-          "date": "2026-12-30T14:33:11.609Z",
+          "date": "2026-12-30T14:50:17.785Z",
           "source": "Статический парсер"
         },
         {
@@ -1355,7 +1355,7 @@
           "result": "not applicable",
           "evidence": "index.html — Полей 0 · без имени или подписи 0. about.html — Полей 0 · без имени или подписи 0",
           "required": false,
-          "date": "2026-12-30T14:33:11.609Z",
+          "date": "2026-12-30T14:50:17.785Z",
           "source": "Статический парсер"
         },
         {
@@ -1369,7 +1369,7 @@
           "result": "passed",
           "evidence": "index.html — Совпадений по эвристике нет. about.html — Совпадений по эвристике нет",
           "required": true,
-          "date": "2026-12-30T14:33:11.609Z",
+          "date": "2026-12-30T14:50:17.785Z",
           "source": "Статический парсер"
         },
         {
@@ -1383,7 +1383,7 @@
           "result": "passed",
           "evidence": "index.html — Явного debug=true нет. about.html — Явного debug=true нет",
           "required": true,
-          "date": "2026-12-30T14:33:11.609Z",
+          "date": "2026-12-30T14:50:17.785Z",
           "source": "Статический парсер"
         },
         {
@@ -1397,7 +1397,7 @@
           "result": "not tested",
           "evidence": "index.html — Файл не запускался. Сервер не проверялся. about.html — Файл не запускался. Сервер не проверялся",
           "required": false,
-          "date": "2026-12-30T14:33:11.609Z",
+          "date": "2026-12-30T14:50:17.785Z",
           "source": "Нет данных"
         },
         {
@@ -1411,7 +1411,7 @@
           "result": "not tested",
           "evidence": "index.html — Файл не запускался. Сервер не проверялся. about.html — Файл не запускался. Сервер не проверялся",
           "required": false,
-          "date": "2026-12-30T14:33:11.609Z",
+          "date": "2026-12-30T14:50:17.785Z",
           "source": "Нет данных"
         },
         {
@@ -1495,7 +1495,7 @@
           "result": "not applicable",
           "evidence": "index.html — Нет форм и полей. about.html — Нет форм и полей",
           "required": false,
-          "date": "2026-12-30T14:33:11.609Z",
+          "date": "2026-12-30T14:50:17.785Z",
           "source": "Решение рецензента"
         },
         {
@@ -1509,7 +1509,7 @@
           "result": "passed",
           "evidence": "Связаны все страницы, всего 2",
           "required": true,
-          "date": "2026-12-30T14:33:11.609Z",
+          "date": "2026-12-30T14:50:17.785Z",
           "source": "Статический парсер"
         },
         {
@@ -1523,16 +1523,16 @@
           "result": "passed",
           "evidence": "Рецензент сверил метаданные и отчёт",
           "required": true,
-          "date": "2026-12-30T14:33:11.609Z",
+          "date": "2026-12-30T14:50:17.785Z",
           "source": "Решение рецензента"
         }
       ],
       "manual": true,
       "coverage": "9/9",
       "complete": true,
-      "reviewed": "2026-12-30T14:33:11.609Z"
+      "reviewed": "2026-12-30T14:50:17.785Z"
     }
   ],
-  "code": "b2d6f152b4848a08d29d6e13444e74ec4a428e00",
+  "code": "cfd5fe7e7f9e39592aadb06a2ee0076812e80c10",
   "externalRequests": 0
 }

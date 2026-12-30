@@ -1,22 +1,23 @@
+Code cfd5fe7e7f9e39592aadb06a2ee0076812e80c10
 $ bun test intake.test.js boundary.test.js && bun multi.js && bun e2e.js
 bun test v1.5.0 (9749a871a)
 
 boundary.test.js:
-(pass) no transport by default, one retry on 429, replay, expiry, budget [1.31ms]
-(pass) timeout, provider failure and per-IP cap fail closed [5.41ms]
-(pass) SQLite writer exits before commit, no partial order or bytes on restart [21.61ms]
-(pass) an unavailable optional explainer leaves evidence unchanged [0.22ms]
+(pass) no transport by default, one retry on 429, replay, expiry, budget [2.63ms]
+(pass) timeout, provider failure and per-IP cap fail closed [5.69ms]
+(pass) SQLite writer exits before commit, no partial order or bytes on restart [17.27ms]
+(pass) an unavailable optional explainer leaves evidence unchanged [0.19ms]
 
 intake.test.js:
-(pass) reject active, network, malformed, wrong encoding and oversize [7.29ms]
-(pass) structure, link, field, debug and redacted findings [2.32ms]
-(pass) static set: canonical order, per-file identity and exact manifest [4.00ms]
-(pass) static set: internal links, unreachable pages and redacted findings [2.20ms]
+(pass) reject active, network, malformed, wrong encoding and oversize [7.14ms]
+(pass) structure, link, field, debug and redacted findings [1.78ms]
+(pass) static set: canonical order, per-file identity and exact manifest [3.88ms]
+(pass) static set: internal links, unreachable pages and redacted findings [2.04ms]
 
  8 pass
  0 fail
  65 expect() calls
-Ran 8 tests across 2 files. [619.00ms]
+Ran 8 tests across 2 files. [486.00ms]
 PASS isolated revocation, invitation replacement, operator recovery without restart
 PASS migration, health, private modes, invite replay, stale terms, reserve race, buyer-only cancellation
 PASS interrupted delivery, new ticket, stale acknowledgement denied, separate SHA receipt
@@ -35,6 +36,7 @@ PASS trusted local XORUS fixture only: E1 session revoked after restore, E2 orde
 PASS incomplete Extended excluded, restart revocation, restore and byte delivery, tamper rejection, logout {"items":13,"accounts":7,"mail":411,"attachments":5}
 PASS type/delete, exact accessible label, no input or grid writes, focus, caret, blur, synthetic IME and visibility, reduced motion
 PASS mobile dock active area, last row clearance, wide search, hidden empty seller profile
+PASS active tab no list, menu arrows/Escape, cancelled exit, outside click, accordion, five catalogue widths 200% root text
 PASS responsive sheet, keyboard and focus, Escape, sorting, search, filter and reset, rapid taps, reduced motion
 PASS catalogue widths, favourites, comparison
 PASS bad artifact, redaction, blocked publication, stale SHA, retest, private evidence
@@ -42,6 +44,7 @@ PASS combined budget, scope, license, stack, verification and empty-state reset
 PASS five test-drive widths, sandbox opaque origin, switching and contact navigation, Escape, no HTTP from frame
 PASS live inbox and unread counter, hidden pause, receipt, draft and selection, duplicate-free conversation
 PASS member mode, conversation delivery and receipt, nonce replay, private messages excluded from staff and third party
+PASS document 503, fixed busy width and retry enabled
 PASS mobile purchase library, downloads, offline Ed25519 CLI, prior chat and deal
 PASS reservation, dispute, byte hash, acceptance, negative feedback retained, duplicate denied
 PASS static intake, quarantine, consent, manual rejection, new SHA, N/A, private byte delivery
