@@ -7,6 +7,9 @@ if (invite) {
 }
 const labels = {
   buyer: "Покупатель",
+  hold: "Продажи остановлены",
+  complain: "Пожаловаться на лот",
+  withdraw: "Отозвать проверку",
   rate: "Оставить отзыв",
   flag: "Пожаловаться",
   moderate: "Проверено, оставить отзыв",
@@ -355,7 +358,7 @@ function purchaseCard(x) {
  <div class="row">${btn("copy", "Скачать версию", true)}${btn("proof", "Документ JSON")}</div>
  <small>Тестовое подтверждение Ed25519. Не счёт и не юридический сертификат.</small>
  <details><summary>Состав и инструкция</summary>Только index.html. Домен и хостинг не входят. Сверьте файл с документом и открытым ключом оператора. До проверки кода не открывайте HTML. Для размещения согласованной копии нужен корень статического хостинга с UTF-8. Обновления требуют отдельного соглашения.</details>
- <details><summary>Версия и проверка</summary>${separate(c.scope)}<br>Покрытие ${c.coverage}<br>SHA256 ${c.sha}<p>Подпись фиксирует содержимое, не гарантирует права или безопасность.</p>${x.history
+ <details><summary>Версия и проверка</summary>${separate(c.scope)}<br>${c.complete ? "Проверено в указанном объёме" : "Автотест"} ${c.coverage}<br>${c.checkedAt ? date(c.checkedAt) : ""}<br>SHA256 ${c.sha}<p>Подпись фиксирует содержимое, не гарантирует права или безопасность.</p>${x.history
    .filter((h) => ["edit", "reserve", "send", "accept"].includes(h.action))
    .map((h) => `<p>v${h.version}　${labels[h.action]}<br>${date(h.time)}</p>`)
    .join("")}</details>
@@ -415,8 +418,8 @@ function passport(r) {
  ${r.extended ? "<p>Приложение не запускалось. Расширенная проверка не завершена.</p>" : ""}
  <small>${r.controls[0].profile}　${r.manual ? "Рецензент" : "Автотест"}<br>Обязательные проверки ${r.coverage || "—"}</small>
  <p>${r.controls[0].profile === "Static" ? "Только разметка. Файл не запускался." : "Локальное демо на пяти ширинах."} Без оценки полной безопасности.</p>
- ${sets.map(({ key, title, rows }) => `<details class="group ${key === "failed" && rows.length ? "failed" : ""}" ${key === "failed" && rows.length ? "open" : ""}><summary>${title} <span>${rows.length}</span></summary>${rows.map((c) => `<p><b>${c.label}</b><br>${separate(c.evidence)}<br><small>${c.id}　${c.method === "auto" ? "Автоматически" : "Вручную"}　${c.importance}</small></p>`).join("")}</details>`).join("")}
- <details class="group meta"><summary>Технические данные</summary>${separate(r.scope)}<p>${date(r.date)}<br>SHA256 ${r.sha}</p></details></div>`;
+ ${sets.map(({ key, title, rows }) => `<details class="group ${key === "failed" && rows.length ? "failed" : ""}" ${key === "failed" && rows.length ? "open" : ""}><summary>${title} <span>${rows.length}</span></summary>${rows.map((c) => `<p><b>${c.label}</b><br>${separate(c.evidence)}<br><small>${c.id}　${c.method === "auto" ? "Автоматически" : "Вручную"}　${c.importance}<br>${c.required ? "Обязательный" : "Дополнительный"}　${c.source || ""} ${c.date ? date(c.date) : ""}</small></p>`).join("")}</details>`).join("")}
+ <details class="group meta"><summary>Технические данные</summary>${separate(r.scope)}<br>${r.matrixVersion || "Архив"}<p>${date(r.date)}<br>SHA256 ${r.sha}</p></details></div>`;
 }
 function reports(x) {
   return [...(x.reports || []), ...(x.candidate ? [x.candidate] : [])]
@@ -467,6 +470,10 @@ function actions(x) {
     extra = `<label>Решение<select id="outcome"><option value="clear">Без дополнительных замечаний</option><option value="failed">Есть замечание</option><option value="na">Форма отсутствует, N/A</option></select></label><label>Важность<select id="severity"><option>Высокая</option><option>Средняя</option><option>Блокирует</option></select></label><label>Наблюдение или основание N/A, от 10 знаков, без секретов<input id="note" maxlength="240"></label><label><input type="checkbox"> Сверил ${x.upload ? "метаданные" : "оба снимка"}, состав и результаты</label>`;
   }
   if (role === "admin") {
+    if (s === "hold") {
+      a.push("withdraw");
+      extra = "<p>" + escapeText(x.complaint.reason) + "</p>";
+    }
     if (x.flagged) a.push("moderate");
     if (s === "dispute") a.push("return", "refund");
     if (s === "approved") a.push("publish", "reject");
@@ -510,11 +517,18 @@ function actions(x) {
     ? `<p>Заявка №${x.id} / ${x.help.status === "open" ? "Открыта" : "Есть ответ"}<br>${x.help.stamp ? date(x.help.stamp) : ""} ${x.help.question}<br>${x.help.answer ? date(x.help.answered) + " " + x.help.answer : ""}</p>`
     : "";
   if (
-    a.some((k) => ["help", "resolve", "reject", "refund", "return"].includes(k))
+    a.some((k) =>
+      ["help", "resolve", "reject", "refund", "return", "withdraw"].includes(k),
+    )
   )
     extra +=
       '<label>Вопрос, ответ или причина (5–350 знаков, без личных данных)<textarea id="reason" rows="2" maxlength="350"></textarea></label>';
   return (
+    (role === "buyer" && s === "live"
+      ? '<details><summary>Жалоба на лот</summary><label>Причина без личных данных<input id="reason" maxlength="350"></label>' +
+        btn("complain") +
+        "</details>"
+      : "") +
     reports(x) +
     quote +
     (x.pastHelp || [])
@@ -849,7 +863,7 @@ function render() {
   }
   if (ext || tab === "Продать") {
     main.innerHTML += `<form><h2>${ext ? "Проверить сайт вне XORUS" : "Новый листинг"}</h2>Только синтетические файлы. 18+. Без оплаты.
-${ext ? '<label>Объём<select name="profile"><option value="base">Приёмка HTML</option><option value="extended">Extended — план проверки приложения</option></select></label><small>В Extended модули входа, данных и оплаты остаются непроверенными. Знак не выдаётся.</small>' : ""}
+${ext ? '<label>Объём<select name="profile"><option value="base">Приёмка HTML</option><option value="sensitive">Данные и расчёты — ручной план</option><option value="extended">Extended — план проверки приложения</option></select></label><small>В Extended модули входа, данных и оплаты остаются непроверенными. Знак не выдаётся.</small>' : ""}
 <label>Название<input name="name" required minlength="2" maxlength="45"></label>
 <label>Файл<select name="design">${options()}</select></label>${picker}
 ${ext ? "" : '<label>Цена, ₽<input name="price" type="number" min="1" max="1000000" required></label>'}

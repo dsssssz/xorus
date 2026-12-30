@@ -90,9 +90,11 @@ function payload(x) {
 }
 const scope =
   "Standard v1 · HTML, контакты, ссылки, консоль, ширина 320–1366, маркеры debug/token";
+const matrixVersion = "2026.12-pilot-2";
 function scopeFor(x) {
   return (
-    (x.upload ? staticScope : scope) + (x.extended ? " / Extended v1" : "")
+    (x.upload ? staticScope : scope) +
+    (x.extended ? (x.sensitive ? " / Sensitive v1" : " / Extended v1") : "")
   );
 }
 function report(x, manual = false, decision = {}) {
@@ -184,16 +186,64 @@ function report(x, manual = false, decision = {}) {
         result: "not tested",
       });
   }
+  if (x.sensitive)
+    for (const [id, label, evidence] of [
+      [
+        "P2",
+        "Данные и согласие",
+        "Проверить минимизацию, журнал доступа и удаление на синтетике",
+      ],
+      [
+        "P3",
+        "Расчёты и сверка",
+        "Сверить сумму, повторы, возврат с журналом тестового провайдера",
+      ],
+      [
+        "P4",
+        "Восстановление прав",
+        "Сверить отзыв доступа после восстановления резервной копии",
+      ],
+    ])
+      controls.push({
+        id,
+        label,
+        evidence,
+        profile: "Sensitive",
+        version: 1,
+        method: "manual",
+        applicable: true,
+        importance: "Блокирует",
+        result: "not tested",
+      });
   const required = controls.filter(
     (c) =>
       !["D1", "P1", "L1", "S2", "A2", "S3"].includes(c.id) &&
       !(x.upload && ["R1", "F2"].includes(c.id)) &&
       c.applicable,
   );
+  for (const c of controls) {
+    c.required = required.includes(c);
+    c.date =
+      c.method === "manual"
+        ? manual && ["passed", "failed", "not applicable"].includes(c.result)
+          ? new Date().toISOString()
+          : null
+        : input.date;
+    c.source =
+      c.result === "not tested"
+        ? "Нет данных"
+        : c.method === "manual"
+          ? "Решение рецензента"
+          : x.upload
+            ? "Статический парсер"
+            : "Локальный Chromium и статические признаки";
+  }
   const passed = required.filter((c) => c.result === "passed").length;
   return {
     sha: input.sha,
     date: input.date,
+    matrixVersion,
+    expires: Date.parse(input.date) + 30 * 86400000,
     issues,
     scope: scopeFor(x),
     extended: !!x.extended,
@@ -209,6 +259,9 @@ function fresh(x) {
   const r = x.reports.at(-1);
   return (
     r &&
+    !x.withdrawn &&
+    r.matrixVersion === matrixVersion &&
+    r.expires > Date.now() &&
     r.sha === hash(payload(x)) &&
     r.version === x.version &&
     r.scope === scopeFor(x)
@@ -310,7 +363,8 @@ function visible(x, role, uid) {
     (role === "seller" && uid === x.owner) ||
     (role === "reviewer" && x.state === "queue") ||
     (role === "admin" &&
-      (["approved", "dispute"].includes(x.state) ||
+      (x.complaint?.open ||
+        ["approved", "dispute"].includes(x.state) ||
         x.flagged ||
         x.help?.status === "open")) ||
     (role === "buyer" &&
@@ -320,11 +374,13 @@ function visible(x, role, uid) {
 }
 function view(id, x, role) {
   const { reports, history, upload, ...rest } = x;
-  const current = fresh(x) && reports.at(-1);
+  const current =
+    (x.contract ? x.contract.sha === reports.at(-1)?.sha : fresh(x)) &&
+    reports.at(-1);
   const verified =
     current &&
     current.complete &&
-    !["draft", "queue", "issues", "archived"].includes(x.state);
+    !["draft", "queue", "issues", "archived", "hold"].includes(x.state);
   return {
     id,
     ...rest,
@@ -359,7 +415,10 @@ function view(id, x, role) {
               : "Неполная проверка",
     summary:
       verified ||
-      (current && !current.issues.length && x.state === "live" && !upload)
+      (current &&
+        !current.issues.length &&
+        (x.state === "live" || !!x.contract) &&
+        !upload)
         ? {
             date: current.date,
             verified,
@@ -372,6 +431,8 @@ function view(id, x, role) {
   };
 }
 const rules = {
+  complain: ["buyer", "live"],
+  withdraw: ["admin", "hold"],
   rate: ["buyer", "done"],
   flag: ["seller", "done"],
   moderate: ["admin", "done"],
@@ -427,7 +488,7 @@ const mutate = db.transaction((user, p) => {
         design,
         p.external,
         p.license,
-        p.profile === "extended",
+        p.profile || "base",
         p.file?.bytes,
       ]),
     );
@@ -443,7 +504,8 @@ const mutate = db.transaction((user, p) => {
     return insert({
       ...item(p.name.trim(), p.price, design, p.external, p.license),
       owner: uid,
-      extended: p.external && p.profile === "extended",
+      extended: p.external && ["extended", "sensitive"].includes(p.profile),
+      sensitive: p.external && p.profile === "sensitive",
       key: p.key,
       fingerprint,
       upload: design === 4 ? attach(p, 1, uid) : null,
@@ -455,11 +517,24 @@ const mutate = db.transaction((user, p) => {
     x &&
       rule &&
       (rule[0] === role || (action === "help" && role === "seller")) &&
-      (role !== "buyer" || action === "reserve" || x.buyer === uid) &&
+      (role !== "buyer" ||
+        ["reserve", "complain"].includes(action) ||
+        x.buyer === uid) &&
       rule[1].split(" ").includes(x.state) &&
       x.rev === rev,
   );
   switch (action) {
+    case "complain":
+      requireOk(visible(x, "buyer", uid));
+      x.complaint = { open: true, reason: reason(p) };
+      x.state = "hold";
+      break;
+    case "withdraw":
+      x.complaint.open = false;
+      x.withdrawn = true;
+      x.rejection = reason(p);
+      x.state = "issues";
+      break;
     case "archive":
       x.state = "archived";
       break;
@@ -529,8 +604,14 @@ const mutate = db.transaction((user, p) => {
       x.state = "queue";
       break;
     case "review": {
-      requireOk(uid !== x.owner && p.checked === true);
+      requireOk(
+        uid !== x.owner &&
+          p.checked === true &&
+          p.report === undefined &&
+          p.controls === undefined,
+      );
       const r = report(x, true, p);
+      delete x.withdrawn;
       x.reports.push(r);
       x.state = r.issues.length
         ? "issues"
@@ -640,7 +721,9 @@ const mutate = db.transaction((user, p) => {
     read(id).state,
     x.state,
     new Date().toISOString(),
-    ["reject", "refund", "return"].includes(action) ? reason(p) : null,
+    ["reject", "refund", "return", "complain", "withdraw"].includes(action)
+      ? reason(p)
+      : null,
   );
   save(id, x, action === "received" ? "download" : action, role);
   return id;
@@ -764,6 +847,7 @@ Bun.serve({
               const v = view(id, x, role);
               if (role === "buyer" && x.state === "done")
                 v.owned = shelf.has(id);
+              if (role !== "admin") delete v.complaint;
               delete v.sentNonce;
               delete v.key;
               delete v.fingerprint;

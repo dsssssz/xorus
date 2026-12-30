@@ -18,7 +18,8 @@ export function mailbox(db, read, check) {
     if (
       ["approved", "dispute"].includes(x.state) ||
       x.flagged ||
-      action === "help"
+      action === "help" ||
+      action === "complain"
     )
       recipients.add("admin");
     for (const uid of recipients)

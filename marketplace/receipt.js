@@ -93,9 +93,11 @@ export function signer(dir) {
       check: {
         date: r.date,
         scope: r.scope,
+        matrixVersion: r.matrixVersion || "legacy",
         coverage: r.coverage,
         complete: !!r.complete,
-        results: r.controls.map(({ id, method, result }) => ({
+        results: r.controls.map(({ id, method, result, required }) => ({
+          required: !!required,
           id,
           method,
           result,
