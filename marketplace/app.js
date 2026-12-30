@@ -96,7 +96,7 @@ const options = (i = 0) =>
     )
     .join("");
 const picker =
-  '<div id="picker" hidden><label>HTML до 32 КиБ, UTF-8, без стилей, скриптов и внешних ресурсов<input type="file" id="file" accept=".html,text/html"></label></div>';
+  '<div id="picker" hidden><label>Один HTML до 32 КиБ или 2–4 страницы по 16 КиБ, всего до 32 КиБ. В пакете нужен index.html, дополнительно about.html, catalog.html или contact.html. UTF-8 без стилей, скриптов и внешних ресурсов.<input type="file" multiple id="file" accept=".html,text/html"></label></div>';
 function bindPicker() {
   const el = $("#design") || $("[name=design]");
   if (!el) return;
@@ -106,16 +106,33 @@ function bindPicker() {
   el.onchange();
 }
 async function attachment() {
-  const file = $("#file").files[0];
-  if (!file || file.type !== "text/html" || file.size > 32768)
-    throw Error("Выберите .html до 32 КиБ");
-  return {
-    name: file.name,
-    type: file.type,
-    bytes: btoa(
-      String.fromCharCode(...new Uint8Array(await file.arrayBuffer())),
-    ),
-  };
+  const files = [...$("#file").files];
+  if (
+    !files.length ||
+    files.length > 4 ||
+    files.some(
+      (f) =>
+        f.type !== "text/html" ||
+        !f.size ||
+        f.size > (files.length === 1 ? 32768 : 16384),
+    ) ||
+    files.reduce((n, f) => n + f.size, 0) > 32768
+  )
+    throw Error("Проверьте тип и размер HTML");
+  const encoded = await Promise.all(
+    files.map(async (f) => ({
+      name: f.name,
+      type: f.type,
+      bytes: btoa(
+        String.fromCharCode(...new Uint8Array(await f.arrayBuffer())),
+      ),
+    })),
+  );
+  return files.length === 1 ? encoded[0] : encoded;
+}
+function packageInfo(m, download = false) {
+  if (!m?.manifest) return "";
+  return `<details class="package"><summary>Страницы пакета (${m.manifest.files.length})</summary>${m.manifest.files.map((f, i) => `<p>${f.name} / ${f.size} Б<br><small>SHA256 ${f.sha256}</small>${download ? `<button data-a="part" data-index="${i}">Скачать ${f.name}</button>` : ""}</p>`).join("")}<p>SHA256 манифеста ${m.manifestSha}</p></details>`;
 }
 const date = (t) => new Date(t).toLocaleString("ru");
 function sellerProfile(full, uid) {
@@ -366,7 +383,8 @@ function purchaseCard(x) {
  <p>${c.delivery}　${c.total.toLocaleString("ru")} ₽<br>${c.license}<br>${c.support}</p>
  <div class="row">${btn("copy", "Скачать версию", true)}${btn("proof", "Документ JSON")}</div>
  <small>Тестовое подтверждение Ed25519. Не счёт и не юридический сертификат.</small>
- <details><summary>Состав и инструкция</summary>Только index.html. Домен и хостинг не входят. Сверьте файл с документом и открытым ключом оператора. До проверки кода не открывайте HTML. Для размещения согласованной копии нужен корень статического хостинга с UTF-8. Обновления требуют отдельного соглашения.</details>
+ ${packageInfo(c, true)}
+ <details><summary>Состав и инструкция</summary>${c.manifest ? "В site.json входят все страницы. Сохраните их рядом под исходными именами." : "Только index.html."} Домен и хостинг не входят. Сверьте файл с документом и открытым ключом оператора. До проверки кода не открывайте HTML. Для размещения согласованной копии нужен корень статического хостинга с UTF-8. Обновления требуют отдельного соглашения.</details>
  <details><summary>Версия и проверка</summary>${separate(c.scope)}<br>${c.complete ? "Проверено в указанном объёме" : "Автотест"} ${c.coverage}<br>${c.checkedAt ? date(c.checkedAt) : ""}<br>SHA256 ${c.sha}<p>Подпись фиксирует содержимое, не гарантирует права или безопасность.</p>${x.history
    .filter((h) => ["edit", "reserve", "send", "accept"].includes(h.action))
    .map((h) => `<p>v${h.version}　${labels[h.action]}<br>${date(h.time)}</p>`)
@@ -458,7 +476,8 @@ function card(x, full = false) {
  ${x.upload ? "<small>Тест-драйв недоступен. Только статическая проверка.</small>" : x.offer && s ? btn("drive", "Тест-драйв") : ""}
  <details><summary>Права и развёртывание</summary>Лицензия по заявлению продавца. ${x.license === "Один проект" ? "Разрешено использовать в одном проекте." : "Разрешена адаптация для собственных проектов."} Перепродажа не включена. Нужен статический хостинг с UTF-8. Сборка, сервер и база не входят. Неисключительная лицензия. Обновления и сопровождение отсутствуют.</details>
  <p>${s ? `<em>${s.verified ? "✓ " : ""}${x.status} ${s.coverage}</em><br>${scope}<br>${date(s.date)}` : x.status}</p>
- <p>Поставка v${x.version}, index.html${x.upload ? ", " + x.upload.size + " Б, " + (x.upload.quarantine ? "Карантин" : "Статический файл") + ". Без запуска и превью" : " со стилями"}. Сохраните в корне статического хостинга.</p>
+ <p>Поставка v${x.version}, ${x.upload?.manifest ? "site.json" : "index.html"}${x.upload ? ", " + x.upload.size + " Б, " + (x.upload.quarantine ? "Карантин" : "Статический файл") + ". Без запуска и превью" : " со стилями"}. Сохраните в корне статического хостинга.</p>
+ ${packageInfo(x.upload)}
  ${x.upload ? "" : btn("mobile", mobile ? "Десктоп" : "Мобильный вид")}${meta}${actions(x)}</article>`;
 }
 function passport(r) {
@@ -630,7 +649,17 @@ function actions(x) {
       ? "<small>Тест без оплаты и эскроу. Правки — повторная выдача файла. Заявку видят стороны и куратор.</small>"
       : "") +
     '<div class="row">' +
-    a.map((k, i) => btn(k, labels[k], !i)).join("") +
+    a
+      .map((k, i) =>
+        btn(
+          k,
+          k === "download" && x.contract?.manifest
+            ? "Скачать пакет"
+            : labels[k],
+          !i,
+        ),
+      )
+      .join("") +
     (role === "buyer" ? btn("write", "Написать продавцу") : "") +
     "</div>" +
     "<details><summary>Частые вопросы</summary>Деньги не списываются. Продавец передаёт один HTML. До конца приёмки можно скачать ещё раз. После приёмки откройте «Мои покупки». До передачи можно отменить резерв. После передачи спор разбирает куратор. Срок ответа не гарантируется.</details>" +
@@ -980,7 +1009,7 @@ ${
           "",
         )}</select></label><small>Приглашение на 30 минут после модерации. Одна продажа, неисключительная лицензия. Приёмка 72 часа, комиссия 0 ₽.</small>`
 }
-index.html, статический хостинг, без домена, сервера и поддержки
+HTML для статического хостинга, без домена, сервера и поддержки
 <label><input required type="checkbox" name="rights"> Владею правами и разрешаю проверку. Нет паролей, аккаунтов, личных данных или чужих материалов</label><button class="primary">Создать черновик</button></form>`;
     bindPicker();
     const key = crypto.randomUUID();
@@ -1222,12 +1251,14 @@ document.onclick = async (e) => {
         rev = currentItem.rev;
       if (a === "reserve" && !$("#agree").checked)
         return alert("Подтвердите условия теста");
-      if (a === "proof" || a === "copy") {
+      if (["proof", "copy", "part"].includes(a)) {
+        const index = Number(e.target.closest("button").dataset.index);
+        let filename = currentItem.contract.delivery;
         const doc = await api("proof", { id, rev });
         let file = new Blob([JSON.stringify(doc, null, 2)], {
           type: "application/json",
         });
-        if (a === "copy") {
+        if (a !== "proof") {
           const { key } = await api("copyTicket", { id, rev });
           file = await api("copyFile", { id, rev, key });
           const digest = Array.from(
@@ -1241,11 +1272,25 @@ document.onclick = async (e) => {
             digest !== currentItem.contract.sha
           )
             throw Error("Версия не совпала");
+          if (a === "part") {
+            const entry = currentItem.contract.manifest.files[index];
+            const raw = Uint8Array.from(
+              atob(JSON.parse(await file.text()).sources[index]),
+              (c) => c.charCodeAt(0),
+            );
+            const fileHash = Array.from(
+              new Uint8Array(await crypto.subtle.digest("SHA-256", raw)),
+              (b) => b.toString(16).padStart(2, "0"),
+            ).join("");
+            if (entry.sha256 !== fileHash || entry.size !== raw.length)
+              throw Error("Контрольная сумма страницы не совпала");
+            file = new Blob([raw], { type: "application/octet-stream" });
+            filename = entry.name;
+          }
         }
         const link = document.createElement("a");
         link.href = URL.createObjectURL(file);
-        link.download =
-          a === "copy" ? "index.html" : "purchase-" + id + ".json";
+        link.download = a === "proof" ? "purchase-" + id + ".json" : filename;
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 5000);
         return;
@@ -1265,7 +1310,7 @@ document.onclick = async (e) => {
         if (!currentItem.downloaded)
           await api("received", { id, rev, sha: digest, receipt });
         el.href = URL.createObjectURL(file);
-        el.download = "index.html";
+        el.download = currentItem.contract.delivery;
         el.click();
         setTimeout(() => URL.revokeObjectURL(el.href), 5000);
       } else

@@ -1,8 +1,9 @@
+import { pack, inspectBundle } from "./bundle.js";
 import { library } from "./library.js";
 import { mailbox } from "./mailbox.js";
 import { matrix } from "./standard.js";
 import { Database } from "bun:sqlite";
-import { analyze, decode } from "./intake.js";
+import { analyze, decode, analyzeBundle } from "./intake.js";
 import { inspect, designs, hash } from "./fixtures.js";
 import { accounts, migrate } from "./accounts.js";
 import { join } from "node:path";
@@ -69,8 +70,11 @@ function attach(p, version, uid) {
     db.query("SELECT count(*) n FROM attachments WHERE owner=?").get(uid).n <
       64,
   );
-  const bytes = decode(p.file);
-  const { sha } = analyze(bytes);
+  const batch = Array.isArray(p.file) ? pack(p.file) : null;
+  const bytes = batch?.bytes ?? decode(p.file);
+  const { sha } = batch
+    ? analyzeBundle(bytes, batch.manifestSha)
+    : analyze(bytes);
   const key = crypto.randomUUID(),
     consent = new Date().toISOString();
   db.query("insert into attachments values(?,?,?,?,?,?)").run(
@@ -81,7 +85,19 @@ function attach(p, version, uid) {
     bytes,
     consent,
   );
-  return { key, sha, size: bytes.length, consent };
+  return {
+    key,
+    sha,
+    size: bytes.length,
+    consent,
+    ...(batch
+      ? {
+          manifest: batch.manifest,
+          manifestSha: batch.manifestSha,
+          total: batch.total,
+        }
+      : {}),
+  };
 }
 function payload(x) {
   if (!x.upload) return fixtures[x.design].html;
@@ -91,6 +107,10 @@ function payload(x) {
     )
     .get(x.upload.key, x.owner, x.version, x.upload.sha);
   requireOk(row && hash(row.payload) === x.upload.sha);
+  if (x.upload.manifest) {
+    const b = inspectBundle(row.payload, x.upload.manifestSha);
+    requireOk(JSON.stringify(b.manifest) === JSON.stringify(x.upload.manifest));
+  }
   return row.payload;
 }
 const scope =
@@ -98,12 +118,20 @@ const scope =
 const matrixVersion = "2026.12-pilot-2";
 function scopeFor(x) {
   return (
-    (x.upload ? staticScope : scope) +
+    (x.upload?.manifest
+      ? "Static пакет v1 / страницы и локальные ссылки"
+      : x.upload
+        ? staticScope
+        : scope) +
     (x.extended ? (x.sensitive ? " / Sensitive v1" : " / Extended v1") : "")
   );
 }
 function report(x, manual = false, decision = {}) {
-  const input = x.upload ? analyze(payload(x)) : fixtures[x.design];
+  const input = x.upload?.manifest
+    ? analyzeBundle(payload(x), x.upload.manifestSha)
+    : x.upload
+      ? analyze(payload(x))
+      : fixtures[x.design];
   const controls = x.upload ? input.controls : matrix(input.issues, manual);
   if (x.upload)
     controls.push({
@@ -246,6 +274,9 @@ function report(x, manual = false, decision = {}) {
   const passed = required.filter((c) => c.result === "passed").length;
   return {
     sha: input.sha,
+    ...(x.upload?.manifest
+      ? { manifestSha: x.upload.manifestSha, manifest: x.upload.manifest }
+      : {}),
     date: input.date,
     matrixVersion,
     expires: Date.parse(input.date) + 30 * 86400000,
@@ -326,7 +357,10 @@ function quote(id, x) {
     fee: 0,
     total: x.price,
     license: x.license,
-    delivery: "index.html",
+    delivery: x.upload?.manifest ? "site.json" : "index.html",
+    ...(x.upload?.manifest
+      ? { manifest: x.upload.manifest, manifestSha: x.upload.manifestSha }
+      : {}),
     support: "Без поддержки",
     hours: 72,
   };
@@ -411,7 +445,14 @@ function view(id, x, role) {
           ? []
           : history.filter((h) => !h.reason || h.action !== "reject"),
     upload: upload
-      ? { sha: upload.sha, size: upload.size, quarantine: !verified }
+      ? {
+          sha: upload.sha,
+          size: upload.size,
+          quarantine: !verified,
+          manifest: upload.manifest,
+          manifestSha: upload.manifestSha,
+          total: upload.total,
+        }
       : undefined,
 
     candidate: role === "reviewer" ? report(x, false) : undefined,
@@ -524,7 +565,7 @@ const mutate = db.transaction((user, p) => {
         p.license,
         p.profile || "base",
         p.recipient || null,
-        p.file?.bytes,
+        Array.isArray(p.file) ? hash(pack(p.file).bytes) : p.file?.bytes,
       ]),
     );
     const existing = db
@@ -982,7 +1023,9 @@ Bun.serve({
           headers: {
             ...headers,
             "Content-Type": "application/octet-stream",
-            "Content-Disposition": 'attachment; filename="index.html"',
+            "Content-Disposition": read(p.id).contract.manifest
+              ? 'attachment; filename="site.json"'
+              : 'attachment; filename="index.html"',
           },
         });
       }
@@ -1036,7 +1079,9 @@ Bun.serve({
             ...headers,
             "X-Receipt": receipt,
             "Content-Type": "application/octet-stream",
-            "Content-Disposition": 'attachment; filename="index.html"',
+            "Content-Disposition": read(p.id).contract.manifest
+              ? 'attachment; filename="site.json"'
+              : 'attachment; filename="index.html"',
           },
         });
       }

@@ -867,6 +867,138 @@ try {
   console.log(
     "PASS enrolled buyer, private invitation outside search, accepted version in library",
   );
+  const setTitle = "Мастерская страниц";
+  const sources = await Promise.all(
+    ["index.html", "about.html"].map(async (name) => ({
+      name,
+      mimeType: "text/html",
+      buffer: Buffer.from(await Bun.file("samples/static/" + name).bytes()),
+    })),
+  );
+  const badSet = [
+    sources[0],
+    {
+      ...sources[1],
+      buffer: Buffer.from(
+        sources[1].buffer.toString().replace('id="team"', 'id="old"'),
+      ),
+    },
+  ];
+  await click(s, "Продать");
+  await s.fill("[name=name]", setTitle);
+  await s.fill("[name=price]", "11500");
+  await s.selectOption("[name=design]", "4");
+  await s.setInputFiles("#file", badSet);
+  await s.check("[name=rights]");
+  await shot(s, "package-intake");
+  await click(s, "Создать черновик");
+  await wait(s, "Карантин");
+  async function reviewSet() {
+    await click(s, "Запросить проверку");
+    await wait(s, "В проверке");
+    await show(r, setTitle);
+    assert.equal(await r.locator("article img,iframe").count(), 0);
+    await r.check("article input[type=checkbox]");
+    await click(r, "Подписать отчёт");
+    await wait(r, "Пока пусто");
+    await show(s, setTitle);
+  }
+  await reviewSet();
+  const oldSet = (await get("seller", 8)).reports[0];
+  assert(
+    !oldSet.complete &&
+      oldSet.controls.some((c) => c.id === "F3" && c.result === "failed"),
+  );
+  assert.equal(await get("buyer", 8), undefined);
+  await deny("admin", "publish", 2, 8);
+  await s.locator(".passport .failed").first().waitFor();
+  await shot(s, "package-failed");
+  await s.setInputFiles("#file", sources);
+  await s.check("#consent");
+  await click(s, "Заменить исходник");
+  await wait(s, "Проверка устарела");
+  await reviewSet();
+  const newSet = (await get("seller", 8)).reports[1];
+  assert(
+    newSet.complete &&
+      newSet.sha !== oldSet.sha &&
+      newSet.manifestSha !== oldSet.manifestSha,
+  );
+  assert.equal(
+    newSet.manifest.files[0].sha256,
+    oldSet.manifest.files[0].sha256,
+  );
+  assert.notEqual(
+    newSet.manifest.files[1].sha256,
+    oldSet.manifest.files[1].sha256,
+  );
+  await show(a, setTitle);
+  await click(a, "Опубликовать");
+  await wait(a, "Пока пусто");
+  await show(b, setTitle);
+  await wait(b, "Тест-драйв недоступен");
+  assert.equal(await b.locator("article img,iframe").count(), 0);
+  const summary = await get("buyer", 8);
+  assert(
+    !summary.reports &&
+      !JSON.stringify(summary).includes("Учебная команда") &&
+      !JSON.stringify(summary).includes(sources[1].buffer.toString("base64")),
+  );
+  await api("buyer", "drive", 8, { rev: summary.rev }, 403);
+  await api("buyer", "copyTicket", 8, { rev: summary.rev }, 403);
+  await b.locator(".package summary").click();
+  await shot(b, "package-terms");
+  await b.check("#agree");
+  await click(b, "Купить (тест)");
+  await wait(b, "Резерв");
+  await show(s, setTitle);
+  await click(s, "Передать файл");
+  await wait(s, "На приёмке");
+  await click(b, "Обновить");
+  const firstSet = await downloadFromLibrary("Скачать пакет");
+  assert.equal(hash(await Bun.file(firstSet).bytes()), newSet.sha);
+  await wait(b, "Принять сайт");
+  for (const c of await b.locator("article input[type=checkbox]").all())
+    await c.check();
+  await click(b, "Принять сайт");
+  await wait(b, "Оставить отзыв");
+  await click(b, "Сделки");
+  await click(b, "Мои покупки (2)");
+  const purchased = b.locator("article").filter({ hasText: setTitle });
+  await purchased.locator(".package summary").click();
+  for (const width of widths) {
+    await b.setViewportSize({ width, height: 812 });
+    assert(
+      await b.evaluate(
+        () =>
+          document.documentElement.scrollWidth <= innerWidth &&
+          document.querySelector("main").scrollWidth <= innerWidth,
+      ),
+    );
+  }
+  await b.setViewportSize({ width: 375, height: 812 });
+  await shot(b, "package-library");
+  for (const f of sources) {
+    const individual = await downloadFromLibrary("Скачать " + f.name);
+    assert.equal(hash(await Bun.file(individual).bytes()), hash(f.buffer));
+  }
+  const manifestDoc = await downloadFromLibrary("Документ JSON");
+  const entire = await downloadFromLibrary("Скачать версию");
+  const envelope = await Bun.file(manifestDoc).json();
+  assert.equal(envelope.manifest.listing, 8);
+  assert.equal(
+    Bun.spawnSync([
+      process.execPath,
+      "receipt.js",
+      manifestDoc,
+      entire,
+      join(dir, envelope.manifest.issuer + ".pub"),
+    ]).exitCode,
+    0,
+  );
+  console.log(
+    "PASS Chromium package quarantine, broken anchor, one page replaced, stale report, signed bundle and two exact individual downloads at five library widths",
+  );
   await third.locator("#demo summary").click();
   await click(third, "Выйти");
   await wait(third, "Откройте одноразовую");
@@ -897,6 +1029,7 @@ try {
         bad,
         good,
         uploaded,
+        packageVersions: [oldSet, newSet],
         code: Bun.spawnSync(["git", "rev-parse", "HEAD"])
           .stdout.toString()
           .trim(),

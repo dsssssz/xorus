@@ -557,6 +557,69 @@ try {
         Object.hasOwn(c, "date") && c.source && typeof c.required === "boolean",
     ),
   );
+  const pages = ["index.html", "about.html"].map((name) => ({
+    name,
+    type: "text/html",
+    bytes: readFileSync("samples/static/" + name).toString("base64"),
+  }));
+  const packOpts = { name: "Набор страниц", design: 4, file: pages };
+  const packageId = await publish(packOpts);
+  const packageCall = (u, action, rev, opt = {}, status = 200) =>
+    call(u, action, { id: packageId, rev, ...opt }, status);
+  await packageCall("pilot2", "join", 3);
+  const pageOffer = await find("pilot2", packageId);
+  assert(
+    !pageOffer.reports && !JSON.stringify(pageOffer).includes(pages[1].bytes),
+  );
+  const expected = pageOffer.offer.manifest;
+  assert.equal(pageOffer.offer.delivery, "site.json");
+  assert.equal(
+    expected.files[1].sha256,
+    hash(Buffer.from(pages[1].bytes, "base64")),
+  );
+  await packageCall("pilot2", "drive", 4, {}, 403);
+  await packageCall("third", "reserve", 4, reserve(pageOffer), 403);
+  await call("pilot2", "reserve", reserve(pageOffer));
+  await packageCall("pilot1", "edit", 5, packOpts, 403);
+  await packageCall("pilot1", "send", 5);
+  const packTicket = await packageCall("pilot2", "ticket", 6);
+  await packageCall("third", "download", 6, packTicket, 403);
+  const packResponse = await request("pilot2", "download", {
+    id: packageId,
+    ...packTicket,
+  });
+  assert.match(packResponse.headers.get("content-disposition"), /site\.json/);
+  const packBytes = await packResponse.bytes();
+  assert.equal(hash(packBytes), pageOffer.offer.sha);
+  assert.deepEqual(
+    JSON.parse(Buffer.from(packBytes)).sources,
+    pages.map((f) => f.bytes),
+  );
+  await packageCall("pilot2", "received", 6, {
+    receipt: packResponse.headers.get("X-Receipt"),
+    sha: hash(packBytes),
+  });
+  await packageCall("pilot2", "accept", 7, {
+    checked: true,
+    checks: Array(5).fill(true),
+  });
+  const signedSet = await packageCall("pilot2", "proof", 8);
+  const packagePin = hash(
+    readFileSync(join(live, signedSet.manifest.issuer + ".pub")),
+  );
+  validate(signedSet, packBytes, packagePin);
+  const forged = structuredClone(signedSet);
+  forged.manifest.terms.manifest.files.reverse();
+  assert.throws(() => validate(forged, packBytes, packagePin));
+  for (const user of ["third", "pilot1", "reviewer", "admin"])
+    await packageCall(user, "copyTicket", 8, {}, 403);
+  const revokeId = await publish(packOpts);
+  await call("pilot1", "revokeOffer", { id: revokeId, rev: 3 });
+  await call("pilot2", "join", { id: revokeId, rev: 3 }, 403);
+  await call("pilot2", "ticket", { id: revokeId }, 403);
+  console.log(
+    "PASS private multi-page offer, no preview, manifest and byte identity, withdrawn offer, mutation and foreign download denied",
+  );
   shift.close();
   console.log(
     "PASS closed enrollment, private invite expiry/revoke/race, ACL, rollback, support reopening, hidden review, complaint suspension and incomplete Sensitive",
@@ -584,6 +647,19 @@ try {
   assert.equal(
     hash(await (await request("pilot2", "note", { id: mid })).bytes()),
     hash(attachment),
+  );
+  const bundleTicket = await packageCall("pilot2", "copyTicket", 8);
+  const restoredSet = await (
+    await request("pilot2", "copyFile", {
+      id: packageId,
+      rev: 8,
+      ...bundleTicket,
+    })
+  ).bytes();
+  assert.equal(hash(restoredSet), hash(packBytes));
+  validate(await packageCall("pilot2", "proof", 8), restoredSet, packagePin);
+  console.log(
+    "PASS restored site.json, signed original package and verified both HTML hashes",
   );
   const privateCopy = await step("pilot2", "copyTicket", 12);
   assert.equal(
@@ -654,6 +730,25 @@ try {
   );
   await call("buyer", "logout");
   await call("buyer", "list", {}, 403);
+  // This trusted application is the only runtime fixture. Never infer an app result from seller uploads.
+  await packageCall("third", "copyTicket", 8, {}, 403);
+  const recoveredProfile = await find("pilot2", packageId);
+  assert.equal(recoveredProfile.contract.totalKopecks, 250000);
+  assert.equal(recoveredProfile.contract.feeKopecks, 0);
+  assert.equal((await find("third", 3)).state, "refunded");
+  assert.equal(await find("third", packageId), undefined);
+  const preRevoke = await packageCall("pilot2", "copyTicket", 8);
+  operate(restored, "revoke", "pilot2");
+  await packageCall("pilot2", "copyFile", 8, preRevoke, 403);
+  await call("seller", "list");
+  assert(
+    report.controls.filter(
+      (c) => /^E[1-4]$|^P[2-4]$/.test(c.id) && c.result === "not tested",
+    ).length === 7,
+  );
+  console.log(
+    "PASS trusted local XORUS fixture only: E1 session revoked after restore, E2 order isolation, E3 simulated amount and refund, E4 signed recovery, P4 revoked ticket denied; no Extended/Sensitive award",
+  );
   appendFileSync(join(snapshot, "pilot.gcm"), "corrupt");
   assert.throws(() => restore(snapshot, join(root, "bad"), secret));
   console.log(

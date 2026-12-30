@@ -1,3 +1,4 @@
+import { inspectBundle } from "./bundle.js";
 import {
   createHash,
   createPrivateKey,
@@ -132,6 +133,11 @@ export function validate(receipt, bytes, pin) {
     !verify(null, Buffer.from(canonical(m)), key, sig)
   )
     throw Error("Invalid purchase proof");
+  if (m.terms.delivery === "site.json") {
+    const b = inspectBundle(bytes, m.terms.manifestSha);
+    if (canonical(b.manifest) !== canonical(m.terms.manifest))
+      throw Error("Package mismatch");
+  }
   return m;
 }
 if (import.meta.main) {

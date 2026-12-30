@@ -1,3 +1,4 @@
+import { pages, inspectBundle } from "./bundle.js";
 import { parse } from "parse5";
 import { hash } from "./fixtures.js";
 import { matrix } from "./standard.js";
@@ -28,7 +29,7 @@ export function decode(file) {
   check(bytes.length <= 32768 && bytes.toString("base64") === file.bytes);
   return bytes;
 }
-export function analyze(bytes) {
+export function analyze(bytes, page) {
   const html = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   check(
     /^<!doctype html>\s*<html(?:\s+lang="[a-z-]+")?>\s*<head>\s*<meta charset="utf-8">/i.test(
@@ -74,7 +75,17 @@ export function analyze(bytes) {
             (a.name === "viewport" &&
               /^width=device-width(,\s*initial-scale=1)?$/.test(a.content)),
         );
-      if (tag === "a") check(/^#[a-z][\w-]{0,63}$/i.test(a.href));
+      if (tag === "a") {
+        check(typeof a.href === "string");
+        const [target, anchor, ...extra] = a.href.split("#");
+        check(
+          !extra.length &&
+            (target === "" || (page && pages.includes(target))) &&
+            (anchor === undefined
+              ? !!target
+              : /^[a-z][\w-]{0,63}$/i.test(anchor)),
+        );
+      }
       if (tag === "input")
         check(
           ["text", "email"].includes(a.type) && Object.hasOwn(a, "disabled"),
@@ -143,6 +154,10 @@ export function analyze(bytes) {
     new Set(ids).size === ids.length,
     "Идентификаторов " + ids.length + " · уникальных " + new Set(ids).size,
   );
+  if (page) {
+    page.ids = ids;
+    page.links = links.map((n) => ({ href: n.a.href, text: !!n.text }));
+  }
   const missing = links.filter(
     (n) => !ids.includes(n.a.href.slice(1)) || !n.text,
   ).length;
@@ -201,4 +216,66 @@ export function analyze(bytes) {
     });
   }
   return { sha: hash(bytes), date: new Date().toISOString(), controls: rows };
+}
+
+export function analyzeBundle(bytes, manifestSha) {
+  const b = inspectBundle(bytes, manifestSha);
+  const docs = new Map();
+  for (const [name, body] of b.entries) {
+    const page = {};
+    page.controls = analyze(body, page).controls;
+    docs.set(name, page);
+  }
+  for (const [name, page] of docs) {
+    const row = page.controls.find((c) => c.id === "F3");
+    const missing = page.links.filter(({ href, text }) => {
+      const [target, id] = href.split("#"),
+        dest = docs.get(target || name);
+      return !text || !dest || (id !== undefined && !dest.ids.includes(id));
+    }).length;
+    row.result = !page.links.length
+      ? "not applicable"
+      : missing
+        ? "failed"
+        : "passed";
+    row.evidence =
+      "Ссылок " + page.links.length + ", без текста или цели " + missing;
+  }
+  const reachable = new Set(["index.html"]);
+  for (const name of reachable) {
+    for (const { href } of docs.get(name).links) {
+      const target = href.split("#")[0];
+      if (docs.has(target)) reachable.add(target);
+    }
+  }
+  const controls = docs.get("index.html").controls.map((c) => {
+    const rows = [...docs].map(([name, p]) => [
+      name,
+      p.controls.find((r) => r.id === c.id),
+    ]);
+    const result = ["failed", "not tested", "passed", "not applicable"].find(
+      (k) => rows.some(([, r]) => r.result === k),
+    );
+    return {
+      ...c,
+      result,
+      applicable: result !== "not applicable",
+      evidence: rows.map(([name, r]) => name + " — " + r.evidence).join(". "),
+    };
+  });
+  const absent = [...docs.keys()].filter((name) => !reachable.has(name));
+  controls.push({
+    id: "B1",
+    label: "Переходы от index.html",
+    applicable: true,
+    method: "auto",
+    importance: "Высокая",
+    profile: "Static",
+    version: 1,
+    result: absent.length ? "failed" : "passed",
+    evidence: absent.length
+      ? "Нет пути к " + absent.join(", ")
+      : "Связаны все страницы, всего " + docs.size,
+  });
+  return { sha: hash(bytes), date: new Date().toISOString(), controls };
 }

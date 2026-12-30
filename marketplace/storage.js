@@ -1,3 +1,4 @@
+import { inspectBundle } from "./bundle.js";
 import { validate } from "./receipt.js";
 import { Database } from "bun:sqlite";
 import {
@@ -32,8 +33,15 @@ export function verify(file) {
     const counts = {};
     for (const t of ["items", "accounts", "mail", "attachments"])
       counts[t] = db.query("SELECT count(*) AS n FROM " + t).get().n;
-    for (const row of db.query("SELECT sha,payload FROM attachments").all())
+    for (const row of db.query("SELECT sha,payload FROM attachments").all()) {
       assert.equal(sha(row.payload), row.sha);
+      if (row.payload[0] === 123) {
+        const { manifest } = JSON.parse(
+          Buffer.from(row.payload).toString("utf8"),
+        );
+        inspectBundle(row.payload, sha(JSON.stringify(manifest)));
+      }
+    }
     const exists = (t) =>
       db
         .query("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?")
@@ -77,6 +85,16 @@ export function verify(file) {
               .query("SELECT 1 FROM purchases WHERE id=? AND buyer=?")
               .get(id, x.buyer),
           );
+      }
+      if (x.upload?.manifest) {
+        const b = inspectBundle(
+          db
+            .query("SELECT payload FROM attachments WHERE key=?")
+            .get(x.upload.key).payload,
+          x.upload.manifestSha,
+        );
+        assert.deepEqual(b.manifest, x.upload.manifest);
+        if (x.contract) assert.deepEqual(x.contract.manifest, b.manifest);
       }
       if (x.upload)
         assert(
