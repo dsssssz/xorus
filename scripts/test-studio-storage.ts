@@ -1,0 +1,48 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, mkdirSync } from "node:fs";
+import { resolve } from "node:path";
+import { openStorage, snapshot, migrate } from "../studio/storage";
+import { provision } from "./studio-init";
+process.umask(0o077);
+mkdirSync(".wbuild", { recursive: true });
+const root = mkdtempSync(resolve(".wbuild/storage-")),
+  dir = root + "/stage";
+for (const bad of ["", ":memory:", dir, root])
+  await assert.rejects(openStorage(bad));
+await provision(dir);
+await assert.rejects(provision(dir));
+let r = await openStorage(dir);
+const db = r.api;
+migrate(db);
+assert.throws(() =>
+  db.tx(() => {
+    db.run("UPDATE pilot_jobs SET state='{}'");
+    db.run("INSERT INTO pilot_members VALUES(1,'bad',1)");
+  }),
+);
+assert.equal(
+  JSON.parse(db.one("SELECT state FROM pilot_jobs WHERE id=1").state).stage,
+  "lead",
+);
+db.run(
+  "INSERT INTO pilot_audit(at,actor,project,action) VALUES(1,1,1,'probe')",
+);
+assert.throws(() => db.run("DELETE FROM pilot_audit"));
+db.startSession(new Request("http://localhost"), 1, 60000);
+snapshot(dir, root + "/backup");
+await r.close();
+await assert.rejects(openStorage(root + "/backup"));
+snapshot(root + "/backup", root + "/restored", true);
+assert.throws(() => snapshot(root + "/backup", dir, true));
+r = await openStorage(root + "/restored");
+assert.equal(r.api.q("SELECT * FROM sessions").length, 0);
+assert.deepEqual(
+  r.api.q("SELECT action FROM pilot_audit ORDER BY id").map((x) => x.action),
+  ["probe", "restore"],
+);
+r.api.run("UPDATE studio_private SET version=9999");
+await r.close();
+await assert.rejects(openStorage(root + "/restored"));
+console.log(
+  "PASS storage · required disk, migration, rollback, WAL snapshot, restore, session purge, audit, version fence",
+);
