@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-30T09:36:56.162Z",
+  "date": "2026-12-30T09:41:28.219Z",
   "chromium": "156.0.8078.79",
   "bun": "1.5.0",
   "widths": [
@@ -12,7 +12,7 @@
   "contrast": 12.976827938098184,
   "bad": {
     "sha": "f972f5b61a776a3a235c8171e7246986b0ced5d307f1c3e2302032a80ccd56dd",
-    "date": "2026-12-30T09:36:36.554Z",
+    "date": "2026-12-30T09:41:11.649Z",
     "issues": [
       {
         "severity": "Ошибка",
@@ -190,11 +190,11 @@
     "manual": true,
     "coverage": "2/6",
     "complete": false,
-    "reviewed": "2026-12-30T09:36:37.732Z"
+    "reviewed": "2026-12-30T09:41:12.499Z"
   },
   "good": {
     "sha": "cbab198b619630804d0d522b7884c06a37b2467023f5125362b41f8c8e1497c7",
-    "date": "2026-12-30T09:36:41.327Z",
+    "date": "2026-12-30T09:41:14.306Z",
     "issues": [],
     "scope": "Standard v1 · HTML, контакты, ссылки, консоль, ширина 320–1366, маркеры debug/token",
     "version": 2,
@@ -335,12 +335,12 @@
     "manual": true,
     "coverage": "6/6",
     "complete": true,
-    "reviewed": "2026-12-30T09:36:44.052Z"
+    "reviewed": "2026-12-30T09:41:16.646Z"
   },
   "uploaded": [
     {
       "sha": "b4484de673e20f328209c46de3a0a5b43ed6cd575da768b1366cf7616cd6a9a3",
-      "date": "2026-12-30T09:36:53.738Z",
+      "date": "2026-12-30T09:41:25.609Z",
       "issues": [
         {
           "severity": "Высокая",
@@ -552,11 +552,11 @@
       "manual": true,
       "coverage": "8/9",
       "complete": false,
-      "reviewed": "2026-12-30T09:36:53.738Z"
+      "reviewed": "2026-12-30T09:41:25.609Z"
     },
     {
       "sha": "eb6ae4e890f09773bc0b740c0472941bffd66763bc039bf33a3d8089a14dc862",
-      "date": "2026-12-30T09:36:54.755Z",
+      "date": "2026-12-30T09:41:26.746Z",
       "issues": [],
       "scope": "Static v1 · статический разбор HTML без запуска",
       "version": 2,
@@ -763,9 +763,9 @@
       "manual": true,
       "coverage": "8/8",
       "complete": true,
-      "reviewed": "2026-12-30T09:36:54.755Z"
+      "reviewed": "2026-12-30T09:41:26.746Z"
     }
   ],
-  "code": "05cc70169afaf4fa741b9a394fabd53f0220c6e5",
+  "code": "07c45b161d49190da96d3c7882f68f2193da57ce",
   "externalRequests": 0
 }

@@ -1,3 +1,31 @@
+# Итерация 5 · подсказки поиска
+
+База fbfa8f477c9fd788098ccc03126c0fba79d9dcd4. Проверенный код 07c45b161d49190da96d3c7882f68f2193da57ce. В marketplace выполнены bun test intake.test.js и bun run test. Отдельный коммит фиксирует результаты, снимки и документацию.
+
+[GIF поиска](screens/search-hints.gif) записан из локального Chromium с сенсорной эмуляцией 375 × 812 через Page.startScreencast и FFmpeg. В конце введён запрос Gro. Предыдущий [GIF кнопок](screens/controls.gif) сохранён. В E2E проверены порядок набора и удаления, неизменность значения и карточки до ручного ввода, доступное имя, фокус, позиция курсора, возобновление, смена ниши и reduced motion. Для композиции и скрытия вкладки использованы синтетические события и подмена document.hidden в тестовой странице. Системная IME, физические телефоны и реальный переход приложения в фон не проверялись.
+
+```text
+bun test v1.5.0 (9749a871a)
+
+intake.test.js:
+(pass) reject active, network, malformed, wrong encoding and oversize [9.87ms]
+(pass) structure, link, field, debug and redacted findings [1.75ms]
+
+ 2 pass
+ 0 fail
+ 16 expect() calls
+Ran 2 tests across 1 file. [499.00ms]
+$ bun e2e.js
+PASS type/delete, exact accessible label, no input or grid writes, focus, caret, blur, synthetic IME and visibility, reduced motion
+PASS responsive sheet, keyboard and focus, Escape, sorting, search, filter and reset, rapid taps, reduced motion
+PASS catalogue widths, favourites, comparison
+PASS bad artifact, redaction, blocked publication, stale SHA, retest, private evidence
+PASS reservation, dispute, byte hash, acceptance, negative feedback retained, duplicate denied
+PASS static intake, quarantine, consent, manual rejection, new SHA, N/A, private byte delivery
+PASS standalone, self-review denied, zero external requests or JS errors, contrast 12.98
+
+```
+
 # Итерация 4 · микроинтеракции и выбор ниши
 
 База 20b2149466061ba209ae1aaa82fe43b15e8d90bd. Проверенный код 05cc70169afaf4fa741b9a394fabd53f0220c6e5. Только app.js, app.css и e2e.js. Сервер, правила Verified, лоты и зависимости не менялись. Следующий коммит добавляет результаты и документацию.
