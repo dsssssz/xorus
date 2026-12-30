@@ -109,6 +109,85 @@ try {
     );
     await shot(b, "catalog-" + width);
   }
+  const trigger = b.locator("#filter"),
+    dialog = b.locator("#filters");
+  const favorite = b.locator("[data-a=fav]").first(),
+    comparison = b.locator("[data-a=compare]").first();
+  const snap = async (name) => {
+    await b.waitForTimeout(300);
+    await b.screenshot({ path: "screens/" + name + ".png" });
+  };
+  const names = () => b.locator(".lot b").allTextContents();
+  await trigger.focus();
+  await b.keyboard.press("Enter");
+  await snap("filter-desktop");
+  assert(await dialog.isVisible());
+  await b.keyboard.press("Escape");
+  assert(await trigger.evaluate((el) => el === document.activeElement));
+  for (const width of widths.slice(0, 4)) {
+    await b.setViewportSize({ width, height: 812 });
+    await trigger.click();
+    await b.waitForTimeout(270);
+    assert(
+      await dialog.evaluate(
+        (d) =>
+          d.scrollWidth <= d.clientWidth &&
+          d.getBoundingClientRect().bottom <= innerHeight + 1,
+      ),
+    );
+    await b.locator('[data-niche="Интерьер"]').click();
+    assert.deepEqual(await names(), ["Grove"]);
+    assert(!(await dialog.isVisible()));
+    if (width === 375) {
+      await snap("filter-selected");
+      await trigger.click();
+      await snap("filter-open");
+    } else await trigger.click();
+    await b.locator("#resetFilters").click();
+    assert.deepEqual(await names(), ["Forma", "Grove", "Orbit"]);
+  }
+  await b.setViewportSize({ width: 375, height: 812 });
+  await trigger.click();
+  await b.locator('[data-order="2"]').click();
+  assert.deepEqual(await names(), ["Grove", "Orbit", "Forma"]);
+  await trigger.click();
+  await b.locator('[data-order="1"]').click();
+  assert.deepEqual(await names(), ["Forma", "Orbit", "Grove"]);
+  await b.fill("[type=search]", "or");
+  assert.deepEqual(await names(), ["Forma", "Orbit"]);
+  await trigger.click();
+  await b.locator("#resetFilters").click();
+  await favorite.focus();
+  await b.keyboard.press("Space");
+  await comparison.click();
+  await snap("selected");
+  for (const btn of [favorite, comparison]) {
+    assert.equal(await btn.getAttribute("aria-pressed"), "true");
+    assert(
+      await btn.evaluate((el) => {
+        el.click();
+        el.click();
+        el.click();
+        return (
+          el.getAttribute("aria-pressed") === "false" &&
+          el.clientHeight >= 44 &&
+          el.clientWidth >= 44
+        );
+      }),
+    );
+  }
+  await b.emulateMedia({ reducedMotion: "reduce" });
+  await favorite.click();
+  await comparison.click();
+  await trigger.click();
+  assert.equal(await b.evaluate(() => document.getAnimations().length), 0);
+  await b.keyboard.press("Escape");
+  await favorite.click();
+  await comparison.click();
+  await b.emulateMedia({ reducedMotion: "no-preference" });
+  console.log(
+    "PASS responsive sheet, keyboard and focus, Escape, sorting, search, filter and reset, rapid taps, reduced motion",
+  );
   await b.setViewportSize({ width: 375, height: 812 });
   for (const color of ["#704562", "#276356", "#635b32", "#564b80", "#303136"]) {
     await b.evaluate(

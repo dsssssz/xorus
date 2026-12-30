@@ -41,6 +41,7 @@ let data,
   selected,
   q = "",
   filter = "",
+  order = 0,
   mobile = false;
 const fav = JSON.parse(localStorage.fav || "[]"),
   compare = [];
@@ -109,6 +110,154 @@ function sellerProfile() {
       .join(", ") || "нет"
   }</p>${reviews.map((x) => `<p>Демо · №${x.id} · ${x.name} · ★ ${x.rating.score} · ${x.rating.text}</p>`).join("")}</details>`;
 }
+const icons = {
+  heart:
+    '<path d="M20.6 5.9c-2.3-2.5-6.4-2.2-8.6.8C9.8 3.7 5.7 3.4 3.4 5.9.5 9.1 2 13.3 5.8 16.7L12 22l6.2-5.3c3.8-3.4 5.3-7.6 2.4-10.8Z"/>',
+  compare:
+    '<path d="M3.5 8h16m-4.3-4.3L19.5 8l-4.3 4.3"/><path d="M20.5 16h-16m4.3-4.3L4.5 16l4.3 4.3"/>',
+  arrow: '<path d="M4 12h15m-6-6 6 6-6 6"/>',
+  chevron: '<path d="m6 9 6 6 6-6"/>',
+  tune: '<path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/>',
+  check: '<path d="m4 13 5 5L20 6"/>',
+  close: '<path d="m6 6 12 12M18 6 6 18"/>',
+};
+const icon = (k) =>
+  `<svg class="${k}" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${icons[k]}</svg>`;
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+function motion(el, frames, duration = 210) {
+  el.getAnimations().forEach((a) => a.cancel());
+  if (!reduced.matches)
+    return el.animate(frames, {
+      duration,
+      easing: "cubic-bezier(.2,.7,.25,1)",
+    });
+}
+function react(button, on) {
+  button.setAttribute("aria-pressed", String(on));
+  const heart = button.querySelector(".heart");
+  if (heart)
+    motion(
+      heart,
+      {
+        transform: (on ? [0.78, 1.24, 0.93, 1] : [1, 0.78, 1]).map(
+          (v) => "scale(" + v + ")",
+        ),
+      },
+      250,
+    );
+  else
+    button
+      .querySelectorAll("path")
+      .forEach((path, i) =>
+        motion(
+          path,
+          {
+            transform: [0, (i ? -4 : 4) * (on ? 1 : -1), 0].map(
+              (v) => "translateX(" + v + "px)",
+            ),
+          },
+          230,
+        ),
+      );
+}
+const orders = ["Сначала новые", "Сначала дешевле", "Сначала дороже"];
+function filters(grid) {
+  const trigger = $("#filter"),
+    panel = $("#filters");
+  function sync() {
+    trigger.querySelector("span").textContent = filter || "Все ниши";
+    trigger.classList.toggle("chosen", !!filter || !!order);
+    trigger.setAttribute(
+      "aria-label",
+      "Ниша · " + (filter || "Все ниши") + " · " + orders[order],
+    );
+    panel
+      .querySelectorAll("[data-niche]")
+      .forEach((el) =>
+        el.setAttribute("aria-pressed", String(el.dataset.niche === filter)),
+      );
+    panel
+      .querySelectorAll("[data-order]")
+      .forEach((el) =>
+        el.setAttribute("aria-pressed", String(+el.dataset.order === order)),
+      );
+  }
+  function position() {
+    const box = trigger.getBoundingClientRect();
+    panel.style.setProperty(
+      "--right",
+      Math.max(12, innerWidth - box.right) + "px",
+    );
+    panel.style.setProperty(
+      "--top",
+      Math.max(
+        8,
+        Math.min(box.bottom + 8, innerHeight - panel.offsetHeight - 8),
+      ) + "px",
+    );
+  }
+  function dismiss() {
+    panel.close();
+    trigger.setAttribute("aria-expanded", "false");
+    trigger.focus({ preventScroll: true });
+    window.removeEventListener("resize", position);
+  }
+  trigger.onclick = () => {
+    panel.showModal();
+    position();
+    window.addEventListener("resize", position);
+    trigger.setAttribute("aria-expanded", "true");
+    panel
+      .querySelector("[data-niche][aria-pressed=true]")
+      .focus({ preventScroll: true });
+    motion(
+      panel,
+      {
+        transform: [
+          innerWidth < 650 ? "translateY(100%)" : "translateY(-6px) scale(.97)",
+          "none",
+        ],
+        opacity: [0.4, 1],
+      },
+      240,
+    );
+  };
+  panel.oncancel = (e) => {
+    e.preventDefault();
+    dismiss();
+  };
+  panel.onclick = (e) => {
+    const b = e.target.closest("button");
+    if (!b) {
+      const rect = panel.getBoundingClientRect();
+      if (
+        e.clientX < rect.left ||
+        e.clientX > rect.right ||
+        e.clientY < rect.top ||
+        e.clientY > rect.bottom
+      )
+        dismiss();
+      return;
+    }
+    if (b.id === "closeFilters") return dismiss();
+    if (b.id === "resetFilters") {
+      order = 0;
+      filter = "";
+      q = "";
+      $(".search input").value = "";
+    } else if (b.hasAttribute("data-order")) order = +b.dataset.order;
+    else filter = b.dataset.niche;
+    sync();
+    dismiss();
+    grid();
+    motion(
+      $(".grid"),
+      { opacity: [0.45, 1], transform: ["translateY(4px)", "none"] },
+      180,
+    );
+  };
+  sync();
+}
 function card(x, full = false) {
   const { id, name, price, state, summary: s, design: d } = x;
   const preview = x.upload
@@ -122,11 +271,11 @@ function card(x, full = false) {
     : x.status;
   const marks =
     data.role === "buyer" && state === "live"
-      ? `<div class="marks"><button data-a="compare" aria-label="Сравнить" aria-pressed="${compare.includes(id)}">⇄</button><button data-a="fav" aria-label="Избранное" aria-pressed="${fav.includes(id)}">${fav.includes(id) ? "♥" : "♡"}</button></div>`
+      ? `<div class="marks"><button data-a="compare" aria-label="Сравнить" aria-pressed="${compare.includes(id)}" title="Сравнить">${icon("compare")}</button><button data-a="fav" aria-label="Избранное" aria-pressed="${fav.includes(id)}" title="Избранное">${icon("heart")}</button></div>`
       : "";
   const terms = `Исходник ${x.upload ? "HTML" : "HTML/CSS"} · Без поддержки<br>${x.license} · Без домена и хостинга`;
   if (!full)
-    return `<article data-id="${id}"><button class="lot" data-a="open" aria-label="Подробнее">${preview}<small>${data.designs[d][1]} · ${state === "live" ? "Демо" : labels[state]}</small><b>${name}</b><strong>${cost}</strong></button><div class="brief">${brief}</div>${tab === "Сравнить" ? "<small>" + terms + "</small>" : ""}${seller}${marks}</article>`;
+    return `<article data-id="${id}"><button class="lot" data-a="open" aria-label="Подробнее">${preview}<small>${data.designs[d][1]} · ${state === "live" ? "Демо" : labels[state]}</small><b>${name}</b><strong>${cost}${icon("arrow")}</strong></button><div class="brief">${brief}</div>${tab === "Сравнить" ? "<small>" + terms + "</small>" : ""}${seller}${marks}</article>`;
   const currentReport = x.candidate || x.reports?.at(-1);
   const meta =
     currentReport?.version === x.version
@@ -295,10 +444,15 @@ index.html · статический хостинг · без домена, се
     };
     return;
   }
-  main.innerHTML +=
-    '<div class="row search"><input type="search" placeholder="Найти сайт"><select id="filter"><option value="">Все ниши</option>' +
-    data.designs.map((d) => "<option>" + d[1] + "</option>").join("") +
-    '</select></div><div class="grid"></div>';
+  main.innerHTML += `<div class="row search"><input type="search" aria-label="Найти сайт" placeholder="Найти сайт">
+ <button id="filter" aria-haspopup="dialog" aria-controls="filters" aria-expanded="false">${icon("tune")}<span></span>${icon("chevron")}</button></div>
+ <dialog id="filters" aria-labelledby="filterTitle">
+ <div class="panelHead"><h2 id="filterTitle">Ниша</h2><button id="closeFilters" aria-label="Закрыть">${icon("close")}</button></div>
+ ${["", ...new Set(data.designs.map((d) => d[1]))].map((n) => `<button data-niche="${n}">${n || "Все ниши"}${icon("check")}</button>`).join("")}
+ <h3>Сортировка</h3>
+ ${orders.map((name, i) => `<button data-order="${i}">${name}${icon("check")}</button>`).join("")}
+ <button id="resetFilters">Сбросить всё</button></dialog>
+ <div class="grid" aria-live="polite"></div>`;
   function grid() {
     const list = items.filter(
       (x) =>
@@ -309,19 +463,17 @@ index.html · статический хостинг · без домена, се
         x.name.toLowerCase().includes(q.toLowerCase()) &&
         (!filter || data.designs[x.design][1] === filter),
     );
+    if (order)
+      list.sort((a, b) => (a.price - b.price) * (order === 1 ? 1 : -1));
     $(".grid").innerHTML =
       tab === "Сравнить" && list.length < 2
         ? "Выберите 2–3 сайта в каталоге"
         : list.map((x) => card(x)).join("") || "Пока пусто";
   }
   $("input").value = q;
-  $("#filter").value = filter;
+  filters(grid);
   $("input").oninput = (e) => {
     q = e.target.value;
-    grid();
-  };
-  $("#filter").onchange = (e) => {
-    filter = e.target.value;
     grid();
   };
   grid();
@@ -347,17 +499,30 @@ document.onclick = async (e) => {
     if (a === "tab" || a === "back") {
       selected = null;
       mobile = false;
-      q = filter = "";
+      if (a === "tab") {
+        q = filter = "";
+        order = 0;
+      }
       if (a === "tab") tab = e.target.textContent;
       await load();
-    } else if (a === "open") selected = id;
-    else if (a === "mobile") mobile = !mobile;
+    } else if (a === "open") {
+      selected = id;
+    } else if (a === "mobile") mobile = !mobile;
     else if (["fav", "compare"].includes(a)) {
       const list = a === "fav" ? fav : compare;
       if (list.includes(id)) list.splice(list.indexOf(id), 1);
       else if (a === "compare" && list.length === 3) return alert("Максимум 3");
       else list.push(id);
       localStorage.fav = JSON.stringify(fav);
+      react(e.target.closest("button"), list.includes(id));
+      if (
+        (tab === "Избранное" && a === "fav") ||
+        (tab === "Сравнить" && a === "compare")
+      ) {
+        render();
+        ($(".marks button[data-a=" + a + "]") || $("#filter")).focus();
+      }
+      return;
     } else {
       const rev = data.items.find((x) => x.id === id).rev;
       if (a === "download") {
@@ -388,6 +553,7 @@ document.onclick = async (e) => {
     }
     render();
     if (["open", "tab", "back"].includes(a)) scrollTo(0, 0);
+    if (a === "open") $("button[data-a=back]").focus({ preventScroll: true });
   } catch (e) {
     alert(e.message);
   }
