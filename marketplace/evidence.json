@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-30T09:49:18.902Z",
+  "date": "2026-12-30T10:02:58.520Z",
   "chromium": "156.0.8078.79",
   "bun": "1.5.0",
   "widths": [
@@ -12,7 +12,7 @@
   "contrast": 12.976827938098184,
   "bad": {
     "sha": "f972f5b61a776a3a235c8171e7246986b0ced5d307f1c3e2302032a80ccd56dd",
-    "date": "2026-12-30T09:49:01.576Z",
+    "date": "2026-12-30T10:02:33.790Z",
     "issues": [
       {
         "severity": "Ошибка",
@@ -52,6 +52,7 @@
       }
     ],
     "scope": "Standard v1 · HTML, контакты, ссылки, консоль, ширина 320–1366, маркеры debug/token",
+    "extended": false,
     "version": 1,
     "controls": [
       {
@@ -190,13 +191,14 @@
     "manual": true,
     "coverage": "2/6",
     "complete": false,
-    "reviewed": "2026-12-30T09:49:02.341Z"
+    "reviewed": "2026-12-30T10:02:34.693Z"
   },
   "good": {
     "sha": "cbab198b619630804d0d522b7884c06a37b2467023f5125362b41f8c8e1497c7",
-    "date": "2026-12-30T09:49:04.001Z",
+    "date": "2026-12-30T10:02:36.670Z",
     "issues": [],
     "scope": "Standard v1 · HTML, контакты, ссылки, консоль, ширина 320–1366, маркеры debug/token",
+    "extended": false,
     "version": 2,
     "controls": [
       {
@@ -335,12 +337,12 @@
     "manual": true,
     "coverage": "6/6",
     "complete": true,
-    "reviewed": "2026-12-30T09:49:06.857Z"
+    "reviewed": "2026-12-30T10:02:39.880Z"
   },
   "uploaded": [
     {
       "sha": "b4484de673e20f328209c46de3a0a5b43ed6cd575da768b1366cf7616cd6a9a3",
-      "date": "2026-12-30T09:49:16.407Z",
+      "date": "2026-12-30T10:02:54.724Z",
       "issues": [
         {
           "severity": "Высокая",
@@ -348,6 +350,7 @@
         }
       ],
       "scope": "Static v1 · статический разбор HTML без запуска",
+      "extended": false,
       "version": 1,
       "controls": [
         {
@@ -552,13 +555,14 @@
       "manual": true,
       "coverage": "8/9",
       "complete": false,
-      "reviewed": "2026-12-30T09:49:16.407Z"
+      "reviewed": "2026-12-30T10:02:54.724Z"
     },
     {
       "sha": "eb6ae4e890f09773bc0b740c0472941bffd66763bc039bf33a3d8089a14dc862",
-      "date": "2026-12-30T09:49:17.423Z",
+      "date": "2026-12-30T10:02:55.895Z",
       "issues": [],
       "scope": "Static v1 · статический разбор HTML без запуска",
+      "extended": false,
       "version": 2,
       "controls": [
         {
@@ -763,9 +767,9 @@
       "manual": true,
       "coverage": "8/8",
       "complete": true,
-      "reviewed": "2026-12-30T09:49:17.423Z"
+      "reviewed": "2026-12-30T10:02:55.895Z"
     }
   ],
-  "code": "9c715fc45e0bd7bc9a9de4c386423d604634b68d",
+  "code": "3fec3ff15ea2deacfa27578ef4d134ee6a949227",
   "externalRequests": 0
 }
