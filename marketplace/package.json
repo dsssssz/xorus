@@ -1,0 +1,11 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "bun server.js",
+    "test": "bun e2e.js"
+  },
+  "dependencies": {
+    "playwright": "1.66.1"
+  }
+}
