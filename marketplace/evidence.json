@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-30T10:02:58.520Z",
+  "date": "2026-12-30T10:08:40.225Z",
   "chromium": "156.0.8078.79",
   "bun": "1.5.0",
   "widths": [
@@ -12,7 +12,7 @@
   "contrast": 12.976827938098184,
   "bad": {
     "sha": "f972f5b61a776a3a235c8171e7246986b0ced5d307f1c3e2302032a80ccd56dd",
-    "date": "2026-12-30T10:02:33.790Z",
+    "date": "2026-12-30T10:08:11.781Z",
     "issues": [
       {
         "severity": "Ошибка",
@@ -191,11 +191,11 @@
     "manual": true,
     "coverage": "2/6",
     "complete": false,
-    "reviewed": "2026-12-30T10:02:34.693Z"
+    "reviewed": "2026-12-30T10:08:12.748Z"
   },
   "good": {
     "sha": "cbab198b619630804d0d522b7884c06a37b2467023f5125362b41f8c8e1497c7",
-    "date": "2026-12-30T10:02:36.670Z",
+    "date": "2026-12-30T10:08:14.473Z",
     "issues": [],
     "scope": "Standard v1 · HTML, контакты, ссылки, консоль, ширина 320–1366, маркеры debug/token",
     "extended": false,
@@ -337,12 +337,12 @@
     "manual": true,
     "coverage": "6/6",
     "complete": true,
-    "reviewed": "2026-12-30T10:02:39.880Z"
+    "reviewed": "2026-12-30T10:08:16.777Z"
   },
   "uploaded": [
     {
       "sha": "b4484de673e20f328209c46de3a0a5b43ed6cd575da768b1366cf7616cd6a9a3",
-      "date": "2026-12-30T10:02:54.724Z",
+      "date": "2026-12-30T10:08:36.636Z",
       "issues": [
         {
           "severity": "Высокая",
@@ -555,11 +555,11 @@
       "manual": true,
       "coverage": "8/9",
       "complete": false,
-      "reviewed": "2026-12-30T10:02:54.724Z"
+      "reviewed": "2026-12-30T10:08:36.637Z"
     },
     {
       "sha": "eb6ae4e890f09773bc0b740c0472941bffd66763bc039bf33a3d8089a14dc862",
-      "date": "2026-12-30T10:02:55.895Z",
+      "date": "2026-12-30T10:08:37.795Z",
       "issues": [],
       "scope": "Static v1 · статический разбор HTML без запуска",
       "extended": false,
@@ -767,9 +767,9 @@
       "manual": true,
       "coverage": "8/8",
       "complete": true,
-      "reviewed": "2026-12-30T10:02:55.895Z"
+      "reviewed": "2026-12-30T10:08:37.795Z"
     }
   ],
-  "code": "3fec3ff15ea2deacfa27578ef4d134ee6a949227",
+  "code": "a5cdcd086c0a63d5eed122c3ba0ee4400aaa623a",
   "externalRequests": 0
 }

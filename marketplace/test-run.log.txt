@@ -2,16 +2,18 @@ $ bun test intake.test.js && bun multi.js && bun e2e.js
 bun test v1.5.0 (9749a871a)
 
 intake.test.js:
-(pass) reject active, network, malformed, wrong encoding and oversize [25.34ms]
-(pass) structure, link, field, debug and redacted findings [3.83ms]
+(pass) reject active, network, malformed, wrong encoding and oversize [8.33ms]
+(pass) structure, link, field, debug and redacted findings [2.58ms]
 
  2 pass
  0 fail
  16 expect() calls
-Ran 2 tests across 1 file. [914.00ms]
+Ran 2 tests across 1 file. [632.00ms]
+PASS isolated revocation, invitation replacement, operator recovery without restart
 PASS migration, health, private modes, invite replay, stale terms, reserve race, buyer-only cancellation
 PASS concurrent send, private ticket, byte identity, concurrent download, acceptance and review
 PASS elapsed window, dispute, simulated refund, same profile buys and sells, rejection, edit, archive and stale offer
+PASS authenticated backup, wrong key rejected before writing
 PASS incomplete Extended excluded, restart revocation, restore and byte delivery, tamper rejection, logout {"items":5,"accounts":5,"mail":49,"attachments":3}
 PASS type/delete, exact accessible label, no input or grid writes, focus, caret, blur, synthetic IME and visibility, reduced motion
 PASS mobile dock active area, last row clearance, wide search, hidden empty seller profile
@@ -19,8 +21,11 @@ PASS responsive sheet, keyboard and focus, Escape, sorting, search, filter and r
 PASS catalogue widths, favourites, comparison
 PASS bad artifact, redaction, blocked publication, stale SHA, retest, private evidence
 PASS combined budget, scope, license, stack, verification and empty-state reset
+PASS live inbox and unread counter, hidden pause, receipt, draft and selection, duplicate-free conversation
 PASS member mode, conversation delivery and receipt, nonce replay, private messages excluded from staff and third party
 PASS reservation, dispute, byte hash, acceptance, negative feedback retained, duplicate denied
 PASS static intake, quarantine, consent, manual rejection, new SHA, N/A, private byte delivery
 PASS support question, admin answer and status
 PASS standalone, self-review denied, zero external requests or JS errors, contrast 12.98
+PASS interactive operator CLI issue, login and revoke
+PASS keygen, public key file refused, backup and restore CLI
