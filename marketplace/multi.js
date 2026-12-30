@@ -12,7 +12,7 @@ import {
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { Database } from "bun:sqlite";
-import { backup, restore } from "./storage.js";
+import { backup, restore, generate, verify } from "./storage.js";
 import { hash } from "./fixtures.js";
 const root = mkdtempSync(join(tmpdir(), "market-dr-"));
 const live = join(root, "test"),
@@ -241,9 +241,17 @@ try {
   await start(live);
   assert.equal((await find("buyer", id, "seller")).contract.sha, hash(html));
   await stop();
-  const counts = backup(file, snapshot);
-  assert.deepEqual(restore(snapshot, restored), counts);
-  assert.throws(() => restore(snapshot, restored));
+  const counts = verify(file),
+    secret = join(root, "secret"),
+    wrongKey = join(root, "wrong");
+  generate(secret);
+  generate(wrongKey);
+  backup(file, snapshot, secret);
+  assert.throws(() => restore(snapshot, restored, wrongKey));
+  assert.throws(() => generate(secret));
+  console.log("PASS authenticated backup, wrong key rejected before writing");
+  assert.deepEqual(restore(snapshot, restored, secret), counts);
+  assert.throws(() => restore(snapshot, restored, secret));
   await start(restored);
   assert(
     (await call("buyer", "list")).mail.some(
@@ -262,8 +270,8 @@ try {
   );
   await call("buyer", "logout");
   await call("buyer", "list", {}, 403);
-  appendFileSync(join(snapshot, "pilot.sqlite"), "corrupt");
-  assert.throws(() => restore(snapshot, join(root, "bad")));
+  appendFileSync(join(snapshot, "pilot.gcm"), "corrupt");
+  assert.throws(() => restore(snapshot, join(root, "bad"), secret));
   console.log(
     "PASS incomplete Extended excluded, restart revocation, restore and byte delivery, tamper rejection, logout",
     JSON.stringify(counts),

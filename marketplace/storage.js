@@ -4,11 +4,18 @@ import {
   mkdirSync,
   readFileSync,
   writeFileSync,
-  copyFileSync,
+  openSync,
+  closeSync,
+  fstatSync,
   constants,
 } from "node:fs";
 import { join } from "node:path";
-import { createHash } from "node:crypto";
+import {
+  createHash,
+  randomBytes,
+  createCipheriv,
+  createDecipheriv,
+} from "node:crypto";
 import assert from "node:assert/strict";
 const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
 // All paths are operator-selected local directories, never request parameters.
@@ -42,39 +49,91 @@ export function verify(file) {
     db.close();
   }
 }
-export function backup(file, dir) {
-  mkdirSync(dir, { mode: 0o700 });
-  const target = join(dir, "pilot.sqlite");
-  const db = new Database(file, { readonly: true });
+const header = Buffer.from("XORUS-SQLITE-1\n");
+const privateFile = { flag: "wx", mode: 0o600 };
+export function generate(path) {
+  writeFileSync(path, randomBytes(32), privateFile);
+}
+function key(path) {
+  const fd = openSync(
+    path,
+    constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+  );
   try {
-    db.query("VACUUM INTO ?").run(target);
+    const stat = fstatSync(fd);
+    if (
+      !stat.isFile() ||
+      stat.uid !== process.getuid() ||
+      stat.nlink !== 1 ||
+      stat.mode & 0o077 ||
+      stat.size !== 32
+    )
+      throw Error("Need a private 32-byte key");
+    return readFileSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+}
+export function backup(file, dir, keyfile) {
+  const nonce = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", key(keyfile), nonce, {
+    authTagLength: 16,
+  });
+  cipher.setAAD(header);
+  const db = new Database(file, { readonly: true });
+  let bytes;
+  try {
+    bytes = db.serialize();
   } finally {
     db.close();
   }
-  chmodSync(target, 0o600);
-  const manifest = { sha: sha(readFileSync(target)), counts: verify(target) };
-  writeFileSync(join(dir, "manifest.json"), JSON.stringify(manifest), {
-    flag: "wx",
-    mode: 0o600,
-  });
-  return manifest.counts;
+  const payload = Buffer.concat([
+    header,
+    nonce,
+    cipher.update(bytes),
+    cipher.final(),
+    cipher.getAuthTag(),
+  ]);
+  mkdirSync(dir, { mode: 0o700 });
+  writeFileSync(join(dir, "pilot.gcm"), payload, privateFile);
 }
-export function restore(dir, destination) {
-  const source = join(dir, "pilot.sqlite");
-  const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
-  assert.equal(sha(readFileSync(source)), manifest.sha);
-  assert.deepEqual(verify(source), manifest.counts);
+export function restore(dir, destination, keyfile) {
+  const payload = readFileSync(join(dir, "pilot.gcm"));
+  const n = header.length;
+  if (payload.length <= n + 28 || !payload.subarray(0, n).equals(header))
+    throw Error("Invalid archive");
+  const cipher = createDecipheriv(
+    "aes-256-gcm",
+    key(keyfile),
+    payload.subarray(n, n + 12),
+    { authTagLength: 16 },
+  );
+  cipher.setAAD(header);
+  cipher.setAuthTag(payload.subarray(-16));
+  const bytes = Buffer.concat([
+    cipher.update(payload.subarray(n + 12, -16)),
+    cipher.final(),
+  ]);
+  // Only write authenticated bytes. Publish the database after SQLite and artifact checks.
   mkdirSync(destination, { mode: 0o700 });
-  const file = join(destination, "pilot.sqlite");
-  copyFileSync(source, file, constants.COPYFILE_EXCL);
-  chmodSync(file, 0o600);
-  assert.equal(sha(readFileSync(file)), manifest.sha);
-  return verify(file);
+  const file = join(destination, "pending.sqlite");
+  writeFileSync(file, bytes, privateFile);
+  assert.equal(sha(readFileSync(file)), sha(bytes));
+  const counts = verify(file);
+  const { linkSync, unlinkSync } = require("node:fs");
+  linkSync(file, join(destination, "pilot.sqlite"));
+  unlinkSync(file);
+  return counts;
 }
 if (import.meta.main) {
   process.umask(0o077);
-  const [cmd, src, dst] = process.argv.slice(2);
-  if (!src || !dst || !["backup", "restore"].includes(cmd))
-    throw Error("Use backup FILE NEW_DIR or restore DIR NEW_DIR");
-  console.log(cmd, cmd === "backup" ? backup(src, dst) : restore(src, dst));
+  const [cmd, src, dst, k] = process.argv.slice(2);
+  if (cmd === "keygen" && src && !dst) generate(src);
+  else if (cmd === "backup" && k) backup(src, dst, k);
+  else if (cmd === "restore" && k) restore(src, dst, k);
+  else
+    throw Error(
+      "keygen KEY | backup FILE NEW_DIR KEY | restore DIR NEW_DIR KEY",
+    );
+  console.log("OK");
 }
