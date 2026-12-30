@@ -1,3 +1,31 @@
+# Итерация 3 · мобильный каталог и паспорт
+
+Проверенный код 814dc098f51448d014630ef5107b227d948671cd. База 9a31cbc4c7e72a751c4d15908345b981bef8a9ee. Изменены интерфейс и браузерный тест. Сервер, проверки, доступ, загрузки и схема хранения не менялись. Следующий коммит фиксирует документы и синтетические результаты.
+
+На 5fb8de8 E2E остановился после спора в ожидании «Скачать HTML». Перенесённый обработчик обновления преждевременно возвращал управление. Исправлено в 814dc09, весь сценарий пройден повторно. Из marketplace запускались bun test intake.test.js и bun run test. Каталог Chromium проверен на ширинах 320, 375, 390, 430, 1366. Путь сделки и проверок — на 375. Полноразмерные снимки используют увеличенную высоту окна. Физические устройства, другие браузеры и прежние продуктовые наборы в этой итерации отдельно не запускались.
+
+[Мобильный путь](README.md) · [Нейтральный экран](screens/303136.png) · [Четыре варианта](screens/options.png) · [Паспорт](screens/private.png)
+
+```text
+bun test v1.5.0 (9749a871a)
+
+intake.test.js:
+(pass) reject active, network, malformed, wrong encoding and oversize [7.69ms]
+(pass) structure, link, field, debug and redacted findings [2.14ms]
+
+ 2 pass
+ 0 fail
+ 16 expect() calls
+Ran 2 tests across 1 file. [443.00ms]
+$ bun e2e.js
+PASS catalogue widths, favourites, comparison
+PASS bad artifact, redaction, blocked publication, stale SHA, retest, private evidence
+PASS reservation, dispute, byte hash, acceptance, negative feedback retained, duplicate denied
+PASS static intake, quarantine, consent, manual rejection, new SHA, N/A, private byte delivery
+PASS standalone, self-review denied, zero external requests or JS errors, contrast 12.98
+
+```
+
 # Итерация 2 · Static v1
 
 Тестируемый код 58a1a5ed3e6a07fbc6b7c8ae39cb48399772ca22. Последующий коммит содержит только документацию, снимки и результаты. Предыдущий рабочий снимок 374e0aea65fcdb74d4d3a6ab310394fb6264d7fc. В marketplace выполнить bun install --frozen-lockfile --ignore-scripts, bun test intake.test.js и bun run test. Регресс запускался отдельно из корня как в предыдущем блоке.
