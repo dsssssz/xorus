@@ -509,8 +509,7 @@ body:has(dialog[open]) {
   place-items: center;
 }
 .lot b,
-.lot strong,
-.brief small {
+.lot strong {
   display: block;
 }
 .lot b {

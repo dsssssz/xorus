@@ -211,8 +211,26 @@ try {
         );
       }),
     );
+    if (width < 650)
+      assert(
+        await b.evaluate(() => {
+          const main = document.querySelector("main");
+          main.scrollTop = main.scrollHeight;
+          const bottom = document
+            .querySelector("nav")
+            .getBoundingClientRect().top;
+          const clear = [
+            ...document.querySelectorAll("article:last-child .marks button"),
+          ].every((el) => el.getBoundingClientRect().bottom <= bottom);
+          main.scrollTop = 0;
+          return clear;
+        }),
+      );
     await shot(b, "catalog-" + width);
   }
+  console.log(
+    "PASS mobile dock active area, last row clearance, wide search, hidden empty seller profile",
+  );
   await b.emulateMedia({ reducedMotion: "no-preference" });
   const trigger = b.locator("#filter"),
     dialog = b.locator("#filters");

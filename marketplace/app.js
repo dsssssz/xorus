@@ -111,10 +111,11 @@ function sellerProfile(full) {
       .filter((x) => x.state === "live")
       .map((x) => x.name)
       .join(", ") || "нет"
-  }</p>${reviews.map((x) => `<p>Демо, №${x.id}, ${x.name}, ★ ${x.rating.score}, ${x.rating.text}</p>`).join("")}</details>`;
+  }</p>${reviews.map((x) => `<p>Демо №${x.id}<br>${x.name}　★ ${x.rating.score}<br>${x.rating.text}</p>`).join("")}</details>`;
 }
 const icons = {
-  tiles: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
+  tiles:
+    '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
   bag: '<path d="M4 7h16l1 12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2L4 7Z M8 9V6a4 4 0 0 1 8 0v3 M9 14l2 2 4-4"/>',
   add: '<circle cx="12" cy="12" r="9"/><path d="M7 12h10M12 7v10"/>',
   shield: '<path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5Z M8 12l3 3 5-6"/>',
@@ -308,7 +309,7 @@ function card(x, full = false) {
   return `<article data-id="${id}">${x.upload ? "" : preview}<small><span>Демо</span>　${data.designs[d][1]}　${labels[state]}</small>
  <h2>${name} <span>${cost}</span></h2>${seller}
  <div>${terms}</div>
- <p>${s ? `<em>${s.verified ? "✓ " : ""}${x.status} ${s.coverage}</em><br>${scope}, ${date(s.date)}` : x.status}</p>
+ <p>${s ? `<em>${s.verified ? "✓ " : ""}${x.status} ${s.coverage}</em><br>${scope}<br>${date(s.date)}` : x.status}</p>
  <p>Поставка v${x.version}, index.html${x.upload ? ", " + x.upload.size + " Б, " + (x.upload.quarantine ? "Карантин" : "Статический файл") + ". Без запуска и превью" : " со стилями"}. Сохраните в корне статического хостинга.</p>
  ${x.upload ? "" : btn("mobile", mobile ? "Десктоп" : "Мобильный вид")}${meta}${actions(x)}</article>`;
 }
@@ -329,9 +330,9 @@ function passport(r) {
     (a, b) => severity.indexOf(a.importance) - severity.indexOf(b.importance),
   );
   return `<div class="passport"><h3>Технический паспорт v${r.version}</h3>
- <small>${r.controls[0].profile}, обязательные ${r.coverage || "—"}, ${r.manual ? "Рецензент" : "Автотест"}</small>
+ <small>${r.controls[0].profile}　${r.manual ? "Рецензент" : "Автотест"}<br>Обязательные проверки ${r.coverage || "—"}</small>
  <p>${r.controls[0].profile === "Static" ? "Только разметка. Файл не запускался." : "Локальное демо на пяти ширинах."} Без оценки полной безопасности.</p>
- ${sets.map(({ key, title, rows }) => `<details class="group ${key === "failed" && rows.length ? "failed" : ""}" ${key === "failed" && rows.length ? "open" : ""}><summary>${title} <span>${rows.length}</span></summary>${rows.map((c) => `<p><b>${c.label}</b><br>${separate(c.evidence)}<br><small>${c.id}, ${c.method === "auto" ? "Автоматически" : "Вручную"}, ${c.importance}</small></p>`).join("")}</details>`).join("")}
+ ${sets.map(({ key, title, rows }) => `<details class="group ${key === "failed" && rows.length ? "failed" : ""}" ${key === "failed" && rows.length ? "open" : ""}><summary>${title} <span>${rows.length}</span></summary>${rows.map((c) => `<p><b>${c.label}</b><br>${separate(c.evidence)}<br><small>${c.id}　${c.method === "auto" ? "Автоматически" : "Вручную"}　${c.importance}</small></p>`).join("")}</details>`).join("")}
  <details class="group meta"><summary>Технические данные</summary>${separate(r.scope)}<p>${date(r.date)}<br>SHA256 ${r.sha}</p></details></div>`;
 }
 function reports(x) {
@@ -350,7 +351,7 @@ function actions(x) {
     s = x.state;
   let extra = "";
   if (s === "done" && x.rating) {
-    extra = `<p>Демо-отзыв №${x.id}, ★ ${x.rating.score}, ${x.rating.text} ${x.flagged ? "На рассмотрении" : ""}</p>`;
+    extra = `<p>Демо-отзыв №${x.id}　★ ${x.rating.score}<br>${x.rating.text} ${x.flagged ? "На рассмотрении" : ""}</p>`;
     if (role === "seller" && !x.flagged && !x.resolved) a.push("flag");
   }
   if (role === "buyer" && s === "done" && !x.rating) {
