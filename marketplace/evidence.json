@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-30T10:08:40.225Z",
+  "date": "2026-12-30T14:25:30.346Z",
   "chromium": "156.0.8078.79",
   "bun": "1.5.0",
   "widths": [
@@ -12,7 +12,9 @@
   "contrast": 12.976827938098184,
   "bad": {
     "sha": "f972f5b61a776a3a235c8171e7246986b0ced5d307f1c3e2302032a80ccd56dd",
-    "date": "2026-12-30T10:08:11.781Z",
+    "date": "2026-12-30T14:24:41.130Z",
+    "matrixVersion": "2026.12-pilot-2",
+    "expires": 1801232681130,
     "issues": [
       {
         "severity": "Ошибка",
@@ -64,7 +66,10 @@
         "method": "auto",
         "importance": "Высокая",
         "result": "failed",
-        "evidence": "Нет раздела контактов · Ссылка из меню ведёт в отсутствующий раздел"
+        "evidence": "Нет раздела контактов · Ссылка из меню ведёт в отсутствующий раздел",
+        "required": true,
+        "date": "2026-12-30T14:24:41.130Z",
+        "source": "Локальный Chromium и статические признаки"
       },
       {
         "id": "A1",
@@ -75,7 +80,10 @@
         "method": "auto",
         "importance": "Средняя",
         "result": "failed",
-        "evidence": "Нет title — вкладку сложно найти"
+        "evidence": "Нет title — вкладку сложно найти",
+        "required": true,
+        "date": "2026-12-30T14:24:41.130Z",
+        "source": "Локальный Chromium и статические признаки"
       },
       {
         "id": "R1",
@@ -86,7 +94,10 @@
         "method": "auto",
         "importance": "Высокая",
         "result": "failed",
-        "evidence": "Горизонтальная прокрутка при 320 px · Горизонтальная прокрутка при 375 px · Горизонтальная прокрутка при 390 px · Горизонтальная прокрутка при 430 px"
+        "evidence": "Горизонтальная прокрутка при 320 px · Горизонтальная прокрутка при 375 px · Горизонтальная прокрутка при 390 px · Горизонтальная прокрутка при 430 px",
+        "required": true,
+        "date": "2026-12-30T14:24:41.130Z",
+        "source": "Локальный Chromium и статические признаки"
       },
       {
         "id": "F2",
@@ -97,7 +108,10 @@
         "method": "auto",
         "importance": "Высокая",
         "result": "passed",
-        "evidence": "Нет pageerror и console.error при открытии"
+        "evidence": "Нет pageerror и console.error при открытии",
+        "required": true,
+        "date": "2026-12-30T14:24:41.130Z",
+        "source": "Локальный Chromium и статические признаки"
       },
       {
         "id": "S1",
@@ -108,7 +122,10 @@
         "method": "auto",
         "importance": "Блокирует",
         "result": "failed",
-        "evidence": "Похожее на ключ значение в HTML [скрыто]. Удалите до публикации · Отладка отмечена включённой"
+        "evidence": "Похожее на ключ значение в HTML [скрыто]. Удалите до публикации · Отладка отмечена включённой",
+        "required": true,
+        "date": "2026-12-30T14:24:41.130Z",
+        "source": "Локальный Chromium и статические признаки"
       },
       {
         "id": "M1",
@@ -119,7 +136,10 @@
         "method": "manual",
         "importance": "Высокая",
         "result": "passed",
-        "evidence": "Рецензент подтвердил снимки и состав"
+        "evidence": "Рецензент подтвердил снимки и состав",
+        "required": true,
+        "date": "2026-12-30T14:25:02.094Z",
+        "source": "Решение рецензента"
       },
       {
         "id": "D1",
@@ -130,7 +150,10 @@
         "method": "manual",
         "importance": "Высокая",
         "result": "not tested",
-        "evidence": "Нет манифеста и локальной базы"
+        "evidence": "Нет манифеста и локальной базы",
+        "required": false,
+        "date": null,
+        "source": "Нет данных"
       },
       {
         "id": "P1",
@@ -141,7 +164,10 @@
         "method": "manual",
         "importance": "Высокая",
         "result": "not tested",
-        "evidence": "Нет замеров"
+        "evidence": "Нет замеров",
+        "required": false,
+        "date": null,
+        "source": "Нет данных"
       },
       {
         "id": "L1",
@@ -152,7 +178,10 @@
         "method": "manual",
         "importance": "Высокая",
         "result": "not tested",
-        "evidence": "Только декларация"
+        "evidence": "Только декларация",
+        "required": false,
+        "date": null,
+        "source": "Нет данных"
       },
       {
         "id": "S2",
@@ -163,7 +192,10 @@
         "method": "manual",
         "importance": "Высокая",
         "result": "not tested",
-        "evidence": "Нет экспертизы"
+        "evidence": "Нет экспертизы",
+        "required": false,
+        "date": null,
+        "source": "Нет данных"
       },
       {
         "id": "A2",
@@ -174,7 +206,10 @@
         "method": "manual",
         "importance": "Высокая",
         "result": "not tested",
-        "evidence": "Нет аудита"
+        "evidence": "Нет аудита",
+        "required": false,
+        "date": null,
+        "source": "Нет данных"
       },
       {
         "id": "S3",
@@ -185,17 +220,22 @@
         "method": "manual",
         "importance": "Высокая",
         "result": "not applicable",
-        "evidence": "Отсутствуют в демо"
+        "evidence": "Отсутствуют в демо",
+        "required": false,
+        "date": "2026-12-30T14:25:02.094Z",
+        "source": "Решение рецензента"
       }
     ],
     "manual": true,
     "coverage": "2/6",
     "complete": false,
-    "reviewed": "2026-12-30T10:08:12.748Z"
+    "reviewed": "2026-12-30T14:25:02.094Z"
   },
   "good": {
     "sha": "cbab198b619630804d0d522b7884c06a37b2467023f5125362b41f8c8e1497c7",
-    "date": "2026-12-30T10:08:14.473Z",
+    "date": "2026-12-30T14:24:39.407Z",
+    "matrixVersion": "2026.12-pilot-2",
+    "expires": 1801232679407,
     "issues": [],
     "scope": "Standard v1 · HTML, контакты, ссылки, консоль, ширина 320–1366, маркеры debug/token",
     "extended": false,
@@ -210,7 +250,10 @@
         "method": "auto",
         "importance": "Высокая",
         "result": "passed",
-        "evidence": "#contacts найден, все цели меню существуют"
+        "evidence": "#contacts найден, все цели меню существуют",
+        "required": true,
+        "date": "2026-12-30T14:24:39.407Z",
+        "source": "Локальный Chromium и статические признаки"
       },
       {
         "id": "A1",
@@ -221,7 +264,10 @@
         "method": "auto",
         "importance": "Средняя",
         "result": "passed",
-        "evidence": "document.title заполнен"
+        "evidence": "document.title заполнен",
+        "required": true,
+        "date": "2026-12-30T14:24:39.407Z",
+        "source": "Локальный Chromium и статические признаки"
       },
       {
         "id": "R1",
@@ -232,7 +278,10 @@
         "method": "auto",
         "importance": "Высокая",
         "result": "passed",
-        "evidence": "scrollWidth ≤ innerWidth на 320, 375, 390, 430, 1366"
+        "evidence": "scrollWidth ≤ innerWidth на 320, 375, 390, 430, 1366",
+        "required": true,
+        "date": "2026-12-30T14:24:39.407Z",
+        "source": "Локальный Chromium и статические признаки"
       },
       {
         "id": "F2",
@@ -243,7 +292,10 @@
         "method": "auto",
         "importance": "Высокая",
         "result": "passed",
-        "evidence": "Нет pageerror и console.error при открытии"
+        "evidence": "Нет pageerror и console.error при открытии",
+        "required": true,
+        "date": "2026-12-30T14:24:39.407Z",
+        "source": "Локальный Chromium и статические признаки"
       },
       {
         "id": "S1",
@@ -254,7 +306,10 @@
         "method": "auto",
         "importance": "Блокирует",
         "result": "passed",
-        "evidence": "Нет token=, debug=true и внешних запросов"
+        "evidence": "Нет token=, debug=true и внешних запросов",
+        "required": true,
+        "date": "2026-12-30T14:24:39.407Z",
+        "source": "Локальный Chromium и статические признаки"
       },
       {
         "id": "M1",
@@ -265,7 +320,10 @@
         "method": "manual",
         "importance": "Высокая",
         "result": "passed",
-        "evidence": "Рецензент подтвердил снимки и состав"
+        "evidence": "Рецензент подтвердил снимки и состав",
+        "required": true,
+        "date": "2026-12-30T14:25:03.353Z",
+        "source": "Решение рецензента"
       },
       {
         "id": "D1",
@@ -276,7 +334,10 @@
         "method": "manual",
         "importance": "Высокая",
         "result": "not tested",
-        "evidence": "Нет манифеста и локальной базы"
+        "evidence": "Нет манифеста и локальной базы",
+        "required": false,
+        "date": null,
+        "source": "Нет данных"
       },
       {
         "id": "P1",
@@ -287,7 +348,10 @@
         "method": "manual",
         "importance": "Высокая",
         "result": "not tested",
-        "evidence": "Нет замеров"
+        "evidence": "Нет замеров",
+        "required": false,
+        "date": null,
+        "source": "Нет данных"
       },
       {
         "id": "L1",
@@ -298,7 +362,10 @@
         "method": "manual",
         "importance": "Высокая",
         "result": "not tested",
-        "evidence": "Только декларация"
+        "evidence": "Только декларация",
+        "required": false,
+        "date": null,
+        "source": "Нет данных"
       },
       {
         "id": "S2",
@@ -309,7 +376,10 @@
         "method": "manual",
         "importance": "Высокая",
         "result": "not tested",
-        "evidence": "Нет экспертизы"
+        "evidence": "Нет экспертизы",
+        "required": false,
+        "date": null,
+        "source": "Нет данных"
       },
       {
         "id": "A2",
@@ -320,7 +390,10 @@
         "method": "manual",
         "importance": "Высокая",
         "result": "not tested",
-        "evidence": "Нет аудита"
+        "evidence": "Нет аудита",
+        "required": false,
+        "date": null,
+        "source": "Нет данных"
       },
       {
         "id": "S3",
@@ -331,18 +404,23 @@
         "method": "manual",
         "importance": "Высокая",
         "result": "not applicable",
-        "evidence": "Отсутствуют в демо"
+        "evidence": "Отсутствуют в демо",
+        "required": false,
+        "date": "2026-12-30T14:25:03.353Z",
+        "source": "Решение рецензента"
       }
     ],
     "manual": true,
     "coverage": "6/6",
     "complete": true,
-    "reviewed": "2026-12-30T10:08:16.777Z"
+    "reviewed": "2026-12-30T14:25:03.353Z"
   },
   "uploaded": [
     {
       "sha": "b4484de673e20f328209c46de3a0a5b43ed6cd575da768b1366cf7616cd6a9a3",
-      "date": "2026-12-30T10:08:36.636Z",
+      "date": "2026-12-30T14:25:22.910Z",
+      "matrixVersion": "2026.12-pilot-2",
+      "expires": 1801232722910,
       "issues": [
         {
           "severity": "Высокая",
@@ -362,7 +440,10 @@
           "method": "auto",
           "importance": "Высокая",
           "result": "passed",
-          "evidence": "parse5 · UTF-8 · элементов 11 · html × 1, head × 1, meta × 1, title × 1, body × 1, main × 1, h1 × 1, a × 1, section × 1, h2 × 1, p × 1"
+          "evidence": "parse5 · UTF-8 · элементов 11 · html × 1, head × 1, meta × 1, title × 1, body × 1, main × 1, h1 × 1, a × 1, section × 1, h2 × 1, p × 1",
+          "required": true,
+          "date": "2026-12-30T14:25:22.910Z",
+          "source": "Статический парсер"
         },
         {
           "id": "H2",
@@ -373,7 +454,10 @@
           "method": "auto",
           "importance": "Высокая",
           "result": "passed",
-          "evidence": "Нужны один main и один h1 с текстом. Найдено 1 и 1"
+          "evidence": "Нужны один main и один h1 с текстом. Найдено 1 и 1",
+          "required": true,
+          "date": "2026-12-30T14:25:22.910Z",
+          "source": "Статический парсер"
         },
         {
           "id": "A1",
@@ -384,7 +468,10 @@
           "method": "auto",
           "importance": "Высокая",
           "result": "passed",
-          "evidence": "lang и непустой title · проверка наличия"
+          "evidence": "lang и непустой title · проверка наличия",
+          "required": true,
+          "date": "2026-12-30T14:25:22.910Z",
+          "source": "Статический парсер"
         },
         {
           "id": "F1",
@@ -395,7 +482,10 @@
           "method": "auto",
           "importance": "Высокая",
           "result": "passed",
-          "evidence": "Идентификаторов 1 · уникальных 1"
+          "evidence": "Идентификаторов 1 · уникальных 1",
+          "required": true,
+          "date": "2026-12-30T14:25:22.910Z",
+          "source": "Статический парсер"
         },
         {
           "id": "F3",
@@ -406,7 +496,10 @@
           "method": "auto",
           "importance": "Высокая",
           "result": "passed",
-          "evidence": "Ссылок 1 · без текста или цели 0"
+          "evidence": "Ссылок 1 · без текста или цели 0",
+          "required": true,
+          "date": "2026-12-30T14:25:22.910Z",
+          "source": "Статический парсер"
         },
         {
           "id": "A3",
@@ -417,7 +510,10 @@
           "method": "auto",
           "importance": "Высокая",
           "result": "not applicable",
-          "evidence": "Полей 0 · без имени или подписи 0"
+          "evidence": "Полей 0 · без имени или подписи 0",
+          "required": false,
+          "date": "2026-12-30T14:25:22.910Z",
+          "source": "Статический парсер"
         },
         {
           "id": "S1",
@@ -428,7 +524,10 @@
           "method": "auto",
           "importance": "Блокирует",
           "result": "passed",
-          "evidence": "Совпадений по эвристике нет"
+          "evidence": "Совпадений по эвристике нет",
+          "required": true,
+          "date": "2026-12-30T14:25:22.910Z",
+          "source": "Статический парсер"
         },
         {
           "id": "S4",
@@ -439,7 +538,10 @@
           "method": "auto",
           "importance": "Высокая",
           "result": "passed",
-          "evidence": "Явного debug=true нет"
+          "evidence": "Явного debug=true нет",
+          "required": true,
+          "date": "2026-12-30T14:25:22.910Z",
+          "source": "Статический парсер"
         },
         {
           "id": "R1",
@@ -450,7 +552,10 @@
           "method": "auto",
           "importance": "Высокая",
           "result": "not tested",
-          "evidence": "Файл не запускался. Сервер не проверялся"
+          "evidence": "Файл не запускался. Сервер не проверялся",
+          "required": false,
+          "date": "2026-12-30T14:25:22.910Z",
+          "source": "Нет данных"
         },
         {
           "id": "F2",
@@ -461,7 +566,10 @@
           "method": "auto",
           "importance": "Высокая",
           "result": "not tested",
-          "evidence": "Файл не запускался. Сервер не проверялся"
+          "evidence": "Файл не запускался. Сервер не проверялся",
+          "required": false,
+          "date": "2026-12-30T14:25:22.910Z",
+          "source": "Нет данных"
         },
         {
           "id": "D1",
@@ -472,7 +580,10 @@
           "method": "manual",
           "importance": "Высокая",
           "result": "not tested",
-          "evidence": "Нет манифеста и локальной базы"
+          "evidence": "Нет манифеста и локальной базы",
+          "required": false,
+          "date": null,
+          "source": "Нет данных"
         },
         {
           "id": "P1",
@@ -483,7 +594,10 @@
           "method": "manual",
           "importance": "Высокая",
           "result": "not tested",
-          "evidence": "Нет замеров"
+          "evidence": "Нет замеров",
+          "required": false,
+          "date": null,
+          "source": "Нет данных"
         },
         {
           "id": "L1",
@@ -494,7 +608,10 @@
           "method": "manual",
           "importance": "Высокая",
           "result": "not tested",
-          "evidence": "Только декларация"
+          "evidence": "Только декларация",
+          "required": false,
+          "date": null,
+          "source": "Нет данных"
         },
         {
           "id": "S2",
@@ -505,7 +622,10 @@
           "method": "manual",
           "importance": "Высокая",
           "result": "not tested",
-          "evidence": "Нет экспертизы"
+          "evidence": "Нет экспертизы",
+          "required": false,
+          "date": null,
+          "source": "Нет данных"
         },
         {
           "id": "A2",
@@ -516,7 +636,10 @@
           "method": "manual",
           "importance": "Высокая",
           "result": "not tested",
-          "evidence": "Нет аудита"
+          "evidence": "Нет аудита",
+          "required": false,
+          "date": null,
+          "source": "Нет данных"
         },
         {
           "id": "S3",
@@ -527,7 +650,10 @@
           "method": "manual",
           "importance": "Высокая",
           "result": "not applicable",
-          "evidence": "Нет форм и полей"
+          "evidence": "Нет форм и полей",
+          "required": false,
+          "date": "2026-12-30T14:25:22.911Z",
+          "source": "Решение рецензента"
         },
         {
           "id": "M1",
@@ -538,7 +664,10 @@
           "method": "manual",
           "importance": "Высокая",
           "result": "passed",
-          "evidence": "Рецензент сверил метаданные и отчёт"
+          "evidence": "Рецензент сверил метаданные и отчёт",
+          "required": true,
+          "date": "2026-12-30T14:25:22.911Z",
+          "source": "Решение рецензента"
         },
         {
           "id": "M2",
@@ -549,17 +678,22 @@
           "applicable": true,
           "importance": "Высокая",
           "result": "failed",
-          "evidence": "В структуре нет списка ul для групп"
+          "evidence": "В структуре нет списка ul для групп",
+          "required": true,
+          "date": "2026-12-30T14:25:22.911Z",
+          "source": "Решение рецензента"
         }
       ],
       "manual": true,
       "coverage": "8/9",
       "complete": false,
-      "reviewed": "2026-12-30T10:08:36.637Z"
+      "reviewed": "2026-12-30T14:25:22.911Z"
     },
     {
       "sha": "eb6ae4e890f09773bc0b740c0472941bffd66763bc039bf33a3d8089a14dc862",
-      "date": "2026-12-30T10:08:37.795Z",
+      "date": "2026-12-30T14:25:23.962Z",
+      "matrixVersion": "2026.12-pilot-2",
+      "expires": 1801232723962,
       "issues": [],
       "scope": "Static v1 · статический разбор HTML без запуска",
       "extended": false,
@@ -574,7 +708,10 @@
           "method": "auto",
           "importance": "Высокая",
           "result": "passed",
-          "evidence": "parse5 · UTF-8 · элементов 13 · html × 1, head × 1, meta × 1, title × 1, body × 1, main × 1, h1 × 1, a × 1, section × 1, h2 × 1, ul × 1, li × 2"
+          "evidence": "parse5 · UTF-8 · элементов 13 · html × 1, head × 1, meta × 1, title × 1, body × 1, main × 1, h1 × 1, a × 1, section × 1, h2 × 1, ul × 1, li × 2",
+          "required": true,
+          "date": "2026-12-30T14:25:23.962Z",
+          "source": "Статический парсер"
         },
         {
           "id": "H2",
@@ -585,7 +722,10 @@
           "method": "auto",
           "importance": "Высокая",
           "result": "passed",
-          "evidence": "Нужны один main и один h1 с текстом. Найдено 1 и 1"
+          "evidence": "Нужны один main и один h1 с текстом. Найдено 1 и 1",
+          "required": true,
+          "date": "2026-12-30T14:25:23.962Z",
+          "source": "Статический парсер"
         },
         {
           "id": "A1",
@@ -596,7 +736,10 @@
           "method": "auto",
           "importance": "Высокая",
           "result": "passed",
-          "evidence": "lang и непустой title · проверка наличия"
+          "evidence": "lang и непустой title · проверка наличия",
+          "required": true,
+          "date": "2026-12-30T14:25:23.962Z",
+          "source": "Статический парсер"
         },
         {
           "id": "F1",
@@ -607,7 +750,10 @@
           "method": "auto",
           "importance": "Высокая",
           "result": "passed",
-          "evidence": "Идентификаторов 1 · уникальных 1"
+          "evidence": "Идентификаторов 1 · уникальных 1",
+          "required": true,
+          "date": "2026-12-30T14:25:23.962Z",
+          "source": "Статический парсер"
         },
         {
           "id": "F3",
@@ -618,7 +764,10 @@
           "method": "auto",
           "importance": "Высокая",
           "result": "passed",
-          "evidence": "Ссылок 1 · без текста или цели 0"
+          "evidence": "Ссылок 1 · без текста или цели 0",
+          "required": true,
+          "date": "2026-12-30T14:25:23.962Z",
+          "source": "Статический парсер"
         },
         {
           "id": "A3",
@@ -629,7 +778,10 @@
           "method": "auto",
           "importance": "Высокая",
           "result": "not applicable",
-          "evidence": "Полей 0 · без имени или подписи 0"
+          "evidence": "Полей 0 · без имени или подписи 0",
+          "required": false,
+          "date": "2026-12-30T14:25:23.962Z",
+          "source": "Статический парсер"
         },
         {
           "id": "S1",
@@ -640,7 +792,10 @@
           "method": "auto",
           "importance": "Блокирует",
           "result": "passed",
-          "evidence": "Совпадений по эвристике нет"
+          "evidence": "Совпадений по эвристике нет",
+          "required": true,
+          "date": "2026-12-30T14:25:23.962Z",
+          "source": "Статический парсер"
         },
         {
           "id": "S4",
@@ -651,7 +806,10 @@
           "method": "auto",
           "importance": "Высокая",
           "result": "passed",
-          "evidence": "Явного debug=true нет"
+          "evidence": "Явного debug=true нет",
+          "required": true,
+          "date": "2026-12-30T14:25:23.962Z",
+          "source": "Статический парсер"
         },
         {
           "id": "R1",
@@ -662,7 +820,10 @@
           "method": "auto",
           "importance": "Высокая",
           "result": "not tested",
-          "evidence": "Файл не запускался. Сервер не проверялся"
+          "evidence": "Файл не запускался. Сервер не проверялся",
+          "required": false,
+          "date": "2026-12-30T14:25:23.962Z",
+          "source": "Нет данных"
         },
         {
           "id": "F2",
@@ -673,7 +834,10 @@
           "method": "auto",
           "importance": "Высокая",
           "result": "not tested",
-          "evidence": "Файл не запускался. Сервер не проверялся"
+          "evidence": "Файл не запускался. Сервер не проверялся",
+          "required": false,
+          "date": "2026-12-30T14:25:23.962Z",
+          "source": "Нет данных"
         },
         {
           "id": "D1",
@@ -684,7 +848,10 @@
           "method": "manual",
           "importance": "Высокая",
           "result": "not tested",
-          "evidence": "Нет манифеста и локальной базы"
+          "evidence": "Нет манифеста и локальной базы",
+          "required": false,
+          "date": null,
+          "source": "Нет данных"
         },
         {
           "id": "P1",
@@ -695,7 +862,10 @@
           "method": "manual",
           "importance": "Высокая",
           "result": "not tested",
-          "evidence": "Нет замеров"
+          "evidence": "Нет замеров",
+          "required": false,
+          "date": null,
+          "source": "Нет данных"
         },
         {
           "id": "L1",
@@ -706,7 +876,10 @@
           "method": "manual",
           "importance": "Высокая",
           "result": "not tested",
-          "evidence": "Только декларация"
+          "evidence": "Только декларация",
+          "required": false,
+          "date": null,
+          "source": "Нет данных"
         },
         {
           "id": "S2",
@@ -717,7 +890,10 @@
           "method": "manual",
           "importance": "Высокая",
           "result": "not tested",
-          "evidence": "Нет экспертизы"
+          "evidence": "Нет экспертизы",
+          "required": false,
+          "date": null,
+          "source": "Нет данных"
         },
         {
           "id": "A2",
@@ -728,7 +904,10 @@
           "method": "manual",
           "importance": "Высокая",
           "result": "not tested",
-          "evidence": "Нет аудита"
+          "evidence": "Нет аудита",
+          "required": false,
+          "date": null,
+          "source": "Нет данных"
         },
         {
           "id": "S3",
@@ -739,7 +918,10 @@
           "method": "manual",
           "importance": "Высокая",
           "result": "not applicable",
-          "evidence": "Нет форм и полей"
+          "evidence": "Нет форм и полей",
+          "required": false,
+          "date": "2026-12-30T14:25:23.962Z",
+          "source": "Решение рецензента"
         },
         {
           "id": "M1",
@@ -750,7 +932,10 @@
           "method": "manual",
           "importance": "Высокая",
           "result": "passed",
-          "evidence": "Рецензент сверил метаданные и отчёт"
+          "evidence": "Рецензент сверил метаданные и отчёт",
+          "required": true,
+          "date": "2026-12-30T14:25:23.962Z",
+          "source": "Решение рецензента"
         },
         {
           "id": "M2",
@@ -761,15 +946,18 @@
           "applicable": false,
           "importance": "Высокая",
           "result": "not applicable",
-          "evidence": "В документе отсутствуют поля и формы"
+          "evidence": "В документе отсутствуют поля и формы",
+          "required": false,
+          "date": "2026-12-30T14:25:23.962Z",
+          "source": "Решение рецензента"
         }
       ],
       "manual": true,
       "coverage": "8/8",
       "complete": true,
-      "reviewed": "2026-12-30T10:08:37.795Z"
+      "reviewed": "2026-12-30T14:25:23.962Z"
     }
   ],
-  "code": "a5cdcd086c0a63d5eed122c3ba0ee4400aaa623a",
+  "code": "c60bb246a524e51fe95b8a7690030c8d65714d95",
   "externalRequests": 0
 }

@@ -1,31 +1,52 @@
-$ bun test intake.test.js && bun multi.js && bun e2e.js
+$ bun test intake.test.js boundary.test.js && bun multi.js && bun e2e.js
 bun test v1.5.0 (9749a871a)
 
-intake.test.js:
-(pass) reject active, network, malformed, wrong encoding and oversize [8.33ms]
-(pass) structure, link, field, debug and redacted findings [2.58ms]
+boundary.test.js:
+(pass) no transport by default, one retry on 429, replay, expiry, budget [1.25ms]
+(pass) timeout, provider failure and per-IP cap fail closed [5.68ms]
+(pass) SQLite writer exits before commit, no partial order or bytes on restart [23.89ms]
+(pass) an unavailable optional explainer leaves evidence unchanged [0.33ms]
 
- 2 pass
+intake.test.js:
+(pass) reject active, network, malformed, wrong encoding and oversize [7.73ms]
+(pass) structure, link, field, debug and redacted findings [3.40ms]
+
+ 6 pass
  0 fail
- 16 expect() calls
-Ran 2 tests across 1 file. [632.00ms]
+ 37 expect() calls
+Ran 6 tests across 2 files. [622.00ms]
 PASS isolated revocation, invitation replacement, operator recovery without restart
 PASS migration, health, private modes, invite replay, stale terms, reserve race, buyer-only cancellation
+PASS interrupted delivery, new ticket, stale acknowledgement denied, separate SHA receipt
 PASS concurrent send, private ticket, byte identity, concurrent download, acceptance and review
+PASS frozen bytes, expiry, revocation, parallel tickets, stale and replay denial, signed proof, changed terms, key and file rejected
 PASS elapsed window, dispute, simulated refund, same profile buys and sells, rejection, edit, archive and stale offer
+PASS inert note ACL, quotas, MIME, UTF8, size, path, duplicate and older mail
+PASS closed enrollment, private invite expiry/revoke/race, ACL, rollback, support reopening, hidden review, complaint suspension and incomplete Sensitive
 PASS authenticated backup, wrong key rejected before writing
-PASS incomplete Extended excluded, restart revocation, restore and byte delivery, tamper rejection, logout {"items":5,"accounts":5,"mail":49,"attachments":3}
+PASS restored invited account and exact private order bytes
+PASS restored purchase bound to original issuer
+PASS report expiry, role-gated diagnostics, invalid JSON and mismatched Origin denied, no-store
+PASS incomplete Extended excluded, restart revocation, restore and byte delivery, tamper rejection, logout {"items":11,"accounts":7,"mail":389,"attachments":3}
 PASS type/delete, exact accessible label, no input or grid writes, focus, caret, blur, synthetic IME and visibility, reduced motion
 PASS mobile dock active area, last row clearance, wide search, hidden empty seller profile
 PASS responsive sheet, keyboard and focus, Escape, sorting, search, filter and reset, rapid taps, reduced motion
 PASS catalogue widths, favourites, comparison
 PASS bad artifact, redaction, blocked publication, stale SHA, retest, private evidence
 PASS combined budget, scope, license, stack, verification and empty-state reset
+PASS five test-drive widths, sandbox opaque origin, switching and contact navigation, Escape, no HTTP from frame
 PASS live inbox and unread counter, hidden pause, receipt, draft and selection, duplicate-free conversation
 PASS member mode, conversation delivery and receipt, nonce replay, private messages excluded from staff and third party
+PASS mobile purchase library, downloads, offline Ed25519 CLI, prior chat and deal
 PASS reservation, dispute, byte hash, acceptance, negative feedback retained, duplicate denied
 PASS static intake, quarantine, consent, manual rejection, new SHA, N/A, private byte delivery
 PASS support question, admin answer and status
+PASS enrolled buyer, private invitation outside search, accepted version in library
 PASS standalone, self-review denied, zero external requests or JS errors, contrast 12.98
-PASS interactive operator CLI issue, login and revoke
-PASS keygen, public key file refused, backup and restore CLI
+
+Regression script exit codes (bun scripts/test-NAME.ts)
+stage5-radar-sites 0
+handoff 0
+market 0
+studio 0
+rf-server 0
