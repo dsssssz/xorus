@@ -2,11 +2,19 @@ import { matrix } from "./standard.js";
 import { Database } from "bun:sqlite";
 import { analyze, decode } from "./intake.js";
 import { inspect, designs, hash } from "./fixtures.js";
+import { accounts, migrate } from "./accounts.js";
+import { join } from "node:path";
+import { chmodSync } from "node:fs";
+process.umask(0o077);
+const dir = process.env.PILOT_DIR || ".local";
+const dbPath = process.env.PILOT_DIR
+  ? join(dir, "pilot.sqlite")
+  : "pilot.sqlite";
 let fixtures = await inspect();
-const db = new Database(
-  process.env.TEST_MEMORY === "1" ? ":memory:" : "pilot.sqlite",
-);
+const db = new Database(process.env.TEST_MEMORY === "1" ? ":memory:" : dbPath);
 db.run("create table if not exists items(id integer primary key, data text)");
+if (process.env.TEST_MEMORY !== "1") chmodSync(dbPath, 0o600);
+migrate(db);
 const insert = (x) =>
   Number(
     db.query("insert into items(data) values(?)").run(JSON.stringify(x))
@@ -16,8 +24,6 @@ const read = (id) =>
   JSON.parse(
     db.query("select data from items where id=?").get(id)?.data || "null",
   );
-const roles = ["buyer", "seller", "reviewer", "admin"];
-const tokens = new Map(roles.map((role) => [crypto.randomUUID(), role]));
 const tickets = new Map();
 const requireOk = (value) => {
   if (!value) throw Error("denied");
@@ -26,7 +32,7 @@ db.run(
   "create table if not exists attachments(key text primary key, owner text, version integer, sha text, payload blob, consent text)",
 );
 const staticScope = "Static v1 · статический разбор HTML без запуска";
-function attach(p, version) {
+function attach(p, version, uid) {
   requireOk(p.rights === true);
   const bytes = decode(p.file);
   const { sha } = analyze(bytes);
@@ -34,7 +40,7 @@ function attach(p, version) {
     consent = new Date().toISOString();
   db.query("insert into attachments values(?,?,?,?,?,?)").run(
     key,
-    "seller",
+    uid,
     version,
     sha,
     bytes,
@@ -164,13 +170,15 @@ if (!read(1))
     insert(x);
   }
 const deal = ["reserved", "sent", "revision", "dispute", "done"];
-function visible(x, role) {
+function visible(x, role, uid) {
   return (
-    role === x.owner ||
+    (role === "seller" && uid === x.owner) ||
     (role === "reviewer" && x.state === "queue") ||
     (role === "admin" &&
       (["approved", "dispute"].includes(x.state) || x.flagged)) ||
-    (role === "buyer" && (x.state === "live" || deal.includes(x.state)))
+    (role === "buyer" &&
+      uid !== x.owner &&
+      (x.state === "live" || (x.buyer === uid && deal.includes(x.state))))
   );
 }
 function view(id, x, role) {
@@ -186,7 +194,7 @@ function view(id, x, role) {
       : undefined,
     history: x.state === "live" ? [] : history,
     candidate: role === "reviewer" ? report(x, false) : undefined,
-    reports: role === x.owner || role === "reviewer" ? reports : undefined,
+    reports: role === "seller" || role === "reviewer" ? reports : undefined,
     status:
       x.state === "queue"
         ? "В проверке"
@@ -230,7 +238,14 @@ const rules = {
   help: ["buyer", "sent reserved revision dispute"],
 };
 const designOk = (i) => Number.isInteger(i) && i >= 0 && i <= fixtures.length;
-const mutate = db.transaction((role, p) => {
+const mutate = db.transaction((user, p) => {
+  const { uid, kind } = user;
+  const role =
+    kind === "member"
+      ? p.action === "create" || read(p.id)?.owner === uid
+        ? "seller"
+        : "buyer"
+      : kind;
   const { action, id, rev, design } = p;
   if (["create", "edit"].includes(action))
     requireOk((design === 4) === !!p.file);
@@ -248,14 +263,17 @@ const mutate = db.transaction((role, p) => {
         typeof p.external === "boolean",
     );
     const existing = db
-      .query("select id from items where json_extract(data,'$.key')=?")
-      .get(p.key);
+      .query(
+        "select id from items where json_extract(data,'$.key')=? AND json_extract(data,'$.owner')=?",
+      )
+      .get(p.key, uid);
     if (existing) return existing.id;
     requireOk(typeof p.key === "string" && /^[a-f0-9-]{36}$/.test(p.key));
     return insert({
       ...item(p.name.trim(), p.price, design, p.external, p.license),
+      owner: uid,
       key: p.key,
-      upload: design === 4 ? attach(p, 1) : null,
+      upload: design === 4 ? attach(p, 1, uid) : null,
     });
   }
   const x = read(id),
@@ -264,6 +282,7 @@ const mutate = db.transaction((role, p) => {
     x &&
       rule &&
       rule[0] === role &&
+      (role !== "buyer" || action === "reserve" || x.buyer === uid) &&
       rule[1].split(" ").includes(x.state) &&
       x.rev === rev,
   );
@@ -292,14 +311,14 @@ const mutate = db.transaction((role, p) => {
       requireOk(designOk(design));
       x.design = design;
       x.version++;
-      x.upload = design === 4 ? attach(p, x.version) : null;
+      x.upload = design === 4 ? attach(p, x.version, uid) : null;
       x.state = "draft";
       break;
     case "submit":
       x.state = "queue";
       break;
     case "review": {
-      requireOk(role !== x.owner && p.checked === true);
+      requireOk(uid !== x.owner && p.checked === true);
       const r = report(x, true, p);
       x.reports.push(r);
       x.state = !r.complete ? "issues" : x.external ? "checked" : "approved";
@@ -315,6 +334,7 @@ const mutate = db.transaction((role, p) => {
           !last.issues.length &&
           (last.complete || demo),
       );
+      if (action === "reserve") x.buyer = uid;
       x.state = action === "publish" ? "live" : "reserved";
       break;
     case "send":
@@ -346,6 +366,7 @@ function save(id, x, action, role) {
 }
 const port = Number(process.env.PORT || 3811),
   origin = "http://127.0.0.1:" + port;
+const auth = accounts(db, origin, dir);
 const headers = {
   "Cache-Control": "no-store",
   "Content-Security-Policy":
@@ -376,21 +397,35 @@ Bun.serve({
             headers: { ...headers, "Content-Type": "image/png" },
           });
       }
-      const role = tokens.get(req.headers.get("authorization"));
+
       requireOk(
-        role &&
-          path === "/api" &&
+        path === "/api" &&
           req.method === "POST" &&
           req.headers.get("origin") === origin &&
           req.headers.get("content-type") === "application/json",
       );
+      const credential = req.headers.get("authorization");
       const body = await req.bytes();
       const p = JSON.parse(
         new TextDecoder("utf-8", { fatal: true }).decode(body),
       );
+      if (p.action === "login")
+        return json(auth.authenticate(credential, true));
+      const user = auth.authenticate(credential, false),
+        { uid, kind } = user;
+      if (p.action === "logout") {
+        auth.revoke(user.key);
+        return json({ ok: true });
+      }
+      const role =
+        kind === "member"
+          ? p.mode === "seller" || (!p.mode && uid === "seller")
+            ? "seller"
+            : "buyer"
+          : kind;
       requireOk(
         body.length <= 4096 ||
-          (role === "seller" &&
+          (kind === "member" &&
             p.design === 4 &&
             ["create", "edit"].includes(p.action)),
       );
@@ -401,6 +436,18 @@ Bun.serve({
       if (p.action === "list")
         return json({
           role,
+          me: { uid, name: user.name, member: kind === "member" },
+          profiles: db
+            .query("SELECT uid,name FROM accounts WHERE kind='member'")
+            .all()
+            .map((m) => ({
+              ...m,
+              sales: db
+                .query(
+                  "SELECT id,json_extract(data,'$.name') AS name,json_extract(data,'$.rating.score') AS score,json_extract(data,'$.rating.text') AS text FROM items WHERE json_extract(data,'$.owner')=? AND json_extract(data,'$.state')='done'",
+                )
+                .all(m.uid),
+            })),
           designs: [
             ...designs.map((d) => d.slice(0, 2)),
             ["Свой HTML", "Статика"],
@@ -410,7 +457,7 @@ Bun.serve({
             .all()
             .flatMap(({ id, data }) => {
               const x = JSON.parse(data);
-              if (!visible(x, role)) return [];
+              if (!visible(x, role, uid)) return [];
               const v = view(id, x, role);
               delete v.key;
               return [v];
@@ -418,16 +465,32 @@ Bun.serve({
         });
       if (["ticket", "download"].includes(p.action)) {
         const x = read(p.id);
-        requireOk(role === "buyer" && x.state === "sent" && fresh(x));
+        requireOk(
+          kind === "member" &&
+            x.buyer === uid &&
+            x.state === "sent" &&
+            fresh(x),
+        );
         if (p.action === "ticket") {
           for (const [k, t] of tickets)
             if (t.end < Date.now() || t.id === p.id) tickets.delete(k);
           const key = crypto.randomUUID();
-          tickets.set(key, { id: p.id, rev: x.rev, end: Date.now() + 60000 });
+          tickets.set(key, {
+            session: user.key,
+            id: p.id,
+            rev: x.rev,
+            end: Date.now() + 60000,
+          });
           return json({ key });
         }
         const t = tickets.get(p.key);
-        requireOk(t && t.id === p.id && t.rev === x.rev && Date.now() < t.end);
+        requireOk(
+          t &&
+            t.session === user.key &&
+            t.id === p.id &&
+            t.rev === x.rev &&
+            Date.now() < t.end,
+        );
         tickets.delete(p.key);
         x.downloaded = true;
         save(p.id, x, "download", role);
@@ -441,12 +504,13 @@ Bun.serve({
       }
       if (
         p.action === "submit" &&
-        role === "seller" &&
+        read(p.id)?.owner === uid &&
         !read(p.id)?.upload &&
         read(p.id)?.rev === p.rev
       )
         fixtures = await inspect();
-      return json({ id: mutate.immediate(role, p) });
+      requireOk(auth.active(user.key));
+      return json({ id: mutate.immediate(user, p) });
     } catch {
       return new Response("Недоступно. Обновите список и проверьте поля.", {
         status: 403,
@@ -455,4 +519,6 @@ Bun.serve({
     }
   },
 });
-for (const [token, role] of tokens) console.log(role, origin + "/#" + token);
+console.log(
+  "Local pilot ready. Open access.txt in the private pilot directory.",
+);

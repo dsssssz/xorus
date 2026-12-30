@@ -192,3 +192,7 @@ OK studio, legacy, isolation, images, 8 formats, conflicts, snapshot, TTL, revok
 OK pre-studio legacy and chunked copies retain frozen links
 OK Worker image adapter, WebP metadata removal and edge preview policy
 ```
+
+## 7.1 Участники и сессии
+
+Миграция v1. Три постоянных синтетических участника могут независимо переключать покупку и продажу через «Демо». У эксперта и куратора отдельные полномочия. Одноразовые ссылки в .local/access.txt, вход на 30 минут с обменом на сессию до двух часов. Выход отзывает сессию, перезапуск меняет все ссылки. Взяты принципы active/18+ из Studio и сроки сессий из main. Это локальный доступ оператора. Остаются переписка, условия и сроки сделок, каталог, поддержка, восстановление, проверки нескольких сессий.

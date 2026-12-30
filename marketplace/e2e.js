@@ -1,22 +1,27 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+const dir = mkdtempSync(join(tmpdir(), "pilot-e2e-"));
 import { chromium } from "playwright";
 import { browserOptions, hash, source } from "./fixtures.js";
 import { explain } from "./standard.js";
 import assert from "node:assert/strict";
 const origin = "http://127.0.0.1:3819";
 const child = Bun.spawn([process.execPath, "server.js"], {
-  env: { ...process.env, PORT: "3819", TEST_MEMORY: "1" },
+  env: { ...process.env, PORT: "3819", TEST_MEMORY: "1", PILOT_DIR: dir },
   stdout: "pipe",
   stderr: "inherit",
 });
 let browser;
 try {
-  const urls = {};
-  let log = "";
+  const urls = {},
+    tokens = {};
   for await (const chunk of child.stdout) {
-    log += new TextDecoder().decode(chunk);
-    if (log.trim().split("\n").length === 4) break;
+    if (new TextDecoder().decode(chunk).includes("ready")) break;
   }
-  for (const line of log.trim().split("\n")) {
+  for (const line of (await Bun.file(join(dir, "access.txt")).text())
+    .trim()
+    .split("\n")) {
     const [role, url] = line.split(" ");
     urls[role] = url;
   }
@@ -39,6 +44,7 @@ try {
     });
     await page.goto(urls[role]);
     await page.waitForSelector("nav button", { state: "attached" });
+    tokens[role] = await page.evaluate(() => sessionStorage.token);
     return page;
   }
   const [b, s, r, a] = await Promise.all(
@@ -84,7 +90,7 @@ try {
       method: "POST",
       headers: {
         Origin: origin,
-        Authorization: urls[role].split("#")[1],
+        Authorization: tokens[role],
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ action, id, ...p }),
@@ -628,4 +634,5 @@ try {
 } finally {
   await browser?.close();
   child.kill();
+  rmSync(dir, { recursive: true, force: true });
 }

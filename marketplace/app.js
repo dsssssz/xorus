@@ -1,7 +1,8 @@
 const $ = (s) => document.querySelector(s),
   main = $("main");
-if (location.hash) {
-  sessionStorage.token = location.hash.slice(1);
+const invite = location.hash.slice(1);
+if (invite) {
+  sessionStorage.removeItem("token");
   history.replaceState(null, "", "/");
 }
 const labels = {
@@ -43,16 +44,16 @@ let data,
   filter = "",
   order = 0,
   mobile = false;
-const fav = JSON.parse(localStorage.fav || "[]"),
+let fav = [],
   compare = [];
 async function api(action, p = {}) {
   const res = await fetch("/api", {
     method: "POST",
     headers: {
-      Authorization: sessionStorage.token,
+      Authorization: action === "login" ? invite : sessionStorage.token,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ action, ...p }),
+    body: JSON.stringify({ action, mode: sessionStorage.mode, ...p }),
   });
   if (!res.ok)
     throw Error(
@@ -94,9 +95,11 @@ async function attachment() {
   };
 }
 const date = (t) => new Date(t).toLocaleString("ru");
-function sellerProfile(full) {
-  const completed = data.items.filter((x) => x.state === "done"),
-    reviews = completed.filter((x) => x.rating);
+function sellerProfile(full, uid) {
+  const { name, sales: completed } = data.profiles.find((m) => m.uid === uid);
+  const reviews = completed
+    .filter((x) => x.score)
+    .map((x) => ({ ...x, rating: x }));
   if (!full && !reviews.length && !completed.length) return "";
   const rating = reviews.length
     ? "★ " +
@@ -106,9 +109,9 @@ function sellerProfile(full) {
     : completed.length
       ? "Сделок " + completed.length
       : "";
-  return `<details class="profile"><summary>${full ? "Продавец Studio Demo" : "Studio Demo"} <b>${rating}</b></summary><p>Завершено сделок — ${completed.length}</p><p>В продаже — ${
+  return `<details class="profile"><summary>${full ? "Продавец " : ""}${name} <b>${rating}</b></summary><p>Завершено сделок — ${completed.length}</p><p>В продаже — ${
     data.items
-      .filter((x) => x.state === "live")
+      .filter((x) => x.owner === uid && x.state === "live")
       .map((x) => x.name)
       .join(", ") || "нет"
   }</p>${reviews.map((x) => `<p>Демо №${x.id}<br>${x.name}　★ ${x.rating.score}<br>${x.rating.text}</p>`).join("")}</details>`;
@@ -287,7 +290,7 @@ function card(x, full = false) {
     ? '<div class="file">HTML, ' + x.upload.size + " Б</div>"
     : `<img class="${full && mobile ? "mobile" : ""}" src="/shot/${d}/${full && mobile ? 390 : 1366}" alt="Макет ${data.designs[d][0]}">`;
   const cost = x.external ? "Вне площадки" : price.toLocaleString("ru") + " ₽";
-  const seller = data.role === "buyer" ? sellerProfile(full) : "";
+  const seller = data.role === "buyer" ? sellerProfile(full, x.owner) : "";
   const scope = x.upload ? "HTML без запуска" : "HTML, 5 ширин";
   const brief = s
     ? `<b>${s.verified ? "✓ Проверено" : "Автотест"} ${s.coverage}</b><small>${scope} <time>${new Date(s.date).toLocaleDateString("ru", { day: "2-digit", month: "2-digit" })}</time></small>`
@@ -507,7 +510,9 @@ function render() {
   disposeHints = undefined;
   const { role, items } = data,
     buyer = role === "buyer";
-  $("#role").textContent = labels[role];
+  $("#role").textContent = data.me.name + " / " + labels[role];
+  $("#mode").hidden = !data.me.member;
+  $("#mode").textContent = buyer ? "Мои продажи" : "К покупкам";
   const tabs = buyer
     ? ["Сайты", "Избранное", "Сравнить", "Сделки"]
     : role === "seller"
@@ -621,6 +626,7 @@ async function load() {
   main.setAttribute("aria-busy", "true");
   try {
     data = await api("list");
+    fav = JSON.parse(localStorage.getItem("fav-" + data.me.uid) || "[]");
   } finally {
     main.removeAttribute("aria-busy");
   }
@@ -662,7 +668,7 @@ document.onclick = async (e) => {
       if (list.includes(id)) list.splice(list.indexOf(id), 1);
       else if (a === "compare" && list.length === 3) return alert("Максимум 3");
       else list.push(id);
-      localStorage.fav = JSON.stringify(fav);
+      localStorage.setItem("fav-" + data.me.uid, JSON.stringify(fav));
       react(e.target.closest("button"), list.includes(id));
       if (
         (tab === "Избранное" && a === "fav") ||
@@ -719,7 +725,28 @@ document.onclick = async (e) => {
     alert(e.message);
   }
 };
-if (sessionStorage.token)
-  load().catch(
-    () => (main.textContent = "Откройте свежую ссылку из терминала"),
-  );
+$("#mode").onclick = () => {
+  sessionStorage.mode = data.role === "buyer" ? "seller" : "buyer";
+  location.reload();
+};
+$("#logout").onclick = async () => {
+  try {
+    await api("logout");
+  } finally {
+    sessionStorage.clear();
+    location.reload();
+  }
+};
+async function start() {
+  if (invite) {
+    const { token, mode } = await api("login");
+    sessionStorage.token = token;
+    sessionStorage.mode = mode;
+  }
+  if (sessionStorage.token) await load();
+}
+start().catch(
+  () =>
+    (main.textContent =
+      "Вход недоступен. Откройте новую ссылку из закрытого файла доступа."),
+);
