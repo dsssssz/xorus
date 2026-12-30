@@ -1,3 +1,34 @@
+# Итерация 6 · поиск, ниши и мобильная навигация
+
+База c75fc9d8a346fc6157072356da21d0c077761c56. Проверенный код 9c715fc45e0bd7bc9a9de4c386423d604634b68d. Изменены только app.js, app.css, index.html и e2e.js. Отдельный коммит сохраняет снимки, документацию и результаты.
+
+В первом прогоне cf0d28e класс иконки совпал с селектором сетки. Тест поиска получил пустой список вместо Grove. Исправлено в 2bfccec. После уточнения отступов и добавления проверки последнего ряда в marketplace повторно запущены bun test intake.test.js и bun run test. Проверены Chromium 320, 375, 390, 430 и 1366 px, клавиатура, размер кнопок навигации, границы области прокрутки и последнего ряда, счётчик фильтров, сортировка и покупка. Физические устройства, Safari и аппаратная безопасная область не проверены. Имитация IME и скрытой вкладки описана ниже.
+
+[Каталог](screens/search-hint.png) · [Ниши](screens/filter-open.png) · [Запись нажатий](screens/dock.gif). GIF записан с локальной страницы Chromium в сенсорной эмуляции 375 × 812. Старые GIF сохранены.
+
+```text
+bun test v1.5.0 (9749a871a)
+
+intake.test.js:
+(pass) reject active, network, malformed, wrong encoding and oversize [7.05ms]
+(pass) structure, link, field, debug and redacted findings [1.93ms]
+
+ 2 pass
+ 0 fail
+ 16 expect() calls
+Ran 2 tests across 1 file. [425.00ms]
+$ bun e2e.js
+PASS type/delete, exact accessible label, no input or grid writes, focus, caret, blur, synthetic IME and visibility, reduced motion
+PASS mobile dock active area, last row clearance, wide search, hidden empty seller profile
+PASS responsive sheet, keyboard and focus, Escape, sorting, search, filter and reset, rapid taps, reduced motion
+PASS catalogue widths, favourites, comparison
+PASS bad artifact, redaction, blocked publication, stale SHA, retest, private evidence
+PASS reservation, dispute, byte hash, acceptance, negative feedback retained, duplicate denied
+PASS static intake, quarantine, consent, manual rejection, new SHA, N/A, private byte delivery
+PASS standalone, self-review denied, zero external requests or JS errors, contrast 12.98
+
+```
+
 # Итерация 5 · подсказки поиска
 
 База fbfa8f477c9fd788098ccc03126c0fba79d9dcd4. Проверенный код 07c45b161d49190da96d3c7882f68f2193da57ce. В marketplace выполнены bun test intake.test.js и bun run test. Отдельный коммит фиксирует результаты, снимки и документацию.
