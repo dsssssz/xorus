@@ -211,6 +211,7 @@ body {
   color: #454d5a;
   align-content: end;
 }
+.pilot textarea,
 .pilot input,
 .pilot select {
   background: #f7f8fa;

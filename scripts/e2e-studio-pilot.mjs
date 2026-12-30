@@ -22,13 +22,37 @@ const check = async (p) => {
   for (const box of await p.locator(".steps input[type=checkbox]").all())
     await box.check();
 };
+const sharp = createRequire(import.meta.url)("sharp");
 const snap = async (p, name, fullPage = false) => {
   await p.evaluate(() => document.fonts.ready);
-  await p.screenshot({
-    path: out + "/" + name + ".png",
-    fullPage,
-    animations: "disabled",
-  });
+  const withPreview = ["preview", "closed", "handoff"].includes(name);
+  if (withPreview) {
+    await p.locator(".versions").scrollIntoViewIfNeeded();
+    await p
+      .frameLocator("iframe")
+      .getByRole("heading", { name: "Подборка сезона" })
+      .waitFor();
+  }
+  // Chromium may have the cross-origin sandbox DOM ready one paint before the frame.
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const png = await p.screenshot({
+      path: out + "/" + name + ".png",
+      fullPage,
+      animations: "disabled",
+    });
+    if (!withPreview) return;
+    const { data, info } = await sharp(png)
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    let paper = 0;
+    for (let i = 0; i < data.length; i += info.channels) {
+      if (data[i] === 241 && data[i + 1] === 238 && data[i + 2] === 232)
+        paper++;
+    }
+    if (paper > 5000) return;
+    await p.waitForTimeout(100);
+  }
+  throw Error("Preview Studio not painted in " + name);
 };
 async function fit(p) {
   const width = await p.evaluate(() => document.documentElement.scrollWidth);
@@ -137,6 +161,16 @@ try {
   await step(m, "Завершить без заказа", "Без заказа");
   await m.locator("nav button").first().click();
   await step(m, "Подтвердить потребность", "Квалификация");
+  await m.getByText("Черновик из Codex", { exact: true }).click();
+  const draft = m.getByLabel("Обезличенный JSON");
+  await draft.fill(JSON.stringify({ pages: 4, contact: "example.invalid" }));
+  await click(m, "Заполнить поля");
+  await m.getByText(/Не удалось применить JSON/).waitFor();
+  assert.equal(await m.locator('[name="pages"]').inputValue(), "5");
+  await draft.fill(JSON.stringify({ pages: 4, items: 12 }));
+  await click(m, "Заполнить поля");
+  assert.equal(await m.locator('[name="pages"]').inputValue(), "4");
+  await m.getByText("Черновик из Codex", { exact: true }).click();
   await m.locator('[name="warranty"]').fill("0");
   await step(m, "Утвердить бриф", "Бриф");
   await snap(m, "pricing", true);
@@ -211,6 +245,7 @@ try {
   await m.reload();
   await m.locator(".status").filter({ hasText: "Закрыто" }).waitFor();
   await snap(m, "closed", true);
+  await m.evaluate(() => window.scrollTo(0, 0));
   await snap(m, "finish");
   assert.deepEqual(errors, []);
   console.log(

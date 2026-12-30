@@ -52,6 +52,77 @@ function choice(
 const kopecks = (value: string) => {
   return Math.round(Number(value) * 100);
 };
+// Optional, local-only handoff. Never include pasted text or missing answers in a request.
+function DraftImport() {
+  const [message, setMessage] = useState("");
+  const input = React.useRef<HTMLTextAreaElement>(null);
+  function apply() {
+    const source = input.current!;
+    try {
+      const draft: unknown = JSON.parse(source.value);
+      if (
+        !draft ||
+        typeof draft !== "object" ||
+        Array.isArray(draft) ||
+        !Object.keys(draft).length
+      )
+        throw Error();
+      const rows = Object.entries(draft);
+      for (const [key, value] of rows) {
+        if (
+          Object.hasOwn(questions, key) &&
+          questions[key as keyof typeof questions].slice(1).includes(value)
+        )
+          continue;
+        if (Object.hasOwn(bounds, key)) {
+          const [min, max] = bounds[key as keyof typeof bounds];
+          if (Number.isSafeInteger(value) && value >= min && value <= max)
+            continue;
+        }
+        throw Error();
+      }
+      for (const [key, value] of rows) {
+        const field = source.form!.elements.namedItem(key) as
+          HTMLInputElement | HTMLSelectElement;
+        field.value = String(value);
+      }
+      setMessage(
+        "Заполнено полей — " +
+          rows.length +
+          ". Сверьте все ответы перед утверждением.",
+      );
+    } catch {
+      setMessage(
+        "Не удалось применить JSON. Допустимы только поля и варианты из брифа без бюджета и контактов.",
+      );
+    }
+    source.value = "";
+  }
+  return (
+    <details>
+      <summary>Черновик из Codex</summary>
+      <p>
+        Необязательно. Вставьте JSON только с учебными ответами. Применённые
+        поля заменят текущие. Остальные останутся как есть.
+      </p>
+      <label>
+        Обезличенный JSON
+        <textarea
+          rows={3}
+          ref={input}
+          autoComplete="off"
+          maxLength={4096}
+          spellCheck={false}
+          placeholder={'{"pages": 3, "items": 12}'}
+        />
+      </label>
+      <button type="button" className="btn line" onClick={apply}>
+        Заполнить поля
+      </button>
+      <p role="status">{message}</p>
+    </details>
+  );
+}
 export function BriefForm({ job: j, send }: Props) {
   const defaults = {
     pages: 5,
@@ -82,6 +153,7 @@ export function BriefForm({ job: j, send }: Props) {
         {j.sector} · Выберите подтверждённые ответы. Контакты и доступы не
         нужны.
       </p>
+      <DraftImport />
       <div className="fields">
         {entries(questions).map(([k, [label, ...list]]) =>
           choice(
