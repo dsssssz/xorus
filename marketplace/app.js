@@ -406,6 +406,7 @@ function actions(x) {
       : "") +
     '<div class="row">' +
     a.map((k, i) => btn(k, labels[k], !i)).join("") +
+    (role === "buyer" ? btn("write", "Написать продавцу") : "") +
     "</div>" +
     (x.help ? "<p>Запрошена помощь</p>" : "") +
     x.history
@@ -505,6 +506,72 @@ function searchHints(input, layer) {
     restart();
   };
 }
+const escapeText = (text) =>
+  text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+let thread = null,
+  inbox = false;
+function openInbox() {
+  const groups = new Map(),
+    events = [];
+  for (const m of data.mail) {
+    if (m.peer === "system") events.push(m);
+    else if (!groups.has(m.item + "/" + m.peer))
+      groups.set(m.item + "/" + m.peer, m);
+  }
+  const unread = (m) => m.recipient === data.me.uid && !m.seen;
+  const conversation = (m) =>
+    `<button data-a="thread" data-mid="${m.mid}"><b>${m.title} / ${m.name}</b> ${unread(m) ? "Новое" : ""}<br><small>${date(m.stamp)}</small></button>`;
+  main.innerHTML = `<section class="messages">${btn("back", "← Назад")}<h1>Входящие</h1><p>Последние 250 событий</p>${btn("seen", "Отметить прочитанными")}<h2>Диалоги</h2>${[...groups.values()].map(conversation).join("") || "Нет сообщений"}<h2>Уведомления</h2>${events.map((m) => `<p>${unread(m) ? "<b>Новое</b> " : ""}${m.title} v${m.version}<br>${notices[m.body] || labels[m.body]}<br><small>${date(m.stamp)}</small></p>`).join("") || "Пока пусто"}</section>`;
+}
+const notices = {
+  submit: "Запрошена проверка",
+  review: "Отчёт готов",
+  publish: "Опубликовано",
+  reserve: "Сайт зарезервирован",
+  send: "Файл передан",
+  download: "Файл выдан",
+  fix: "Запрошены правки",
+  accept: "Приёмка подтверждена",
+  rate: "Получен отзыв",
+  return: "Возврат на правки",
+  help: "Открыта заявка",
+  reject: "Публикация отклонена",
+  refund: "Тестовый возврат",
+  cancel: "Заказ отменён",
+  resolve: "Поддержка ответила",
+};
+function conversation() {
+  const { item, peer, title, name } = thread;
+  const messages = data.mail
+    .filter((m) => m.item === item && m.peer === peer)
+    .reverse();
+  const listing = data.items.find((x) => x.id === item);
+  const canSend = listing
+    ? listing.state === "live" ||
+      listing.buyer === (listing.owner === data.me.uid ? peer : data.me.uid)
+    : messages.at(-1)?.canReply;
+  main.innerHTML = `<section class="messages">${btn("back", "← Назад")}<h2>${title} / ${name}</h2>${messages.map((m) => `<p class="bubble"><b>${m.sender === data.me.uid ? "Вы" : name}</b><br>${escapeText(m.body)}<br><small>v${m.version}　${date(m.stamp)}　${m.seen ? "Прочитано" : "Не прочитано"}</small></p>`).join("")}${canSend ? '<form><label>Сообщение<textarea required maxlength="700" rows="3"></textarea></label><button class="primary">Отправить</button></form>' : "Переписка закрыта"}</section>`;
+  if (!canSend) return;
+  const nonce = crypto.randomUUID();
+  $("form").onsubmit = async (e) => {
+    e.preventDefault();
+    const button = e.currentTarget.querySelector("button");
+    button.disabled = true;
+    try {
+      await api("message", {
+        id: item,
+        peer,
+        version: listing?.version || thread.currentVersion,
+        message: $("textarea").value,
+        nonce,
+      });
+      await load();
+    } catch (error) {
+      button.disabled = false;
+      alert(error.message);
+    }
+  };
+}
 function render() {
   disposeHints?.();
   disposeHints = undefined;
@@ -530,6 +597,13 @@ function render() {
     )
     .join("");
 
+  const count = data.mail.filter(
+    (m) => m.recipient === data.me.uid && !m.seen,
+  ).length;
+  $("#inbox").hidden = false;
+  $("#inbox").textContent = "Входящие" + (count ? " " + count : "");
+  if (thread) return conversation();
+  if (inbox) return openInbox();
   const x = items.find((i) => i.id === selected);
   if (x) {
     main.innerHTML =
@@ -643,7 +717,32 @@ document.onclick = async (e) => {
   if (!a) return;
   const id = Number(e.target.closest("article")?.dataset.id);
   try {
-    if (a === "tab" || a === "back") {
+    if (a === "inbox" || a === "seen") {
+      inbox = true;
+      thread = null;
+      if (a === "seen") await api("seen", { until: data.mail[0]?.mid || 0 });
+      await load();
+    } else if (a === "write" || a === "thread") {
+      const x = data.items.find((x) => x.id === id);
+      thread =
+        a === "write"
+          ? {
+              item: id,
+              peer: x.owner,
+              title: x.name,
+              name: data.profiles.find((m) => m.uid === x.owner).name,
+            }
+          : data.mail.find(
+              (m) => m.mid === Number(e.target.closest("button").dataset.mid),
+            );
+      await load();
+    } else if (a === "back" && (thread || inbox)) {
+      if (thread) thread = null;
+      else inbox = false;
+      await load();
+    } else if (a === "tab" || a === "back") {
+      thread = null;
+      inbox = false;
       selected = null;
       mobile = false;
       if (a === "tab") {
@@ -707,7 +806,7 @@ document.onclick = async (e) => {
       await load();
     }
     render();
-    if (["open", "tab", "back"].includes(a)) {
+    if (["open", "tab", "back", "thread", "write", "inbox"].includes(a)) {
       scrollTo(0, 0);
       main.scrollTop = 0;
     }

@@ -409,9 +409,65 @@ try {
     "PASS bad artifact, redaction, blocked publication, stale SHA, retest, private evidence",
   );
   await show(b, "XORUS Demo");
+  const third = await open("third");
+  await third.locator("#demo summary").click();
+  await click(third, "Мои продажи");
+  await wait(third, "Мои сайты");
+  assert.equal(
+    (await api("third", "list", 4, { mode: "seller" })).me.uid,
+    "third",
+  );
+  assert.equal(await get("third", 5), undefined);
+  await click(b, "Написать продавцу");
+  await b.fill("textarea", "Есть ли инструкция для <index.html>?");
+  await click(b, "Отправить");
+  await wait(b, "Есть ли инструкция");
+  await s.locator("#inbox").click();
+  await s.locator("[data-mid]").first().waitFor();
+  await shot(s, "mail");
+  await click(s, "Отметить прочитанными");
+  await s.locator("[data-mid]").first().click();
+  await wait(s, "Есть ли инструкция");
+  await s.fill("textarea", "Да, в карточке есть инструкция по размещению.");
+  await click(s, "Отправить");
+  await wait(s, "Да, в карточке");
+  await shot(s, "dialog");
+  const msg = {
+    message: "Спасибо за ответ",
+    version: 2,
+    peer: "seller",
+    nonce: crypto.randomUUID(),
+  };
+  const pair = await Promise.all([
+    api("buyer", "message", 4, msg),
+    api("buyer", "message", 4, msg),
+  ]);
+  assert.equal(pair[0].mid, pair[1].mid);
+  for (const who of ["third", "admin", "reviewer"]) {
+    assert(
+      !(await api(who, "list")).mail.some(
+        (m) => m.item === 4 && m.peer !== "system",
+      ),
+    );
+    await api(who, "message", 4, { ...msg, peer: "buyer" }, 403);
+  }
+  assert(
+    (await api("buyer", "list")).mail.some(
+      (m) => m.seen && m.body.includes("<index.html>"),
+    ),
+  );
+  await click(b, "← Назад");
+  await wait(b, "Поставка v");
+  console.log(
+    "PASS member mode, conversation delivery and receipt, nonce replay, private messages excluded from staff and third party",
+  );
   await shot(b, "buy");
   await click(b, "Купить (тест)");
   await wait(b, "Резерв");
+  assert.equal(await get("third"), undefined);
+  await api("third", "message", 4, msg, 403);
+  await deny("third", "send", 7);
+  await deny("third", "ticket", 7);
   await deny("buyer", "reserve", 6);
   await deny("buyer", "rate", 7);
   await show(s, "XORUS Demo");
@@ -596,6 +652,10 @@ try {
   console.log(
     "PASS static intake, quarantine, consent, manual rejection, new SHA, N/A, private byte delivery",
   );
+  await third.locator("#demo summary").click();
+  await click(third, "Выйти");
+  await wait(third, "Откройте одноразовую");
+  await api("third", "list", 4, {}, 403);
   assert.deepEqual(errors, []);
   const contrast =
     1.05 /

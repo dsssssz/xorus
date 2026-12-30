@@ -1,3 +1,4 @@
+import { mailbox } from "./mailbox.js";
 import { matrix } from "./standard.js";
 import { Database } from "bun:sqlite";
 import { analyze, decode } from "./intake.js";
@@ -31,6 +32,7 @@ const requireOk = (value) => {
 db.run(
   "create table if not exists attachments(key text primary key, owner text, version integer, sha text, payload blob, consent text)",
 );
+const mail = mailbox(db, read, requireOk);
 const staticScope = "Static v1 · статический разбор HTML без запуска";
 function attach(p, version, uid) {
   requireOk(p.rights === true);
@@ -361,6 +363,7 @@ const mutate = db.transaction((user, p) => {
 });
 function save(id, x, action, role) {
   x.rev++;
+  mail.notify(id, x, action);
   x.history.push({ action, role, time: new Date().toISOString() });
   db.query("update items set data=? where id=?").run(JSON.stringify(x), id);
 }
@@ -431,11 +434,15 @@ Bun.serve({
       );
       requireOk(
         typeof p.action === "string" &&
-          (["list", "create"].includes(p.action) || Number.isSafeInteger(p.id)),
+          (["list", "create", "seen"].includes(p.action) ||
+            Number.isSafeInteger(p.id)),
       );
+      if (["message", "seen"].includes(p.action))
+        return json(mail.act.immediate(user, p));
       if (p.action === "list")
         return json({
           role,
+          mail: mail.list(uid),
           me: { uid, name: user.name, member: kind === "member" },
           profiles: db
             .query("SELECT uid,name FROM accounts WHERE kind='member'")

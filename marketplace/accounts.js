@@ -13,7 +13,7 @@ export const members = [
 export function migrate(db) {
   db.transaction(() => {
     const v = db.query("PRAGMA user_version").get().user_version;
-    if (v > 1) throw Error("Unsupported database");
+    if (v > 2) throw Error("Unsupported database");
     if (v === 0) {
       db.run(
         "CREATE TABLE accounts(uid TEXT PRIMARY KEY,name TEXT,kind TEXT,active INTEGER DEFAULT 1,adult INTEGER DEFAULT 1)",

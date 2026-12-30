@@ -678,3 +678,31 @@ section article > p {
     margin-left: 2px;
   }
 }
+#inbox {
+  background: none;
+  font-size: 12px;
+  padding: 5px;
+  margin-left: auto;
+}
+#demo div {
+  min-width: 168px;
+}
+.messages button[data-mid] {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin: 8px 0;
+}
+textarea {
+  width: 100%;
+  border: 1px solid #cdd4da;
+  border-radius: 10px;
+  padding: 10px;
+  font: inherit;
+}
+.bubble {
+  white-space: pre-wrap;
+  background: #f3f5f7;
+  border-radius: 14px;
+  padding: 12px;
+}
