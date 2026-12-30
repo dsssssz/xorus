@@ -715,3 +715,24 @@ textarea {
 .quote details {
   padding: 8px;
 }
+.prices {
+  display: flex;
+  gap: 8px;
+}
+.prices label {
+  min-width: 0;
+}
+#more input,
+#more select {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+}
+#filters #apply {
+  background: #303136;
+  color: white;
+  width: 100%;
+}
+#total {
+  font-size: 12px;
+}

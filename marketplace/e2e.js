@@ -409,6 +409,28 @@ try {
     "PASS bad artifact, redaction, blocked publication, stale SHA, retest, private evidence",
   );
   await show(b, "XORUS Demo");
+  await b.reload();
+  await trigger.click();
+  await b.locator("#more summary").click();
+  await b.fill("[data-facet=min]", "11000");
+  await b.fill("[data-facet=max]", "13000");
+  await b.selectOption("[data-facet=delivery]", "Исходник со стилями");
+  await b.selectOption("[data-facet=license]", "Один проект");
+  await b.selectOption("[data-facet=stack]", "HTML и CSS");
+  await b.selectOption("[data-facet=verified]", "Проверено в объёме профиля");
+  await b.locator("#apply").scrollIntoViewIfNeeded();
+  await snap("facets");
+  await click(b, "Применить");
+  assert.deepEqual(await names(), ["XORUS Demo"]);
+  await trigger.click();
+  await b.fill("[data-facet=max]", "11001");
+  await click(b, "Применить");
+  await wait(b, "Пока пусто");
+  await click(b, "Очистить фильтры");
+  assert.equal((await names()).length, 4);
+  console.log(
+    "PASS combined budget, scope, license, stack, verification and empty-state reset",
+  );
   const third = await open("third");
   await third.locator("#demo summary").click();
   await click(third, "Мои продажи");

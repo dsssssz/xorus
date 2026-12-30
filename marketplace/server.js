@@ -62,6 +62,11 @@ function payload(x) {
 }
 const scope =
   "Standard v1 · HTML, контакты, ссылки, консоль, ширина 320–1366, маркеры debug/token";
+function scopeFor(x) {
+  return (
+    (x.upload ? staticScope : scope) + (x.extended ? " / Extended v1" : "")
+  );
+}
 function report(x, manual = false, decision = {}) {
   const input = x.upload ? analyze(payload(x)) : fixtures[x.design];
   const controls = x.upload ? input.controls : matrix(input.issues, manual);
@@ -120,6 +125,37 @@ function report(x, manual = false, decision = {}) {
     });
     if (!na) issues.push({ severity, message: note });
   }
+  if (x.extended) {
+    for (const [id, label, evidence] of [
+      [
+        "E1",
+        "Вход и выход",
+        "Нужны раздельные аккаунты и протокол отзыва сессии",
+      ],
+      [
+        "E2",
+        "Изоляция данных",
+        "Нужно подтверждение доступа только к собственным записям",
+      ],
+      [
+        "E3",
+        "Расчёты и возвраты",
+        "Нужны тестовые условия и квитанции без списаний",
+      ],
+      ["E4", "Восстановление", "Нужна сверка резервной копии с оригиналом"],
+    ])
+      controls.push({
+        id,
+        label,
+        evidence,
+        profile: "Extended",
+        method: "manual",
+        version: 1,
+        applicable: true,
+        importance: "Высокая",
+        result: "not tested",
+      });
+  }
   const required = controls.filter(
     (c) =>
       !["D1", "P1", "L1", "S2", "A2", "S3"].includes(c.id) &&
@@ -131,7 +167,8 @@ function report(x, manual = false, decision = {}) {
     sha: input.sha,
     date: input.date,
     issues,
-    scope: x.upload ? staticScope : scope,
+    scope: scopeFor(x),
+    extended: !!x.extended,
     version: x.version,
     controls,
     manual,
@@ -146,7 +183,7 @@ function fresh(x) {
     r &&
     r.sha === hash(payload(x)) &&
     r.version === x.version &&
-    r.scope === (x.upload ? staticScope : scope)
+    r.scope === scopeFor(x)
   );
 }
 function item(name, price, design, external = false, license = "Один проект") {
@@ -250,7 +287,9 @@ function view(id, x, role) {
   const { reports, history, upload, ...rest } = x;
   const current = fresh(x) && reports.at(-1);
   const verified =
-    current && current.complete && !["draft", "queue"].includes(x.state);
+    current &&
+    current.complete &&
+    !["draft", "queue", "issues", "archived"].includes(x.state);
   return {
     id,
     ...rest,
@@ -354,6 +393,7 @@ const mutate = db.transaction((user, p) => {
     return insert({
       ...item(p.name.trim(), p.price, design, p.external, p.license),
       owner: uid,
+      extended: p.external && p.profile === "extended",
       key: p.key,
       upload: design === 4 ? attach(p, 1, uid) : null,
     });
@@ -434,13 +474,20 @@ const mutate = db.transaction((user, p) => {
       x.state = "draft";
       break;
     case "submit":
+      delete x.rejection;
       x.state = "queue";
       break;
     case "review": {
       requireOk(uid !== x.owner && p.checked === true);
       const r = report(x, true, p);
       x.reports.push(r);
-      x.state = !r.complete ? "issues" : x.external ? "checked" : "approved";
+      x.state = r.issues.length
+        ? "issues"
+        : x.external
+          ? "checked"
+          : r.complete
+            ? "approved"
+            : "issues";
       break;
     }
     case "publish":
@@ -530,6 +577,10 @@ Bun.serve({
     try {
       requireOk(req.headers.get("host") === origin.slice(7));
       const path = new URL(req.url).pathname;
+      if (req.method === "GET" && path === "/health") {
+        db.query("SELECT uid FROM accounts LIMIT 1").get();
+        return json({ ok: true });
+      }
       if (req.method === "GET") {
         if (["/", "/app.js", "/app.css"].includes(path))
           return new Response(

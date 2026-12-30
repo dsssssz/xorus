@@ -195,11 +195,48 @@ const nicheIcons = {
 };
 const separate = (text) => text.replaceAll(" · ", "<br>");
 
+let facets = {};
+const dimensions = [
+  [
+    "delivery",
+    "Передача",
+    (x) => (x.upload ? "Самостоятельный HTML" : "Исходник со стилями"),
+  ],
+  ["license", "Лицензия", (x) => x.license],
+  ["stack", "Стек", (x) => (x.upload ? "HTML" : "HTML и CSS")],
+  [
+    "verified",
+    "Проверка",
+    (x) =>
+      x.summary?.verified
+        ? "Проверено в объёме профиля"
+        : x.summary
+          ? "Только автотест"
+          : x.status,
+  ],
+];
+function matching(x) {
+  return (
+    (!facets.min || x.price >= Number(facets.min)) &&
+    (!facets.max || x.price <= Number(facets.max)) &&
+    dimensions.every(
+      ([key, , value]) => !facets[key] || facets[key] === value(x),
+    )
+  );
+}
+function moreFilters(items) {
+  return `<details id="more"><summary>Цена, передача и проверка</summary><div class="prices">${["min", "max"].map((k, i) => `<label>Цена ${i ? "до" : "от"}, ₽<input data-facet="${k}" type="number" min="1" max="1000000" value="${facets[k] || ""}"></label>`).join("")}</div>
+ ${dimensions.map(([key, label, value]) => `<label>${label}<select data-facet="${key}"><option value="">Все</option>${[...new Set(items.map(value))].map((v) => `<option ${facets[key] === v ? "selected" : ""}>${v}</option>`).join("")}</select></label>`).join("")}
+ <button id="apply">Применить</button></details>`;
+}
 function filters(grid) {
   const trigger = $("#filter"),
     panel = $("#filters");
   function sync() {
-    const count = Number(!!filter) + Number(!!order);
+    const count =
+      Number(!!filter) +
+      Number(!!order) +
+      Object.values(facets).filter(Boolean).length;
     trigger.querySelector("span").textContent = count || "";
     trigger.classList.toggle("chosen", !!count);
     trigger.setAttribute(
@@ -237,7 +274,10 @@ function filters(grid) {
     trigger.focus({ preventScroll: true });
     window.removeEventListener("resize", position);
   }
+  if ($("#more")) $("#more").ontoggle = position;
   trigger.onclick = () => {
+    for (const field of panel.querySelectorAll("[data-facet]"))
+      field.value = facets[field.dataset.facet] || "";
     panel.showModal();
     position();
     window.addEventListener("resize", position);
@@ -275,7 +315,18 @@ function filters(grid) {
       return;
     }
     if (b.id === "closeFilters") return dismiss();
-    if (b.id === "resetFilters") {
+    if (b.id === "apply") {
+      const fields = [...panel.querySelectorAll("[data-facet]")];
+      if (fields.some((el) => !el.reportValidity())) return;
+      const next = Object.fromEntries(
+        fields.map((el) => [el.dataset.facet, el.value]),
+      );
+      if (next.min && next.max && +next.min > +next.max)
+        return alert("Минимальная цена выше максимальной");
+      facets = next;
+    } else if (b.id === "resetFilters") {
+      facets = {};
+      if ($("#more")) $("#more").open = false;
       order = 0;
       filter = "";
       q = "";
@@ -321,6 +372,7 @@ function card(x, full = false) {
   return `<article data-id="${id}">${x.upload ? "" : preview}<small><span>Демо</span>　${data.designs[d][1]}　${labels[state]}</small>
  <h2>${name} <span>${cost}</span></h2>${seller}
  <div>${terms}</div>
+ <details><summary>Права и развёртывание</summary>Лицензия по заявлению продавца. ${x.license === "Один проект" ? "Разрешено использовать в одном проекте." : "Разрешена адаптация для собственных проектов."} Перепродажа не включена. Нужен статический хостинг с UTF-8. Сборка, сервер и база не входят. Обновления и сопровождение отсутствуют.</details>
  <p>${s ? `<em>${s.verified ? "✓ " : ""}${x.status} ${s.coverage}</em><br>${scope}<br>${date(s.date)}` : x.status}</p>
  <p>Поставка v${x.version}, index.html${x.upload ? ", " + x.upload.size + " Б, " + (x.upload.quarantine ? "Карантин" : "Статический файл") + ". Без запуска и превью" : " со стилями"}. Сохраните в корне статического хостинга.</p>
  ${x.upload ? "" : btn("mobile", mobile ? "Десктоп" : "Мобильный вид")}${meta}${actions(x)}</article>`;
@@ -341,7 +393,8 @@ function passport(r) {
   sets[0].rows.sort(
     (a, b) => severity.indexOf(a.importance) - severity.indexOf(b.importance),
   );
-  return `<div class="passport"><h3>Технический паспорт v${r.version}</h3>
+  return `<div class="passport"><h3>Технический паспорт v${r.version}${r.extended ? " / Extended" : ""}</h3>
+ ${r.extended ? "<p>Приложение не запускалось. Расширенная проверка не завершена.</p>" : ""}
  <small>${r.controls[0].profile}　${r.manual ? "Рецензент" : "Автотест"}<br>Обязательные проверки ${r.coverage || "—"}</small>
  <p>${r.controls[0].profile === "Static" ? "Только разметка. Файл не запускался." : "Локальное демо на пяти ширинах."} Без оценки полной безопасности.</p>
  ${sets.map(({ key, title, rows }) => `<details class="group ${key === "failed" && rows.length ? "failed" : ""}" ${key === "failed" && rows.length ? "open" : ""}><summary>${title} <span>${rows.length}</span></summary>${rows.map((c) => `<p><b>${c.label}</b><br>${separate(c.evidence)}<br><small>${c.id}　${c.method === "auto" ? "Автоматически" : "Вручную"}　${c.importance}</small></p>`).join("")}</details>`).join("")}
@@ -656,6 +709,7 @@ function render() {
   main.innerHTML = `<h1>${tab === "Сайты" ? "Готовые сайты" : ext ? "XORUS Verified" : tab}</h1>`;
   if (ext || tab === "Продать") {
     main.innerHTML += `<form><h2>${ext ? "Проверить сайт вне XORUS" : "Новый листинг"}</h2>Только синтетические файлы. 18+. Без оплаты.
+${ext ? '<label>Объём<select name="profile"><option value="base">Приёмка HTML</option><option value="extended">Extended — план проверки приложения</option></select></label><small>В Extended модули входа, данных и оплаты остаются непроверенными. Знак не выдаётся.</small>' : ""}
 <label>Название<input name="name" required minlength="2" maxlength="45"></label>
 <label>Файл<select name="design">${options()}</select></label>${picker}
 ${ext ? "" : '<label>Цена, ₽<input name="price" type="number" min="1" max="1000000" required></label>'}
@@ -700,8 +754,9 @@ index.html, статический хостинг, без домена, серв
  ${["", ...new Set(items.filter(inTab).map((x) => data.designs[x.design][1]))].map((n) => `<button data-niche="${n}">${icon(nicheIcons[n] || "tiles")}<span>${n || "Все ниши"}</span>${icon("check")}</button>`).join("")}</div>
  <h3 id="sortTitle">Сортировка</h3>
  <div class="sort" role="group" aria-labelledby="sortTitle">${orders.map((name, i) => `<button data-order="${i}">${name}</button>`).join("")}</div>
+ ${buyer && tab !== "Сделки" ? moreFilters(items.filter(inTab)) : ""}
  <button id="resetFilters">Сбросить всё</button></dialog>
- <div class="grid" aria-live="polite"></div>`;
+ <div class="grid" aria-live="polite"></div><p id="total"></p>`;
   const updateHints =
     buyer && tab === "Сайты"
       ? searchHints($(".query input"), $(".hint"))
@@ -718,16 +773,20 @@ index.html, статический хостинг, без домена, серв
     const list = items.filter(
       (x) =>
         inTab(x) &&
+        matching(x) &&
         x.name.toLowerCase().includes(q.toLowerCase()) &&
         (!filter || data.designs[x.design][1] === filter),
     );
     if (order)
       list.sort((a, b) => (a.price - b.price) * (order === 1 ? 1 : -1));
     updateHints?.(list);
+    $("#total").textContent =
+      "Найдено " + list.length + " из " + items.filter(inTab).length;
     $("main .grid").innerHTML =
       tab === "Сравнить" && list.length < 2
         ? "Выберите 2–3 сайта в каталоге"
-        : list.map((x) => card(x)).join("") || "Пока пусто";
+        : list.map((x) => card(x)).join("") ||
+          "<div>Пока пусто. " + btn("reset", "Очистить фильтры") + "</div>";
   }
   $("input").value = q;
   filters(grid);
@@ -739,6 +798,7 @@ index.html, статический хостинг, без домена, серв
 }
 async function load() {
   main.setAttribute("aria-busy", "true");
+  if (!data) main.textContent = "Загрузка каталога…";
   try {
     data = await api("list");
     fav = JSON.parse(localStorage.getItem("fav-" + data.me.uid) || "[]");
@@ -758,6 +818,13 @@ document.onclick = async (e) => {
   if (!a) return;
   const id = Number(e.target.closest("article")?.dataset.id);
   try {
+    if (a === "reset") {
+      q = filter = "";
+      order = 0;
+      facets = {};
+      render();
+      return;
+    }
     if (a === "inbox" || a === "seen") {
       inbox = true;
       thread = null;
@@ -787,6 +854,7 @@ document.onclick = async (e) => {
       selected = null;
       mobile = false;
       if (a === "tab") {
+        facets = {};
         q = filter = "";
         order = 0;
       }
