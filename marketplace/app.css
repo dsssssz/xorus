@@ -287,8 +287,8 @@ h1 {
   letter-spacing: -0.6px;
   color: var(--accent, #303136);
 }
-.lot strong:after {
-  content: " ↗";
+.lot strong::after {
+  content: "  →";
   font-size: 14px;
 }
 .brief {

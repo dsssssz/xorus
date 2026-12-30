@@ -337,7 +337,6 @@ async function load() {
 }
 $("#refresh").onclick = () => {
   $("#demo").open = false;
-  return;
   load().catch(() => alert("Не удалось обновить. Проверьте локальный сервер."));
 };
 document.onclick = async (e) => {
