@@ -79,7 +79,7 @@ async function api(action, p = {}) {
     );
   if (action === "download")
     return { file: await res.blob(), receipt: res.headers.get("X-Receipt") };
-  return action === "copyFile" ? res.blob() : res.json();
+  return ["copyFile", "note"].includes(action) ? res.blob() : res.json();
 }
 const btn = (a, t = labels[a], on = false) =>
   `<button data-a="${a}" class="${on ? "primary" : ""}">${t}</button>`;
@@ -727,6 +727,12 @@ const escapeText = (text) =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 let thread = null,
   inbox = false;
+let moreMail = true;
+function earlier() {
+  return moreMail && data.mail.length >= 250
+    ? btn("older", "Загрузить ранние события")
+    : "";
+}
 function openInbox() {
   const groups = new Map(),
     events = [];
@@ -737,8 +743,8 @@ function openInbox() {
   }
   const unread = (m) => m.recipient === data.me.uid && !m.seen;
   const conversation = (m) =>
-    `<button data-a="thread" data-mid="${m.mid}"><b>${m.title} / ${m.name}</b> ${unread(m) ? "Новое" : ""}<br><small>${date(m.stamp)}</small></button>`;
-  main.innerHTML = `<section class="messages">${btn("back", "← Назад")}<h1>Входящие</h1><p>Последние 250 событий</p>${btn("seen", "Отметить прочитанными")}<h2>Диалоги</h2>${[...groups.values()].map(conversation).join("") || "Нет сообщений"}<h2>Уведомления</h2>${events.map((m) => `<p>${unread(m) ? "<b>Новое</b> " : ""}${m.title} v${m.version}<br>${notices[m.body] || labels[m.body]}<br><small>${date(m.stamp)}</small></p>`).join("") || "Пока пусто"}</section>`;
+    `<button data-a="thread" data-mid="${m.mid}"><b>${m.title} / ${m.name}</b> ${m.unread ? "Новых " + m.unread : ""}<br><small>${date(m.stamp)}</small></button>`;
+  main.innerHTML = `<section class="messages">${btn("back", "← Назад")}<h1>Входящие</h1><p>Последние 250 событий</p>${earlier()}${btn("seen", "Отметить прочитанными")}<h2>Диалоги</h2>${[...groups.values()].map(conversation).join("") || "Нет сообщений"}<h2>Уведомления</h2>${events.map((m) => `<p>${unread(m) ? "<b>Новое</b> " : ""}${m.title} v${m.version}<br>${notices[m.body] || labels[m.body]}<br><small>${date(m.stamp)}</small></p>`).join("") || "Пока пусто"}</section>`;
 }
 const notices = {
   submit: "Запрошена проверка",
@@ -761,12 +767,10 @@ function historyFor(item, peer) {
   return data.mail.filter((m) => m.item === item && m.peer === peer).reverse();
 }
 function bubbles(messages, name) {
-  return `${messages.map((m) => `<p class="bubble"><b>${m.sender === data.me.uid ? "Вы" : name}</b><br>${escapeText(m.body)}<br><small>v${m.version}　${date(m.stamp)}　${m.seen ? "Прочитано" : "Не прочитано"}</small></p>`).join("")}`;
+  return `${messages.map((m) => `<p class="bubble"><b>${m.sender === data.me.uid ? "Вы" : name}</b><br>${escapeText(m.body)}${m.filename ? `<br><button data-a="note" data-mid="${m.mid}">Скачать ${escapeText(m.filename)}</button>` : ""}<br><small>v${m.version}　${date(m.stamp)}　${m.seen ? "Прочитано" : "Не прочитано"}</small></p>`).join("")}`;
 }
 function badge() {
-  const count = data.mail.filter(
-    (m) => m.recipient === data.me.uid && !m.seen,
-  ).length;
+  const count = data.unread;
   $("#inbox").hidden = false;
   $("#inbox").textContent = "Входящие" + (count ? " " + count : "");
 }
@@ -808,12 +812,21 @@ async function syncMail() {
       }
     }
     if (!response.ok) throw Error();
-    const mail = await response.json();
+    const { messages: mail, unread } = await response.json();
     if (task !== pending || document.hidden) return;
     delay = 2000;
     denied = 0;
-    if (JSON.stringify(mail) === JSON.stringify(data.mail)) return;
-    data.mail = mail;
+    if (
+      JSON.stringify(mail) === JSON.stringify(data.mail.slice(0, 250)) &&
+      data.unread === unread
+    )
+      return;
+    data.unread = unread;
+    const tail =
+      mail.length === 250 && data.mail.some((m) => m.mid === mail.at(-1).mid)
+        ? data.mail.filter((m) => m.mid < mail.at(-1).mid)
+        : [];
+    data.mail = mail.concat(tail);
     badge();
     if (!thread && !inbox) return;
     const top = main.scrollTop;
@@ -851,7 +864,7 @@ function conversation() {
     ? listing.state === "live" ||
       listing.buyer === (listing.owner === data.me.uid ? peer : data.me.uid)
     : messages.at(-1)?.canReply;
-  main.innerHTML = `<section class="messages">${btn("back", "← Назад")}<h2>${title} / ${name}</h2><div id="history" aria-live="polite">${bubbles(messages, name)}</div>${canSend ? '<form><label>Сообщение<textarea required maxlength="700" rows="3"></textarea></label><button class="primary">Отправить</button></form>' : "Переписка закрыта"}</section>`;
+  main.innerHTML = `<section class="messages">${btn("back", "← Назад")}<h2>${title} / ${name}</h2>${earlier()}<div id="history" aria-live="polite">${bubbles(messages, name)}</div>${canSend ? '<form><label>Сообщение<textarea required maxlength="700" rows="3"></textarea></label><details><summary>Приложить TXT</summary><label>Синтетический текст до 8 КиБ, без разметки и ссылок. Например info.txt<input type="file" id="noteFile" accept=".txt,text/plain"></label></details><button class="primary">Отправить</button></form>' : "Переписка закрыта"}</section>`;
   if (!canSend) return;
   const nonce = crypto.randomUUID();
   $("form").onsubmit = async (e) => {
@@ -859,7 +872,19 @@ function conversation() {
     const button = e.currentTarget.querySelector("button");
     button.disabled = true;
     try {
+      const f = $("#noteFile").files[0];
+      if (f && f.size > 8192) throw Error("Лимит 8 КиБ");
+      const note = f
+        ? {
+            name: f.name,
+            type: f.type,
+            bytes: btoa(
+              String.fromCharCode(...new Uint8Array(await f.arrayBuffer())),
+            ),
+          }
+        : undefined;
       await api("message", {
+        note,
         id: item,
         peer,
         version: listing?.version || thread.currentVersion,
@@ -1031,6 +1056,7 @@ async function load() {
   if (!data) main.textContent = "Загрузка каталога…";
   try {
     data = await api("list");
+    moreMail = true;
     fav = JSON.parse(localStorage.getItem("fav-" + data.me.uid) || "[]");
   } finally {
     main.removeAttribute("aria-busy");
@@ -1049,6 +1075,37 @@ document.onclick = async (e) => {
   if (!a) return;
   const id = Number(e.target.closest("article")?.dataset.id);
   try {
+    if (a === "older") {
+      const older = await api("older", { id: data.mail.at(-1).mid });
+      moreMail = older.length === 250;
+      data.mail.push(...older);
+      if (thread) {
+        $("#history").innerHTML = bubbles(
+          historyFor(thread.item, thread.peer),
+          thread.name,
+        );
+        if (!moreMail) e.target.hidden = true;
+      } else openInbox();
+      return;
+    }
+    if (a === "note") {
+      const mid = +e.target.dataset.mid;
+      const m = data.mail.find((m) => m.mid === mid);
+      const bytes = await api("note", { id: mid });
+      const digest = Array.from(
+        new Uint8Array(
+          await crypto.subtle.digest("SHA-256", await bytes.arrayBuffer()),
+        ),
+        (b) => b.toString(16).padStart(2, "0"),
+      ).join("");
+      if (m.sha !== digest) throw Error("Контрольная сумма не совпала");
+      const link = document.createElement("a");
+      link.download = "note.txt";
+      link.href = URL.createObjectURL(bytes);
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+      return;
+    }
     if (a === "drive")
       return await drive(
         data.items.find((x) => x.id === id),
@@ -1097,7 +1154,8 @@ document.onclick = async (e) => {
           : data.mail.find(
               (m) => m.mid === Number(e.target.closest("button").dataset.mid),
             );
-      await load();
+      if (a === "thread") render();
+      else await load();
     } else if (a === "back" && (thread || inbox)) {
       if (thread) thread = null;
       else inbox = false;

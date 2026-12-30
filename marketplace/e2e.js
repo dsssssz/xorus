@@ -40,6 +40,10 @@ try {
       d.dismiss();
     });
     await page.goto(urls[role]);
+    if (role === "pilot1") {
+      await page.check("form input[type=checkbox]");
+      await click(page, "Создать профиль");
+    }
     await page.waitForSelector("nav button", { state: "attached" });
     tokens[role] = await page.evaluate(() => sessionStorage.token);
     return page;
@@ -497,6 +501,12 @@ try {
   });
   const paused = polls;
   await click(b, "Написать продавцу");
+  const noteBytes = Buffer.from("Тестовый список");
+  await b.setInputFiles("#noteFile", {
+    name: "list.txt",
+    mimeType: "text/plain",
+    buffer: noteBytes,
+  });
   await b.fill("textarea", "Есть ли инструкция для <index.html>?");
   await click(b, "Отправить");
   await wait(b, "Есть ли инструкция");
@@ -514,6 +524,13 @@ try {
   await click(s, "Отметить прочитанными");
   await s.locator("[data-mid]").first().click();
   await wait(s, "Есть ли инструкция");
+  const noteDownload = s.waitForEvent("download");
+  await click(s, "Скачать list.txt");
+  assert.equal(
+    hash(await Bun.file(await (await noteDownload).path()).bytes()),
+    hash(noteBytes),
+  );
+  await shot(s, "note");
   await b.locator(".bubble small").filter({ hasText: "Прочитано" }).waitFor();
   await b.fill("textarea", "Мой черновик");
   await b.locator("textarea").evaluate((el) => el.setSelectionRange(2, 5));
@@ -807,6 +824,49 @@ try {
   await wait(b, "Есть ответ");
   await shot(b, "support");
   console.log("PASS support question, admin answer and status");
+  urls.pilot1 = operate(dir, "enroll", "pilot1");
+  const guest = await open("pilot1");
+  await s.reload();
+  await click(s, "Продать");
+  await s.fill("[name=name]", "Ирис сайт");
+  await s.selectOption("[name=recipient]", "pilot1");
+  await s.fill("[name=price]", "8000");
+  await s.check("[name=rights]");
+  await shot(s, "direct-draft");
+  await click(s, "Создать черновик");
+  await review("Ирис сайт");
+  await show(a, "Ирис сайт");
+  await click(a, "Опубликовать");
+  await wait(a, "Пока пусто");
+  await guest.reload();
+  await wait(guest, "Готовые сайты");
+  assert.equal(await guest.getByText("Ирис сайт").count(), 0);
+  await click(guest, "Сделки");
+  await wait(guest, "Открыть условия");
+  await shot(guest, "invitation");
+  await click(guest, "Открыть условия");
+  await wait(guest, "Ирис сайт");
+  await shot(guest, "direct");
+  await guest.check("#agree");
+  await click(guest, "Купить (тест)");
+  await wait(guest, "Резерв");
+  await show(s, "Ирис сайт");
+  await click(s, "Передать файл");
+  await wait(s, "На приёмке");
+  await click(guest, "Обновить");
+  await click(guest, "Скачать HTML");
+  await wait(guest, "Принять сайт");
+  for (const c of await guest.locator("article input[type=checkbox]").all())
+    await c.check();
+  await click(guest, "Принять сайт");
+  await wait(guest, "Оставить отзыв");
+  await click(guest, "Сделки");
+  await click(guest, "Мои покупки (1)");
+  await wait(guest, "Скачать версию");
+  await shot(guest, "direct-library");
+  console.log(
+    "PASS enrolled buyer, private invitation outside search, accepted version in library",
+  );
   await third.locator("#demo summary").click();
   await click(third, "Выйти");
   await wait(third, "Откройте одноразовую");

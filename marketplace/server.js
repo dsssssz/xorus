@@ -850,6 +850,7 @@ Bun.serve({
           : kind;
       requireOk(
         body.length <= 4096 ||
+          (p.action === "message" && body.length <= 16384) ||
           (kind === "member" &&
             p.design === 4 &&
             ["create", "edit"].includes(p.action)),
@@ -861,11 +862,22 @@ Bun.serve({
       );
       if (["message", "seen"].includes(p.action))
         return json(mail.act.immediate(user, p));
-      if (p.action === "mail") return json(mail.list(uid));
+      if (p.action === "note")
+        return new Response(mail.download(uid, p.id), {
+          headers: {
+            ...headers,
+            "Content-Type": "application/octet-stream",
+            "Content-Disposition": 'attachment; filename="note.txt"',
+          },
+        });
+      if (p.action === "older") return json(mail.list(uid, p.id));
+      if (p.action === "mail")
+        return json({ messages: mail.list(uid), unread: mail.unread(uid) });
       if (p.action === "list")
         return json({
           role,
           mail: mail.list(uid),
+          unread: mail.unread(uid),
           me: { uid, name: user.name, member: kind === "member" },
           profiles: db
             .query("SELECT uid,name FROM accounts WHERE kind='member'")

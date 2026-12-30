@@ -439,6 +439,71 @@ try {
     !outsider.includes(direct.name) && !outsider.includes("Только внутри"),
   );
   await step("third", "proof", 12, {}, 403);
+  const attachment = Buffer.from("Инструкция к макету");
+  const note = {
+    name: "guide.txt",
+    type: "text/plain",
+    bytes: attachment.toString("base64"),
+  };
+  const msg = {
+    id: privateId,
+    version: 1,
+    peer: "pilot1",
+    nonce: crypto.randomUUID(),
+    message: "Вложение",
+    note,
+  };
+  for (const invalid of [
+    { name: "../guide.txt" },
+    { type: "text/html" },
+    { bytes: Buffer.alloc(8193).toString("base64") },
+    { bytes: "/w==" },
+    { bytes: Buffer.from("<html>").toString("base64") },
+  ]) {
+    await call(
+      "pilot2",
+      "message",
+      { ...msg, note: { ...note, ...invalid } },
+      403,
+    );
+  }
+  const { mid } = await call("pilot2", "message", msg);
+  assert.equal((await call("pilot2", "message", msg)).mid, mid);
+  await call("pilot2", "message", { ...msg, note: null }, 403);
+  for (const u of ["third", "reviewer", "admin"])
+    await call(u, "note", { id: mid }, 403);
+  assert.equal(
+    hash(await (await request("pilot1", "note", { id: mid })).bytes()),
+    hash(attachment),
+  );
+  for (let i = 1; i < 30; i++)
+    await call("pilot2", "message", {
+      ...msg,
+      note: null,
+      nonce: crypto.randomUUID(),
+    });
+  await call(
+    "pilot2",
+    "message",
+    { ...msg, note: null, nonce: crypto.randomUUID() },
+    403,
+  );
+  shift.run(
+    "INSERT INTO mail(item,sender,recipient,body,stamp,version) SELECT " +
+      privateId +
+      ",'system','pilot1','review','2026-01-01',1 FROM mail a CROSS JOIN mail b LIMIT 255",
+  );
+  const inbox = await call("pilot1", "list");
+  assert.equal(inbox.mail.length, 250);
+  assert(inbox.unread > 250);
+  assert(
+    (await call("pilot1", "older", { id: inbox.mail.at(-1).mid })).some(
+      (m) => m.mid === mid && m.sha === hash(attachment),
+    ),
+  );
+  console.log(
+    "PASS inert note ACL, quotas, MIME, UTF8, size, path, duplicate and older mail",
+  );
   const publicId = await publish({ recipient: null, name: "Проверка жалобы" });
   const sale = await find("third", publicId);
   await call("third", "complain", { id: publicId, rev: 3, reason });
@@ -491,6 +556,10 @@ try {
   tokens.pilot2 = (
     await (await request("pilot2", "login", {}, restoredLogin)).json()
   ).token;
+  assert.equal(
+    hash(await (await request("pilot2", "note", { id: mid })).bytes()),
+    hash(attachment),
+  );
   const privateCopy = await step("pilot2", "copyTicket", 12);
   assert.equal(
     hash(

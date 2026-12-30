@@ -38,6 +38,15 @@ export function verify(file) {
       db
         .query("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?")
         .get(t);
+    if (exists("notes"))
+      for (const row of db
+        .query(
+          "SELECT notes.*,mail.sender FROM notes LEFT JOIN mail USING(mid)",
+        )
+        .all())
+        assert(
+          row.sender && row.bytes.length <= 8192 && sha(row.bytes) === row.sha,
+        );
     const account = (id) =>
       db.query("SELECT uid FROM accounts WHERE uid=?").get(id);
     for (const row of db
