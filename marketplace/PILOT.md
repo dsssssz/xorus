@@ -1,6 +1,6 @@
 # Приёмка закрытого пилота XORUS
 
-Код `cfd5fe7e7f9e39592aadb06a2ee0076812e80c10`. Воспроизведение из [README](README.md) на Bun 1.5.0 и Chromium 156. В marketplace выполните `bun run test:all`. [Лог](test-run.log.txt), [паспорта фиктивных версий](evidence.json), [тест API с SQLite](multi.js), [Chromium](e2e.js), [сбои](boundary.test.js). Внешние серверы проекта и провайдеры не требуются. Браузер использует отдельные контексты и loopback, локальная проверка встроенных страниц отключает сеть. Скриншоты и evidence.json обновляются при тестах.
+Код `5a0295f29c2757439c66b5dd65406b770a4aba6a`. Воспроизведение из [README](README.md) на Bun 1.5.0 и Chromium 156. В marketplace выполните `bun run test:all`. [Лог](test-run.log.txt), [паспорта фиктивных версий](evidence.json), [тест API с SQLite](multi.js), [Chromium](e2e.js), [сбои](boundary.test.js). Внешние серверы проекта и провайдеры не требуются. Браузер использует отдельные контексты и loopback, локальная проверка встроенных страниц отключает сеть. Скриншоты и evidence.json обновляются при тестах.
 
 | Блок | Статус и проверенный результат | Граница |
 |---|---|---|

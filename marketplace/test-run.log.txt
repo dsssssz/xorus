@@ -1,23 +1,23 @@
-Code cfd5fe7e7f9e39592aadb06a2ee0076812e80c10
+Code 5a0295f29c2757439c66b5dd65406b770a4aba6a
 $ bun test intake.test.js boundary.test.js && bun multi.js && bun e2e.js
 bun test v1.5.0 (9749a871a)
 
 boundary.test.js:
-(pass) no transport by default, one retry on 429, replay, expiry, budget [2.63ms]
-(pass) timeout, provider failure and per-IP cap fail closed [5.69ms]
-(pass) SQLite writer exits before commit, no partial order or bytes on restart [17.27ms]
-(pass) an unavailable optional explainer leaves evidence unchanged [0.19ms]
+(pass) no transport by default, one retry on 429, replay, expiry, budget [5.23ms]
+(pass) timeout, provider failure and per-IP cap fail closed [5.90ms]
+(pass) SQLite writer exits before commit, no partial order or bytes on restart [35.55ms]
+(pass) an unavailable optional explainer leaves evidence unchanged [0.17ms]
 
 intake.test.js:
-(pass) reject active, network, malformed, wrong encoding and oversize [7.14ms]
-(pass) structure, link, field, debug and redacted findings [1.78ms]
-(pass) static set: canonical order, per-file identity and exact manifest [3.88ms]
-(pass) static set: internal links, unreachable pages and redacted findings [2.04ms]
+(pass) reject active, network, malformed, wrong encoding and oversize [8.70ms]
+(pass) structure, link, field, debug and redacted findings [2.18ms]
+(pass) static set: canonical order, per-file identity and exact manifest [4.32ms]
+(pass) static set: internal links, unreachable pages and redacted findings [3.66ms]
 
  8 pass
  0 fail
  65 expect() calls
-Ran 8 tests across 2 files. [486.00ms]
+Ran 8 tests across 2 files. [725.00ms]
 PASS isolated revocation, invitation replacement, operator recovery without restart
 PASS migration, health, private modes, invite replay, stale terms, reserve race, buyer-only cancellation
 PASS interrupted delivery, new ticket, stale acknowledgement denied, separate SHA receipt
@@ -35,8 +35,15 @@ PASS report expiry, role-gated diagnostics, invalid JSON and mismatched Origin d
 PASS trusted local XORUS fixture only: E1 session revoked after restore, E2 order isolation, E3 simulated amount and refund, E4 signed recovery, P4 revoked ticket denied; no Extended/Sensitive award
 PASS incomplete Extended excluded, restart revocation, restore and byte delivery, tamper rejection, logout {"items":13,"accounts":7,"mail":411,"attachments":5}
 PASS type/delete, exact accessible label, no input or grid writes, focus, caret, blur, synthetic IME and visibility, reduced motion
+UI 320 {"columns":2,"min":44,"loaded":true}
+UI 375 {"columns":2,"min":44,"loaded":true}
+UI 390 {"columns":2,"min":44,"loaded":true}
+UI 430 {"columns":2,"min":44,"loaded":true}
+UI 1366 {"columns":3,"min":44,"loaded":true}
 PASS mobile dock active area, last row clearance, wide search, hidden empty seller profile
+PASS offscreen hint pause and resume
 PASS active tab no list, menu arrows/Escape, cancelled exit, outside click, accordion, five catalogue widths 200% root text
+PASS Onest, X-Ray keyboard bounds, focus return, reduced motion, empty reset and red heart
 PASS responsive sheet, keyboard and focus, Escape, sorting, search, filter and reset, rapid taps, reduced motion
 PASS catalogue widths, favourites, comparison
 PASS bad artifact, redaction, blocked publication, stale SHA, retest, private evidence
@@ -53,7 +60,10 @@ PASS enrolled buyer, private invitation outside search, accepted version in libr
 PASS Chromium package quarantine, broken anchor, one page replaced, stale report, signed bundle and two exact individual downloads at five library widths
 PASS standalone, self-review denied, zero external requests or JS errors, contrast 12.98
 
-Regression script exit codes (bun scripts/test-NAME.ts)
+$ bun run scripts/build-web.ts
+build 202612301916 main-1zr7waa1.js main-hzdk3ge0.css chunks: 19
+Root build and regression exit codes (bun scripts/test-NAME.ts)
+build 0
 stage5-radar-sites 0
 handoff 0
 market 0
