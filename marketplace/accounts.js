@@ -30,7 +30,10 @@ export function migrate(db) {
   }).immediate();
 }
 export function accounts(db, origin, dir) {
-  const gates = initialize(dir, origin, members);
+  const gates = initialize(dir, origin, [
+    ...members,
+    ...Array.from({ length: 20 }, (_, i) => ["pilot" + (i + 1)]),
+  ]);
   const sessions = new Map();
   const current = (entry) =>
     entry &&
@@ -39,13 +42,13 @@ export function accounts(db, origin, dir) {
       ?.generation === entry.generation;
   let failures = 0,
     until = 0;
-  function authenticate(raw, login) {
+  function authenticate(raw, login, profile) {
     const now = Date.now();
     if (now >= until) {
       until = now + 60000;
       failures = 0;
     }
-    const key = digest(raw || "");
+    const key = digest((login && profile ? "new." : "") + (raw || ""));
     const entry = login
       ? failures < 12 &&
         gates
@@ -58,6 +61,17 @@ export function accounts(db, origin, dir) {
       if (login) failures++;
       else sessions.delete(key);
       throw Error("access");
+    }
+    if (login && profile && /^pilot([1-9]|1[0-9]|20)$/.test(entry.uid)) {
+      if (
+        profile.adult !== true ||
+        !["Ирис", "Маяк", "Кедр", "Луна"].includes(profile.alias)
+      )
+        throw Error("access");
+      db.query("INSERT INTO accounts(uid,name,kind) VALUES(?,?,'member')").run(
+        entry.uid,
+        profile.alias + " " + entry.uid.slice(5),
+      );
     }
     const user = db
       .query(

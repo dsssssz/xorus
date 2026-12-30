@@ -16,6 +16,7 @@ const dbPath = process.env.PILOT_DIR
 let fixtures = await inspect();
 let running;
 async function refreshFixtures() {
+  if (Date.now() - Date.parse(fixtures[0].date) < 60000) return;
   running ??= inspect().finally(() => {
     running = null;
   });
@@ -358,6 +359,12 @@ db.transaction(() => {
   }
 }).immediate();
 
+function offered(x, uid) {
+  return (
+    x.state === "live" &&
+    (!x.recipient || (x.recipient === uid && Date.now() < x.inviteUntil))
+  );
+}
 function visible(x, role, uid) {
   return (
     (role === "seller" && uid === x.owner) ||
@@ -369,7 +376,11 @@ function visible(x, role, uid) {
         x.help?.status === "open")) ||
     (role === "buyer" &&
       uid !== x.owner &&
-      (x.state === "live" || (x.buyer === uid && deal.includes(x.state))))
+      (offered(x, uid) ||
+        (x.state === "invited" &&
+          x.recipient === uid &&
+          Date.now() < x.inviteUntil) ||
+        (x.buyer === uid && deal.includes(x.state))))
   );
 }
 function view(id, x, role) {
@@ -431,6 +442,8 @@ function view(id, x, role) {
   };
 }
 const rules = {
+  join: ["buyer", "invited"],
+  revokeOffer: ["seller", "invited live"],
   complain: ["buyer", "live"],
   withdraw: ["admin", "hold"],
   rate: ["buyer", "done"],
@@ -468,6 +481,21 @@ const mutate = db.transaction((user, p) => {
   if (["create", "edit"].includes(action))
     requireOk((design === 4) === !!p.file);
   if (action === "create") {
+    if (p.recipient)
+      requireOk(
+        !p.external &&
+          typeof p.recipient === "string" &&
+          p.recipient !== uid &&
+          db
+            .query(
+              "SELECT uid FROM accounts WHERE uid=? AND active=1 AND kind='member'",
+            )
+            .get(p.recipient),
+      );
+    requireOk(
+      !p.exclusive &&
+        ["sensitive", "extended", "base", undefined].includes(p.profile),
+    );
     requireOk(
       role === "seller" &&
         designOk(design) &&
@@ -489,6 +517,7 @@ const mutate = db.transaction((user, p) => {
         p.external,
         p.license,
         p.profile || "base",
+        p.recipient || null,
         p.file?.bytes,
       ]),
     );
@@ -504,6 +533,7 @@ const mutate = db.transaction((user, p) => {
     return insert({
       ...item(p.name.trim(), p.price, design, p.external, p.license),
       owner: uid,
+      recipient: p.recipient || null,
       extended: p.external && ["extended", "sensitive"].includes(p.profile),
       sensitive: p.external && p.profile === "sensitive",
       key: p.key,
@@ -518,12 +548,24 @@ const mutate = db.transaction((user, p) => {
       rule &&
       (rule[0] === role || (action === "help" && role === "seller")) &&
       (role !== "buyer" ||
-        ["reserve", "complain"].includes(action) ||
+        ["reserve", "complain", "join"].includes(action) ||
         x.buyer === uid) &&
       rule[1].split(" ").includes(x.state) &&
       x.rev === rev,
   );
+  if (x.recipient && x.state === "live" && role === "seller")
+    requireOk(action === "revokeOffer");
   switch (action) {
+    case "join":
+      requireOk(x.recipient === uid && Date.now() < x.inviteUntil && fresh(x));
+      x.state = "live";
+      x.inviteUntil = Date.now() + windowMs;
+      break;
+    case "revokeOffer":
+      requireOk(x.recipient && !x.buyer);
+      x.state = "draft";
+      delete x.inviteUntil;
+      break;
     case "complain":
       requireOk(visible(x, "buyer", uid));
       x.complaint = { open: true, reason: reason(p) };
@@ -633,6 +675,7 @@ const mutate = db.transaction((user, p) => {
           (last.complete || demo),
       );
       if (action === "reserve") {
+        requireOk(offered(x, uid));
         const terms = quote(id, x);
         requireOk(p.agreed === true && p.digest === terms.digest && !x.buyer);
         requireOk(
@@ -657,7 +700,9 @@ const mutate = db.transaction((user, p) => {
           Buffer.from(payload(x)),
         );
       }
-      x.state = action === "publish" ? "live" : "reserved";
+      x.state =
+        action === "publish" ? (x.recipient ? "invited" : "live") : "reserved";
+      if (x.state === "invited") x.inviteUntil = Date.now() + 1800000;
       break;
     case "send":
       requireOk(validDelivery(x) && (!x.deadline || Date.now() <= x.deadline));
@@ -790,7 +835,7 @@ Bun.serve({
         new TextDecoder("utf-8", { fatal: true }).decode(body),
       );
       if (p.action === "login")
-        return json(auth.authenticate(credential, true));
+        return json(auth.authenticate(credential, true, p.profile));
       const user = auth.authenticate(credential, false),
         { uid, kind } = user;
       if (p.action === "logout") {
@@ -829,7 +874,7 @@ Bun.serve({
               ...m,
               sales: db
                 .query(
-                  "SELECT id,json_extract(data,'$.name') AS name,json_extract(data,'$.rating.score') AS score,json_extract(data,'$.rating.text') AS text FROM items WHERE json_extract(data,'$.owner')=? AND json_extract(data,'$.state')='done'",
+                  "SELECT id,json_extract(data,'$.name') AS name,json_extract(data,'$.rating.score') AS score,json_extract(data,'$.rating.text') AS text FROM items WHERE json_extract(data,'$.owner')=? AND json_extract(data,'$.state')='done' AND json_extract(data,'$.recipient') IS NULL",
                 )
                 .all(m.uid)
                 .map((s) => (s.score ? s : {})),
@@ -844,7 +889,21 @@ Bun.serve({
             .flatMap(({ id, data }) => {
               const x = JSON.parse(data);
               if (!visible(x, role, uid)) return [];
+              if (role === "buyer" && x.state === "invited")
+                return [
+                  {
+                    id,
+                    name: "Приватное приглашение",
+                    owner: x.owner,
+                    recipient: uid,
+                    rev: x.rev,
+                    state: x.state,
+                    inviteUntil: x.inviteUntil,
+                    design: x.design,
+                  },
+                ];
               const v = view(id, x, role);
+              if (role === "reviewer") delete v.recipient;
               if (role === "buyer" && x.state === "done")
                 v.owned = shelf.has(id);
               if (role !== "admin") delete v.complaint;

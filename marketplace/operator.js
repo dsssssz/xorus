@@ -36,17 +36,23 @@ export function operate(dir, action, uid) {
         throw Error("Unknown user");
       return;
     }
-    if (action !== "issue") throw Error("Use issue or revoke");
+    const enroll = action === "enroll";
+    if (enroll && !/^pilot([1-9]|1[0-9]|20)$/.test(uid))
+      throw Error("Use pilot1 through pilot20");
+    if (!enroll && action !== "issue")
+      throw Error("Use issue, enroll or revoke");
     const code = randomBytes(32).toString("base64url");
     const row = db
       .query("UPDATE gates SET hash=?,expires=? WHERE uid=? RETURNING origin")
       .get(
-        createHash("sha256").update(code).digest("hex"),
+        createHash("sha256")
+          .update((enroll ? "new." : "") + code)
+          .digest("hex"),
         Date.now() + 1800000,
         uid,
       );
     if (!row) throw Error("Unknown user");
-    return row.origin + "/#" + code;
+    return row.origin + "/#" + (enroll ? "new." : "") + code;
   } finally {
     db.close();
   }

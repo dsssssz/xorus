@@ -14,6 +14,7 @@ export function mailbox(db, read, check) {
   );
   function notify(id, x, action) {
     const recipients = new Set([x.owner, x.buyer]);
+    if (action === "publish" && x.recipient) recipients.add(x.recipient);
     if (action === "submit") recipients.add("reviewer");
     if (
       ["approved", "dispute"].includes(x.state) ||
@@ -54,11 +55,18 @@ export function mailbox(db, read, check) {
       return {
         ...m,
         currentVersion: x.version,
-        title: x.name,
+        title:
+          x.recipient && uid === x.recipient && !x.buyer
+            ? "Приватное приглашение"
+            : x.name,
         peer,
         name: names[peer],
         canReply:
-          peer !== "system" && (x.state === "live" || x.buyer === buyer),
+          peer !== "system" &&
+          ((x.state === "live" &&
+            (!x.recipient ||
+              (x.recipient === buyer && Date.now() < x.inviteUntil))) ||
+            x.buyer === buyer),
       };
     });
   }
@@ -89,7 +97,13 @@ export function mailbox(db, read, check) {
           .get(p.id, p.peer, uid),
       );
     else check(p.peer === x.owner);
-    check(x.state === "live" || x.buyer === (seller ? p.peer : uid));
+    const customer = seller ? p.peer : uid;
+    check(
+      (x.state === "live" &&
+        (!x.recipient ||
+          (x.recipient === customer && Date.now() < x.inviteUntil))) ||
+        x.buyer === customer,
+    );
     check(
       typeof p.message === "string" &&
         p.message.trim().length > 0 &&

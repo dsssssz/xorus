@@ -1,12 +1,16 @@
 const $ = (s) => document.querySelector(s),
   main = $("main");
-const invite = location.hash.slice(1);
+const signup = location.hash.startsWith("#new.");
+const invite = location.hash.slice(signup ? 5 : 1);
 if (invite) {
   sessionStorage.removeItem("token");
   history.replaceState(null, "", "/");
 }
 const labels = {
   buyer: "Покупатель",
+  invited: "Приглашение",
+  join: "Открыть условия",
+  revokeOffer: "Отозвать приглашение",
   hold: "Продажи остановлены",
   complain: "Пожаловаться на лот",
   withdraw: "Отозвать проверку",
@@ -125,7 +129,7 @@ function sellerProfile(full, uid) {
       : "";
   return `<details class="profile"><summary>${full ? "Продавец " : ""}${name} <b>${rating}</b></summary><p>Завершено сделок — ${completed.length}</p><p>В продаже — ${
     data.items
-      .filter((x) => x.owner === uid && x.state === "live")
+      .filter((x) => x.owner === uid && !x.recipient && x.state === "live")
       .map((x) => x.name)
       .join(", ") || "нет"
   }</p>${reviews.map((x) => `<p>Демо №${x.id}<br>${x.name}　★ ${x.rating.score}<br>${x.rating.text}</p>`).join("")}</details>`;
@@ -413,6 +417,8 @@ async function drive(x, button) {
 }
 function card(x, full = false) {
   const { id, name, price, state, summary: s, design: d } = x;
+  if (state === "invited" && data.role === "buyer")
+    return `<article data-id="${id}"><b>Приватная сделка №${id}</b><p>Приглашение до ${date(x.inviteUntil)}. Просмотр не создаёт резерв.</p>${btn("join")}</article>`;
   const preview = x.upload
     ? '<div class="file">HTML, ' + x.upload.size + " Б</div>"
     : `<img class="${full && mobile ? "mobile" : ""}" src="/shot/${d}/${full && mobile ? 390 : 1366}" alt="Макет ${data.designs[d][0]}">`;
@@ -423,7 +429,7 @@ function card(x, full = false) {
     ? `<b>${s.verified ? "✓ Проверено" : "Автотест"} ${s.coverage}</b><small>${scope} <time>${new Date(s.date).toLocaleDateString("ru", { day: "2-digit", month: "2-digit" })}</time></small>`
     : x.status;
   const marks =
-    data.role === "buyer" && state === "live"
+    data.role === "buyer" && !x.recipient && state === "live"
       ? `<div class="marks"><button data-a="compare" aria-label="Сравнить" aria-pressed="${compare.includes(id)}" title="Сравнить">${icon("compare")}</button><button data-a="fav" aria-label="Избранное" aria-pressed="${fav.includes(id)}" title="Избранное">${icon("heart")}</button></div>`
       : "";
   const terms = `Исходник ${x.upload ? "HTML" : "HTML/CSS"} без поддержки<br>${x.license}<br>Без домена и хостинга`;
@@ -436,7 +442,7 @@ function card(x, full = false) {
       : s || x.upload
         ? `<details><summary>Версия и границы проверки</summary>${s ? separate(s.scope) + "<br>" + date(s.date) : "Файл в карантине"}<p>SHA256 ${(s || x.upload).sha}</p>Лицензии, зависимости, скорость и полная доступность не проверены.</details>`
         : "";
-  return `<article data-id="${id}">${x.upload ? "" : preview}<small><span>Демо</span>　${data.designs[d][1]}　${labels[state]}</small>
+  return `<article data-id="${id}">${x.upload ? "" : preview}<small><span>${x.recipient ? "Приватно / Демо" : "Демо"}</span>　${data.designs[d][1]}　${labels[state]}</small>
  <h2>${name} <span>${cost}</span></h2>${seller}
  <div>${terms}</div>
  ${x.upload ? "<small>Тест-драйв недоступен. Только статическая проверка.</small>" : x.offer && s ? btn("drive", "Тест-драйв") : ""}
@@ -503,6 +509,11 @@ function actions(x) {
       "</select></label>" +
       picker +
       '<label><input type="checkbox" id="consent"> Подтверждаю права и согласие на проверку замены</label>';
+  }
+  if (role === "seller" && x.recipient && ["invited", "live"].includes(s)) {
+    a.length = 0;
+    a.push("revokeOffer");
+    extra = "<p>Приватно до " + date(x.inviteUntil) + "</p>";
   }
   if (role === "seller" && s === "archived") a.push("restore");
   if (role === "seller" && s === "queue") a.push("archive");
@@ -700,7 +711,12 @@ function searchHints(input, layer) {
     examples = [
       ...new Set(
         list
-          .filter((x) => x.state === "live" && Array.from(x.name).length <= 10)
+          .filter(
+            (x) =>
+              !x.recipient &&
+              x.state === "live" &&
+              Array.from(x.name).length <= 10,
+          )
           .map((x) => "Найти " + x.name),
       ),
     ].slice(0, 6);
@@ -915,6 +931,16 @@ ${ext ? '<label>Объём<select name="profile"><option value="base">Приём
 <label>Файл<select name="design">${options()}</select></label>${picker}
 ${ext ? "" : '<label>Цена, ₽<input name="price" type="number" min="1" max="1000000" required></label>'}
 <label>Лицензия<select name="license"><option>Один проект</option><option>Свободная адаптация</option></select></label>
+${
+  ext
+    ? ""
+    : `<label>Кому доступно<select name="recipient"><option value="">Общий каталог</option>${data.profiles
+        .filter((x) => x.uid !== data.me.uid)
+        .map((x) => `<option value="${x.uid}">Приватно / ${x.name}</option>`)
+        .join(
+          "",
+        )}</select></label><small>Приглашение на 30 минут после модерации. Одна продажа, неисключительная лицензия. Приёмка 72 часа, комиссия 0 ₽.</small>`
+}
 index.html, статический хостинг, без домена, сервера и поддержки
 <label><input required type="checkbox" name="rights"> Владею правами и разрешаю проверку. Нет паролей, аккаунтов, личных данных или чужих материалов</label><button class="primary">Создать черновик</button></form>`;
     bindPicker();
@@ -965,7 +991,9 @@ index.html, статический хостинг, без домена, серв
   function inTab(x) {
     return (
       (!buyer ||
-        (tab === "Сделки" ? x.state !== "live" : x.state === "live")) &&
+        (tab === "Сделки"
+          ? x.state !== "live" || !!x.recipient
+          : x.state === "live" && !x.recipient)) &&
       (tab !== "Избранное" || fav.includes(x.id)) &&
       (tab !== "Сравнить" || compare.includes(x.id))
     );
@@ -1026,6 +1054,12 @@ document.onclick = async (e) => {
         data.items.find((x) => x.id === id),
         e.target.closest("button"),
       );
+    if (a === "join") {
+      await api("join", { id, rev: data.items.find((x) => x.id === id).rev });
+      selected = id;
+      await load();
+      return;
+    }
     if (a === "library") {
       purchases = !purchases;
       await load();
@@ -1224,7 +1258,19 @@ $("#logout").onclick = async () => {
 };
 async function start() {
   if (invite) {
-    const { token, mode } = await api("login");
+    let profile;
+    if (signup) {
+      main.innerHTML =
+        '<h1>Тестовый профиль</h1><form><label>Псевдоним<select name="alias"><option>Ирис</option><option>Маяк</option><option>Кедр</option><option>Луна</option></select></label><label><input type="checkbox" required> Я старше 18 лет и использую только синтетические данные</label><button class="primary">Создать профиль</button></form>';
+      profile = await new Promise(
+        (resolve) =>
+          ($("form").onsubmit = (e) => {
+            e.preventDefault();
+            resolve({ alias: $("select").value, adult: true });
+          }),
+      );
+    }
+    const { token, mode } = await api("login", { profile });
     sessionStorage.token = token;
     sessionStorage.mode = mode;
   }

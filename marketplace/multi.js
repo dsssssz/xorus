@@ -326,6 +326,151 @@ try {
       ).length === 4,
   );
   await call("admin", "publish", { id: ext.id, rev: 2 }, 403);
+  const register = async (uid, alias) => {
+    const code = operate(live, "enroll", uid).split("#new.")[1];
+    const r = await request(
+      uid,
+      "login",
+      { profile: { adult: true, alias, kind: "admin" } },
+      code,
+    );
+    assert.equal(r.status, 200);
+    tokens[uid] = (await r.json()).token;
+    assert.equal((await request(uid, "login", {}, code)).status, 403);
+    assert((await call(uid, "list")).me.member);
+  };
+  await register("pilot1", "Ирис");
+  await register("pilot2", "Кедр");
+  const direct = {
+    name: "Закрытый пример",
+    price: 2500,
+    design: 1,
+    license: "Один проект",
+    external: false,
+    rights: true,
+    recipient: "pilot2",
+    key: crypto.randomUUID(),
+  };
+  await call("pilot1", "create", { ...direct, recipient: "pilot1" }, 403);
+  await call("pilot1", "create", { ...direct, exclusive: true }, 403);
+  async function publish(opts) {
+    const { id } = await call("pilot1", "create", {
+      ...direct,
+      ...opts,
+      key: crypto.randomUUID(),
+    });
+    await call("pilot1", "submit", { id, rev: 0 });
+    await call("pilot1", "review", { id, rev: 1, checked: true }, 403);
+    await call(
+      "reviewer",
+      "review",
+      { id, rev: 1, checked: true, controls: [] },
+      403,
+    );
+    await call("reviewer", "review", { id, rev: 1, checked: true });
+    await call("admin", "publish", { id, rev: 2 });
+    return id;
+  }
+  const expiredId = await publish({});
+  const shift = new Database(file);
+  shift
+    .query("UPDATE items SET data=json_set(data,'$.inviteUntil',0) WHERE id=?")
+    .run(expiredId);
+  await call("pilot2", "join", { id: expiredId, rev: 3 }, 403);
+  await call("pilot1", "revokeOffer", { id: expiredId, rev: 3 });
+  const withdrawn = await publish({});
+  await call("pilot1", "revokeOffer", { id: withdrawn, rev: 3 });
+  await call("pilot2", "join", { id: withdrawn, rev: 3 }, 403);
+  const privateId = await publish({});
+  const invited = { id: privateId, rev: 3 };
+  assert.equal(await find("third", privateId), undefined);
+  await call("third", "join", invited, 403);
+  await call("pilot2", "drive", invited, 403);
+  await race([1, 2].map(() => request("pilot2", "join", invited)));
+  const deal = await find("pilot2", privateId);
+  await call("third", "drive", { id: privateId, rev: 4 }, 403);
+  await call(
+    "third",
+    "message",
+    {
+      id: privateId,
+      version: 1,
+      peer: "pilot1",
+      message: "Тест",
+      nonce: crypto.randomUUID(),
+    },
+    403,
+  );
+  await call("third", "reserve", reserve(deal), 403);
+  await call("pilot2", "reserve", { ...reserve(deal), price: 1 }, 403);
+  await call("pilot1", "edit", { id: privateId, design: 2, rev: 4 }, 403);
+  shift.run(
+    "CREATE TRIGGER simulate_full BEFORE INSERT ON orders BEGIN SELECT RAISE(ABORT,'storage failed'); END",
+  );
+  await call("pilot2", "reserve", reserve(deal), 403);
+  assert.equal((await find("pilot2", privateId)).state, "live");
+  shift.run("DROP TRIGGER simulate_full");
+  await race([1, 2].map(() => request("pilot2", "reserve", reserve(deal))));
+  const step = (u, action, rev, extra = {}, status = 200) =>
+    call(u, action, { id: privateId, rev, ...extra }, status);
+  await step("pilot1", "revokeOffer", 5, {}, 403);
+  await step("pilot1", "send", 5);
+  const token = await step("pilot2", "ticket", 6);
+  const response = await request("pilot2", "download", {
+    id: privateId,
+    ...token,
+  });
+  const raw = await response.bytes();
+  await step("pilot2", "received", 6, {
+    receipt: response.headers.get("X-Receipt"),
+    sha: hash(raw),
+  });
+  await step("pilot2", "accept", 7, {
+    checks: Array(5).fill(true),
+    checked: true,
+  });
+  await step("pilot2", "rate", 8, { text: "Только внутри", score: 2 });
+  await step("pilot1", "help", 9, { reason });
+  await step("admin", "resolve", 10, { reason });
+  await step("pilot2", "help", 11, { reason });
+  assert.equal((await find("pilot2", privateId)).pastHelp.length, 1);
+  const outsider = JSON.stringify(await call("third", "list"));
+  assert(
+    !outsider.includes(direct.name) && !outsider.includes("Только внутри"),
+  );
+  await step("third", "proof", 12, {}, 403);
+  const publicId = await publish({ recipient: null, name: "Проверка жалобы" });
+  const sale = await find("third", publicId);
+  await call("third", "complain", { id: publicId, rev: 3, reason });
+  await call("buyer", "reserve", reserve(sale), 403);
+  await call("admin", "withdraw", { id: publicId, rev: 4, reason });
+  assert.equal((await find("pilot1", publicId, "seller")).summary, null);
+  const sensitive = await call("pilot1", "create", {
+    ...direct,
+    recipient: null,
+    external: true,
+    profile: "sensitive",
+    key: crypto.randomUUID(),
+  });
+  await call("pilot1", "submit", { ...sensitive, rev: 0 });
+  await call("reviewer", "review", { ...sensitive, rev: 1, checked: true });
+  const report = (await find("pilot1", sensitive.id, "seller")).reports[0];
+  assert(
+    !report.complete &&
+      report.controls.filter(
+        (c) => c.profile === "Sensitive" && c.result === "not tested",
+      ).length === 3,
+  );
+  assert(
+    report.controls.every(
+      (c) =>
+        Object.hasOwn(c, "date") && c.source && typeof c.required === "boolean",
+    ),
+  );
+  shift.close();
+  console.log(
+    "PASS closed enrollment, private invite expiry/revoke/race, ACL, rollback, support reopening, hidden review, complaint suspension and incomplete Sensitive",
+  );
   await stop();
   await start(live);
   assert.equal((await find("buyer", id, "seller")).contract.sha, hash(html));
@@ -342,6 +487,24 @@ try {
   assert.deepEqual(restore(snapshot, restored, secret), counts);
   assert.throws(() => restore(snapshot, restored, secret));
   await start(restored);
+  const restoredLogin = operate(restored, "issue", "pilot2").split("#")[1];
+  tokens.pilot2 = (
+    await (await request("pilot2", "login", {}, restoredLogin)).json()
+  ).token;
+  const privateCopy = await step("pilot2", "copyTicket", 12);
+  assert.equal(
+    hash(
+      await (
+        await request("pilot2", "copyFile", {
+          ...privateCopy,
+          id: privateId,
+          rev: 12,
+        })
+      ).bytes(),
+    ),
+    hash(raw),
+  );
+  console.log("PASS restored invited account and exact private order bytes");
   assert.deepEqual(await call("buyer", "proof", bought), proof);
   const copy = await call("buyer", "copyTicket", bought);
   validate(
