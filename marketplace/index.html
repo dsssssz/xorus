@@ -6,17 +6,22 @@
   /><title>XORUS — Сайты</title
   ><link rel="stylesheet" href="/app.css" />
   <header>
-    <strong>✕ORUS</strong>
+    <strong aria-label="XORUS"
+      ><svg viewBox="0 0 20 20" aria-hidden="true">
+        <path d="M1 2h4l14 16h-4zM15 2h4L5 18H1z" /></svg
+      >ORUS</strong
+    >
     <button id="inbox" data-a="inbox" hidden>Входящие</button>
     <details id="demo">
       <summary>Демо</summary>
       <div>
         <span id="role"></span><button id="mode" hidden></button
-        ><button id="logout">Выйти</button
-        ><button id="refresh">Обновить</button>
+        ><button id="refresh">Обновить</button
+        ><button id="logout">Выйти</button>
       </div>
     </details>
   </header>
+  <div class="notice" role="status"></div>
   <nav aria-label="Разделы"></nav>
   <main>Откройте одноразовую ссылку из закрытого файла доступа.</main>
 

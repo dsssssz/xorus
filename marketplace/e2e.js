@@ -14,7 +14,9 @@ const child = Bun.spawn([process.execPath, "server.js"], {
   stdout: "pipe",
   stderr: "inherit",
 });
-let browser;
+let browser,
+  dismissExit = false,
+  expectFailure = false;
 try {
   const urls = {},
     tokens = {};
@@ -36,6 +38,15 @@ try {
     });
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("dialog", (d) => {
+      if (dismissExit && d.message().startsWith("Выйти")) {
+        dismissExit = false;
+        return d.dismiss();
+      }
+      if (expectFailure && d.message().startsWith("Действие недоступно")) {
+        expectFailure = false;
+        return d.dismiss();
+      }
+      if (d.type() === "confirm") return d.accept();
       errors.push(d.message());
       d.dismiss();
     });
@@ -52,7 +63,38 @@ try {
     ["buyer", "seller", "reviewer", "admin"].map(open),
   );
   const wait = (p, t) => p.getByText(t, { exact: false }).first().waitFor();
+  async function comparisonShots(p, n) {
+    if (!process.env.UI_SHOTS) return;
+    const initial = p.viewportSize();
+    const coords = await p.evaluate(() => [
+      scrollY,
+      document.querySelector("main").scrollTop,
+    ]);
+    for (const width of [375, 390, 1366]) {
+      await p.setViewportSize({ width, height: 812 });
+      await p.evaluate(() => {
+        scrollTo(0, 0);
+        document.querySelector("main").scrollTop = 0;
+      });
+      if (n === "passport")
+        await p
+          .locator(".passport")
+          .first()
+          .evaluate((el) => el.scrollIntoView({ block: "start" }));
+      await p.waitForTimeout(260);
+      await p.screenshot({
+        path: process.env.UI_SHOTS + "/" + n + "-" + width + ".png",
+      });
+    }
+    await p.setViewportSize(initial);
+    await p.evaluate(([w, y]) => {
+      scrollTo(0, w);
+      document.querySelector("main").scrollTop = y;
+    }, coords);
+  }
   const shot = async (p, n) => {
+    if (["buy", "dialog", "package-library", "package-failed"].includes(n))
+      await comparisonShots(p, n === "package-failed" ? "passport" : n);
     await p.evaluate(() => document.fonts.ready);
     const original = p.viewportSize();
     const height = await p.evaluate(() => {
@@ -239,6 +281,89 @@ try {
     "PASS mobile dock active area, last row clearance, wide search, hidden empty seller profile",
   );
   await b.emulateMedia({ reducedMotion: "no-preference" });
+  const previousSize = b.viewportSize();
+  await b.setViewportSize({ width: 375, height: 812 });
+  const demo = b.locator("#demo summary");
+  const frame = async (n) => {
+    if (process.env.UI_SHOTS)
+      await b.screenshot({
+        path: process.env.UI_SHOTS + "/frames/" + n + ".png",
+      });
+  };
+  let lists = 0;
+  const countLists = (req) => {
+    if (req.postData()?.includes('"action":"list"')) lists++;
+  };
+  b.on("request", countLists);
+  await b.locator("nav [aria-current]").click();
+  await b.waitForTimeout(200);
+  b.off("request", countLists);
+  assert.equal(lists, 0);
+  await demo.focus();
+  await frame("menu1");
+  await b.keyboard.press("Enter");
+  await frame("menu2");
+  await b.waitForTimeout(240);
+  await frame("menu3");
+  await b.keyboard.press("ArrowDown");
+  assert.equal(await b.evaluate(() => document.activeElement.id), "mode");
+  await b.keyboard.press("Escape");
+  assert(
+    await demo.evaluate(
+      (e) => e === document.activeElement && !e.parentElement.open,
+    ),
+  );
+  await demo.click();
+  dismissExit = true;
+  await b.locator("#logout").click();
+  assert(!dismissExit);
+  await b.locator("h1").click({ position: { x: 5, y: 10 } });
+  assert(!(await b.locator("#demo").evaluate((e) => e.open)));
+  await b.locator("#filter").click();
+  await b.waitForTimeout(250);
+  await frame("more1");
+  await b.locator("#more summary").press("Enter");
+  await b.waitForTimeout(45);
+  await frame("more2");
+  await b.waitForTimeout(260);
+  assert(await b.locator("#apply").isVisible());
+  await frame("more3");
+  await b.locator("#more summary").press("Enter");
+  await b.waitForTimeout(250);
+  await b.keyboard.press("Escape");
+  for (const width of widths) {
+    await b.setViewportSize({ width, height: 812 });
+    assert(
+      await b.evaluate(() => {
+        const title = document.querySelector(".lot b"),
+          text = title.textContent;
+        document.documentElement.style.fontSize = "200%";
+        title.textContent =
+          "Длинное русское название студии архитектурного проектирования";
+        const ok = [
+          document.documentElement,
+          ...document.querySelectorAll("main,nav,.lot"),
+        ].every((el) => el.scrollWidth <= el.clientWidth + 1);
+        title.textContent = text;
+        document.documentElement.style.fontSize = "";
+        return ok;
+      }),
+      "text zoom " + width,
+    );
+  }
+  await b.setViewportSize(previousSize);
+  console.log(
+    "PASS active tab no list, menu arrows/Escape, cancelled exit, outside click, accordion, five catalogue widths 200% root text",
+  );
+  if (process.env.UI_SHOTS) {
+    await comparisonShots(b, "catalog");
+    await b.locator("#demo summary").click();
+    await comparisonShots(b, "menu");
+    await b.locator("#demo summary").click();
+    await b.locator("#filter").click();
+    await comparisonShots(b, "filters");
+    await b.keyboard.press("Escape");
+  }
   const trigger = b.locator("#filter"),
     dialog = b.locator("#filters");
   const favorite = b.locator("[data-a=fav]").first(),
@@ -372,7 +497,7 @@ try {
     await wait(s, "В проверке");
     await show(r, name);
     await click(r, "Мобильный вид");
-    await r.locator(".meta summary").first().click();
+    await r.locator(".meta > summary").first().click();
     await r.check("input[type=checkbox]");
     await click(r, "Подписать отчёт");
     await wait(r, "Пока пусто");
@@ -641,6 +766,23 @@ try {
     await click(b, label);
     return (await pending).path();
   }
+  const proofBtn = b.locator('[data-a="proof"]').first();
+  const bounds = await proofBtn.boundingBox();
+  const failOnce = async (route) => {
+    if (route.request().postDataJSON()?.action !== "proof")
+      return route.fallback();
+    await b.waitForTimeout(400);
+    await route.fulfill({ status: 503, body: "{}" });
+  };
+  await b.route(origin + "/api", failOnce);
+  expectFailure = true;
+  await proofBtn.click();
+  assert(await proofBtn.isDisabled());
+  assert.equal((await proofBtn.boundingBox()).width, bounds.width);
+  await b.waitForSelector('[data-a="proof"][aria-busy=false]');
+  await b.unroute(origin + "/api", failOnce);
+  assert(!expectFailure && (await proofBtn.isEnabled()));
+  console.log("PASS document 503, fixed busy width and retry enabled");
   const doc = await downloadFromLibrary("Документ JSON"),
     artifact = await downloadFromLibrary("Скачать версию");
   const proof = await Bun.file(doc).json();
@@ -946,7 +1088,7 @@ try {
   );
   await api("buyer", "drive", 8, { rev: summary.rev }, 403);
   await api("buyer", "copyTicket", 8, { rev: summary.rev }, 403);
-  await b.locator(".package summary").click();
+  await b.locator(".package > summary").click();
   await shot(b, "package-terms");
   await b.check("#agree");
   await click(b, "Купить (тест)");
@@ -965,7 +1107,7 @@ try {
   await click(b, "Сделки");
   await click(b, "Мои покупки (2)");
   const purchased = b.locator("article").filter({ hasText: setTitle });
-  await purchased.locator(".package summary").click();
+  await purchased.locator(".package > summary").click();
   for (const width of widths) {
     await b.setViewportSize({ width, height: 812 });
     assert(
@@ -978,12 +1120,18 @@ try {
   }
   await b.setViewportSize({ width: 375, height: 812 });
   await shot(b, "package-library");
+  const digest = purchased.locator(".hash").first();
+  await digest.locator("summary").click();
+  assert.match(await digest.locator("code").textContent(), /^[a-f0-9]{64}$/);
+  await digest.locator("button").click();
+  await b.locator(".notice").waitFor();
+  await digest.locator("summary").click();
   for (const f of sources) {
     const individual = await downloadFromLibrary("Скачать " + f.name);
     assert.equal(hash(await Bun.file(individual).bytes()), hash(f.buffer));
   }
   const manifestDoc = await downloadFromLibrary("Документ JSON");
-  const entire = await downloadFromLibrary("Скачать версию");
+  const entire = await downloadFromLibrary("Скачать комплект");
   const envelope = await Bun.file(manifestDoc).json();
   assert.equal(envelope.manifest.listing, 8);
   assert.equal(

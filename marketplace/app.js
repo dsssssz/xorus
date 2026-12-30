@@ -86,8 +86,19 @@ async function api(action, p = {}) {
     return { file: await res.blob(), receipt: res.headers.get("X-Receipt") };
   return ["copyFile", "note"].includes(action) ? res.blob() : res.json();
 }
+const destructive = new Set([
+  "archive",
+  "disputeAction",
+  "refund",
+  "revokeOffer",
+  "withdraw",
+  "reject",
+  "cancel",
+  "flag",
+  "complain",
+]);
 const btn = (a, t = labels[a], on = false) =>
-  `<button data-a="${a}" class="${on ? "primary" : ""}">${t}</button>`;
+  `<button data-a="${a}" class="${destructive.has(a) ? "danger" : on ? "primary" : ""}">${a === "copy" ? icon("save") : a === "proof" ? icon("paper") : ""}${t}</button>`;
 const options = (i = 0) =>
   data.designs
     .map(
@@ -130,9 +141,13 @@ async function attachment() {
   );
   return files.length === 1 ? encoded[0] : encoded;
 }
+function checksum(sha, title = "SHA256") {
+  if (!sha) return "Нет контрольной суммы";
+  return `<details class="hash"><summary>${title} ${sha.slice(0, 8)}…${sha.slice(-6)}</summary><code>${sha}</code>${btn("clipboard", "Скопировать")}</details>`;
+}
 function packageInfo(m, download = false) {
   if (!m?.manifest) return "";
-  return `<details class="package"><summary>Страницы пакета (${m.manifest.files.length})</summary>${m.manifest.files.map((f, i) => `<p>${f.name} / ${f.size} Б<br><small>SHA256 ${f.sha256}</small>${download ? `<button data-a="part" data-index="${i}">Скачать ${f.name}</button>` : ""}</p>`).join("")}<p>SHA256 манифеста ${m.manifestSha}</p></details>`;
+  return `<details class="package"><summary>Страницы пакета (${m.manifest.files.length})</summary>${m.manifest.files.map((f, i) => `<div class="fileRow"><div><b>${f.name}</b><small>${f.size} Б</small>${checksum(f.sha256)}</div>${download ? `<button data-a="part" data-index="${i}" aria-label="Скачать ${f.name}">${icon("save")}</button>` : ""}</div>`).join("")}${checksum(m.manifestSha, "Манифест SHA256")}</details>`;
 }
 const date = (t) => new Date(t).toLocaleString("ru");
 function sellerProfile(full, uid) {
@@ -173,6 +188,12 @@ const icons = {
     '<path d="M20.6 5.9c-2.3-2.5-6.4-2.2-8.6.8C9.8 3.7 5.7 3.4 3.4 5.9.5 9.1 2 13.3 5.8 16.7L12 22l6.2-5.3c3.8-3.4 5.3-7.6 2.4-10.8Z"/>',
   compare:
     '<path d="M3.5 8h16m-4.3-4.3L19.5 8l-4.3 4.3"/><path d="M20.5 16h-16m4.3-4.3L4.5 16l4.3 4.3"/>',
+  save: '<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',
+  paper: '<path d="M5 3h10l4 4v14H5zM9 11h6m-6 5h5"/>',
+  refresh: '<path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6"/>',
+  leave: '<path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/>',
+  mode: '<path d="M3 8h18l-4-4m4 12H3l4 4"/>',
+  find: '<circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/>',
   arrow: '<path d="M4 12h15m-6-6 6 6-6 6"/>',
   chevron: '<path d="m6 9 6 6 6-6"/>',
   tune: '<path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/>',
@@ -305,7 +326,12 @@ function filters(grid) {
     trigger.focus({ preventScroll: true });
     window.removeEventListener("resize", position);
   }
-  if ($("#more")) $("#more").ontoggle = position;
+  if ($("#more")) {
+    $("#more").ontoggle = position;
+    $("#more").addEventListener("transitionend", () => {
+      if (panel.open) position();
+    });
+  }
   trigger.onclick = () => {
     for (const field of panel.querySelectorAll("[data-facet]"))
       field.value = facets[field.dataset.facet] || "";
@@ -335,6 +361,7 @@ function filters(grid) {
   panel.onclick = (e) => {
     const b = e.target.closest("button");
     if (!b) {
+      if (e.target !== panel || !e.detail) return;
       const rect = panel.getBoundingClientRect();
       if (
         e.clientX < rect.left ||
@@ -379,13 +406,13 @@ let purchases = false;
 function purchaseCard(x) {
   const c = x.contract;
   return `<article data-id="${x.id}"><small>Покупка №${x.id} / ${date(x.acceptance.stamp)}</small>
- <h2>${x.name} <span>v${c.version}</span></h2>
- <p>${c.delivery}　${c.total.toLocaleString("ru")} ₽<br>${c.license}<br>${c.support}</p>
- <div class="row">${btn("copy", "Скачать версию", true)}${btn("proof", "Документ JSON")}</div>
+ <h2>${x.name} <span>${c.total.toLocaleString("ru")} ₽</span></h2>
+ <p>${c.delivery} v${c.version}<br>${c.license}<br>${c.support}</p>
+ <div class="row">${btn("copy", c.manifest ? "Скачать комплект" : "Скачать версию", true)}${btn("proof", "Документ JSON")}</div>
  <small>Тестовое подтверждение Ed25519. Не счёт и не юридический сертификат.</small>
  ${packageInfo(c, true)}
  <details><summary>Состав и инструкция</summary>${c.manifest ? "В site.json входят все страницы. Сохраните их рядом под исходными именами." : "Только index.html."} Домен и хостинг не входят. Сверьте файл с документом и открытым ключом оператора. До проверки кода не открывайте HTML. Для размещения согласованной копии нужен корень статического хостинга с UTF-8. Обновления требуют отдельного соглашения.</details>
- <details><summary>Версия и проверка</summary>${separate(c.scope)}<br>${c.complete ? "Проверено в указанном объёме" : "Автотест"} ${c.coverage}<br>${c.checkedAt ? date(c.checkedAt) : ""}<br>SHA256 ${c.sha}<p>Подпись фиксирует содержимое, не гарантирует права или безопасность.</p>${x.history
+ <details><summary>Версия и проверка</summary>${separate(c.scope)}<br>${c.complete ? "Проверено в указанном объёме" : "Автотест"} ${c.coverage}<br>${c.checkedAt ? date(c.checkedAt) : ""}<br>${checksum(c.sha)}<p>Подпись фиксирует содержимое, не гарантирует права или безопасность.</p>${x.history
    .filter((h) => ["edit", "reserve", "send", "accept"].includes(h.action))
    .map((h) => `<p>v${h.version}　${labels[h.action]}<br>${date(h.time)}</p>`)
    .join("")}</details>
@@ -468,7 +495,7 @@ function card(x, full = false) {
     currentReport?.version === x.version
       ? ""
       : s || x.upload
-        ? `<details><summary>Версия и границы проверки</summary>${s ? separate(s.scope) + "<br>" + date(s.date) : "Файл в карантине"}<p>SHA256 ${(s || x.upload).sha}</p>Лицензии, зависимости, скорость и полная доступность не проверены.</details>`
+        ? `<details><summary>Версия и границы проверки</summary>${s ? separate(s.scope) + "<br>" + date(s.date) : "Файл в карантине"}${checksum((s || x.upload).sha)}Лицензии, зависимости, скорость и полная доступность не проверены.</details>`
         : "";
   return `<article data-id="${id}">${x.upload ? "" : preview}<small><span>${x.recipient ? "Приватно / Демо" : "Демо"}</span>　${data.designs[d][1]}　${labels[state]}</small>
  <h2>${name} <span>${cost}</span></h2>${seller}
@@ -498,10 +525,10 @@ function passport(r) {
   );
   return `<div class="passport"><h3>Технический паспорт v${r.version}${r.extended ? " / Extended" : ""}</h3>
  ${r.extended ? "<p>Приложение не запускалось. Расширенная проверка не завершена.</p>" : ""}
- <small>${r.controls[0].profile}　${r.manual ? "Рецензент" : "Автотест"}<br>Обязательные проверки ${r.coverage || "—"}</small>
+ <small>${r.controls[0].profile}　${r.manual ? "Рецензент" : "Автотест"}<br>Обязательные проверки <b>${r.coverage || "—"}</b></small>
  <p>${r.controls[0].profile === "Static" ? "Только разметка. Файл не запускался." : "Локальное демо на пяти ширинах."} Без оценки полной безопасности.</p>
- ${sets.map(({ key, title, rows }) => `<details class="group ${key === "failed" && rows.length ? "failed" : ""}" ${key === "failed" && rows.length ? "open" : ""}><summary>${title} <span>${rows.length}</span></summary>${rows.map((c) => `<p><b>${c.label}</b><br>${separate(c.evidence)}<br><small>${c.id}　${c.method === "auto" ? "Автоматически" : "Вручную"}　${c.importance}<br>${c.required ? "Обязательный" : "Дополнительный"}　${c.source || ""} ${c.date ? date(c.date) : ""}</small></p>`).join("")}</details>`).join("")}
- <details class="group meta"><summary>Технические данные</summary>${separate(r.scope)}<br>${r.matrixVersion || "Архив"}<p>${date(r.date)}<br>SHA256 ${r.sha}</p></details></div>`;
+ ${sets.map(({ key, title, rows }) => `<details class="group ${key === "failed" && rows.length ? "failed" : ""}" ${key === "failed" && rows.length ? "open" : ""}><summary>${title} <span>${rows.length}</span></summary>${rows.map((c) => `<p><b>${c.label}</b>${separate(c.evidence)}<small>${c.id}　${c.method === "auto" ? "Автоматически" : "Вручную"}　${c.importance}<br>${c.required ? "Обязательный" : "Дополнительный"}　${c.source || ""} ${c.date ? date(c.date) : ""}</small></p>`).join("")}</details>`).join("")}
+ <details class="group meta"><summary>Технические данные</summary>${separate(r.scope)}<br>${r.matrixVersion || "Архив"}<p>${date(r.date)}</p>${checksum(r.sha)}</details></div>`;
 }
 function reports(x) {
   return [...(x.reports || []), ...(x.candidate ? [x.candidate] : [])]
@@ -601,10 +628,10 @@ function actions(x) {
         : null;
   const terms = x.offer || x.contract;
   const quote = terms
-    ? `<div class="quote"><b>${terms.legacy ? "Старый заказ" : x.offer ? "Условия тестовой покупки" : "Условия заказа"} №${x.id}</b><p>${terms.delivery} v${terms.version}<br>${terms.license}<br>${terms.support}<br>Комиссия ${terms.fee} ₽. Итого ${terms.total} ₽</p><small>На приёмку ${terms.hours} ч с момента передачи. После срока доступны правки и спор. Списаний нет.</small><details><summary>Проверяемая версия</summary>${separate(terms.scope || "Нет отчёта")}<br>Покрытие ${terms.coverage}<br>SHA256 ${terms.sha}</details>${x.offer ? '<label><input type="checkbox" id="agree"> Принимаю условия теста</label>' : ""}</div>`
+    ? `<div class="quote"><b>${terms.legacy ? "Старый заказ" : x.offer ? "Условия тестовой покупки" : "Условия заказа"} №${x.id}</b><dl><dt>Поставка</dt><dd>${terms.delivery} v${terms.version}</dd><dt>Лицензия</dt><dd>${terms.license}</dd><dt>Поддержка</dt><dd>${terms.support}</dd><dt>Комиссия</dt><dd>${terms.fee} ₽</dd><dt>Итого</dt><dd>${terms.total.toLocaleString("ru")} ₽</dd></dl><small>На приёмку ${terms.hours} ч с момента передачи. После срока доступны правки и спор. Списаний нет.</small><details><summary>Проверяемая версия</summary>${separate(terms.scope || "Нет отчёта")}<br>Покрытие ${terms.coverage}<br>${checksum(terms.sha)}</details>${x.offer ? '<label><input type="checkbox" id="agree"> Принимаю условия теста</label>' : ""}</div>`
     : "";
   const support = x.help
-    ? `<p>Заявка №${x.id} / ${x.help.status === "open" ? "Открыта" : "Есть ответ"}<br>${x.help.stamp ? date(x.help.stamp) : ""} ${x.help.question}<br>${x.help.answer ? date(x.help.answered) + " " + x.help.answer : ""}</p>`
+    ? `<p class="support">Заявка №${x.id} / ${x.help.status === "open" ? "Открыта" : "Есть ответ"}<br>${x.help.stamp ? date(x.help.stamp) : ""} ${x.help.question}<br>${x.help.answer ? date(x.help.answered) + " " + x.help.answer : ""}</p>`
     : "";
   if (
     a.some((k) =>
@@ -662,11 +689,11 @@ function actions(x) {
       .join("") +
     (role === "buyer" ? btn("write", "Написать продавцу") : "") +
     "</div>" +
-    "<details><summary>Частые вопросы</summary>Деньги не списываются. Продавец передаёт один HTML. До конца приёмки можно скачать ещё раз. После приёмки откройте «Мои покупки». До передачи можно отменить резерв. После передачи спор разбирает куратор. Срок ответа не гарантируется.</details>" +
+    "<details><summary>Частые вопросы</summary>Деньги не списываются. Продавец передаёт HTML или комплект страниц. До конца приёмки можно скачать ещё раз. После приёмки откройте «Мои покупки». До передачи можно отменить резерв. После передачи спор разбирает куратор. Срок ответа не гарантируется.</details>" +
     x.history
       .map(
         (h) =>
-          `<p>${date(h.time)}<br>${labels[h.role]} — ${labels[h.action]}</p>`,
+          `<p class="history"><time>${date(h.time)}</time>${labels[h.role]} — ${labels[h.action]}</p>`,
       )
       .join("")
   );
@@ -809,7 +836,7 @@ function historyFor(item, peer) {
   return data.mail.filter((m) => m.item === item && m.peer === peer).reverse();
 }
 function bubbles(messages, name) {
-  return `${messages.map((m) => `<p class="bubble"><b>${m.sender === data.me.uid ? "Вы" : name}</b><br>${escapeText(m.body)}${m.filename ? `<br><button data-a="note" data-mid="${m.mid}">Скачать ${escapeText(m.filename)}</button>` : ""}<br><small>v${m.version}　${date(m.stamp)}　${m.seen ? "Прочитано" : "Не прочитано"}</small></p>`).join("")}`;
+  return `${messages.map((m) => `<p class="bubble ${m.sender === data.me.uid ? "mine" : ""}"><b>${m.sender === data.me.uid ? "Вы" : name}</b>${escapeText(m.body)}${m.filename ? `<br><button data-a="note" data-mid="${m.mid}">Скачать ${escapeText(m.filename)}</button>` : ""}<small>v${m.version}　${date(m.stamp)}　${m.seen ? "Прочитано" : "Не прочитано"}</small></p>`).join("")}`;
 }
 function badge() {
   const count = data.unread;
@@ -913,7 +940,7 @@ function conversation() {
   $("form").onsubmit = async (e) => {
     e.preventDefault();
     const button = e.currentTarget.querySelector("button");
-    button.disabled = true;
+    busy(button, true);
     try {
       const f = $("#noteFile").files[0];
       if (f && f.size > 8192) throw Error("Лимит 8 КиБ");
@@ -936,10 +963,72 @@ function conversation() {
       });
       await load();
     } catch (error) {
-      button.disabled = false;
+      busy(button, false);
       alert(error.message);
     }
   };
+}
+function moveBar() {
+  const nav = $("nav"),
+    active = $("nav [aria-current]");
+  const width = active ? Math.min(48, active.offsetWidth * 0.6) : 0;
+  nav.style.setProperty("--bar", width + "px");
+  if (active)
+    nav.style.setProperty(
+      "--left",
+      active.offsetLeft + (active.offsetWidth - width) / 2 + "px",
+    );
+}
+window.addEventListener("resize", moveBar);
+document.fonts.ready.then(moveBar);
+const menu = $("#demo"),
+  summary = $("#demo summary");
+for (const [id, k] of [
+  ["refresh", "refresh"],
+  ["logout", "leave"],
+])
+  $("#" + id).insertAdjacentHTML("afterbegin", icon(k));
+function closeMenu() {
+  menu.open = false;
+  summary.focus({ preventScroll: true });
+}
+menu.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && menu.open) {
+    e.preventDefault();
+    closeMenu();
+  }
+  if (!["ArrowDown", "ArrowUp"].includes(e.key)) return;
+  e.preventDefault();
+  menu.open = true;
+  const rows = [...menu.querySelectorAll("button:not([hidden])")];
+  const index = rows.indexOf(document.activeElement);
+  rows[
+    (index + (e.key === "ArrowDown" ? 1 : index < 0 ? 0 : -1) + rows.length) %
+      rows.length
+  ].focus();
+});
+document.addEventListener("click", (e) => {
+  if (menu.open && !menu.contains(e.target)) {
+    if (
+      document.activeElement === document.body ||
+      menu.contains(document.activeElement)
+    )
+      closeMenu();
+    else menu.open = false;
+  }
+});
+menu.addEventListener("focusout", (e) => {
+  if (e.relatedTarget && !menu.contains(e.relatedTarget)) menu.open = false;
+});
+function busy(button, on) {
+  button.disabled = on;
+  button.setAttribute("aria-busy", String(on));
+}
+let feedback;
+function notify(message) {
+  clearTimeout(feedback);
+  $(".notice").textContent = message;
+  feedback = setTimeout(() => ($(".notice").textContent = ""), 1600);
 }
 function render() {
   schedule();
@@ -949,7 +1038,7 @@ function render() {
     buyer = role === "buyer";
   $("#role").textContent = data.me.name + " / " + labels[role];
   $("#mode").hidden = !data.me.member;
-  $("#mode").textContent = buyer ? "Мои продажи" : "К покупкам";
+  $("#mode").innerHTML = icon("mode") + (buyer ? "Мои продажи" : "К покупкам");
   const tabs = buyer
     ? ["Сайты", "Избранное", "Сравнить", "Сделки"]
     : role === "seller"
@@ -967,6 +1056,11 @@ function render() {
     )
     .join("");
 
+  $("nav").insertAdjacentHTML(
+    "beforeend",
+    '<span class="track" aria-hidden="true"></span>',
+  );
+  moveBar();
   badge();
   if (thread) return conversation();
   if (inbox) return openInbox();
@@ -1015,6 +1109,9 @@ HTML для статического хостинга, без домена, се
     const key = crypto.randomUUID();
     $("form").onsubmit = async (e) => {
       e.preventDefault();
+      const submit = e.currentTarget.querySelector("button");
+      if (submit.disabled) return;
+      busy(submit, true);
       const p = Object.fromEntries(new FormData(e.target));
       try {
         selected = (
@@ -1032,6 +1129,8 @@ HTML для статического хостинга, без домена, се
         await load();
       } catch (e) {
         alert(e.message);
+      } finally {
+        busy(submit, false);
       }
     };
     return;
@@ -1041,7 +1140,7 @@ HTML для статического хостинга, без домена, се
     !items.some((x) => inTab(x) && data.designs[x.design][1] === filter)
   )
     filter = "";
-  main.innerHTML += `<div class="row search"><div class="query"><input type="search" aria-label="Найти сайт" placeholder="Найти сайт"><span aria-hidden="true" class="hint"></span></div>
+  main.innerHTML += `<div class="row search"><div class="query">${icon("find")}<input type="search" aria-label="Найти сайт" placeholder="Найти сайт"><span aria-hidden="true" class="hint"></span></div>
  <button id="filter" aria-label="Фильтры" aria-haspopup="dialog" aria-controls="filters" aria-expanded="false">${icon("tune")}<span aria-hidden="true"></span></button></div>
  <dialog id="filters" aria-label="Фильтры">
  <div class="panelHead"><h2 id="filterTitle">Ниши</h2><button id="closeFilters" aria-label="Закрыть">${icon("close")}</button></div>
@@ -1108,16 +1207,50 @@ async function load() {
   render();
 }
 $("#refresh").onclick = () => {
-  $("#demo").open = false;
+  closeMenu();
   load().catch(() => alert("Не удалось обновить. Проверьте локальный сервер."));
 };
 let interaction = 0;
 document.onclick = async (e) => {
+  const button = e.target.closest("button");
+  const a = button?.dataset.a;
+  if (!a || button.disabled) return;
+  if (
+    a === "tab" &&
+    button.dataset.tab === tab &&
+    !thread &&
+    !inbox &&
+    !selected &&
+    !purchases
+  )
+    return;
+  if (destructive.has(a) && !confirm(button.textContent.trim() + "?")) return;
   const current = ++interaction;
-  const a = e.target.closest("button")?.dataset.a;
-  if (!a) return;
+  const showBusy = ![
+    "tab",
+    "open",
+    "back",
+    "fav",
+    "compare",
+    "mobile",
+    "reset",
+    "drive",
+    "thread",
+  ].includes(a);
+  if (showBusy) busy(button, true);
   const id = Number(e.target.closest("article")?.dataset.id);
   try {
+    if (a === "clipboard") {
+      const code = button.previousElementSibling;
+      try {
+        await navigator.clipboard.writeText(code.textContent);
+        notify("Скопировано");
+      } catch {
+        window.getSelection().selectAllChildren(code);
+        notify("Скопируйте выделенный текст");
+      }
+      return;
+    }
     if (a === "older") {
       const view = thread;
       const older = await api("older", { id: data.mail.at(-1).mid });
@@ -1358,6 +1491,8 @@ document.onclick = async (e) => {
     if (a === "open") $("button[data-a=back]").focus({ preventScroll: true });
   } catch (e) {
     alert(e.message);
+  } finally {
+    if (showBusy) busy(button, false);
   }
 };
 $("#mode").onclick = () => {
@@ -1367,6 +1502,8 @@ $("#mode").onclick = () => {
   location.reload();
 };
 $("#logout").onclick = async () => {
+  if (!confirm("Выйти из тестового профиля? Понадобится новое приглашение."))
+    return;
   stopped = true;
   pause();
   try {
