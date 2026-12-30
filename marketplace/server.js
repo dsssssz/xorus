@@ -5,13 +5,21 @@ import { analyze, decode } from "./intake.js";
 import { inspect, designs, hash } from "./fixtures.js";
 import { accounts, migrate } from "./accounts.js";
 import { join } from "node:path";
-import { chmodSync } from "node:fs";
+import { chmodSync, mkdirSync } from "node:fs";
 process.umask(0o077);
 const dir = process.env.PILOT_DIR || ".local";
+mkdirSync(dir, { recursive: true, mode: 0o700 });
 const dbPath = process.env.PILOT_DIR
   ? join(dir, "pilot.sqlite")
   : "pilot.sqlite";
 let fixtures = await inspect();
+let running;
+async function refreshFixtures() {
+  running ??= inspect().finally(() => {
+    running = null;
+  });
+  fixtures = await running;
+}
 const db = new Database(process.env.TEST_MEMORY === "1" ? ":memory:" : dbPath);
 db.run("create table if not exists items(id integer primary key, data text)");
 if (process.env.TEST_MEMORY !== "1") chmodSync(dbPath, 0o600);
@@ -383,18 +391,33 @@ const mutate = db.transaction((user, p) => {
         ["Один проект", "Свободная адаптация"].includes(p.license) &&
         typeof p.external === "boolean",
     );
+    requireOk(typeof p.key === "string" && /^[a-f0-9-]{36}$/.test(p.key));
+    const fingerprint = hash(
+      JSON.stringify([
+        p.name.trim(),
+        p.price,
+        design,
+        p.external,
+        p.license,
+        p.profile === "extended",
+        p.file?.bytes,
+      ]),
+    );
     const existing = db
       .query(
-        "select id from items where json_extract(data,'$.key')=? AND json_extract(data,'$.owner')=?",
+        "select id,json_extract(data,'$.fingerprint') as fingerprint from items where json_extract(data,'$.key')=? AND json_extract(data,'$.owner')=?",
       )
       .get(p.key, uid);
-    if (existing) return existing.id;
-    requireOk(typeof p.key === "string" && /^[a-f0-9-]{36}$/.test(p.key));
+    if (existing) {
+      requireOk(existing.fingerprint === fingerprint);
+      return existing.id;
+    }
     return insert({
       ...item(p.name.trim(), p.price, design, p.external, p.license),
       owner: uid,
       extended: p.external && p.profile === "extended",
       key: p.key,
+      fingerprint,
       upload: design === 4 ? attach(p, 1, uid) : null,
     });
   }
@@ -648,7 +671,8 @@ Bun.serve({
                 .query(
                   "SELECT id,json_extract(data,'$.name') AS name,json_extract(data,'$.rating.score') AS score,json_extract(data,'$.rating.text') AS text FROM items WHERE json_extract(data,'$.owner')=? AND json_extract(data,'$.state')='done'",
                 )
-                .all(m.uid),
+                .all(m.uid)
+                .map((s) => (s.score ? s : {})),
             })),
           designs: [
             ...designs.map((d) => d.slice(0, 2)),
@@ -662,6 +686,7 @@ Bun.serve({
               if (!visible(x, role, uid)) return [];
               const v = view(id, x, role);
               delete v.key;
+              delete v.fingerprint;
               return [v];
             }),
         });
@@ -718,9 +743,10 @@ Bun.serve({
         p.action === "submit" &&
         read(p.id)?.owner === uid &&
         !read(p.id)?.upload &&
+        rules.submit[1].split(" ").includes(read(p.id)?.state) &&
         read(p.id)?.rev === p.rev
       )
-        fixtures = await inspect();
+        await refreshFixtures();
       requireOk(auth.active(user.key));
       return json({ id: mutate.immediate(user, p) });
     } catch {

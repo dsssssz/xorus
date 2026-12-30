@@ -75,6 +75,7 @@ export function mailbox(db, read, check) {
         kind === "member" &&
         typeof p.peer === "string" &&
         p.peer !== uid &&
+        p.peer !== "system" &&
         p.version === x.version,
     );
     const seller = x.owner === uid;
@@ -101,6 +102,7 @@ export function mailbox(db, read, check) {
     if (prev) {
       check(
         prev.item === p.id &&
+          prev.version === p.version &&
           prev.recipient === p.peer &&
           prev.body === p.message,
       );

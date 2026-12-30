@@ -408,7 +408,6 @@ try {
   console.log(
     "PASS bad artifact, redaction, blocked publication, stale SHA, retest, private evidence",
   );
-  await show(b, "XORUS Demo");
   await b.reload();
   await trigger.click();
   await b.locator("#more summary").click();
@@ -431,6 +430,7 @@ try {
   console.log(
     "PASS combined budget, scope, license, stack, verification and empty-state reset",
   );
+  await show(b, "XORUS Demo");
   const third = await open("third");
   await third.locator("#demo summary").click();
   await click(third, "Мои продажи");
