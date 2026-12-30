@@ -84,7 +84,7 @@ button:hover {
   box-shadow: inset 0 0 0 1px #445;
 }
 button.primary {
-  background: #34536f;
+  background: #303136;
   color: white;
 }
 nav button {
@@ -120,7 +120,7 @@ img.mobile {
   max-width: 390px;
 }
 em {
-  color: #087365;
+  color: #37383b;
   font-style: normal;
   font-weight: 600;
 }
@@ -150,4 +150,40 @@ article .row {
 }
 button:disabled {
   opacity: 0.5;
+}
+button {
+  min-height: 44px;
+  min-width: 44px;
+}
+.grid article {
+  margin: 0;
+}
+.grid p {
+  margin: 8px 0;
+  font-size: 13px;
+}
+main > p {
+  margin: 4px 0 8px;
+}
+main > details {
+  padding: 10px;
+}
+h1 {
+  margin-top: 12px;
+}
+.grid {
+  margin-top: 12px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  button {
+    transition:
+      background 0.15s,
+      transform 0.15s;
+  }
+  button:active {
+    transform: scale(0.97);
+  }
+}
+main[aria-busy] {
+  opacity: 0.65;
 }

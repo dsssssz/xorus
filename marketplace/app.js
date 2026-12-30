@@ -73,7 +73,7 @@ function card(x, full = false) {
 <small>ДЕМО · ${data.designs[d][1]} · ${labels[state]}</small>
 <h2>${name} ${x.external ? "· Вне площадки" : "· " + price.toLocaleString("ru") + " ₽"}</h2>
 <div>Исходник HTML/CSS · Без поддержки</div><small>${x.license} · Без домена и хостинга</small>
-<p>${s ? `<em>✓ ${x.status}</em> · ${date(s.date)}<br><small>${s.scope} · ${s.manual ? "С рецензентом" : "Автотест демо"}</small>` : x.status}</p>
+<p>${s && !full ? `<em>✓ Standard v1 · ${new Date(s.date).toLocaleDateString("ru")}</em><br><small>HTML, ссылки, 5 ширин · ${s.manual ? "Рецензент" : "Автотест"}</small>` : s ? `<em>✓ ${x.status}</em> · ${date(s.date)}<br><small>${s.scope} · ${s.manual ? "С рецензентом" : "Автотест демо"}</small>` : x.status}</p>
 ${
   full
     ? `<p>Поставка v${x.version} · index.html со стилями. Сохраните файл в корне статического хостинга. Демо доступно только как снимок. Сервера и формы нет.</p>
@@ -243,10 +243,16 @@ index.html · статический хостинг · без домена, се
   grid();
 }
 async function load() {
-  data = await api("list");
+  main.setAttribute("aria-busy", "true");
+  try {
+    data = await api("list");
+  } finally {
+    main.removeAttribute("aria-busy");
+  }
   render();
 }
-$("#refresh").onclick = load;
+$("#refresh").onclick = () =>
+  load().catch(() => alert("Не удалось обновить. Проверьте локальный сервер."));
 document.onclick = async (e) => {
   const a = e.target.dataset.a;
   if (!a) return;
