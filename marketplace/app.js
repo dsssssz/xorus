@@ -634,17 +634,101 @@ const notices = {
   cancel: "Заказ отменён",
   resolve: "Поддержка ответила",
 };
+function historyFor(item, peer) {
+  return data.mail.filter((m) => m.item === item && m.peer === peer).reverse();
+}
+function bubbles(messages, name) {
+  return `${messages.map((m) => `<p class="bubble"><b>${m.sender === data.me.uid ? "Вы" : name}</b><br>${escapeText(m.body)}<br><small>v${m.version}　${date(m.stamp)}　${m.seen ? "Прочитано" : "Не прочитано"}</small></p>`).join("")}`;
+}
+function badge() {
+  const count = data.mail.filter(
+    (m) => m.recipient === data.me.uid && !m.seen,
+  ).length;
+  $("#inbox").hidden = false;
+  $("#inbox").textContent = "Входящие" + (count ? " " + count : "");
+}
+let timer,
+  pending,
+  delay = 2000,
+  stopped = false;
+function pause() {
+  clearTimeout(timer);
+  pending?.abort();
+  pending = null;
+}
+function schedule() {
+  pause();
+  if (!stopped && data && sessionStorage.token && !document.hidden)
+    timer = setTimeout(syncMail, delay);
+}
+async function syncMail() {
+  if (stopped || document.hidden || !sessionStorage.token) return;
+  const task = (pending = new AbortController());
+  const timeout = setTimeout(() => task.abort(), 8000);
+  try {
+    const response = await fetch("/api", {
+      method: "POST",
+      headers: {
+        Authorization: sessionStorage.token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ action: "mail" }),
+      signal: task.signal,
+    });
+    if (task !== pending) return;
+    if (response.status === 403) {
+      if (++denied >= 3) {
+        stopped = true;
+        sessionStorage.clear();
+        location.reload();
+        return;
+      }
+    }
+    if (!response.ok) throw Error();
+    const mail = await response.json();
+    if (task !== pending || document.hidden) return;
+    delay = 2000;
+    denied = 0;
+    if (JSON.stringify(mail) === JSON.stringify(data.mail)) return;
+    data.mail = mail;
+    badge();
+    if (!thread && !inbox) return;
+    const top = main.scrollTop;
+    if (thread) {
+      const history = $("#history");
+      const html = bubbles(historyFor(thread.item, thread.peer), thread.name);
+      if (history && history.innerHTML !== html) history.innerHTML = html;
+    } else {
+      const focused = document.activeElement?.dataset;
+      openInbox();
+      if (focused?.a) {
+        const next = focused.mid
+          ? main.querySelector('[data-mid="' + focused.mid + '"]')
+          : main.querySelector('[data-a="' + focused.a + '"]');
+        next?.focus({ preventScroll: true });
+      }
+    }
+    main.scrollTop = top;
+  } catch {
+    if (task === pending) delay = Math.min(30000, delay * 2);
+  } finally {
+    clearTimeout(timeout);
+    if (task === pending) schedule();
+  }
+}
+let denied = 0;
+document.addEventListener("visibilitychange", schedule);
+addEventListener("pagehide", pause);
+addEventListener("pageshow", schedule);
 function conversation() {
   const { item, peer, title, name } = thread;
-  const messages = data.mail
-    .filter((m) => m.item === item && m.peer === peer)
-    .reverse();
+  const messages = historyFor(item, peer);
   const listing = data.items.find((x) => x.id === item);
   const canSend = listing
     ? listing.state === "live" ||
       listing.buyer === (listing.owner === data.me.uid ? peer : data.me.uid)
     : messages.at(-1)?.canReply;
-  main.innerHTML = `<section class="messages">${btn("back", "← Назад")}<h2>${title} / ${name}</h2>${messages.map((m) => `<p class="bubble"><b>${m.sender === data.me.uid ? "Вы" : name}</b><br>${escapeText(m.body)}<br><small>v${m.version}　${date(m.stamp)}　${m.seen ? "Прочитано" : "Не прочитано"}</small></p>`).join("")}${canSend ? '<form><label>Сообщение<textarea required maxlength="700" rows="3"></textarea></label><button class="primary">Отправить</button></form>' : "Переписка закрыта"}</section>`;
+  main.innerHTML = `<section class="messages">${btn("back", "← Назад")}<h2>${title} / ${name}</h2><div id="history" aria-live="polite">${bubbles(messages, name)}</div>${canSend ? '<form><label>Сообщение<textarea required maxlength="700" rows="3"></textarea></label><button class="primary">Отправить</button></form>' : "Переписка закрыта"}</section>`;
   if (!canSend) return;
   const nonce = crypto.randomUUID();
   $("form").onsubmit = async (e) => {
@@ -667,6 +751,7 @@ function conversation() {
   };
 }
 function render() {
+  schedule();
   disposeHints?.();
   disposeHints = undefined;
   const { role, items } = data,
@@ -691,11 +776,7 @@ function render() {
     )
     .join("");
 
-  const count = data.mail.filter(
-    (m) => m.recipient === data.me.uid && !m.seen,
-  ).length;
-  $("#inbox").hidden = false;
-  $("#inbox").textContent = "Входящие" + (count ? " " + count : "");
+  badge();
   if (thread) return conversation();
   if (inbox) return openInbox();
   const x = items.find((i) => i.id === selected);
@@ -797,6 +878,7 @@ index.html, статический хостинг, без домена, серв
   grid();
 }
 async function load() {
+  pause();
   main.setAttribute("aria-busy", "true");
   if (!data) main.textContent = "Загрузка каталога…";
   try {
@@ -804,6 +886,7 @@ async function load() {
     fav = JSON.parse(localStorage.getItem("fav-" + data.me.uid) || "[]");
   } finally {
     main.removeAttribute("aria-busy");
+    schedule();
   }
   render();
 }
@@ -955,10 +1038,14 @@ document.onclick = async (e) => {
   }
 };
 $("#mode").onclick = () => {
+  stopped = true;
+  pause();
   sessionStorage.mode = data.role === "buyer" ? "seller" : "buyer";
   location.reload();
 };
 $("#logout").onclick = async () => {
+  stopped = true;
+  pause();
   try {
     await api("logout");
   } finally {

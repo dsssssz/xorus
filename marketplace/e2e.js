@@ -437,19 +437,59 @@ try {
     "third",
   );
   assert.equal(await get("third", 5), undefined);
+  assert.notEqual(b.context(), s.context());
+  await s.locator("#inbox").click();
+  await wait(s, "Последние 250");
+  const before = await s.locator("#inbox").textContent();
+  let polls = 0;
+  s.on("request", (req) => {
+    if (req.postData()?.includes('"action":"mail"')) polls++;
+  });
+  await s.evaluate(() => {
+    Object.defineProperty(document, "hidden", {
+      configurable: true,
+      value: true,
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  const paused = polls;
   await click(b, "Написать продавцу");
   await b.fill("textarea", "Есть ли инструкция для <index.html>?");
   await click(b, "Отправить");
   await wait(b, "Есть ли инструкция");
-  await s.locator("#inbox").click();
+
+  await s.waitForTimeout(2300);
+  assert.equal(polls, paused);
+  assert.equal(await s.locator("[data-mid]").count(), 0);
+  await s.evaluate(() => {
+    delete document.hidden;
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
   await s.locator("[data-mid]").first().waitFor();
+  assert.notEqual(await s.locator("#inbox").textContent(), before);
   await shot(s, "mail");
   await click(s, "Отметить прочитанными");
   await s.locator("[data-mid]").first().click();
   await wait(s, "Есть ли инструкция");
+  await b.locator(".bubble small").filter({ hasText: "Прочитано" }).waitFor();
+  await b.fill("textarea", "Мой черновик");
+  await b.locator("textarea").evaluate((el) => el.setSelectionRange(2, 5));
   await s.fill("textarea", "Да, в карточке есть инструкция по размещению.");
   await click(s, "Отправить");
   await wait(s, "Да, в карточке");
+  await wait(b, "Да, в карточке");
+  assert.deepEqual(
+    await b
+      .locator("textarea")
+      .evaluate((el) => [
+        el.value,
+        el.selectionStart,
+        el.selectionEnd,
+        el === document.activeElement,
+      ]),
+    ["Мой черновик", 2, 5, true],
+  );
+  await shot(b, "live");
   await shot(s, "dialog");
   const msg = {
     message: "Спасибо за ответ",
@@ -462,6 +502,14 @@ try {
     api("buyer", "message", 4, msg),
   ]);
   assert.equal(pair[0].mid, pair[1].mid);
+  await wait(s, "Спасибо за ответ");
+  assert.equal(
+    await s.locator(".bubble").filter({ hasText: "Спасибо за ответ" }).count(),
+    1,
+  );
+  console.log(
+    "PASS live inbox and unread counter, hidden pause, receipt, draft and selection, duplicate-free conversation",
+  );
   for (const who of ["third", "admin", "reviewer"]) {
     assert(
       !(await api(who, "list")).mail.some(
