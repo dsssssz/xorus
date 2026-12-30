@@ -27,7 +27,20 @@ export const stages = {
   lost: "Без заказа",
 };
 export type Stage = keyof typeof stages;
+export const sourceActions = {
+  offerSource: "Предложить передачу исходников",
+  revokeSource: "Отозвать приглашение",
+  claimSource: "Принять владение",
+};
+export type SourceAction = keyof typeof sourceActions;
+export type Repository = {
+  version: number;
+  digest: string;
+  expires: number;
+  accepted: number;
+};
 export const actions = {
+  ...sourceActions,
   qualify: "Подтвердить потребность",
   skip: "Завершить без заказа",
   brief: "Утвердить бриф",
@@ -241,6 +254,7 @@ export type Attachment = {
   revoked: number;
 };
 export type Job = {
+  repository?: Repository;
   files?: Attachment[];
   id: number;
   stage: Stage;
@@ -248,7 +262,12 @@ export type Job = {
   title: string;
   sector: string;
   events: Event[];
-  company?: { city: string; contact: string; problem: string };
+  company?: {
+    recipient: string;
+    city: string;
+    contact: string;
+    problem: string;
+  };
   talent?: Talent[];
   brief?: Brief;
   budget?: number;

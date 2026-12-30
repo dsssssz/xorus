@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 const backupKey = randomBytes(32);
 import assert from "node:assert/strict";
 import { createStand } from "../studio/stand";
@@ -306,6 +306,7 @@ await act("maker", "submit", {
 });
 await act("manager", "pass", { confirmed: true });
 await act("client", "change", { note: notes.change[0] }, 409);
+await act("manager", "offerSource", { confirmed: true }, 403);
 await act("client", "accept", { confirmed: true });
 await act("manager", "deliver", { checks: [true] }, 400);
 await act("manager", "deliver", { checks: checks.map(() => true) }, 409);
@@ -323,7 +324,99 @@ assert.equal(await download.text(), artifact.body);
 now += 3600000;
 await file("client", "/2", 404);
 await file("manager", "/2/release", 200);
-await act("manager", "deliver", { checks: checks.map(() => true) });
+const confirmed = { confirmed: true };
+const deliver = { checks: checks.map(() => true) };
+await act("manager", "deliver", deliver, 409);
+await act("maker", "offerSource", confirmed, 403);
+await act(
+  "manager",
+  "offerSource",
+  { ...confirmed, url: "https://example.invalid" },
+  400,
+);
+const offerCommand = command("offerSource", confirmed);
+await api("manager", 200, offerCommand);
+await api("manager", 200, offerCommand);
+[job] = await api("manager");
+assert.equal(job.rev, offerCommand.rev + 1);
+assert.equal(job.company!.recipient, "Учебный клиент 1");
+await act("manager", "offerSource", confirmed, 409);
+const digest = job.repository!.digest;
+const claim = { ...confirmed, digest };
+assert.equal(job.repository!.version, 3);
+assert.equal((await api("maker"))[0].repository, undefined);
+assert.equal((await api("admin"))[0].repository, undefined);
+assert.throws(() =>
+  db.run("UPDATE pilot_repositories SET source='replacement'"),
+);
+async function source(actor: string, status: number, hash = digest, id = 1) {
+  const res = await handle(
+    new Request("http://localhost/api/studio/" + id + "/source/" + hash, {
+      headers: { Authorization: "Bearer " + tokens[actor] },
+    }),
+  );
+  assert.equal(res.status, status, actor + " source");
+  calls++;
+  return res;
+}
+for (const actor of [
+  "admin",
+  "manager",
+  "maker",
+  "client2",
+  "alternate",
+  "othermanager",
+])
+  await source(actor, 404);
+await source("unknown", 401);
+db.run(
+  "UPDATE pilot_members SET active=0 WHERE uid=(SELECT client FROM pilot_jobs WHERE id=1)",
+);
+await source("client", 403);
+db.run(
+  "UPDATE pilot_members SET active=1 WHERE uid=(SELECT client FROM pilot_jobs WHERE id=1)",
+);
+await source("client", 404, digest, 2);
+await source("client", 404, "0".repeat(64));
+await act("client2", "claimSource", claim, 404);
+await act("manager", "claimSource", claim, 403);
+await act("client", "claimSource", claim, 409);
+await act("client", "revokeSource", claim, 403);
+const entry = await source("client", 200);
+assert.equal(
+  entry.headers.get("Content-Disposition"),
+  'attachment; filename="index.html"',
+);
+assert.equal(entry.headers.get("Content-Type"), "application/octet-stream");
+const html = await entry.text();
+assert.equal(createHash("sha256").update(html).digest("hex"), digest);
+assert.match(html, /Подборка сезона/);
+assert.match(html, /Content-Security-Policy/);
+assert.doesNotMatch(html, /example.invalid|<script|<form|2490000|1400000/i);
+snapshot(dir, root + "/pending", backupKey);
+snapshot(root + "/pending", root + "/cancelled", backupKey, true);
+const cold = await createStand(root + "/cancelled", () => now);
+assert.deepEqual(
+  cold.db.one("SELECT expires,downloaded FROM pilot_repositories"),
+  { expires: 0, downloaded: 0 },
+);
+await cold.close();
+await act("manager", "revokeSource", claim);
+await source("client", 404);
+await act("client", "claimSource", claim, 409);
+await act("manager", "offerSource", confirmed);
+await act("client", "claimSource", claim, 409);
+now += 72 * 3600000;
+await source("client", 404);
+await act("client", "claimSource", claim, 409);
+await act("manager", "offerSource", confirmed);
+await source("client", 200);
+await act("client", "claimSource", { ...claim, digest: "0".repeat(64) }, 409);
+await act("client", "claimSource", claim);
+await act("manager", "revokeSource", claim, 409);
+await act("manager", "deliver", deliver, 409);
+await file("manager", "/2/release", 200);
+await act("manager", "deliver", deliver);
 await file("manager", "/2/revoke", 200);
 await file("client", "/2", 404);
 await act("client", "receipt", { confirmed: true }, 409);
@@ -349,6 +442,10 @@ assert.equal(
     .stage,
   "delivered",
 );
+assert.deepEqual(
+  restored.db.one("SELECT accepted,digest FROM pilot_repositories"),
+  { accepted: now, digest },
+);
 await restored.close();
 await act("client", "receipt", { confirmed: true });
 await act("manager", "close", {}, 409);
@@ -356,6 +453,11 @@ now += 7 * 86400000;
 await act("manager", "defect", { note: notes.defect[0] }, 409);
 await act("manager", "close");
 assert.equal(job.stage, "closed");
+assert.equal(await (await source("client", 200)).text(), html);
+assert.equal(
+  db.one("SELECT count(*) n FROM pilot_audit WHERE action='source.download'").n,
+  3,
+);
 assert.equal(
   db.one("SELECT stage FROM radar_companies WHERE id=1").stage,
   "closed",
@@ -417,7 +519,7 @@ db.run("DELETE FROM sessions WHERE token=?", tokens.manager);
 await api("manager", 401);
 assert.equal(
   db.one(
-    "SELECT count(*) n FROM pilot_audit WHERE project=1 AND action<>'file.download'",
+    "SELECT count(*) n FROM pilot_audit WHERE project=1 AND action NOT IN ('file.download','source.download')",
   ).n,
   job.rev,
 );

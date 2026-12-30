@@ -1,3 +1,4 @@
+import { Repository } from "./repository";
 import { Attachments, type Transfer } from "./attachments";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -78,12 +79,19 @@ function Details({
   transfer: Transfer;
 }) {
   const [index, set] = useState(j.versions.length - 1);
+  const pendingSource =
+    ["accepted", "delivered"].includes(j.stage) && !j.repository?.accepted;
   const available = (flow[j.stage][role] ?? []).filter(
-    (a) => !(a === "defect" && j.stage === "warranty" && j.end! <= Date.now()),
+    (a) =>
+      !(pendingSource && (a === "deliver" || a === "receipt")) &&
+      !(a === "defect" && j.stage === "warranty" && j.end! <= Date.now()),
   );
-  const waiting = Object.keys(flow[j.stage])
-    .map((k) => roles[k as Role])
-    .join(", ");
+  const waiting =
+    pendingSource && j.repository
+      ? roles.client
+      : Object.keys(flow[j.stage])
+          .map((k) => roles[k as Role])
+          .join(", ");
   const progress = Math.round(
     (Object.keys(stages).indexOf(j.stage) * 100) /
       (Object.keys(stages).length - 2),
@@ -184,6 +192,9 @@ function Details({
       )}
       {j.versions.length > 0 && <Versions job={j} index={index} set={set} />}
       <Attachments job={j} role={role} transfer={transfer} />
+      {index === j.versions.length - 1 && (
+        <Repository job={j} role={role} send={send} transfer={transfer} />
+      )}
       {j.handoff && (
         <section>
           <h2>Комплект передан</h2>
@@ -195,23 +206,31 @@ function Details({
           )}
         </section>
       )}
-      <section className="steps">
-        <div className="eyebrow">
-          {available.length
-            ? "Следующий шаг"
-            : waiting
-              ? "Ожидание · " + waiting
-              : "Завершено"}
-        </div>
-        {j.events.at(-1)?.note && <p>Комментарий · {j.events.at(-1)?.note}</p>}
-        {!available.length && waiting && (
-          <p>Обновите проект после ответа участника.</p>
-        )}
-        {index === j.versions.length - 1 &&
-          available.map((a) => (
-            <ActionForm key={a} action={a} job={j} send={send} />
-          ))}
-      </section>
+      {!(
+        pendingSource &&
+        ((role === "client" && j.repository) ||
+          (role === "manager" && !j.repository))
+      ) && (
+        <section className="steps">
+          <div className="eyebrow">
+            {available.length
+              ? "Следующий шаг"
+              : waiting
+                ? "Ожидание · " + waiting
+                : "Завершено"}
+          </div>
+          {j.events.at(-1)?.note && (
+            <p>Комментарий · {j.events.at(-1)?.note}</p>
+          )}
+          {!available.length && waiting && (
+            <p>Обновите проект после ответа участника.</p>
+          )}
+          {index === j.versions.length - 1 &&
+            available.map((a) => (
+              <ActionForm key={a} action={a} job={j} send={send} />
+            ))}
+        </section>
+      )}
       {j.paid && (
         <section>
           <h2>Внешние расчёты</h2>
@@ -332,8 +351,10 @@ function App() {
     | undefined
   >(undefined);
   const transfer: Transfer = async (route, upload, hours) => {
-    if (!j || busy) return;
-    const download = /^\/\d+$/.test(route);
+    if (!j || busy) return false;
+    const source = route === "/source" ? j.repository : undefined;
+    const endpoint = source ? "/source/" + source.digest : "/files" + route;
+    const download = !!source || /^\/\d+$/.test(route);
     setBusy(true);
     setError("");
     try {
@@ -354,7 +375,7 @@ function App() {
           upload,
           hours,
         };
-      const res = await fetch("/api/studio/" + j.id + "/files" + route, {
+      const res = await fetch("/api/studio/" + j.id + endpoint, {
         method: download ? "GET" : "POST",
         body: upload,
         signal: AbortSignal.timeout(30000),
@@ -379,13 +400,27 @@ function App() {
           res.headers
             .get("Content-Disposition")
             ?.match(/filename="([\w.-]+)"/)?.[1] ?? "XORUS";
-        link.href = URL.createObjectURL(await res.blob());
+        const blob = await res.blob();
+        if (source) {
+          const bytes = await crypto.subtle.digest(
+            "SHA-256",
+            await blob.arrayBuffer(),
+          );
+          const hash = Array.from(new Uint8Array(bytes), (n) =>
+            n.toString(16).padStart(2, "0"),
+          ).join("");
+          if (hash !== source.digest)
+            throw Error("Контрольная сумма не совпадает");
+        }
+        link.href = URL.createObjectURL(blob);
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 30000);
       } else setView(await res.json());
       pendingFile.current = undefined;
+      return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : "Не удалось передать файл");
+      return false;
     } finally {
       setBusy(false);
     }

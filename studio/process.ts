@@ -354,7 +354,9 @@ export function project(
     events: j.events.filter(
       (e) =>
         e.role === "client" ||
-        ["propose", "deliver", "close"].includes(e.action),
+        ["propose", "offerSource", "revokeSource", "deliver", "close"].includes(
+          e.action,
+        ),
     ),
   };
 }

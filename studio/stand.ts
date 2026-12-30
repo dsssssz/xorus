@@ -1,3 +1,5 @@
+import { repositoryView, moveSource, downloadSource } from "./repository";
+import { sourceActions, type SourceAction } from "./contract";
 import { prepareFile, transfer, fileList } from "./files";
 import { openStorage } from "./storage";
 import { authorize, login } from "./auth";
@@ -20,7 +22,7 @@ export async function createStand(dir: string, clock = Date.now) {
     );
   function visible(uid: number, role: Role, talent: Talent[], id?: number) {
     const rows = db.q(
-      `SELECT j.*,r.city,r.contact_name,r.issues FROM pilot_jobs j JOIN radar_companies r ON r.id=j.id AND r.user_id=j.manager WHERE (? IS NULL OR j.id=?)`,
+      `SELECT j.*,(SELECT name FROM users WHERE id=j.client) AS recipient,r.city,r.contact_name,r.issues FROM pilot_jobs j JOIN radar_companies r ON r.id=j.id AND r.user_id=j.manager WHERE (? IS NULL OR j.id=?)`,
       id ?? null,
       id ?? null,
     );
@@ -35,17 +37,29 @@ export async function createStand(dir: string, clock = Date.now) {
       if (!view) return [];
       if (role === "manager")
         view.company = {
+          recipient: row.recipient,
           city: row.city,
           contact: row.contact_name,
           problem: JSON.parse(row.issues).join(" · "),
         };
       if (role !== "admin") view.files = fileList(db, job, role, uid, clock());
+      view.repository = repositoryView(db, job, role, clock());
       return [{ job, view }];
     });
   }
   async function handle(req: Request) {
     try {
       const path = new URL(req.url).pathname;
+      const sourceMatch =
+        /^\/api\/studio\/([1-9]\d{0,8})\/source\/([a-f0-9]{64})$/.exec(path);
+      if (sourceMatch && req.method === "GET")
+        return db.tx(() => {
+          const { me, role } = authorize(db, req);
+          const job = visible(me.id, role, talents(), Number(sourceMatch[1]))[0]
+            ?.job;
+          ensure(job, "Нет такого проекта", 404);
+          return downloadSource(db, job, me.id, role, sourceMatch[2], clock());
+        });
       const fileMatch =
         /^\/api\/studio\/([1-9]\d{0,8})\/files(?:\/([1-9]\d{0,8})(?:\/(release|revoke))?)?$/.exec(
           path,
@@ -133,15 +147,34 @@ export async function createStand(dir: string, clock = Date.now) {
             ensure(serialized === replay.request, "Ключ уже использован", 409);
           else {
             ensure(job.rev === rev, "Есть изменения. Обновите проект", 409);
-            advance(
-              job,
-              role,
-              action,
-              data as Record<string, unknown>,
-              talent,
-              clock(),
-            );
+            if (
+              typeof action === "string" &&
+              Object.hasOwn(sourceActions, action)
+            )
+              moveSource(
+                db,
+                job,
+                me.id,
+                role,
+                action as SourceAction,
+                data,
+                clock(),
+              );
+            else
+              advance(
+                job,
+                role,
+                action,
+                data as Record<string, unknown>,
+                talent,
+                clock(),
+              );
             if (action === "deliver" || action === "receipt") {
+              ensure(
+                repositoryView(db, job, "client", clock())?.accepted,
+                "Клиент должен принять владение исходниками",
+                409,
+              );
               ensure(
                 fileList(db, job, "client", 0, clock()).length > 0,
                 "Передайте хотя бы один файл с действующим доступом",

@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
@@ -287,6 +287,56 @@ try {
   assert.equal(asset.suggestedFilename(), "XORUS-1-1.txt");
   assert.equal(await readFile(await asset.path(), "utf8"), payload);
   await fit(c);
+  assert.equal(
+    await m.getByRole("button", { name: "Передать комплект" }).count(),
+    0,
+  );
+  await m.locator(".repository input").check();
+  await click(m, "Предложить передачу исходников");
+  await m.getByRole("button", { name: "Отозвать приглашение" }).waitFor();
+  await refresh(c, "Передача");
+  const card = c.locator(".repository");
+  await card.locator("code").waitFor();
+  assert(await card.locator("input").isDisabled());
+  async function getSource(page) {
+    const pending = page.waitForEvent("download");
+    await click(page, "Скачать index.html");
+    const item = await pending;
+    assert.equal(item.suggestedFilename(), "index.html");
+    const bytes = await readFile(await item.path());
+    assert.equal(
+      createHash("sha256").update(bytes).digest("hex"),
+      await page.locator(".repository code").innerText(),
+    );
+    assert.match(bytes.toString(), /Подборка сезона/);
+    assert.match(bytes.toString(), /Content-Security-Policy/);
+    return bytes;
+  }
+  const source = await getSource(c);
+  const offline = await browser.newPage({
+    viewport: { width, height: 844 },
+    javaScriptEnabled: false,
+  });
+  await offline.route("**/*", (route) => {
+    errors.push("source requested network");
+    return route.abort();
+  });
+  await offline.setContent(source.toString());
+  await offline.getByRole("heading", { name: "Подборка сезона" }).waitFor();
+  await fit(offline);
+  await snap(offline, "offline");
+  await offline.close();
+  await card.locator("input").check();
+  await fit(c);
+  await card.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await snap(c, "source");
+  await click(c, "Принять владение");
+  await card.getByText(/Владелец · клиент/).waitFor();
+  await refresh(m, "Передача");
+  await m
+    .locator(".repository")
+    .getByText(/Владелец · клиент/)
+    .waitFor();
   await check(m);
   await snap(m, "handoff", true);
   await m.locator(".steps").scrollIntoViewIfNeeded();
@@ -339,11 +389,12 @@ try {
   assert.equal(await readFile(await (await recovered).path(), "utf8"), payload);
   const unshared = await open("client", width);
   assert.equal(await unshared.locator(".attachments").count(), 0);
+  assert.deepEqual(await getSource(unshared), source);
   assert.deepEqual(errors, []);
   console.log(
     "PASS studio · " +
       width +
-      " px · Radar → 3 versions → closed · 4 roles · file, restart, download, revoke, restore · no external requests",
+      " px · Radar → 3 versions → closed · 4 roles · file, source transfer, restart, download, revoke, encrypted restore · no external requests",
   );
 } catch (e) {
   console.error(errors);

@@ -27,6 +27,10 @@ const migrations = [
     "CREATE TABLE pilot_files(id INTEGER PRIMARY KEY,project INTEGER NOT NULL,owner INTEGER NOT NULL,version INTEGER NOT NULL,mime TEXT NOT NULL CHECK(mime IN ('text/plain','image/png','image/jpeg')),bytes INTEGER NOT NULL CHECK(bytes BETWEEN 1 AND 2097152),payload BLOB NOT NULL CHECK(length(payload)=bytes),expires INTEGER NOT NULL DEFAULT 0,revoked INTEGER NOT NULL DEFAULT 0)",
     "CREATE INDEX pilot_file_project ON pilot_files(project,id)",
   ],
+  [
+    "CREATE TABLE pilot_repositories(project INTEGER NOT NULL,version INTEGER NOT NULL,manager INTEGER NOT NULL,client INTEGER NOT NULL,digest TEXT NOT NULL,source TEXT NOT NULL,expires INTEGER NOT NULL,downloaded INTEGER NOT NULL DEFAULT 0,accepted INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(project,version))",
+    "CREATE TRIGGER pilot_repository_pin BEFORE UPDATE OF project,version,manager,client,digest,source ON pilot_repositories BEGIN SELECT RAISE(ABORT,'pinned version'); END",
+  ],
 ];
 export function migrate(db: XorusDB) {
   db.tx(() => {
@@ -250,6 +254,10 @@ export function snapshot(
             .get()
         )
           copy.exec("UPDATE pilot_files SET expires=0");
+        if (marker.version >= 3)
+          copy.exec(
+            "UPDATE pilot_repositories SET expires=0,downloaded=0 WHERE accepted=0",
+          );
         copy.exec(
           "INSERT INTO pilot_audit(at,actor,project,action) VALUES(unixepoch()*1000,0,0,'restore')",
         );

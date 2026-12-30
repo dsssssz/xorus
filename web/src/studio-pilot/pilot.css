@@ -451,3 +451,16 @@ body {
 .attachments .entry {
   overflow-wrap: anywhere;
 }
+.repository form {
+  display: grid;
+  gap: 12px;
+}
+.repository code {
+  display: block;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.repository .buttons {
+  margin: 12px 0;
+}

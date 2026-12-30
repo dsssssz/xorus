@@ -1,6 +1,10 @@
 import React, { useState } from "react";
 import { fileLimit, type Job, type Role } from "../../../studio/contract";
-export type Transfer = (route: string, upload?: File, hours?: number) => void;
+export type Transfer = (
+  route: string,
+  upload?: File,
+  hours?: number,
+) => Promise<boolean>;
 export function Attachments({
   job,
   role,
