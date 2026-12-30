@@ -64,12 +64,17 @@ let fav = [],
   compare = [];
 async function api(action, p = {}) {
   const res = await fetch("/api", {
+    signal: AbortSignal.timeout(30000),
     method: "POST",
     headers: {
       Authorization: action === "login" ? invite : sessionStorage.token,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({ action, mode: sessionStorage.mode, ...p }),
+  }).catch(() => {
+    throw Error(
+      "Нет ответа сервера. Результат неизвестен. Обновите список перед повтором.",
+    );
   });
   if (!res.ok)
     throw Error(
@@ -408,7 +413,12 @@ async function drive(x, button) {
       paint();
     }
   };
+  const lifetime = setTimeout(
+    () => dialog.close(),
+    Math.min(60000, (x.inviteUntil || Infinity) - Date.now()),
+  );
   dialog.onclose = () => {
+    clearTimeout(lifetime);
     dialog.remove();
     button.focus({ preventScroll: true });
   };
@@ -542,7 +552,10 @@ function actions(x) {
     if (s === "reserved") a.push("cancel");
     if (["reserved", "revision"].includes(s)) a.push("disputeAction");
     if (s === "sent") {
-      if (Date.now() <= x.due) a.push(x.downloaded ? "accept" : "download");
+      if (Date.now() <= x.due) {
+        if (x.downloaded) a.push("accept");
+        a.push("download");
+      }
       a.push("fix", "disputeAction");
       extra = [
         "Получил исходник",
@@ -620,7 +633,7 @@ function actions(x) {
     a.map((k, i) => btn(k, labels[k], !i)).join("") +
     (role === "buyer" ? btn("write", "Написать продавцу") : "") +
     "</div>" +
-    "<details><summary>Частые вопросы</summary>Деньги не списываются. Продавец передаёт один HTML. Если скачивание прервалось, запросите правки. До передачи можно отменить резерв. После передачи спор разбирает куратор. Срок ответа не гарантируется.</details>" +
+    "<details><summary>Частые вопросы</summary>Деньги не списываются. Продавец передаёт один HTML. До конца приёмки можно скачать ещё раз. После приёмки откройте «Мои покупки». До передачи можно отменить резерв. После передачи спор разбирает куратор. Срок ответа не гарантируется.</details>" +
     x.history
       .map(
         (h) =>
@@ -862,7 +875,8 @@ function conversation() {
   const listing = data.items.find((x) => x.id === item);
   const canSend = listing
     ? listing.state === "live" ||
-      listing.buyer === (listing.owner === data.me.uid ? peer : data.me.uid)
+      (!["cancelled", "refunded"].includes(listing.state) &&
+        listing.buyer === (listing.owner === data.me.uid ? peer : data.me.uid))
     : messages.at(-1)?.canReply;
   main.innerHTML = `<section class="messages">${btn("back", "← Назад")}<h2>${title} / ${name}</h2>${earlier()}<div id="history" aria-live="polite">${bubbles(messages, name)}</div>${canSend ? '<form><label>Сообщение<textarea required maxlength="700" rows="3"></textarea></label><details><summary>Приложить TXT</summary><label>Синтетический текст до 8 КиБ, без разметки и ссылок. Например info.txt<input type="file" id="noteFile" accept=".txt,text/plain"></label></details><button class="primary">Отправить</button></form>' : "Переписка закрыта"}</section>`;
   if (!canSend) return;
@@ -1076,7 +1090,9 @@ document.onclick = async (e) => {
   const id = Number(e.target.closest("article")?.dataset.id);
   try {
     if (a === "older") {
+      const view = thread;
       const older = await api("older", { id: data.mail.at(-1).mid });
+      if (view !== thread || !e.target.isConnected) return;
       moreMail = older.length === 250;
       data.mail.push(...older);
       if (thread) {
@@ -1246,7 +1262,8 @@ document.onclick = async (e) => {
         ).join("");
         if (digest !== currentItem.contract.sha)
           throw Error("Файл не совпал с согласованной версией");
-        await api("received", { id, rev, sha: digest, receipt });
+        if (!currentItem.downloaded)
+          await api("received", { id, rev, sha: digest, receipt });
         el.href = URL.createObjectURL(file);
         el.download = "index.html";
         el.click();

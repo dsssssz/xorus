@@ -118,7 +118,8 @@ export function mailbox(db, read, check) {
           ((x.state === "live" &&
             (!x.recipient ||
               (x.recipient === buyer && Date.now() < x.inviteUntil))) ||
-            x.buyer === buyer),
+            (!["cancelled", "refunded"].includes(x.state) &&
+              x.buyer === buyer)),
       };
     });
   }
@@ -154,7 +155,7 @@ export function mailbox(db, read, check) {
       (x.state === "live" &&
         (!x.recipient ||
           (x.recipient === customer && Date.now() < x.inviteUntil))) ||
-        x.buyer === customer,
+        (!["cancelled", "refunded"].includes(x.state) && x.buyer === customer),
     );
     check(
       typeof p.message === "string" &&

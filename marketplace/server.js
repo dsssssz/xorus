@@ -65,6 +65,10 @@ const mail = mailbox(db, read, requireOk);
 const staticScope = "Static v1 · статический разбор HTML без запуска";
 function attach(p, version, uid) {
   requireOk(p.rights === true);
+  requireOk(
+    db.query("SELECT count(*) n FROM attachments WHERE owner=?").get(uid).n <
+      64,
+  );
   const bytes = decode(p.file);
   const { sha } = analyze(bytes);
   const key = crypto.randomUUID(),
@@ -480,6 +484,8 @@ const mutate = db.transaction((user, p) => {
   const { action, id, rev, design } = p;
   if (["create", "edit"].includes(action))
     requireOk((design === 4) === !!p.file);
+  if (action === "submit" || action === "edit")
+    requireOk(read(id)?.owner === uid);
   if (action === "create") {
     if (p.recipient)
       requireOk(
@@ -530,6 +536,13 @@ const mutate = db.transaction((user, p) => {
       requireOk(existing.fingerprint === fingerprint);
       return existing.id;
     }
+    requireOk(
+      db
+        .query(
+          "SELECT count(*) AS n FROM items WHERE json_extract(data,'$.owner')=?",
+        )
+        .get(uid).n < 30,
+    );
     return insert({
       ...item(p.name.trim(), p.price, design, p.external, p.license),
       owner: uid,
@@ -621,7 +634,7 @@ const mutate = db.transaction((user, p) => {
       x.resolved = true;
       break;
     case "edit":
-      requireOk(designOk(design));
+      requireOk(designOk(design) && x.version < 32);
       if (p.title !== undefined) {
         requireOk(
           typeof p.title === "string" &&
@@ -642,6 +655,7 @@ const mutate = db.transaction((user, p) => {
       x.state = "draft";
       break;
     case "submit":
+      requireOk(x.reports.length < 64);
       delete x.rejection;
       x.state = "queue";
       break;
@@ -795,6 +809,7 @@ const headers = {
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "no-referrer",
 };
+let errors = 0;
 const json = (data) => Response.json(data, { headers });
 Bun.serve({
   hostname: "127.0.0.1",
@@ -838,6 +853,17 @@ Bun.serve({
         return json(auth.authenticate(credential, true, p.profile));
       const user = auth.authenticate(credential, false),
         { uid, kind } = user;
+      if (p.action === "diagnostics") {
+        requireOk(kind === "admin");
+        return json({
+          errors,
+          events: db
+            .query(
+              "SELECT event,actor,listing,action,prior,next,stamp FROM journal ORDER BY rowid DESC LIMIT 50",
+            )
+            .all(),
+        });
+      }
       if (p.action === "logout") {
         auth.revoke(user.key);
         return json({ ok: true });
@@ -967,7 +993,6 @@ Bun.serve({
             x.buyer === uid &&
             x.state === "sent" &&
             validDelivery(x) &&
-            !x.downloaded &&
             Date.now() <= x.due,
         );
         if (p.action === "ticket") {
@@ -997,9 +1022,9 @@ Bun.serve({
           requireOk(
             locked.rev === x.rev &&
               locked.state === "sent" &&
-              !locked.downloaded &&
               Date.now() <= locked.due,
           );
+          if (locked.downloaded) return;
           locked.sentNonce = hash(receipt);
           db.query("UPDATE items SET data=? WHERE id=?").run(
             JSON.stringify(locked),
@@ -1026,6 +1051,7 @@ Bun.serve({
       requireOk(auth.active(user.key));
       return json({ id: mutate.immediate(user, p) });
     } catch {
+      errors++;
       return new Response("Недоступно. Обновите список и проверьте поля.", {
         status: 403,
         headers,

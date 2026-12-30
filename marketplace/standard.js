@@ -76,5 +76,9 @@ export function matrix(issues, manual = false) {
 // A provider can explain a finding, never write back into evidence.
 export async function explain(control, provider = null) {
   if (!provider || control.result !== "failed") return null;
-  return provider.explain({ id: control.id, version: control.version });
+  try {
+    return await provider.explain({ id: control.id, version: control.version });
+  } catch {
+    return null;
+  }
 }

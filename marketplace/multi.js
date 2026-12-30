@@ -161,7 +161,16 @@ try {
     403,
   );
   await call("buyer", "received", ack);
-  await call("buyer", "ticket", { id: 2 }, 403);
+  const reissued = await call("buyer", "ticket", { id: 2 });
+  assert.equal(
+    hash(
+      await (
+        await request("buyer", "download", { id: 2, ...reissued })
+      ).bytes(),
+    ),
+    two.offer.sha,
+  );
+  await call("buyer", "received", ack, 403);
   console.log(
     "PASS interrupted delivery, new ticket, stale acknowledgement denied, separate SHA receipt",
   );
@@ -211,6 +220,13 @@ try {
   validate(proof, bytes, pin);
   assert.throws(() => validate(proof, bytes, hash(bytes)));
   assert.throws(() => validate(proof, Buffer.from("changed"), pin));
+  assert.throws(() =>
+    validate(
+      { ...proof, signature: Buffer.alloc(64).toString("base64") },
+      bytes,
+      pin,
+    ),
+  );
   const altered = structuredClone(proof);
   altered.manifest.terms.price++;
   assert.throws(() => validate(altered, bytes, pin));
@@ -504,6 +520,15 @@ try {
   console.log(
     "PASS inert note ACL, quotas, MIME, UTF8, size, path, duplicate and older mail",
   );
+  const beforeExpiry = await publish({ recipient: null, name: "Срок отчёта" });
+  const snapshotOffer = await find("third", beforeExpiry);
+  shift
+    .query(
+      "UPDATE items SET data=json_set(data,'$.reports[0].expires',0) WHERE id=?",
+    )
+    .run(beforeExpiry);
+  assert.equal((await find("third", beforeExpiry)).summary, null);
+  await call("third", "reserve", reserve(snapshotOffer), 403);
   const publicId = await publish({ recipient: null, name: "Проверка жалобы" });
   const sale = await find("third", publicId);
   await call("third", "complain", { id: publicId, rev: 3, reason });
@@ -596,6 +621,36 @@ try {
   assert.equal(
     hash(await (await request("seller", "download", { id, ...key })).bytes()),
     hash(html),
+  );
+  await call("third", "diagnostics", {}, 403);
+  const ops = await call("admin", "diagnostics");
+  assert(ops.errors > 0 && ops.events.some((e) => e.action === "withdraw"));
+  const csrf = await fetch(origin + "/api", {
+    method: "POST",
+    headers: {
+      Origin: "http://127.0.0.1:1",
+      "Content-Type": "application/json",
+      Authorization: tokens.buyer,
+    },
+    body: JSON.stringify({ action: "list" }),
+  });
+  assert.equal(csrf.status, 403);
+  const invalid = await fetch(origin + "/api", {
+    method: "POST",
+    headers: {
+      Origin: origin,
+      "Content-Type": "application/json",
+      Authorization: tokens.buyer,
+    },
+    body: "{",
+  });
+  assert.equal(invalid.status, 403);
+  assert.equal(
+    (await request("buyer", "list")).headers.get("cache-control"),
+    "no-store",
+  );
+  console.log(
+    "PASS report expiry, role-gated diagnostics, invalid JSON and mismatched Origin denied, no-store",
   );
   await call("buyer", "logout");
   await call("buyer", "list", {}, 403);
