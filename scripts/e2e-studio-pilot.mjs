@@ -5,18 +5,48 @@ import { createInterface } from "node:readline";
 import { mkdir, readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 const { chromium } = createRequire(import.meta.url)("playwright");
-const stand = spawn("bun", ["scripts/studio-pilot.ts"], {
-  env: { PATH: process.env.PATH },
-  stdio: ["ignore", "pipe", "inherit"],
-});
-const urls = {},
-  errors = [];
+import { mkdtemp } from "node:fs/promises";
+import { resolve } from "node:path";
+import { once } from "node:events";
+import { execFileSync } from "node:child_process";
+import { totp } from "../worker/src/totp.ts";
+const errors = [];
 const width = Number(process.env.STUDIO_WIDTH || 390);
 assert([320, 375, 390, 430, 1366].includes(width));
 const out = ".wbuild/studio/" + width;
 await mkdir(out, { recursive: true });
-let browser;
-const timer = setTimeout(() => stand.kill(), 20000);
+const dir = (await mkdtemp(resolve(".wbuild/studio-session-"))) + "/db";
+const env = { PATH: process.env.PATH, STUDIO_DIR: dir };
+const credentials = JSON.parse(
+  execFileSync("bun", ["scripts/studio-init.ts", "--test-pipe"], {
+    env,
+    encoding: "utf8",
+  }),
+);
+let stand, url, browser;
+async function start() {
+  stand = spawn("bun", ["scripts/studio-pilot.ts"], {
+    env,
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  const timer = setTimeout(() => stand.kill(), 20000);
+  try {
+    for await (const line of createInterface({ input: stand.stdout })) {
+      if (line.startsWith("Studio http://127.0.0.1:")) url = line.split(" ")[1];
+      if (line === "READY" && url) return;
+    }
+    throw Error("Studio did not start");
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function stop() {
+  if (!stand || stand.exitCode !== null || stand.signalCode !== null) return;
+  const exit = once(stand, "exit");
+  stand.kill();
+  await exit;
+  url = undefined;
+}
 const click = (p, name) => p.getByRole("button", { name, exact: true }).click();
 const check = async (p) => {
   for (const box of await p.locator(".steps input[type=checkbox]").all())
@@ -62,6 +92,7 @@ async function fit(p) {
   );
 }
 async function open(role, width) {
+  const stageUrl = url;
   const page = await browser.newPage({
     viewport: { width, height: 844 },
     isMobile: width < 600,
@@ -72,7 +103,7 @@ async function open(role, width) {
   page.setDefaultTimeout(4500);
   await page.route("**/*", (route) => {
     const url = new URL(route.request().url());
-    if (url.origin === new URL(urls.manager).origin || url.protocol === "blob:")
+    if (url.origin === new URL(stageUrl).origin || url.protocol === "blob:")
       return route.continue();
     errors.push("external " + url.hostname);
     return route.abort();
@@ -81,7 +112,12 @@ async function open(role, width) {
   page.on("console", (m) => {
     if (m.type() === "error") errors.push(m.text().slice(-200));
   });
-  await page.goto(urls[role]);
+  await page.goto(stageUrl);
+  await page.getByLabel("Логин").fill(role);
+  await page.getByLabel("Пароль").fill(credentials[role].password);
+  if (credentials[role].factor)
+    await page.getByLabel(/Код 2FA/).fill(await totp(credentials[role].factor));
+  await click(page, "Войти");
   await page
     .locator("header span")
     .filter({ hasText: /Менеджер|Клиент|Исполнитель|Администратор/ })
@@ -109,13 +145,7 @@ async function note(p, name, stage) {
   await step(p, name, stage);
 }
 try {
-  for await (const line of createInterface({ input: stand.stdout })) {
-    if (line === "READY") break;
-    const [name, url] = line.split(" ");
-    if (url?.startsWith("http://127.0.0.1:")) urls[name] = url;
-  }
-  clearTimeout(timer);
-  assert(urls.manager);
+  await start();
   browser = await chromium.launch({
     executablePath:
       process.env.CHROMIUM_PATH ||
@@ -125,20 +155,20 @@ try {
     c = await open("client", width),
     w = await open("maker", width),
     a = await open("admin", width);
-  const local = new URL(urls.manager).origin;
+  const local = new URL(url).origin;
   assert.equal(
     (
       await fetch(local + "/enter", {
         method: "POST",
         headers: { Origin: local },
-        body: new URL(urls.manager).hash.slice(1),
+        body: "disabled",
       })
     ).status,
-    401,
+    404,
   );
   assert.equal(
     (
-      await fetch(local + "/enter", {
+      await fetch(local + "/api/studio/login", {
         method: "POST",
         headers: { Origin: "https://example.invalid" },
       })
@@ -247,6 +277,13 @@ try {
   await snap(m, "closed", true);
   await m.evaluate(() => window.scrollTo(0, 0));
   await snap(m, "finish");
+  await stop();
+  await start();
+  const resumed = await open("manager", width);
+  await resumed.locator(".status").filter({ hasText: "Закрыто" }).waitFor();
+  assert.equal(await resumed.locator(".versions option").count(), 3);
+  await click(resumed, "Выйти");
+  await resumed.getByLabel("Логин").waitFor();
   assert.deepEqual(errors, []);
   console.log(
     "PASS studio · " +
@@ -259,7 +296,6 @@ try {
     console.error((await p.innerText("body")).slice(0, 250));
   throw e;
 } finally {
-  clearTimeout(timer);
   await browser?.close();
-  stand.kill();
+  await stop();
 }

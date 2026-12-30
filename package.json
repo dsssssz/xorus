@@ -15,7 +15,10 @@
     "typecheck": "tsc --noEmit -p .",
     "studio:pilot": "bun scripts/studio-pilot.ts",
     "test:studio-pilot": "bun scripts/test-studio-pilot.ts",
-    "e2e:studio-pilot": "node scripts/e2e-studio-pilot.mjs"
+    "e2e:studio-pilot": "node scripts/e2e-studio-pilot.mjs",
+    "studio:init": "bun scripts/studio-init.ts",
+    "studio:storage": "bun scripts/studio-storage.ts",
+    "test:studio-storage": "bun scripts/test-studio-storage.ts"
   },
   "dependencies": {
     "@tesseract.js-data/eng": "1.0.0",

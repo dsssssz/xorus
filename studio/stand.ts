@@ -1,121 +1,22 @@
-// The only constructor uses a disposable, process-local Worker fixture.
-import { fixture } from "../scripts/test-feed";
+import { openStorage } from "./storage";
+import { authorize, login } from "./auth";
 import { HttpError } from "../worker/src/payments";
 import { advance, ensure, exact, project } from "./process";
-import {
-  industries,
-  type Role,
-  type Talent,
-  type Job,
-  type View,
-} from "./contract";
+import { type Role, type Talent, type Job, type View } from "./contract";
 
-export async function createStand(clock = Date.now) {
-  const db = await fixture(false);
-  db.env.ISOLATED_TEST = "1";
-  db.sql.exec(
-    "CREATE TABLE pilot_jobs(id INTEGER PRIMARY KEY,manager INTEGER,client INTEGER,state TEXT)",
-  );
-  db.sql.exec(
-    "CREATE TABLE pilot_requests(actor INTEGER,key TEXT,request TEXT,PRIMARY KEY(actor,key))",
-  );
-  const users = new Map<number, Role>();
-  const tokens: Record<string, string> = {};
-  function account(role: Role, login: string, name: string) {
-    const type =
-      role === "admin" ? "moderator" : role === "maker" ? "teen" : "customer";
-    const uid = db.run(
-      "INSERT INTO users(login,name,role,age_band,consent,age_verified_at,created_at) VALUES(?,?,?,'18+',1,?,?)",
-      login,
-      name,
-      type,
-      Date.now(),
-      Date.now(),
-    );
-    users.set(uid, role);
-    tokens[login] = db.startSession(
-      new Request("http://localhost/studio"),
-      uid,
-      4 * 3600000,
-    );
-    return uid;
-  }
-  const owner = account("manager", "manager", "XORUS Studio");
-  const admin = account("admin", "admin", "Контроль");
-  db.run("UPDATE sessions SET confirmed=1 WHERE user_id=?", admin);
-  const approved = [
-    account("maker", "maker", "Север"),
-    account("maker", "alternate", "Луч"),
-  ];
-  for (const [i, id] of approved.entries()) {
-    db.run(
-      "UPDATE users SET about=?,verified_by=? WHERE id=?",
-      i ? "Формы и интеграции" : "Адаптив и каталоги",
-      admin,
-      id,
-    );
-    db.run(
-      "INSERT INTO portfolio_items(user_id,title,voluntary,client_consent) VALUES(?,?,1,1)",
-      id,
-      i ? "Личная учебная панель" : "Каталог изделий",
-    );
-  }
+export async function createStand(dir: string, clock = Date.now) {
+  const runtime = await openStorage(dir);
+  const db = runtime.api;
   const talents = (): Talent[] =>
     db.q(
-      `SELECT u.id,u.name,u.about,p.title AS portfolio FROM users u JOIN portfolio_items p ON p.user_id=u.id
- WHERE u.id IN (?,?) AND u.role='teen' AND u.status='active' AND u.age_band='18+' AND u.consent=1 AND u.age_verified_at>0 AND u.verified_by=? AND p.voluntary=1 AND p.client_consent=1 AND coalesce(u.locked_until,0)<=?`,
-      ...approved,
-      admin,
+      `SELECT u.id,u.name,u.about,min(p.title) AS portfolio FROM users u
+ JOIN pilot_members m ON m.uid=u.id AND m.role='maker' AND m.active=1
+ JOIN pilot_members reviewer ON reviewer.uid=u.verified_by AND reviewer.role='admin' AND reviewer.active=1
+ JOIN portfolio_items p ON p.user_id=u.id AND p.voluntary=1 AND p.client_consent=1
+ WHERE u.role='teen' AND u.demo=0 AND u.status='active' AND u.age_band='18+' AND u.consent=1 AND u.age_verified_at>0 AND length(u.verified_email)>0 AND coalesce(u.locked_until,0)<=?
+ GROUP BY u.id ORDER BY u.id`,
       Date.now(),
     );
-  const companies = [
-    ["Бюро «Контур»", "Казань", "Запросы на мебель теряются в переписке"],
-    ["Школа «Высота»", "Томск", "Нужна запись на занятия"],
-    ["Цех «Модуль»", "Пермь", "Покупатели не находят характеристики изделий"],
-  ];
-  for (const [i, [name, city, problem]] of companies.entries()) {
-    const client = account(
-      "client",
-      i ? "client" + (i + 1) : "client",
-      "Учебный клиент " + (i + 1),
-    );
-    const res = await db.fetch(
-      new Request("http://localhost/api/radar/companies", {
-        method: "POST",
-        headers: {
-          Authorization: "Bearer " + tokens.manager,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          name,
-          city,
-          niche: industries[i],
-          issues: problem,
-          contactName: "demo-" + (i + 1) + "@example.invalid",
-        }),
-      }),
-    );
-    if (!res.ok)
-      throw Error("Radar seed " + res.status + " " + (await res.text()));
-    const { id } = (await res.json()) as { id: number };
-    const job: Job = {
-      id,
-      title: name,
-      sector: industries[i],
-      rev: 0,
-      rounds: 0,
-      stage: "lead",
-      events: [],
-      versions: [],
-    };
-    db.run(
-      "INSERT INTO pilot_jobs VALUES(?,?,?,?)",
-      id,
-      owner,
-      client,
-      JSON.stringify(job),
-    );
-  }
   function visible(uid: number, role: Role, talent: Talent[], id?: number) {
     const rows = db.q(
       `SELECT j.*,r.city,r.contact_name,r.issues FROM pilot_jobs j JOIN radar_companies r ON r.id=j.id AND r.user_id=j.manager WHERE (? IS NULL OR j.id=?)`,
@@ -144,9 +45,19 @@ export async function createStand(clock = Date.now) {
     try {
       const path = new URL(req.url).pathname;
       const match = /^\/api\/studio\/(\d{1,9})$/.exec(path);
+      const signIn = req.method === "POST" && path === "/api/studio/login";
+      if (req.method === "POST" && path === "/api/studio/logout") {
+        return await db.fetch(
+          new Request("http://localhost/api/auth/logout", {
+            method: "POST",
+            headers: { Authorization: req.headers.get("Authorization") || "" },
+            body: "{}",
+          }),
+        );
+      }
       const read = req.method === "GET" && path === "/api/studio";
       ensure(
-        read || (req.method === "POST" && match),
+        read || signIn || (req.method === "POST" && match),
         "Страница не найдена",
         404,
       );
@@ -161,19 +72,9 @@ export async function createStand(clock = Date.now) {
           throw new HttpError(400, "Некорректный JSON");
         }
       }
-      const me = db.auth(req),
-        role = users.get(me.id);
-      ensure(
-        role &&
-          me.status === "active" &&
-          me.age_band === "18+" &&
-          me.consent === 1 &&
-          me.age_verified_at,
-        "Нет доступа",
-        403,
-      );
-      if (role === "admin") db.requireConfirmedStaff(me);
+      if (signIn) return await login(db, body);
       return db.tx(() => {
+        const { me, role } = authorize(db, req);
         const talent = talents();
         if (!read) {
           const id = Number(match![1]);
@@ -188,6 +89,8 @@ export async function createStand(clock = Date.now) {
               !Array.isArray(data),
           );
           const serialized = JSON.stringify([id, action, rev, data]);
+          const job = visible(me.id, role, talent, id)[0]?.job;
+          ensure(job, "Нет такого проекта", 404);
           const replay = db.one(
             "SELECT request FROM pilot_requests WHERE actor=? AND key=?",
             me.id,
@@ -196,8 +99,6 @@ export async function createStand(clock = Date.now) {
           if (replay)
             ensure(serialized === replay.request, "Ключ уже использован", 409);
           else {
-            const job = visible(me.id, role, talent, id)[0]?.job;
-            ensure(job, "Нет такого проекта", 404);
             ensure(job.rev === rev, "Есть изменения. Обновите проект", 409);
             advance(
               job,
@@ -217,7 +118,15 @@ export async function createStand(clock = Date.now) {
               ["closed", "lost"].includes(job.stage) ? "closed" : "working",
               clock(),
               id,
-              owner,
+              db.one("SELECT manager FROM pilot_jobs WHERE id=?", id).manager,
+            );
+            db.run(
+              "INSERT INTO pilot_audit(at,actor,project,action,object) VALUES(?,?,?,?,?)",
+              clock(),
+              me.id,
+              id,
+              action,
+              job.rev,
             );
             db.run(
               "INSERT INTO pilot_requests VALUES(?,?,?)",
@@ -239,5 +148,5 @@ export async function createStand(clock = Date.now) {
       return Response.json({ error: "Ошибка стенда" }, { status: 500 });
     }
   }
-  return { handle, tokens, db };
+  return { handle, db, close: runtime.close };
 }

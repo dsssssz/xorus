@@ -254,8 +254,6 @@ function Details({ job: j, send, role }: { job: Job; send: Send; role: Role }) {
 }
 
 const sessionKey = "xorus-studio-tab";
-const code = location.hash === "#/" ? "" : location.hash.slice(1);
-history.replaceState(null, "", "/studio");
 async function request(path: string, body?: string) {
   const res = await fetch(path, {
     headers: {
@@ -268,7 +266,8 @@ async function request(path: string, body?: string) {
   });
   const data = await res.json();
   if (!res.ok) {
-    if (res.status === 401) sessionStorage.removeItem(sessionKey);
+    if (res.status === 401 || res.status === 403)
+      sessionStorage.removeItem(sessionKey);
     throw Error(data.error || "Не удалось получить данные");
   }
   return data;
@@ -280,13 +279,16 @@ function App() {
   const [error, setError] = useState("");
   const attempt = useRef({ key: "", fingerprint: "" });
   const j = view?.jobs.find((x) => x.id === selected) ?? view?.jobs[0];
-  async function run(enter = false, body?: object) {
+  async function run(credentials?: object, body?: object) {
     setBusy(true);
     setError("");
     try {
-      if (enter && code) {
+      if (credentials) {
         sessionStorage.removeItem(sessionKey);
-        const { token } = await request("/enter", code);
+        const { token } = await request(
+          "/api/studio/login",
+          JSON.stringify(credentials),
+        );
         sessionStorage.setItem(sessionKey, token);
       }
       const reply = await request(
@@ -303,14 +305,15 @@ function App() {
     }
   }
   useEffect(() => {
-    void run(true);
+    if (sessionStorage.getItem(sessionKey)) void run();
+    else setBusy(false);
   }, []);
   const send: Send = (action, data = {}) => {
     if (!j || busy) return;
     const fingerprint = JSON.stringify([j.id, j.rev, action, data]);
     if (attempt.current.fingerprint !== fingerprint)
       attempt.current = { key: crypto.randomUUID(), fingerprint };
-    void run(false, { action, data, rev: j.rev, key: attempt.current.key });
+    void run(undefined, { action, data, rev: j.rev, key: attempt.current.key });
   };
   return (
     <div className="pilot">
@@ -326,14 +329,39 @@ function App() {
         </div>
         <div>
           {view && <span>{roles[view.role]}</span>}
-          <button
-            className="iconbtn"
-            aria-label="Обновить"
-            disabled={busy}
-            onClick={() => run()}
-          >
-            <Icon n="rotate" s={19} />
-          </button>
+          {view && (
+            <>
+              <button
+                className="iconbtn"
+                aria-label="Обновить"
+                disabled={busy}
+                onClick={() => run()}
+              >
+                <Icon n="rotate" s={19} />
+              </button>
+              <button
+                className="exit"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  try {
+                    await request("/api/studio/logout", "{}");
+                    setError("");
+                  } catch {
+                    setError(
+                      "Сессия удалена из вкладки. Выход на сервере не подтверждён.",
+                    );
+                  } finally {
+                    sessionStorage.removeItem(sessionKey);
+                    setView(undefined);
+                    setBusy(false);
+                  }
+                }}
+              >
+                Выйти
+              </button>
+            </>
+          )}
         </div>
       </header>
       <div className="notice">Закрытый тест · Только вымышленные данные</div>
@@ -345,11 +373,54 @@ function App() {
       {error && (
         <div className="floating error" role="alert">
           {error}
-          <button onClick={() => run()}>Обновить</button>
+          <button onClick={() => (view ? run() : setError(""))}>
+            {view ? "Обновить" : "Закрыть"}
+          </button>
         </div>
       )}
       {!view && !busy && (
-        <p>Откройте одноразовую ссылку из терминала стенда.</p>
+        <section className="signin">
+          <h1>Вход в студию</h1>
+          <p>Используйте только аккаунт закрытого стенда.</p>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void run(Object.fromEntries(new FormData(e.currentTarget)));
+            }}
+          >
+            <label>
+              Логин
+              <input
+                name="login"
+                autoComplete="username"
+                autoCapitalize="none"
+                required
+                maxLength={64}
+              />
+            </label>
+            <label>
+              Пароль
+              <input
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                required
+                maxLength={128}
+              />
+            </label>
+            <label>
+              Код 2FA для менеджера и администратора
+              <input
+                name="code"
+                autoComplete="one-time-code"
+                inputMode="numeric"
+                pattern="[0-9]{6}"
+                maxLength={6}
+              />
+            </label>
+            <button className="btn black">Войти</button>
+          </form>
+        </section>
       )}
       {view && !j && (
         <section>

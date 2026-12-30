@@ -14,7 +14,43 @@ import {
   type Quote,
 } from "../studio/contract";
 let now = Date.now();
-const { tokens, db, handle } = await createStand(() => now);
+import { mkdtempSync, mkdirSync } from "node:fs";
+import { resolve } from "node:path";
+import { provision } from "./studio-init";
+import { totp } from "../worker/src/totp";
+process.umask(0o077);
+mkdirSync(".wbuild", { recursive: true });
+const root = mkdtempSync(resolve(".wbuild/pilot-")),
+  dir = root + "/stage";
+const credentials = await provision(dir);
+const { db, handle, close } = await createStand(dir, () => now);
+const tokens: Record<string, string> = {};
+async function signIn(
+  login: string,
+  password: string,
+  code: string,
+  status = 200,
+) {
+  const res = await handle(
+    new Request("http://localhost/api/studio/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ login, password, code }),
+    }),
+  );
+  assert.equal(
+    res.status,
+    status,
+    login + " " + (await res.clone().text()).slice(0, status === 200 ? 0 : 100),
+  );
+  if (res.ok) tokens[login] = ((await res.json()) as { token: string }).token;
+}
+await signIn("manager", credentials.manager.password, "", 401);
+await signIn("client", "wrong", "", 401);
+for (const [login, { password, factor }] of Object.entries(credentials)) {
+  await signIn(login, password, factor ? await totp(factor) : "");
+}
+
 const totals = () =>
   [
     "tasks",
@@ -63,6 +99,8 @@ async function act(
   [job] = await api("manager");
 }
 await api("unknown", 401);
+assert.deepEqual(await api("othermanager"), []);
+await act("othermanager", "qualify", {}, 404);
 assert.equal((await api("maker")).length, 0);
 assert.equal((await api("client")).length, 0);
 assert(!JSON.stringify(await api("admin")).includes("example.invalid"));
@@ -253,6 +291,11 @@ await api("admin", 403);
 assert.deepEqual(totals(), before);
 db.run("DELETE FROM sessions WHERE token=?", tokens.manager);
 await api("manager", 401);
+assert.equal(
+  db.one("SELECT count(*) n FROM pilot_audit WHERE project=1").n,
+  job.rev,
+);
+await close();
 console.log(
   "PASS studio pilot ·",
   calls,

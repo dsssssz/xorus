@@ -414,3 +414,27 @@ body {
     max-width: 90px;
   }
 }
+
+.pilot .signin {
+  max-width: 460px;
+  margin: 32px auto;
+}
+.pilot .signin form {
+  display: grid;
+  gap: 16px;
+}
+.exit {
+  font-size: 14px;
+  min-height: 44px;
+}
+@media (max-width: 510px) {
+  .pilot header {
+    flex-wrap: wrap;
+  }
+  .pilot header > div:last-child {
+    margin-left: auto;
+  }
+  .pilot header span {
+    max-width: 110px;
+  }
+}
