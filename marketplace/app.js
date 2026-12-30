@@ -54,7 +54,11 @@ async function api(action, p = {}) {
     body: JSON.stringify({ action, ...p }),
   });
   if (!res.ok)
-    throw Error("Действие недоступно. Проверьте поля и обновите список.");
+    throw Error(
+      p.file
+        ? "Файл отклонён. Проверьте согласие, структуру по example.html и допустимые теги."
+        : "Действие недоступно. Проверьте поля и обновите список.",
+    );
   return action === "download" ? res.blob() : res.json();
 }
 const btn = (a, t = labels[a], on = false) =>
@@ -124,7 +128,7 @@ function actions(x) {
   ) {
     a.push("submit", "edit");
     extra =
-      '<label>Замена файла и снимков<select id="design">' +
+      '<label>Замена файла<select id="design">' +
       options(x.design) +
       "</select></label>" +
       picker +

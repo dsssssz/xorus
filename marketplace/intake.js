@@ -91,6 +91,7 @@ export function analyze(bytes) {
     for (const c of n.childNodes) walk(c, depth + 1);
   }
   walk(doc, 0);
+  check(nodes.filter((n) => n.tag === "meta" && n.a.charset).length === 1);
   const by = (t) => nodes.filter((n) => n.tag === t),
     inputs = by("input"),
     links = by("a");
@@ -108,7 +109,17 @@ export function analyze(bytes) {
       evidence,
     });
   }
-  add("H1", "Разбор HTML", true, "parse5 · UTF-8 · элементов " + nodes.length);
+  add(
+    "H1",
+    "Разбор HTML",
+    true,
+    "parse5 · UTF-8 · элементов " +
+      nodes.length +
+      " · " +
+      [...new Set(nodes.map((n) => n.tag))]
+        .map((t) => t + " × " + by(t).length)
+        .join(", "),
+  );
   add(
     "H2",
     "Структура",

@@ -47,7 +47,15 @@ try {
   const wait = (p, t) => p.getByText(t, { exact: false }).first().waitFor();
   const shot = async (p, n) => {
     await p.evaluate(() => document.fonts.ready);
+    const original = p.viewportSize();
+    const height = await p.evaluate(
+      () => document.documentElement.scrollHeight,
+    );
+    if (height > original.height)
+      await p.setViewportSize({ ...original, height });
+    await p.evaluate(() => scrollTo(0, 0));
     await p.screenshot({ path: "screens/" + n + ".png", fullPage: true });
+    await p.setViewportSize(original);
   };
   async function click(p, name) {
     const el = p.getByRole("button", { name, exact: true }).first();
@@ -288,17 +296,24 @@ try {
   await api("reviewer", "review", 6, { rev: 1, checked: false }, 403);
   await show(r, "Бюро");
   await r.selectOption("#outcome", "failed");
-  await r.fill("#note", "В разделе команды нет списка участников");
+  await r.locator("summary").first().click();
+  await wait(r, "section × 1");
+  await r.fill("#note", "В структуре нет списка ul для групп");
   await r.check("input[type=checkbox]");
   await shot(r, "manual");
   await click(r, "Подписать отчёт");
   await wait(r, "Пока пусто");
   await deny("admin", "publish", 2, 6);
+  await deny("reviewer", "review", 1, 6);
+  assert.equal((await get("seller", 6)).reports[0].complete, false);
   await show(s, "Бюро");
   await s.locator("summary").first().click();
-  await wait(s, "В разделе команды");
+  await wait(s, "В структуре нет списка");
   await shot(s, "private");
-  const revised = html.replace("Синтетический пример", "Группа А и группа Б");
+  const revised = html.replace(
+    "<p>Синтетический пример</p>",
+    "<ul><li>Группа А</li><li>Группа Б</li></ul>",
+  );
   await s.setInputFiles("#file", {
     name: "v2.html",
     mimeType: "text/html",
