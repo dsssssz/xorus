@@ -1,0 +1,337 @@
+{
+  "date": "2026-12-30T09:16:19.112Z",
+  "chromium": "156.0.8078.79",
+  "bun": "1.5.0",
+  "widths": [
+    320,
+    375,
+    390,
+    430,
+    1366
+  ],
+  "contrast": 12.976827938098184,
+  "bad": {
+    "sha": "f972f5b61a776a3a235c8171e7246986b0ced5d307f1c3e2302032a80ccd56dd",
+    "issues": [
+      {
+        "severity": "Ошибка",
+        "message": "Нет title — вкладку сложно найти"
+      },
+      {
+        "severity": "Ошибка",
+        "message": "Нет раздела контактов"
+      },
+      {
+        "severity": "Ошибка",
+        "message": "Ссылка из меню ведёт в отсутствующий раздел"
+      },
+      {
+        "severity": "Блокирует",
+        "message": "Похожее на ключ значение в HTML [скрыто]. Удалите до публикации"
+      },
+      {
+        "severity": "Ошибка",
+        "message": "Отладка отмечена включённой"
+      },
+      {
+        "severity": "Ошибка",
+        "message": "Горизонтальная прокрутка при 320 px"
+      },
+      {
+        "severity": "Ошибка",
+        "message": "Горизонтальная прокрутка при 375 px"
+      },
+      {
+        "severity": "Ошибка",
+        "message": "Горизонтальная прокрутка при 390 px"
+      },
+      {
+        "severity": "Ошибка",
+        "message": "Горизонтальная прокрутка при 430 px"
+      }
+    ],
+    "date": "2026-12-30T09:16:09.140Z",
+    "scope": "Standard v1 · HTML, контакты, ссылки, консоль, ширина 320–1366, маркеры debug/token",
+    "version": 1,
+    "controls": [
+      {
+        "id": "F1",
+        "label": "Навигация",
+        "version": 1,
+        "profile": "Standard",
+        "applicable": true,
+        "method": "auto",
+        "importance": "Высокая",
+        "result": "failed",
+        "evidence": "Нет раздела контактов · Ссылка из меню ведёт в отсутствующий раздел"
+      },
+      {
+        "id": "A1",
+        "label": "Название вкладки",
+        "version": 1,
+        "profile": "Standard",
+        "applicable": true,
+        "method": "auto",
+        "importance": "Средняя",
+        "result": "failed",
+        "evidence": "Нет title — вкладку сложно найти"
+      },
+      {
+        "id": "R1",
+        "label": "Ширина",
+        "version": 1,
+        "profile": "Standard",
+        "applicable": true,
+        "method": "auto",
+        "importance": "Высокая",
+        "result": "failed",
+        "evidence": "Горизонтальная прокрутка при 320 px · Горизонтальная прокрутка при 375 px · Горизонтальная прокрутка при 390 px · Горизонтальная прокрутка при 430 px"
+      },
+      {
+        "id": "F2",
+        "label": "Консоль",
+        "version": 1,
+        "profile": "Standard",
+        "applicable": true,
+        "method": "auto",
+        "importance": "Высокая",
+        "result": "passed",
+        "evidence": "Нет pageerror и console.error при открытии"
+      },
+      {
+        "id": "S1",
+        "label": "Исходник",
+        "version": 1,
+        "profile": "Standard",
+        "applicable": true,
+        "method": "auto",
+        "importance": "Блокирует",
+        "result": "failed",
+        "evidence": "Похожее на ключ значение в HTML [скрыто]. Удалите до публикации · Отладка отмечена включённой"
+      },
+      {
+        "id": "M1",
+        "label": "Состав и макет",
+        "version": 1,
+        "profile": "Standard",
+        "applicable": true,
+        "method": "manual",
+        "importance": "Высокая",
+        "result": "passed",
+        "evidence": "Рецензент подтвердил снимки и состав"
+      },
+      {
+        "id": "D1",
+        "label": "Зависимости",
+        "version": 1,
+        "profile": "Standard",
+        "applicable": true,
+        "method": "manual",
+        "importance": "Высокая",
+        "result": "not tested",
+        "evidence": "Нет манифеста и локальной базы"
+      },
+      {
+        "id": "P1",
+        "label": "Скорость",
+        "version": 1,
+        "profile": "Standard",
+        "applicable": true,
+        "method": "manual",
+        "importance": "Высокая",
+        "result": "not tested",
+        "evidence": "Нет замеров"
+      },
+      {
+        "id": "L1",
+        "label": "Права и лицензии",
+        "version": 1,
+        "profile": "Standard",
+        "applicable": true,
+        "method": "manual",
+        "importance": "Высокая",
+        "result": "not tested",
+        "evidence": "Только декларация"
+      },
+      {
+        "id": "S2",
+        "label": "Персональные данные",
+        "version": 1,
+        "profile": "Standard",
+        "applicable": true,
+        "method": "manual",
+        "importance": "Высокая",
+        "result": "not tested",
+        "evidence": "Нет экспертизы"
+      },
+      {
+        "id": "A2",
+        "label": "Клавиатура и контраст",
+        "version": 1,
+        "profile": "Standard",
+        "applicable": true,
+        "method": "manual",
+        "importance": "Высокая",
+        "result": "not tested",
+        "evidence": "Нет аудита"
+      },
+      {
+        "id": "S3",
+        "label": "Авторизация и формы",
+        "version": 1,
+        "profile": "Standard",
+        "applicable": false,
+        "method": "manual",
+        "importance": "Высокая",
+        "result": "not applicable",
+        "evidence": "Отсутствуют в демо"
+      }
+    ],
+    "manual": true,
+    "reviewed": "2026-12-30T09:16:09.603Z"
+  },
+  "good": {
+    "sha": "cbab198b619630804d0d522b7884c06a37b2467023f5125362b41f8c8e1497c7",
+    "issues": [],
+    "date": "2026-12-30T09:16:10.911Z",
+    "scope": "Standard v1 · HTML, контакты, ссылки, консоль, ширина 320–1366, маркеры debug/token",
+    "version": 2,
+    "controls": [
+      {
+        "id": "F1",
+        "label": "Навигация",
+        "version": 1,
+        "profile": "Standard",
+        "applicable": true,
+        "method": "auto",
+        "importance": "Высокая",
+        "result": "passed",
+        "evidence": "#contacts найден, все цели меню существуют"
+      },
+      {
+        "id": "A1",
+        "label": "Название вкладки",
+        "version": 1,
+        "profile": "Standard",
+        "applicable": true,
+        "method": "auto",
+        "importance": "Средняя",
+        "result": "passed",
+        "evidence": "document.title заполнен"
+      },
+      {
+        "id": "R1",
+        "label": "Ширина",
+        "version": 1,
+        "profile": "Standard",
+        "applicable": true,
+        "method": "auto",
+        "importance": "Высокая",
+        "result": "passed",
+        "evidence": "scrollWidth ≤ innerWidth на 320, 375, 390, 430, 1366"
+      },
+      {
+        "id": "F2",
+        "label": "Консоль",
+        "version": 1,
+        "profile": "Standard",
+        "applicable": true,
+        "method": "auto",
+        "importance": "Высокая",
+        "result": "passed",
+        "evidence": "Нет pageerror и console.error при открытии"
+      },
+      {
+        "id": "S1",
+        "label": "Исходник",
+        "version": 1,
+        "profile": "Standard",
+        "applicable": true,
+        "method": "auto",
+        "importance": "Блокирует",
+        "result": "passed",
+        "evidence": "Нет token=, debug=true и внешних запросов"
+      },
+      {
+        "id": "M1",
+        "label": "Состав и макет",
+        "version": 1,
+        "profile": "Standard",
+        "applicable": true,
+        "method": "manual",
+        "importance": "Высокая",
+        "result": "passed",
+        "evidence": "Рецензент подтвердил снимки и состав"
+      },
+      {
+        "id": "D1",
+        "label": "Зависимости",
+        "version": 1,
+        "profile": "Standard",
+        "applicable": true,
+        "method": "manual",
+        "importance": "Высокая",
+        "result": "not tested",
+        "evidence": "Нет манифеста и локальной базы"
+      },
+      {
+        "id": "P1",
+        "label": "Скорость",
+        "version": 1,
+        "profile": "Standard",
+        "applicable": true,
+        "method": "manual",
+        "importance": "Высокая",
+        "result": "not tested",
+        "evidence": "Нет замеров"
+      },
+      {
+        "id": "L1",
+        "label": "Права и лицензии",
+        "version": 1,
+        "profile": "Standard",
+        "applicable": true,
+        "method": "manual",
+        "importance": "Высокая",
+        "result": "not tested",
+        "evidence": "Только декларация"
+      },
+      {
+        "id": "S2",
+        "label": "Персональные данные",
+        "version": 1,
+        "profile": "Standard",
+        "applicable": true,
+        "method": "manual",
+        "importance": "Высокая",
+        "result": "not tested",
+        "evidence": "Нет экспертизы"
+      },
+      {
+        "id": "A2",
+        "label": "Клавиатура и контраст",
+        "version": 1,
+        "profile": "Standard",
+        "applicable": true,
+        "method": "manual",
+        "importance": "Высокая",
+        "result": "not tested",
+        "evidence": "Нет аудита"
+      },
+      {
+        "id": "S3",
+        "label": "Авторизация и формы",
+        "version": 1,
+        "profile": "Standard",
+        "applicable": false,
+        "method": "manual",
+        "importance": "Высокая",
+        "result": "not applicable",
+        "evidence": "Отсутствуют в демо"
+      }
+    ],
+    "manual": true,
+    "reviewed": "2026-12-30T09:16:13.185Z"
+  },
+  "externalRequests": 0
+}
