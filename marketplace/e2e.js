@@ -48,12 +48,19 @@ try {
   const shot = async (p, n) => {
     await p.evaluate(() => document.fonts.ready);
     const original = p.viewportSize();
-    const height = await p.evaluate(
-      () => document.documentElement.scrollHeight,
-    );
+    const height = await p.evaluate(() => {
+      const main = document.querySelector("main");
+      return Math.max(
+        document.documentElement.scrollHeight,
+        innerHeight + main.scrollHeight - main.clientHeight,
+      );
+    });
     if (height > original.height)
       await p.setViewportSize({ ...original, height });
-    await p.evaluate(() => scrollTo(0, 0));
+    await p.evaluate(() => {
+      scrollTo(0, 0);
+      document.querySelector("main").scrollTop = 0;
+    });
     await p.screenshot({ path: "screens/" + n + ".png", fullPage: true });
     await p.setViewportSize(original);
   };
@@ -185,6 +192,25 @@ try {
       ),
       String(width),
     );
+    assert(
+      await b.evaluate(() => {
+        const nav = document.querySelector("nav"),
+          main = document.querySelector("main");
+        return (
+          (innerWidth >= 650 ||
+            main.getBoundingClientRect().bottom <=
+              nav.getBoundingClientRect().top) &&
+          main.scrollWidth <= main.clientWidth &&
+          [...nav.querySelectorAll("button")].every(
+            (b) => b.offsetHeight >= 44 && b.offsetWidth >= 44,
+          ) &&
+          !main.innerText.includes("·") &&
+          !main.innerText.includes("Studio Demo") &&
+          (innerWidth >= 650 ||
+            document.querySelector(".query").offsetWidth > innerWidth * 0.67)
+        );
+      }),
+    );
     await shot(b, "catalog-" + width);
   }
   await b.emulateMedia({ reducedMotion: "no-preference" });
@@ -197,6 +223,7 @@ try {
     await b.screenshot({ path: "screens/" + name + ".png" });
   };
   const names = () => b.locator(".lot b").allTextContents();
+  assert.equal(await trigger.getAttribute("aria-label"), "Фильтры");
   await trigger.focus();
   await b.keyboard.press("Enter");
   await snap("filter-desktop");
@@ -216,6 +243,7 @@ try {
     );
     await b.locator('[data-niche="Интерьер"]').click();
     assert.deepEqual(await names(), ["Grove"]);
+    assert.equal(await trigger.innerText(), "1");
     assert(!(await dialog.isVisible()));
     if (width === 375) {
       await b.waitForFunction(
@@ -226,6 +254,7 @@ try {
       await snap("filter-open");
     } else await trigger.click();
     await b.locator("#resetFilters").click();
+    assert.equal(await trigger.innerText(), "");
     assert.deepEqual(await names(), ["Forma", "Grove", "Orbit"]);
   }
   await b.setViewportSize({ width: 375, height: 812 });
@@ -242,7 +271,10 @@ try {
   await favorite.focus();
   await b.keyboard.press("Space");
   await comparison.click();
-  await b.evaluate(() => scrollTo(0, 0));
+  await b.evaluate(() => {
+    scrollTo(0, 0);
+    document.querySelector("main").scrollTop = 0;
+  });
   await snap("selected");
   for (const btn of [favorite, comparison]) {
     assert.equal(await btn.getAttribute("aria-pressed"), "true");
@@ -268,7 +300,10 @@ try {
   await favorite.click();
   await comparison.click();
   await b.emulateMedia({ reducedMotion: "no-preference" });
-  await b.evaluate(() => scrollTo(0, 0));
+  await b.evaluate(() => {
+    scrollTo(0, 0);
+    document.querySelector("main").scrollTop = 0;
+  });
   console.log(
     "PASS responsive sheet, keyboard and focus, Escape, sorting, search, filter and reset, rapid taps, reduced motion",
   );
@@ -287,6 +322,7 @@ try {
   await b.locator("[data-a=fav]").first().click();
   await b.locator("nav").getByText("Избранное").click();
   await b.locator("h1").getByText("Избранное").waitFor();
+  assert.equal(await b.locator("nav [aria-current]").innerText(), "Избранное");
   assert.equal(await b.locator("article").count(), 1);
   await click(b, "Сайты");
   await b.locator("article").nth(1).waitFor();
@@ -350,7 +386,7 @@ try {
   );
   await show(b, "XORUS Demo");
   await shot(b, "buy");
-  await click(b, "Купить · тест");
+  await click(b, "Купить (тест)");
   await wait(b, "Резерв");
   await deny("buyer", "reserve", 6);
   await deny("buyer", "rate", 7);
@@ -381,7 +417,7 @@ try {
     hash(await Bun.file(await (await download).path()).text()),
     hash(source(0)),
   );
-  await wait(b, "Покупатель · Скачать HTML");
+  await wait(b, "Покупатель — Скачать HTML");
   for (const c of await b.locator("input[type=checkbox]").all())
     await c.check();
   await shot(b, "accept");
@@ -396,7 +432,7 @@ try {
   await click(s, "Пожаловаться");
   await wait(s, "На рассмотрении");
   await show(a, "XORUS Demo");
-  await click(a, "Проверено · оставить отзыв");
+  await click(a, "Проверено, оставить отзыв");
   await wait(a, "Пока пусто");
   await click(b, "Сайты");
   await b.locator(".profile summary").first().click();
@@ -518,7 +554,7 @@ try {
   await deny("buyer", "ticket", 6, 6);
   await show(b, "Бюро");
   assert.equal(await b.locator("article img").count(), 0);
-  await click(b, "Купить · тест");
+  await click(b, "Купить (тест)");
   await wait(b, "Резерв");
   await show(s, "Бюро");
   await click(s, "Передать файл");
@@ -532,7 +568,7 @@ try {
     hash(await Bun.file(await (await received).path()).bytes()),
     hash(revised),
   );
-  await wait(b, "Покупатель · Скачать HTML");
+  await wait(b, "Покупатель — Скачать HTML");
   console.log(
     "PASS static intake, quarantine, consent, manual rejection, new SHA, N/A, private byte delivery",
   );

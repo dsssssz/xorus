@@ -8,7 +8,7 @@ const labels = {
   buyer: "Покупатель",
   rate: "Оставить отзыв",
   flag: "Пожаловаться",
-  moderate: "Проверено · оставить отзыв",
+  moderate: "Проверено, оставить отзыв",
   seller: "Продавец",
   reviewer: "Рецензент",
   admin: "Модератор",
@@ -27,7 +27,7 @@ const labels = {
   submit: "Запросить проверку",
   review: "Подписать отчёт",
   publish: "Опубликовать",
-  reserve: "Купить · тест",
+  reserve: "Купить (тест)",
   send: "Передать файл",
   download: "Скачать HTML",
   accept: "Принять сайт",
@@ -68,11 +68,11 @@ const options = (i = 0) =>
   data.designs
     .map(
       ([n, s], j) =>
-        `<option value="${j}" ${i === j ? "selected" : ""}>${n} · ${s}</option>`,
+        `<option value="${j}" ${i === j ? "selected" : ""}>${n}, ${s}</option>`,
     )
     .join("");
 const picker =
-  '<div id="picker" hidden><label>HTML до 32 КиБ · UTF-8 · без стилей, скриптов и внешних ресурсов<input type="file" id="file" accept=".html,text/html"></label></div>';
+  '<div id="picker" hidden><label>HTML до 32 КиБ, UTF-8, без стилей, скриптов и внешних ресурсов<input type="file" id="file" accept=".html,text/html"></label></div>';
 function bindPicker() {
   const el = $("#design") || $("[name=design]");
   if (!el) return;
@@ -94,23 +94,37 @@ async function attachment() {
   };
 }
 const date = (t) => new Date(t).toLocaleString("ru");
-function sellerProfile() {
+function sellerProfile(full) {
   const completed = data.items.filter((x) => x.state === "done"),
     reviews = completed.filter((x) => x.rating);
+  if (!full && !reviews.length && !completed.length) return "";
   const rating = reviews.length
     ? "★ " +
       (
         reviews.reduce((s, x) => s + x.rating.score, 0) / reviews.length
       ).toFixed(1)
-    : "Нет оценок";
-  return `<details class="profile"><summary>Studio Demo · ${rating}</summary><p>Завершено сделок — ${completed.length}</p><p>В продаже — ${
+    : completed.length
+      ? "Сделок " + completed.length
+      : "";
+  return `<details class="profile"><summary>${full ? "Продавец Studio Demo" : "Studio Demo"} <b>${rating}</b></summary><p>Завершено сделок — ${completed.length}</p><p>В продаже — ${
     data.items
       .filter((x) => x.state === "live")
       .map((x) => x.name)
       .join(", ") || "нет"
-  }</p>${reviews.map((x) => `<p>Демо · №${x.id} · ${x.name} · ★ ${x.rating.score} · ${x.rating.text}</p>`).join("")}</details>`;
+  }</p>${reviews.map((x) => `<p>Демо, №${x.id}, ${x.name}, ★ ${x.rating.score}, ${x.rating.text}</p>`).join("")}</details>`;
 }
 const icons = {
+  grid: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
+  bag: '<path d="M4 7h16l1 12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2L4 7Z M8 9V6a4 4 0 0 1 8 0v3 M9 14l2 2 4-4"/>',
+  add: '<circle cx="12" cy="12" r="9"/><path d="M7 12h10M12 7v10"/>',
+  shield: '<path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5Z M8 12l3 3 5-6"/>',
+  culture:
+    '<path d="M9 17V6l11-3v11 M9 10l11-3"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="17" cy="14.5" rx="3" ry="2.5"/>',
+  interior:
+    '<path d="M5 11V7q0-3 3-3h8q3 0 3 3v4 M5 19v2m14-2v2 M6 14h12v-2a2 2 0 0 1 4 0v4q0 3-3 3H5q-3 0-3-3v-4a2 2 0 0 1 4 0Z"/>',
+  study: '<path d="m2 9 10-5 10 5-10 5Z M6 11v6q6 5 12 0v-6M22 9v7"/>',
+  code: '<path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/>',
+
   heart:
     '<path d="M20.6 5.9c-2.3-2.5-6.4-2.2-8.6.8C9.8 3.7 5.7 3.4 3.4 5.9.5 9.1 2 13.3 5.8 16.7L12 22l6.2-5.3c3.8-3.4 5.3-7.6 2.4-10.8Z"/>',
   compare:
@@ -158,16 +172,26 @@ function react(button, on) {
       ),
     );
 }
-const orders = ["Сначала новые", "Сначала дешевле", "Сначала дороже"];
+const orders = ["Новые", "Дешевле", "Дороже"];
+const nicheIcons = {
+  Культура: "culture",
+  Образование: "study",
+  Интерьер: "interior",
+  Статика: "code",
+  Тест: "shield",
+};
+const separate = (text) => text.replaceAll(" · ", "<br>");
+
 function filters(grid) {
   const trigger = $("#filter"),
     panel = $("#filters");
   function sync() {
-    trigger.querySelector("span").textContent = filter || "Все ниши";
-    trigger.classList.toggle("chosen", !!filter || !!order);
+    const count = Number(!!filter) + Number(!!order);
+    trigger.querySelector("span").textContent = count || "";
+    trigger.classList.toggle("chosen", !!count);
     trigger.setAttribute(
-      "aria-label",
-      "Ниша · " + (filter || "Все ниши") + " · " + orders[order],
+      "aria-description",
+      [filter, orders[order]].filter(Boolean).join(", "),
     );
     panel
       .querySelectorAll("[data-niche]")
@@ -259,33 +283,33 @@ function filters(grid) {
 function card(x, full = false) {
   const { id, name, price, state, summary: s, design: d } = x;
   const preview = x.upload
-    ? '<div class="file">HTML · ' + x.upload.size + " Б</div>"
+    ? '<div class="file">HTML, ' + x.upload.size + " Б</div>"
     : `<img class="${full && mobile ? "mobile" : ""}" src="/shot/${d}/${full && mobile ? 390 : 1366}" alt="Макет ${data.designs[d][0]}">`;
   const cost = x.external ? "Вне площадки" : price.toLocaleString("ru") + " ₽";
-  const seller = data.role === "buyer" ? sellerProfile() : "";
-  const scope = x.upload ? "HTML без запуска" : "HTML · 5 ширин";
+  const seller = data.role === "buyer" ? sellerProfile(full) : "";
+  const scope = x.upload ? "HTML без запуска" : "HTML, 5 ширин";
   const brief = s
-    ? `<b>${s.verified ? "✓ Проверено" : "Автотест"} · ${s.coverage}</b><small>${scope} · ${new Date(s.date).toLocaleDateString("ru", { day: "2-digit", month: "2-digit" })}</small>`
+    ? `<b>${s.verified ? "✓ Проверено" : "Автотест"} ${s.coverage}</b><small>${scope} <time>${new Date(s.date).toLocaleDateString("ru", { day: "2-digit", month: "2-digit" })}</time></small>`
     : x.status;
   const marks =
     data.role === "buyer" && state === "live"
       ? `<div class="marks"><button data-a="compare" aria-label="Сравнить" aria-pressed="${compare.includes(id)}" title="Сравнить">${icon("compare")}</button><button data-a="fav" aria-label="Избранное" aria-pressed="${fav.includes(id)}" title="Избранное">${icon("heart")}</button></div>`
       : "";
-  const terms = `Исходник ${x.upload ? "HTML" : "HTML/CSS"} · Без поддержки<br>${x.license} · Без домена и хостинга`;
+  const terms = `Исходник ${x.upload ? "HTML" : "HTML/CSS"} без поддержки<br>${x.license}<br>Без домена и хостинга`;
   if (!full)
-    return `<article data-id="${id}"><button class="lot" data-a="open" aria-label="Подробнее" aria-description="${name}">${preview}<small>${data.designs[d][1]} · ${state === "live" ? "Демо" : labels[state]}</small><b>${name}</b><strong>${cost}${icon("arrow")}</strong></button><div class="brief">${brief}</div>${tab === "Сравнить" ? "<small>" + terms + "</small>" : ""}${seller}${marks}</article>`;
+    return `<article data-id="${id}"><button class="lot" data-a="open" aria-label="Подробнее" aria-description="${name}">${preview}<small class="category">${data.designs[d][1]} <span>${state === "live" ? "Демо" : labels[state]}</span></small><b>${name}</b><strong>${cost}${icon("arrow")}</strong></button><div class="brief">${brief}</div>${tab === "Сравнить" ? "<small>" + terms + "</small>" : ""}${seller}${marks}</article>`;
   const currentReport = x.candidate || x.reports?.at(-1);
   const meta =
     currentReport?.version === x.version
       ? ""
       : s || x.upload
-        ? `<details><summary>Версия и границы проверки</summary>${s ? s.scope + " · " + date(s.date) : "Файл в карантине"}<p>SHA256 ${(s || x.upload).sha}</p>Лицензии, зависимости, скорость и полная доступность не проверены.</details>`
+        ? `<details><summary>Версия и границы проверки</summary>${s ? separate(s.scope) + "<br>" + date(s.date) : "Файл в карантине"}<p>SHA256 ${(s || x.upload).sha}</p>Лицензии, зависимости, скорость и полная доступность не проверены.</details>`
         : "";
-  return `<article data-id="${id}">${x.upload ? "" : preview}<small>Демо · ${data.designs[d][1]} · ${labels[state]}</small>
- <h2>${name} · ${cost}</h2>${seller}
+  return `<article data-id="${id}">${x.upload ? "" : preview}<small><span>Демо</span>　${data.designs[d][1]}　${labels[state]}</small>
+ <h2>${name} <span>${cost}</span></h2>${seller}
  <div>${terms}</div>
- <p>${s ? `<em>${s.verified ? "✓ " : ""}${x.status} · ${s.coverage}</em><br>${scope} · ${date(s.date)}` : x.status}</p>
- <p>Поставка v${x.version} · index.html${x.upload ? " · " + x.upload.size + " Б · " + (x.upload.quarantine ? "Карантин" : "Статический файл") + " · Без запуска и превью" : " со стилями"}. Сохраните в корне статического хостинга.</p>
+ <p>${s ? `<em>${s.verified ? "✓ " : ""}${x.status} ${s.coverage}</em><br>${scope}, ${date(s.date)}` : x.status}</p>
+ <p>Поставка v${x.version}, index.html${x.upload ? ", " + x.upload.size + " Б, " + (x.upload.quarantine ? "Карантин" : "Статический файл") + ". Без запуска и превью" : " со стилями"}. Сохраните в корне статического хостинга.</p>
  ${x.upload ? "" : btn("mobile", mobile ? "Десктоп" : "Мобильный вид")}${meta}${actions(x)}</article>`;
 }
 function passport(r) {
@@ -304,11 +328,11 @@ function passport(r) {
   sets[0].rows.sort(
     (a, b) => severity.indexOf(a.importance) - severity.indexOf(b.importance),
   );
-  return `<div class="passport"><h3>Технический паспорт · v${r.version}</h3>
- <small>${r.controls[0].profile} · обязательные ${r.coverage || "—"} · ${r.manual ? "Рецензент" : "Автотест"}</small>
+  return `<div class="passport"><h3>Технический паспорт v${r.version}</h3>
+ <small>${r.controls[0].profile}, обязательные ${r.coverage || "—"}, ${r.manual ? "Рецензент" : "Автотест"}</small>
  <p>${r.controls[0].profile === "Static" ? "Только разметка. Файл не запускался." : "Локальное демо на пяти ширинах."} Без оценки полной безопасности.</p>
- ${sets.map(({ key, title, rows }) => `<details class="group ${key === "failed" && rows.length ? "failed" : ""}" ${key === "failed" && rows.length ? "open" : ""}><summary>${title} · ${rows.length}</summary>${rows.map((c) => `<p><b>${c.label}</b><br>${c.evidence}<br><small>${c.id} · ${c.method === "auto" ? "Автоматически" : "Вручную"} · ${c.importance}</small></p>`).join("")}</details>`).join("")}
- <details class="group meta"><summary>Технические данные</summary>${r.scope}<p>${date(r.date)} · SHA256 ${r.sha}</p></details></div>`;
+ ${sets.map(({ key, title, rows }) => `<details class="group ${key === "failed" && rows.length ? "failed" : ""}" ${key === "failed" && rows.length ? "open" : ""}><summary>${title} <span>${rows.length}</span></summary>${rows.map((c) => `<p><b>${c.label}</b><br>${separate(c.evidence)}<br><small>${c.id}, ${c.method === "auto" ? "Автоматически" : "Вручную"}, ${c.importance}</small></p>`).join("")}</details>`).join("")}
+ <details class="group meta"><summary>Технические данные</summary>${separate(r.scope)}<p>${date(r.date)}<br>SHA256 ${r.sha}</p></details></div>`;
 }
 function reports(x) {
   return [...(x.reports || []), ...(x.candidate ? [x.candidate] : [])]
@@ -316,7 +340,7 @@ function reports(x) {
     .map((r, i) =>
       !i && r.version === x.version
         ? passport(r)
-        : `<details><summary>Архив · v${r.version} · ${date(r.date)}</summary>${passport(r)}</details>`,
+        : `<details><summary>Архив v${r.version}, ${date(r.date)}</summary>${passport(r)}</details>`,
     )
     .join("");
 }
@@ -326,7 +350,7 @@ function actions(x) {
     s = x.state;
   let extra = "";
   if (s === "done" && x.rating) {
-    extra = `<p>Демо-отзыв №${x.id} · ★ ${x.rating.score} · ${x.rating.text} ${x.flagged ? "· На рассмотрении" : ""}</p>`;
+    extra = `<p>Демо-отзыв №${x.id}, ★ ${x.rating.score}, ${x.rating.text} ${x.flagged ? "На рассмотрении" : ""}</p>`;
     if (role === "seller" && !x.flagged && !x.resolved) a.push("flag");
   }
   if (role === "buyer" && s === "done" && !x.rating) {
@@ -349,7 +373,7 @@ function actions(x) {
   if (role === "seller" && ["reserved", "revision"].includes(s)) a.push("send");
   if (role === "reviewer") {
     a.push("review");
-    extra = `<label>Решение<select id="outcome"><option value="clear">Без дополнительных замечаний</option><option value="failed">Есть замечание</option><option value="na">Форма отсутствует · N/A</option></select></label><label>Важность<select id="severity"><option>Высокая</option><option>Средняя</option><option>Блокирует</option></select></label><label>Наблюдение или основание N/A · от 10 знаков, без секретов<input id="note" maxlength="240"></label><label><input type="checkbox"> Сверил ${x.upload ? "метаданные" : "оба снимка"}, состав и результаты</label>`;
+    extra = `<label>Решение<select id="outcome"><option value="clear">Без дополнительных замечаний</option><option value="failed">Есть замечание</option><option value="na">Форма отсутствует, N/A</option></select></label><label>Важность<select id="severity"><option>Высокая</option><option>Средняя</option><option>Блокирует</option></select></label><label>Наблюдение или основание N/A, от 10 знаков, без секретов<input id="note" maxlength="240"></label><label><input type="checkbox"> Сверил ${x.upload ? "метаданные" : "оба снимка"}, состав и результаты</label>`;
   }
   if (role === "admin")
     a.push(x.flagged ? "moderate" : s === "dispute" ? "return" : "publish");
@@ -383,7 +407,7 @@ function actions(x) {
     x.history
       .map(
         (h) =>
-          `<p>${date(h.time)} · ${labels[h.role]} · ${labels[h.action]}</p>`,
+          `<p>${date(h.time)}<br>${labels[h.role]} — ${labels[h.action]}</p>`,
       )
       .join("")
   );
@@ -490,7 +514,16 @@ function render() {
       : ["Очередь"];
   if (!tabs.includes(tab)) tab = tabs[0];
   $("nav").hidden = tabs.length === 1;
-  $("nav").innerHTML = tabs.map((t) => btn("tab", t, tab === t)).join("");
+  const symbols = buyer
+    ? ["grid", "heart", "compare", "bag"]
+    : ["grid", "add", "shield"];
+  $("nav").innerHTML = tabs
+    .map(
+      (t, i) =>
+        `<button data-a="tab" data-tab="${t}" ${tab === t ? 'aria-current="page"' : ""}>${icon(symbols[i])}<span>${t}</span></button>`,
+    )
+    .join("");
+
   const x = items.find((i) => i.id === selected);
   if (x) {
     main.innerHTML =
@@ -501,12 +534,12 @@ function render() {
   const ext = tab === "Verified";
   main.innerHTML = `<h1>${tab === "Сайты" ? "Готовые сайты" : ext ? "XORUS Verified" : tab}</h1>`;
   if (ext || tab === "Продать") {
-    main.innerHTML += `<form><h2>${ext ? "Проверить сайт вне XORUS" : "Новый листинг"}</h2>Только синтетические файлы. 18+ · Без оплаты.
+    main.innerHTML += `<form><h2>${ext ? "Проверить сайт вне XORUS" : "Новый листинг"}</h2>Только синтетические файлы. 18+. Без оплаты.
 <label>Название<input name="name" required minlength="2" maxlength="45"></label>
 <label>Файл<select name="design">${options()}</select></label>${picker}
 ${ext ? "" : '<label>Цена, ₽<input name="price" type="number" min="1" max="1000000" required></label>'}
 <label>Лицензия<select name="license"><option>Один проект</option><option>Свободная адаптация</option></select></label>
-index.html · статический хостинг · без домена, сервера и поддержки
+index.html, статический хостинг, без домена, сервера и поддержки
 <label><input required type="checkbox" name="rights"> Владею правами и разрешаю проверку</label><button class="primary">Создать черновик</button></form>`;
     bindPicker();
     const key = crypto.randomUUID();
@@ -533,26 +566,37 @@ index.html · статический хостинг · без домена, се
     };
     return;
   }
+  if (
+    filter &&
+    !items.some((x) => inTab(x) && data.designs[x.design][1] === filter)
+  )
+    filter = "";
   main.innerHTML += `<div class="row search"><div class="query"><input type="search" aria-label="Найти сайт" placeholder="Найти сайт"><span aria-hidden="true" class="hint"></span></div>
- <button id="filter" aria-haspopup="dialog" aria-controls="filters" aria-expanded="false">${icon("tune")}<span></span>${icon("chevron")}</button></div>
- <dialog id="filters" aria-labelledby="filterTitle">
- <div class="panelHead"><h2 id="filterTitle">Ниша</h2><button id="closeFilters" aria-label="Закрыть">${icon("close")}</button></div>
- ${["", ...new Set(data.designs.map((d) => d[1]))].map((n) => `<button data-niche="${n}">${n || "Все ниши"}${icon("check")}</button>`).join("")}
- <h3>Сортировка</h3>
- ${orders.map((name, i) => `<button data-order="${i}">${name}${icon("check")}</button>`).join("")}
+ <button id="filter" aria-label="Фильтры" aria-haspopup="dialog" aria-controls="filters" aria-expanded="false">${icon("tune")}<span aria-hidden="true"></span></button></div>
+ <dialog id="filters" aria-label="Фильтры">
+ <div class="panelHead"><h2 id="filterTitle">Ниши</h2><button id="closeFilters" aria-label="Закрыть">${icon("close")}</button></div>
+ <div class="niches" role="group" aria-labelledby="filterTitle">
+ ${["", ...new Set(items.filter(inTab).map((x) => data.designs[x.design][1]))].map((n) => `<button data-niche="${n}">${icon(nicheIcons[n] || "grid")}<span>${n || "Все ниши"}</span>${icon("check")}</button>`).join("")}</div>
+ <h3 id="sortTitle">Сортировка</h3>
+ <div class="sort" role="group" aria-labelledby="sortTitle">${orders.map((name, i) => `<button data-order="${i}">${name}</button>`).join("")}</div>
  <button id="resetFilters">Сбросить всё</button></dialog>
  <div class="grid" aria-live="polite"></div>`;
   const updateHints =
     buyer && tab === "Сайты"
       ? searchHints($(".query input"), $(".hint"))
       : null;
+  function inTab(x) {
+    return (
+      (!buyer ||
+        (tab === "Сделки" ? x.state !== "live" : x.state === "live")) &&
+      (tab !== "Избранное" || fav.includes(x.id)) &&
+      (tab !== "Сравнить" || compare.includes(x.id))
+    );
+  }
   function grid() {
     const list = items.filter(
       (x) =>
-        (!buyer ||
-          (tab === "Сделки" ? x.state !== "live" : x.state === "live")) &&
-        (tab !== "Избранное" || fav.includes(x.id)) &&
-        (tab !== "Сравнить" || compare.includes(x.id)) &&
+        inTab(x) &&
         x.name.toLowerCase().includes(q.toLowerCase()) &&
         (!filter || data.designs[x.design][1] === filter),
     );
@@ -599,7 +643,7 @@ document.onclick = async (e) => {
         q = filter = "";
         order = 0;
       }
-      if (a === "tab") tab = e.target.textContent;
+      if (a === "tab") tab = e.target.closest("button").dataset.tab;
       await load();
     } else if (a === "open") {
       const button = e.target.closest("button");
@@ -656,7 +700,19 @@ document.onclick = async (e) => {
       await load();
     }
     render();
-    if (["open", "tab", "back"].includes(a)) scrollTo(0, 0);
+    if (["open", "tab", "back"].includes(a)) {
+      scrollTo(0, 0);
+      main.scrollTop = 0;
+    }
+    if (a === "tab") {
+      const active = $("nav [aria-current]");
+      active.focus({ preventScroll: true });
+      motion(
+        active.querySelector("svg"),
+        { transform: ["scale(.88)", "translateY(-2px)", "none"] },
+        200,
+      );
+    }
     if (a === "open") $("button[data-a=back]").focus({ preventScroll: true });
   } catch (e) {
     alert(e.message);
