@@ -38,7 +38,7 @@ try {
       d.dismiss();
     });
     await page.goto(urls[role]);
-    await page.waitForSelector("nav button");
+    await page.waitForSelector("nav button", { state: "attached" });
     return page;
   }
   const [b, s, r, a] = await Promise.all(
@@ -58,6 +58,7 @@ try {
     await p.setViewportSize(original);
   };
   async function click(p, name) {
+    if (name === "Обновить") await p.locator("#demo summary").click();
     const el = p.getByRole("button", { name, exact: true }).first();
     await el.click();
   }
@@ -67,7 +68,7 @@ try {
       .locator("article")
       .filter({ hasText: name })
       .first()
-      .getByText("Подробнее")
+      .getByRole("button", { name: "Подробнее" })
       .click();
     await wait(p, "Поставка v");
   }
@@ -106,28 +107,28 @@ try {
       ),
       String(width),
     );
-    if (width === 375 || width === 1366) await shot(b, "catalog-" + width);
+    await shot(b, "catalog-" + width);
   }
   await b.setViewportSize({ width: 375, height: 812 });
   for (const color of ["#704562", "#276356", "#635b32", "#564b80", "#303136"]) {
     await b.evaluate(
       (c) =>
         document
-          .querySelectorAll("button.primary")
-          .forEach((el) => (el.style.backgroundColor = c)),
+          .querySelectorAll("html")
+          .forEach((el) => el.style.setProperty("--accent", c)),
       color,
     );
     await b.waitForTimeout(220);
     await b.screenshot({ path: "screens/" + color.slice(1) + ".png" });
   }
-  await click(b, "♡");
-  await b.locator("nav").getByText("♥").click();
-  await b.locator("h1").getByText("♥").waitFor();
+  await b.locator("[data-a=fav]").first().click();
+  await b.locator("nav").getByText("Избранное").click();
+  await b.locator("h1").getByText("Избранное").waitFor();
   assert.equal(await b.locator("article").count(), 1);
   await click(b, "Сайты");
   await b.locator("article").nth(1).waitFor();
   for (const i of [0, 1])
-    await b.locator("article").nth(i).getByText("Сравнить").click();
+    await b.locator("article").nth(i).locator("[data-a=compare]").click();
   await b.locator("nav").getByText("Сравнить").click();
   await b.locator("h1").getByText("Сравнить").waitFor();
   assert.equal(await b.locator("article").count(), 2);
@@ -147,7 +148,7 @@ try {
     await wait(s, "В проверке");
     await show(r, name);
     await click(r, "Мобильный вид");
-    await r.locator("details").last().locator("summary").click();
+    await r.locator(".meta summary").first().click();
     await r.check("input[type=checkbox]");
     await click(r, "Подписать отчёт");
     await wait(r, "Пока пусто");
@@ -167,7 +168,7 @@ try {
     await explain(control, { explain: ({ id }) => "Проверьте " + id }),
     "Проверьте F1",
   );
-  await s.locator("summary").first().click();
+  await s.locator(".passport .failed").first().waitFor();
   await shot(s, "issues");
   await s.selectOption("#design", "0");
   await click(s, "Заменить исходник");
@@ -235,7 +236,7 @@ try {
   await click(a, "Проверено · оставить отзыв");
   await wait(a, "Пока пусто");
   await click(b, "Сайты");
-  await b.locator("summary").click();
+  await b.locator(".profile summary").first().click();
   await wait(b, "Нужны правки");
   await shot(b, "profile");
   console.log(
@@ -296,7 +297,11 @@ try {
   await api("reviewer", "review", 6, { rev: 1, checked: false }, 403);
   await show(r, "Бюро");
   await r.selectOption("#outcome", "failed");
-  await r.locator("summary").first().click();
+  await r
+    .locator(".passport summary")
+    .filter({ hasText: "Пройдено" })
+    .first()
+    .click();
   await wait(r, "section × 1");
   await r.fill("#note", "В структуре нет списка ul для групп");
   await r.check("input[type=checkbox]");
@@ -307,7 +312,7 @@ try {
   await deny("reviewer", "review", 1, 6);
   assert.equal((await get("seller", 6)).reports[0].complete, false);
   await show(s, "Бюро");
-  await s.locator("summary").first().click();
+  await s.locator(".passport .failed").first().waitFor();
   await wait(s, "В структуре нет списка");
   await shot(s, "private");
   const revised = html.replace(
