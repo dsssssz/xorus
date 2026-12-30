@@ -532,3 +532,41 @@ section article > p {
     font-size: 21px;
   }
 }
+.query {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.query input {
+  display: block;
+  width: 100%;
+}
+.hint {
+  position: absolute;
+  inset: 0 10px 0 11px;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  color: #626875;
+  font-size: 13px;
+  font-weight: 500;
+}
+.query:has(.hint.cycling) input::placeholder {
+  color: transparent;
+}
+.query input:not(:placeholder-shown) + .hint,
+.query input:focus + .hint {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hint.cycling::after {
+    content: "";
+    width: 1px;
+    height: 1.05em;
+    background: #929aa4;
+    margin-left: 2px;
+  }
+}

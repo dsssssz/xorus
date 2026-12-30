@@ -95,6 +95,84 @@ try {
       { rev, checked: true, score: 4, text: "Повтор" },
       403,
     );
+  const field = b.getByRole("searchbox", { name: "Найти сайт", exact: true });
+  const hint = b.locator(".hint");
+  await b.setViewportSize({ width: 375, height: 812 });
+  assert.equal(await hint.getAttribute("aria-hidden"), "true");
+  await field.focus();
+  await b.evaluate(() => {
+    window.observedHints = [];
+    window.searchEvents = 0;
+    window.initialCard = document.querySelector(".lot");
+    document
+      .querySelector(".query input")
+      .addEventListener("input", () => window.searchEvents++);
+    new MutationObserver(() =>
+      window.observedHints.push(document.querySelector(".hint")?.textContent),
+    ).observe(document.querySelector(".hint"), { childList: true });
+  });
+  await field.blur();
+  await b.waitForFunction(
+    () => document.querySelector(".hint").textContent === "Найти Forma",
+  );
+  await b.screenshot({ path: "screens/search-hint.png" });
+  assert.equal(await field.inputValue(), "");
+  assert(
+    await b.evaluate(() => {
+      const i = observedHints.indexOf("Найти сайт");
+      return (
+        i >= 0 &&
+        observedHints[i + 1] === "Найти сай" &&
+        observedHints.includes("Найти F") &&
+        searchEvents === 0 &&
+        initialCard === document.querySelector(".lot")
+      );
+    }),
+  );
+  await field.focus();
+  await b.waitForTimeout(180);
+  assert.equal(await hint.textContent(), "");
+  await field.pressSequentially("Gro");
+  await field.press("ArrowLeft");
+  await b.waitForTimeout(250);
+  assert.equal(await field.evaluate((el) => el.selectionStart), 2);
+  await field.blur();
+  await b.waitForTimeout(250);
+  assert.equal(await field.inputValue(), "Gro");
+  assert.equal(await hint.textContent(), "");
+  assert.deepEqual(await b.locator(".lot b").allTextContents(), ["Grove"]);
+  await field.fill("");
+  await field.dispatchEvent("compositionstart");
+  await field.blur();
+  await b.waitForTimeout(200);
+  assert.equal(await hint.textContent(), "");
+  await field.dispatchEvent("compositionend");
+  await b.waitForFunction(
+    () => document.querySelector(".hint").textContent.length > 1,
+  );
+  await b.evaluate(() => {
+    Object.defineProperty(document, "hidden", {
+      configurable: true,
+      value: true,
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await b.waitForTimeout(200);
+  assert.equal(await hint.textContent(), "");
+  await b.evaluate(() => {
+    delete document.hidden;
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await b.waitForFunction(
+    () => document.querySelector(".hint").textContent.length > 1,
+  );
+  await b.emulateMedia({ reducedMotion: "reduce" });
+  await b.waitForTimeout(200);
+  assert.equal(await hint.textContent(), "");
+  assert.equal(await field.getAttribute("placeholder"), "Найти сайт");
+  console.log(
+    "PASS type/delete, exact accessible label, no input or grid writes, focus, caret, blur, synthetic IME and visibility, reduced motion",
+  );
   const widths = [320, 375, 390, 430, 1366];
   for (const width of widths) {
     await b.setViewportSize({ width, height: 812 });
@@ -109,6 +187,7 @@ try {
     );
     await shot(b, "catalog-" + width);
   }
+  await b.emulateMedia({ reducedMotion: "no-preference" });
   const trigger = b.locator("#filter"),
     dialog = b.locator("#filters");
   const favorite = b.locator("[data-a=fav]").first(),
@@ -139,6 +218,9 @@ try {
     assert.deepEqual(await names(), ["Grove"]);
     assert(!(await dialog.isVisible()));
     if (width === 375) {
+      await b.waitForFunction(
+        () => document.querySelector(".hint").textContent === "Найти Grove",
+      );
       await snap("filter-selected");
       await trigger.click();
       await snap("filter-open");

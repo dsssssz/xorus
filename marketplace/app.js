@@ -388,7 +388,98 @@ function actions(x) {
       .join("")
   );
 }
+// The decorative layer never writes into the input or triggers a search.
+let disposeHints;
+function searchHints(input, layer) {
+  const events = new AbortController(),
+    opts = { signal: events.signal };
+  let timer,
+    composing = false,
+    examples = [];
+  function restart() {
+    clearTimeout(timer);
+    layer.textContent = "";
+    layer.classList.remove("cycling");
+    if (
+      !examples.length ||
+      document.hidden ||
+      reduced.matches ||
+      composing ||
+      input.value ||
+      input.matches(":focus")
+    )
+      return;
+    layer.classList.add("cycling");
+    const phrases = ["Найти сайт", ...examples];
+    let i = 0,
+      count = 0,
+      erasing = false;
+    function step() {
+      if (
+        input.value ||
+        input.matches(":focus") ||
+        document.hidden ||
+        reduced.matches ||
+        composing ||
+        !input.isConnected
+      ) {
+        layer.textContent = "";
+        layer.classList.remove("cycling");
+        return;
+      }
+      const letters = Array.from(phrases[i]);
+      count += erasing ? -1 : 1;
+      layer.textContent = letters.slice(0, count).join("");
+      let delay = erasing ? 45 : 70;
+      if (count === letters.length) {
+        erasing = true;
+        delay = 1800;
+      } else if (count === 0) {
+        erasing = false;
+        i = (i + 1) % phrases.length;
+        delay = 140;
+      }
+      timer = setTimeout(step, delay);
+    }
+    step();
+  }
+  for (const event of [
+    "focus",
+    "blur",
+    "input",
+    "compositionstart",
+    "compositionend",
+  ]) {
+    input.addEventListener(
+      event,
+      (e) => {
+        if (e.type === "compositionstart") composing = true;
+        if (e.type === "compositionend") composing = false;
+        restart();
+      },
+      opts,
+    );
+  }
+  document.addEventListener("visibilitychange", restart, opts);
+  reduced.addEventListener("change", restart, opts);
+  disposeHints = () => {
+    events.abort();
+    clearTimeout(timer);
+  };
+  return (list) => {
+    examples = [
+      ...new Set(
+        list
+          .filter((x) => x.state === "live" && Array.from(x.name).length <= 10)
+          .map((x) => "Найти " + x.name),
+      ),
+    ].slice(0, 6);
+    restart();
+  };
+}
 function render() {
+  disposeHints?.();
+  disposeHints = undefined;
   const { role, items } = data,
     buyer = role === "buyer";
   $("#role").textContent = labels[role];
@@ -442,7 +533,7 @@ index.html · статический хостинг · без домена, се
     };
     return;
   }
-  main.innerHTML += `<div class="row search"><input type="search" aria-label="Найти сайт" placeholder="Найти сайт">
+  main.innerHTML += `<div class="row search"><div class="query"><input type="search" aria-label="Найти сайт" placeholder="Найти сайт"><span aria-hidden="true" class="hint"></span></div>
  <button id="filter" aria-haspopup="dialog" aria-controls="filters" aria-expanded="false">${icon("tune")}<span></span>${icon("chevron")}</button></div>
  <dialog id="filters" aria-labelledby="filterTitle">
  <div class="panelHead"><h2 id="filterTitle">Ниша</h2><button id="closeFilters" aria-label="Закрыть">${icon("close")}</button></div>
@@ -451,6 +542,10 @@ index.html · статический хостинг · без домена, се
  ${orders.map((name, i) => `<button data-order="${i}">${name}${icon("check")}</button>`).join("")}
  <button id="resetFilters">Сбросить всё</button></dialog>
  <div class="grid" aria-live="polite"></div>`;
+  const updateHints =
+    buyer && tab === "Сайты"
+      ? searchHints($(".query input"), $(".hint"))
+      : null;
   function grid() {
     const list = items.filter(
       (x) =>
@@ -463,6 +558,7 @@ index.html · статический хостинг · без домена, се
     );
     if (order)
       list.sort((a, b) => (a.price - b.price) * (order === 1 ? 1 : -1));
+    updateHints?.(list);
     $(".grid").innerHTML =
       tab === "Сравнить" && list.length < 2
         ? "Выберите 2–3 сайта в каталоге"
