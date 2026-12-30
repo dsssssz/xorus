@@ -1,3 +1,32 @@
+# Итерация 4 · микроинтеракции и выбор ниши
+
+База 20b2149466061ba209ae1aaa82fe43b15e8d90bd. Проверенный код 05cc70169afaf4fa741b9a394fabd53f0220c6e5. Только app.js, app.css и e2e.js. Сервер, правила Verified, лоты и зависимости не менялись. Следующий коммит добавляет результаты и документацию.
+
+В marketplace выполнены bun test intake.test.js и bun run test. Chromium на 320/375/390/430 и 1366 px. Проверены сортировка в обе стороны, поиск, выбор и сброс, возврат фокуса после Escape, Enter, Space, три быстрых клика, aria-pressed, размеры кнопок, отсутствие активных анимаций при reduced motion и прежняя цепочка сделки. Реальные телефоны, другие браузеры и экранные дикторы не проверялись.
+
+[GIF 375 × 812](screens/controls.gif) получен через Chromium DevTools Page.startScreencast и FFmpeg из локального сеанса Playwright с сенсорными нажатиями. В конце зафиксирована открытая карточка. GIF иллюстрирует поведение, частота кадров зависит от захвата. [Снимки и источники идей](README.md).
+
+```text
+bun test v1.5.0 (9749a871a)
+
+intake.test.js:
+(pass) reject active, network, malformed, wrong encoding and oversize [8.36ms]
+(pass) structure, link, field, debug and redacted findings [1.79ms]
+
+ 2 pass
+ 0 fail
+ 16 expect() calls
+Ran 2 tests across 1 file. [423.00ms]
+$ bun e2e.js
+PASS responsive sheet, keyboard and focus, Escape, sorting, search, filter and reset, rapid taps, reduced motion
+PASS catalogue widths, favourites, comparison
+PASS bad artifact, redaction, blocked publication, stale SHA, retest, private evidence
+PASS reservation, dispute, byte hash, acceptance, negative feedback retained, duplicate denied
+PASS static intake, quarantine, consent, manual rejection, new SHA, N/A, private byte delivery
+PASS standalone, self-review denied, zero external requests or JS errors, contrast 12.98
+
+```
+
 # Итерация 3 · мобильный каталог и паспорт
 
 Проверенный код 814dc098f51448d014630ef5107b227d948671cd. База 9a31cbc4c7e72a751c4d15908345b981bef8a9ee. Изменены интерфейс и браузерный тест. Сервер, проверки, доступ, загрузки и схема хранения не менялись. Следующий коммит фиксирует документы и синтетические результаты.
