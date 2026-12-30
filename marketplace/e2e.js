@@ -160,6 +160,7 @@ try {
   await favorite.focus();
   await b.keyboard.press("Space");
   await comparison.click();
+  await b.evaluate(() => scrollTo(0, 0));
   await snap("selected");
   for (const btn of [favorite, comparison]) {
     assert.equal(await btn.getAttribute("aria-pressed"), "true");
@@ -185,6 +186,7 @@ try {
   await favorite.click();
   await comparison.click();
   await b.emulateMedia({ reducedMotion: "no-preference" });
+  await b.evaluate(() => scrollTo(0, 0));
   console.log(
     "PASS responsive sheet, keyboard and focus, Escape, sorting, search, filter and reset, rapid taps, reduced motion",
   );

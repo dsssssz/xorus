@@ -146,19 +146,17 @@ function react(button, on) {
       250,
     );
   else
-    button
-      .querySelectorAll("path")
-      .forEach((path, i) =>
-        motion(
-          path,
-          {
-            transform: [0, (i ? -4 : 4) * (on ? 1 : -1), 0].map(
-              (v) => "translateX(" + v + "px)",
-            ),
-          },
-          230,
-        ),
-      );
+    button.querySelectorAll("path").forEach((path, i) =>
+      motion(
+        path,
+        {
+          transform: [0, (i ? -4 : 4) * (on ? 1 : -1), 0].map(
+            (v) => "translateX(" + v + "px)",
+          ),
+        },
+        230,
+      ),
+    );
 }
 const orders = ["Сначала новые", "Сначала дешевле", "Сначала дороже"];
 function filters(grid) {
@@ -275,7 +273,7 @@ function card(x, full = false) {
       : "";
   const terms = `Исходник ${x.upload ? "HTML" : "HTML/CSS"} · Без поддержки<br>${x.license} · Без домена и хостинга`;
   if (!full)
-    return `<article data-id="${id}"><button class="lot" data-a="open" aria-label="Подробнее">${preview}<small>${data.designs[d][1]} · ${state === "live" ? "Демо" : labels[state]}</small><b>${name}</b><strong>${cost}${icon("arrow")}</strong></button><div class="brief">${brief}</div>${tab === "Сравнить" ? "<small>" + terms + "</small>" : ""}${seller}${marks}</article>`;
+    return `<article data-id="${id}"><button class="lot" data-a="open" aria-label="Подробнее" aria-description="${name}">${preview}<small>${data.designs[d][1]} · ${state === "live" ? "Демо" : labels[state]}</small><b>${name}</b><strong>${cost}${icon("arrow")}</strong></button><div class="brief">${brief}</div>${tab === "Сравнить" ? "<small>" + terms + "</small>" : ""}${seller}${marks}</article>`;
   const currentReport = x.candidate || x.reports?.at(-1);
   const meta =
     currentReport?.version === x.version
@@ -491,7 +489,9 @@ $("#refresh").onclick = () => {
   $("#demo").open = false;
   load().catch(() => alert("Не удалось обновить. Проверьте локальный сервер."));
 };
+let interaction = 0;
 document.onclick = async (e) => {
+  const current = ++interaction;
   const a = e.target.closest("button")?.dataset.a;
   if (!a) return;
   const id = Number(e.target.closest("article")?.dataset.id);
@@ -506,6 +506,14 @@ document.onclick = async (e) => {
       if (a === "tab") tab = e.target.textContent;
       await load();
     } else if (a === "open") {
+      const button = e.target.closest("button");
+      const cue = motion(
+        button.querySelector(".arrow"),
+        { transform: ["none", "translateX(5px)", "translateX(3px)"] },
+        160,
+      );
+      if (cue) await cue.finished.catch(() => {});
+      if (current !== interaction || !button.isConnected) return;
       selected = id;
     } else if (a === "mobile") mobile = !mobile;
     else if (["fav", "compare"].includes(a)) {
