@@ -1,3 +1,36 @@
+# Итерация 2 · Static v1
+
+Тестируемый код 58a1a5ed3e6a07fbc6b7c8ae39cb48399772ca22. Последующий коммит содержит только документацию, снимки и результаты. Предыдущий рабочий снимок 374e0aea65fcdb74d4d3a6ab310394fb6264d7fc. В marketplace выполнить bun install --frozen-lockfile --ignore-scripts, bun test intake.test.js и bun run test. Регресс запускался отдельно из корня как в предыдущем блоке.
+
+Проверены статический отказ на некорректные типы, кодировку, размер, активное содержимое и ресурсы, маскирование, подписи и цели, отсутствие выдачи до передачи, независимый отказ, повторная версия, покрытие, согласие и хэш полученных байтов. В E2E маркетплейс получает только синтетические примеры, браузер не открывает полученные файлы. Снимки длинных страниц сделаны с увеличенной высотой окна при той же ширине. Ограничения прежнего прогона по устройствам, сроку билета и независимой человеческой приёмке сохраняются.
+
+```text
+bun test v1.5.0 (9749a871a)
+
+intake.test.js:
+(pass) reject active, network, malformed, wrong encoding and oversize [7.83ms]
+(pass) structure, link, field, debug and redacted findings [2.36ms]
+
+ 2 pass
+ 0 fail
+ 16 expect() calls
+Ran 2 tests across 1 file. [546.00ms]
+$ bun e2e.js
+PASS catalogue widths, favourites, comparison
+PASS bad artifact, redaction, blocked publication, stale SHA, retest, private evidence
+PASS reservation, dispute, byte hash, acceptance, negative feedback retained, duplicate denied
+PASS static intake, quarantine, consent, manual rejection, new SHA, N/A, private byte delivery
+PASS standalone, self-review denied, zero external requests or JS errors, contrast 12.98
+stage5-radar-sites 0
+handoff 0
+market 0
+studio 0
+rf-server 0
+
+```
+
+## История первой итерации
+
 1. Offline Chromium fixtures, 5 widths. Bun 1.5.0.
 2. SQLite state machine, isolated roles, versioned reports and single-use delivery.
 3. Catalogue, transfer UI, Standard v1 matrix, optional offline explanation contract.
