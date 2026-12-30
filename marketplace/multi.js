@@ -1,3 +1,5 @@
+import { validate } from "./receipt.js";
+import { library } from "./library.js";
 import { operate } from "./operator.js";
 import { members } from "./accounts.js";
 import assert from "node:assert/strict";
@@ -124,6 +126,7 @@ try {
   await call("seller", "edit", { id: 1, rev: 1, design: 2 }, 403);
   await call(buyer, "cancel", { id: 1, rev: 1 });
   assert.equal((await find(buyer, 1)).state, "cancelled");
+  await call(buyer, "copyTicket", { id: 1, rev: 2 }, 403);
   console.log(
     "PASS migration, health, private modes, invite replay, stale terms, reserve race, buyer-only cancellation",
   );
@@ -141,6 +144,7 @@ try {
   const confirm = { id: 2, rev: 3, checked: true, checks: Array(5).fill(true) };
   await call("third", "accept", confirm, 403);
   await race([1, 2].map(() => request("buyer", "accept", confirm)));
+  const staleCopy = await call("buyer", "copyTicket", { id: 2, rev: 4 });
   await call("third", "rate", { id: 2, rev: 4, text: "Чужой", score: 3 }, 403);
   await race(
     [1, 2].map(() =>
@@ -160,6 +164,66 @@ try {
   console.log(
     "PASS concurrent send, private ticket, byte identity, concurrent download, acceptance and review",
   );
+  const bought = { id: 2, rev: 5 };
+  await call("buyer", "copyFile", { ...bought, ...staleCopy }, 403);
+  await call("seller", "edit", { ...bought, design: 2 }, 403);
+  const proof = await call("buyer", "proof", bought);
+  assert.equal(proof.manifest.sha256, two.offer.sha);
+  for (const u of ["third", "seller", "reviewer", "admin"])
+    for (const action of ["proof", "copyTicket"])
+      await call(u, action, bought, 403);
+  const batch = await Promise.all(
+    [1, 2].map(() => call("buyer", "copyTicket", bought)),
+  );
+  const files = await Promise.all(
+    batch.map((ticket) =>
+      request("buyer", "copyFile", { ...bought, ...ticket }),
+    ),
+  );
+  assert.deepEqual(files.map((f) => f.status).sort(), [200, 403]);
+  const bytes = await files.find((f) => f.ok).bytes();
+  const pin = hash(readFileSync(join(live, proof.manifest.issuer + ".pub")));
+  assert.equal(statSync(join(live, "issuer.pem")).mode & 0o777, 0o600);
+  validate(proof, bytes, pin);
+  assert.throws(() => validate(proof, bytes, hash(bytes)));
+  assert.throws(() => validate(proof, Buffer.from("changed"), pin));
+  const altered = structuredClone(proof);
+  altered.manifest.terms.price++;
+  assert.throws(() => validate(altered, bytes, pin));
+  const again = { ...bought, ...(await call("buyer", "copyTicket", bought)) };
+  await call("third", "copyFile", again, 403);
+  await race([1, 2].map(() => request("buyer", "copyFile", again)));
+  await call("buyer", "copyFile", again, 403);
+  // Clock-controlled test of the same gate against the persisted snapshot.
+  const testDb = new Database(file);
+  let now = 0;
+  const version = await find("buyer", 2);
+  const access = library(
+    testDb,
+    live,
+    () => version,
+    assert,
+    () => now,
+  ).access;
+  const member = { uid: "buyer", kind: "member", key: crypto.randomUUID() };
+  const issueCopy = () => ({
+    ...bought,
+    action: "copyFile",
+    ...access(member, { ...bought, action: "copyTicket" }),
+  });
+  const expired = issueCopy();
+  now = 60000;
+  assert.throws(() => access(member, expired));
+  version.version++;
+  version.design = 2;
+  assert.equal(hash(access(member, issueCopy())), two.offer.sha);
+  const revoked = issueCopy();
+  version.state = "refunded";
+  assert.throws(() => access(member, revoked));
+  testDb.close();
+  console.log(
+    "PASS frozen bytes, expiry, revocation, parallel tickets, stale and replay denial, signed proof, changed terms, key and file rejected",
+  );
   await call("third", "reserve", reserve(await find("third", 3)));
   await call("seller", "send", { id: 3, rev: 1 });
   const editClock = new Database(file);
@@ -170,6 +234,7 @@ try {
   await call("buyer", "refund", { id: 3, rev: 3, reason }, 403);
   await call("admin", "refund", { id: 3, rev: 3, reason });
   assert.equal((await find("third", 3)).refund.amount, 7200);
+  await call("third", "copyTicket", { id: 3, rev: 4 }, 403);
   const html = readFileSync("example.html");
   const create = {
     name: "Передача",
@@ -253,6 +318,14 @@ try {
   assert.deepEqual(restore(snapshot, restored, secret), counts);
   assert.throws(() => restore(snapshot, restored, secret));
   await start(restored);
+  assert.deepEqual(await call("buyer", "proof", bought), proof);
+  const copy = await call("buyer", "copyTicket", bought);
+  validate(
+    proof,
+    await (await request("buyer", "copyFile", { ...bought, ...copy })).bytes(),
+    pin,
+  );
+  console.log("PASS restored purchase bound to original issuer");
   assert(
     (await call("buyer", "list")).mail.some(
       (m) => m.body === "Тест восстановления",

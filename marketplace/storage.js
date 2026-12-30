@@ -1,3 +1,4 @@
+import { validate } from "./receipt.js";
 import { Database } from "bun:sqlite";
 import {
   chmodSync,
@@ -43,6 +44,19 @@ export function verify(file) {
             )
             .get(x.upload.key, x.version, x.owner, x.upload.sha),
         );
+    }
+    if (
+      db
+        .query(
+          "SELECT 1 FROM sqlite_master WHERE type='table' AND name='purchases'",
+        )
+        .get()
+    ) {
+      for (const row of db.query("SELECT * FROM purchases").all()) {
+        const proof = JSON.parse(row.proof);
+        const m = validate(proof, row.bytes, proof.manifest.issuer);
+        assert(m.purchase === row.id && m.buyer === row.buyer);
+      }
     }
     return counts;
   } finally {

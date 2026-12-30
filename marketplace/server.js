@@ -1,3 +1,4 @@
+import { library } from "./library.js";
 import { mailbox } from "./mailbox.js";
 import { matrix } from "./standard.js";
 import { Database } from "bun:sqlite";
@@ -40,6 +41,7 @@ const requireOk = (value) => {
 db.run(
   "create table if not exists attachments(key text primary key, owner text, version integer, sha text, payload blob, consent text)",
 );
+const shelf = library(db, dir, read, requireOk);
 const mail = mailbox(db, read, requireOk);
 const staticScope = "Static v1 · статический разбор HTML без запуска";
 function attach(p, version, uid) {
@@ -556,6 +558,7 @@ const mutate = db.transaction((user, p) => {
       );
       x.acceptance = { checks: p.checks, stamp: new Date().toISOString() };
       x.state = "done";
+      shelf.freeze(id, x, payload(x));
       break;
     case "help":
       requireOk(!x.help);
@@ -686,11 +689,24 @@ Bun.serve({
               const x = JSON.parse(data);
               if (!visible(x, role, uid)) return [];
               const v = view(id, x, role);
+              if (role === "buyer" && x.state === "done")
+                v.owned = shelf.has(id);
               delete v.key;
               delete v.fingerprint;
               return [v];
             }),
         });
+      if (["copyTicket", "copyFile", "proof"].includes(p.action)) {
+        const value = shelf.access(user, p);
+        if (p.action !== "copyFile") return json(value);
+        return new Response(value, {
+          headers: {
+            ...headers,
+            "Content-Type": "application/octet-stream",
+            "Content-Disposition": 'attachment; filename="index.html"',
+          },
+        });
+      }
       if (["ticket", "download"].includes(p.action)) {
         const x = read(p.id);
         requireOk(
