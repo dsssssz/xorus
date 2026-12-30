@@ -11,7 +11,9 @@ const stand = spawn("bun", ["scripts/studio-pilot.ts"], {
 });
 const urls = {},
   errors = [];
-const out = ".wbuild/studio";
+const width = Number(process.env.STUDIO_WIDTH || 390);
+assert([320, 375, 390, 430, 1366].includes(width));
+const out = ".wbuild/studio/" + width;
 await mkdir(out, { recursive: true });
 let browser;
 const timer = setTimeout(() => stand.kill(), 20000);
@@ -58,15 +60,15 @@ async function open(role, width) {
   await page.goto(urls[role]);
   await page
     .locator("header span")
-    .getByText(/Менеджер|Клиент|Исполнитель|Администратор/)
-    .count();
+    .filter({ hasText: /Менеджер|Клиент|Исполнитель|Администратор/ })
+    .waitFor();
   await page.locator("main, .pilot>section").first().waitFor();
   assert.equal(new URL(page.url()).hash, "");
   return page;
 }
 const step = async (p, name, stage) => {
   await click(p, name);
-  await p.locator(".status").getByText(stage, { exact: true }).count();
+
   await p.locator(".status").filter({ hasText: stage }).waitFor();
   await p.locator("fieldset:enabled").waitFor();
   await fit(p);
@@ -95,22 +97,51 @@ try {
       process.env.CHROMIUM_PATH ||
       (existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : undefined),
   });
-  const m = await open("manager", 390),
-    c = await open("client", 375),
-    w = await open("maker", 430),
-    a = await open("admin", 1280);
+  const m = await open("manager", width),
+    c = await open("client", width),
+    w = await open("maker", width),
+    a = await open("admin", width);
+  const local = new URL(urls.manager).origin;
+  assert.equal(
+    (
+      await fetch(local + "/enter", {
+        method: "POST",
+        headers: { Origin: local },
+        body: new URL(urls.manager).hash.slice(1),
+      })
+    ).status,
+    401,
+  );
+  assert.equal(
+    (
+      await fetch(local + "/enter", {
+        method: "POST",
+        headers: { Origin: "https://example.invalid" },
+      })
+    ).status,
+    403,
+  );
+  for (const path of [
+    "/api/deals",
+    "/api/auth/demo",
+    "/api/radar/companies",
+    "/api/ai/consult",
+    "/api/wallet",
+  ])
+    assert.equal((await fetch(local + path)).status, 404);
   assert((await w.innerText("body")).includes("Пока нет проектов"));
   assert(!(await a.innerText("body")).includes("Контур"));
-  for (const width of [320, 375, 390, 430, 1366]) {
-    await m.setViewportSize({ width, height: 844 });
-    await fit(m);
-    await snap(m, "radar-" + width);
-  }
-  await m.setViewportSize({ width: 390, height: 844 });
+  for (const p of [m, c, w, a]) await fit(p);
+  await snap(m, "radar");
+  await m.locator("nav button").nth(2).click();
+  await step(m, "Завершить без заказа", "Без заказа");
+  await m.locator("nav button").first().click();
   await step(m, "Подтвердить потребность", "Квалификация");
   await m.locator('[name="warranty"]').fill("0");
   await step(m, "Утвердить бриф", "Бриф");
   await snap(m, "pricing", true);
+  await m.locator(".cost").scrollIntoViewIfNeeded();
+  await snap(m, "cost");
   await step(m, "Сохранить смету", "Смета");
   await snap(m, "estimate", true);
   const downloaded = m.waitForEvent("download");
@@ -123,7 +154,7 @@ try {
   await snap(c, "client", true);
   await confirm(c, "Согласовать цену и срок", "КП принято");
   await refresh(m, "КП принято");
-  await step(m, "Создать закрытый заказ", "Внутренний заказ");
+  await confirm(m, "Создать закрытый заказ", "Внутренний заказ");
   await click(m, "Старт · Отметить");
   await m.getByRole("button", { name: "Старт · Снять отметку" }).waitFor();
   await step(m, "Предложить заказ", "Назначение");
@@ -160,10 +191,18 @@ try {
     .waitFor();
   await c.locator(".versions").scrollIntoViewIfNeeded();
   await snap(c, "preview");
+  await c.locator(".versions select").selectOption("0");
+  assert.equal(
+    await c.getByRole("button", { name: "Принять результат" }).count(),
+    0,
+  );
+  await c.locator(".versions select").selectOption("1");
   await confirm(c, "Принять результат", "Передача");
   await refresh(m, "Передача");
   await check(m);
   await snap(m, "handoff", true);
+  await m.locator(".steps").scrollIntoViewIfNeeded();
+  await snap(m, "checks");
   await step(m, "Передать комплект", "Подтверждение передачи");
   await refresh(c, "Подтверждение передачи");
   await confirm(c, "Подтвердить получение", "Гарантия");
@@ -172,9 +211,12 @@ try {
   await m.reload();
   await m.locator(".status").filter({ hasText: "Закрыто" }).waitFor();
   await snap(m, "closed", true);
+  await snap(m, "finish");
   assert.deepEqual(errors, []);
   console.log(
-    "PASS studio · 320/375/390/430/1366 · Radar → 3 versions → closed · 4 roles · no external requests",
+    "PASS studio · " +
+      width +
+      " px · Radar → 3 versions → closed · 4 roles · no external requests",
   );
 } catch (e) {
   console.error(errors);

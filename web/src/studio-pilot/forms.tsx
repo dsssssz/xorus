@@ -1,3 +1,4 @@
+import { confirmations } from "../../../studio/contract";
 import React, { useState } from "react";
 import {
   actions,
@@ -49,8 +50,7 @@ function choice(
   );
 }
 const kopecks = (value: string) => {
-  const [rub, frac = ""] = value.split(".");
-  return Number(rub) * 100 + Number(frac.padEnd(2, "0"));
+  return Math.round(Number(value) * 100);
 };
 export function BriefForm({ job: j, send }: Props) {
   const defaults = {
@@ -155,18 +155,7 @@ export function Economics({ q }: { q: Quote }) {
   );
 }
 export function Pricing({ job, send }: Props) {
-  const [q, set] = useState<Quote>({
-    plan: "business",
-    base: plans.business.base,
-    add: Object.fromEntries(
-      entries(extras).map(([k]) => [k, 0]),
-    ) as Quote["add"],
-    fee: 1400000,
-    qa: 200000,
-    reserve: 143000,
-    split: [40, 40, 20],
-    checked: false,
-  });
+  const [q, set] = useState<Quote>(job.defaults!);
   function amount(
     label: string,
     v: number,
@@ -411,20 +400,13 @@ export function ActionForm({
   }
   if (a === "close" && j.end! > Date.now())
     return <p>Закрытие доступно после окончания гарантии.</p>;
-  const confirm = {
-    agree: "Подтверждаю бриф, цену, график и срок в КП",
-    take: "Согласен с брифом, вознаграждением и сроком",
-    accept: "Результат соответствует критериям брифа",
-    pass: "Проверены критерии брифа и состав версии",
-    receipt: "Комплект получен, открытых дефектов нет",
-    propose: "Смета и срок проверены, бриф обезличен",
-  }[a as "agree"];
+  const confirm = confirmations[a];
   if (confirm)
     return (
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          send(a);
+          send(a, { confirmed: true });
         }}
       >
         <label className="tick">

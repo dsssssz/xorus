@@ -2,6 +2,8 @@ import { HttpError } from "../worker/src/payments";
 import { blank, snapshot, validateDoc } from "../shared/studio";
 import {
   actions,
+  confirmations,
+  money,
   bounds,
   calculate,
   checks,
@@ -136,7 +138,14 @@ export function advance(
     403,
   );
   let note: string | undefined;
-  if (Object.hasOwn(notes, action)) {
+  if (confirmations[action]) {
+    exact(p, ["confirmed"]);
+    ensure(p.confirmed === true, "Подтвердите условия");
+    note = confirmations[action];
+    if (action === "agree")
+      note += " · " + money(j.offer!.total) + " · " + j.brief!.days + " дн.";
+    if (action === "take") note += " · " + money(j.quote!.fee);
+  } else if (Object.hasOwn(notes, action)) {
     note = option(p.note, notes[action as keyof typeof notes]);
     if (action !== "submit") exact(p, ["note"]);
   } else if (
@@ -221,6 +230,7 @@ export function advance(
     }
     case "defect":
     case "change":
+      if (j.stage === "warranty") ensure(now < j.end!, "Гарантия истекла", 409);
       if (action === "change") {
         ensure(j.rounds < j.brief!.rounds, "Лимит правок исчерпан", 409);
         j.rounds++;
@@ -293,7 +303,26 @@ export function project(
     events: [],
   };
   if (role === "admin") return summary;
-  if (role === "manager") return { ...j, talent };
+  if (role === "manager")
+    return {
+      ...j,
+      talent,
+      defaults:
+        j.stage === "brief"
+          ? {
+              plan: "business",
+              base: plans.business.base,
+              add: Object.fromEntries(
+                entries(extras).map(([k]) => [k, 0]),
+              ) as Quote["add"],
+              fee: 1400000,
+              qa: 200000,
+              reserve: 143000,
+              split: [40, 40, 20],
+              checked: false,
+            }
+          : undefined,
+    };
   const delivery = { ...summary, brief, due, end, handoff };
   if (role === "maker") {
     if (j.maker !== uid || !talent.some((v) => v.id === uid)) return null;

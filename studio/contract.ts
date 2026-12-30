@@ -243,6 +243,7 @@ export type Job = {
   brief?: Brief;
   budget?: number;
   quote?: Quote;
+  defaults?: Quote;
   offer?: Offer;
   fee?: number;
   maker?: number;
@@ -270,7 +271,9 @@ export function documentText(job: Job, withPrice: boolean) {
   const lines = [
     "XORUS Studio · учебный документ",
     withPrice ? "Коммерческое предложение" : "Бриф",
-    "Проект №" + job.id + " · " + job.title,
+    job.title.startsWith("Проект №")
+      ? job.title
+      : "Проект №" + job.id + " · " + job.title,
     ...summary(b).map((row) => row.join(" — ")),
   ];
   if (withPrice && o) {
@@ -287,6 +290,15 @@ export function documentText(job: Job, withPrice: boolean) {
       ),
       "Сторонние лицензии — по отдельному согласованию. Дефекты исправляются отдельно от правок. Новые задачи требуют отдельной сметы.",
       "Тестовый график. Денежных операций нет.",
+      ...(job.due
+        ? [
+            "Согласовано клиентом " +
+              new Date(
+                job.events.find((e) => e.action === "agree")!.at,
+              ).toISOString(),
+            "Срок сдачи " + new Date(job.due).toISOString(),
+          ]
+        : ["Ожидает письменного согласования"]),
     );
   }
   return lines.join("\n");
@@ -319,3 +331,13 @@ export const previewTitles = [
   "Коллекция в деталях",
 ];
 export const palettes = ["#245c4b", "#783949", "#2759b7", "#252a32"];
+export const confirmations: Partial<Record<Action, string>> = {
+  order:
+    "Вручную сверены условия внешнего договора с клиентом (учебный образец)",
+  agree: "Подтверждаю бриф, цену, график и срок в КП",
+  take: "Согласен с брифом, вознаграждением и сроком",
+  accept: "Результат соответствует критериям брифа",
+  pass: "Проверены критерии брифа и состав версии",
+  receipt: "Комплект получен, открытых дефектов нет",
+  propose: "Смета и срок проверены, бриф обезличен",
+};

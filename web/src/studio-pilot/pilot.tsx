@@ -29,8 +29,15 @@ function download(j: Job, price: boolean) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }
-function Versions({ job: j }: { job: Job }) {
-  const [index, set] = useState(j.versions.length - 1);
+function Versions({
+  job: j,
+  index,
+  set,
+}: {
+  job: Job;
+  index: number;
+  set: (v: number) => void;
+}) {
   const version = j.versions[index];
   if (!version) return null;
   return (
@@ -52,14 +59,17 @@ function Versions({ job: j }: { job: Job }) {
         srcDoc={clientPage(version.doc, "")}
       />
       {index !== j.versions.length - 1 && (
-        <p>Архив. Действия ниже относятся к последней версии.</p>
+        <p>Архив. Для продолжения выберите последнюю версию.</p>
       )}
     </section>
   );
 }
 
 function Details({ job: j, send, role }: { job: Job; send: Send; role: Role }) {
-  const available = flow[j.stage][role] ?? [];
+  const [index, set] = useState(j.versions.length - 1);
+  const available = (flow[j.stage][role] ?? []).filter(
+    (a) => !(a === "defect" && j.stage === "warranty" && j.end! <= Date.now()),
+  );
   const waiting = Object.keys(flow[j.stage])
     .map((k) => roles[k as Role])
     .join(", ");
@@ -92,7 +102,7 @@ function Details({ job: j, send, role }: { job: Job; send: Send; role: Role }) {
           </div>
           <h2>{j.company.problem}</h2>
           <details>
-            <summary>Контакт менеджера</summary>
+            <summary>Контакт клиента · только менеджеру</summary>
             <p>{j.company.contact}</p>
           </details>
           {j.stage === "lead" && (
@@ -161,7 +171,7 @@ function Details({ job: j, send, role }: { job: Job; send: Send; role: Role }) {
           )}
         </section>
       )}
-      {j.versions.length > 0 && <Versions job={j} />}
+      {j.versions.length > 0 && <Versions job={j} index={index} set={set} />}
       {j.handoff && (
         <section>
           <h2>Комплект передан</h2>
@@ -185,14 +195,18 @@ function Details({ job: j, send, role }: { job: Job; send: Send; role: Role }) {
         {!available.length && waiting && (
           <p>Обновите проект после ответа участника.</p>
         )}
-        {available.map((a) => (
-          <ActionForm key={a} action={a} job={j} send={send} />
-        ))}
+        {index === j.versions.length - 1 &&
+          available.map((a) => (
+            <ActionForm key={a} action={a} job={j} send={send} />
+          ))}
       </section>
       {j.paid && (
         <section>
           <h2>Внешние расчёты</h2>
-          <p>Ручные отметки по образцу. Деньги не переводятся.</p>
+          <p>
+            Учебный договор проверен вручную. Ручные отметки по образцу. Деньги
+            не переводятся.
+          </p>
           {milestones.map((name, i) => (
             <div className="pay" key={name}>
               <span>
