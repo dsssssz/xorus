@@ -4,7 +4,7 @@ import {
   realpathSync,
   statSync,
   lstatSync,
-  existsSync,
+  renameSync,
 } from "node:fs";
 import { join, resolve, isAbsolute } from "node:path";
 import { openRfDatabase } from "../server/rf-server";
@@ -19,6 +19,10 @@ const migrations = [
     "CREATE TRIGGER pilot_audit_no_update BEFORE UPDATE ON pilot_audit BEGIN SELECT RAISE(ABORT,'append only'); END",
     "CREATE TRIGGER pilot_audit_no_delete BEFORE DELETE ON pilot_audit BEGIN SELECT RAISE(ABORT,'append only'); END",
     "CREATE INDEX pilot_history ON pilot_audit(project,id)",
+  ],
+  [
+    "CREATE TABLE pilot_files(id INTEGER PRIMARY KEY,project INTEGER NOT NULL,owner INTEGER NOT NULL,version INTEGER NOT NULL,mime TEXT NOT NULL CHECK(mime IN ('text/plain','image/png','image/jpeg')),bytes INTEGER NOT NULL CHECK(bytes BETWEEN 1 AND 2097152),payload BLOB NOT NULL CHECK(length(payload)=bytes),expires INTEGER NOT NULL DEFAULT 0,revoked INTEGER NOT NULL DEFAULT 0)",
+    "CREATE INDEX pilot_file_project ON pilot_files(project,id)",
   ],
 ];
 export function migrate(db: XorusDB) {
@@ -73,7 +77,7 @@ function inspect(dir: string, backup = false) {
     "kv",
   ]) {
     const p = join(dir, name);
-    if (existsSync(p) && lstatSync(p).isSymbolicLink())
+    if (lstatSync(p, { throwIfNoEntry: false })?.isSymbolicLink())
       throw Error("Unexpected symlink");
   }
   const file = join(dir, "xorus.sqlite");
@@ -145,7 +149,7 @@ export async function openStorage(dir: string) {
 export function snapshot(dir: string, target: string, restore = false) {
   const source = inspect(dir, restore);
   fresh(target);
-  const file = join(target, "xorus.sqlite");
+  const file = join(target, "snapshot.partial");
   const db = new Database(source, { readonly: true });
   try {
     db.query("VACUUM INTO ?").run(file);
@@ -165,6 +169,14 @@ export function snapshot(dir: string, target: string, restore = false) {
         .query("UPDATE studio_private SET purpose=?")
         .run(restore ? "synthetic-rf-staging" : "synthetic-rf-backup");
       if (restore) {
+        if (
+          copy
+            .query(
+              "SELECT 1 FROM sqlite_master WHERE type='table' AND name='pilot_files'",
+            )
+            .get()
+        )
+          copy.exec("UPDATE pilot_files SET expires=0");
         copy.exec(
           "INSERT INTO pilot_audit(at,actor,project,action) VALUES(unixepoch()*1000,0,0,'restore')",
         );
@@ -174,5 +186,6 @@ export function snapshot(dir: string, target: string, restore = false) {
   } finally {
     copy.close();
   }
+  renameSync(file, join(target, "xorus.sqlite"));
   inspect(target, !restore);
 }

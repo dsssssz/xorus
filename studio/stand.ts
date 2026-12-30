@@ -1,3 +1,4 @@
+import { prepareFile, transfer, fileList } from "./files";
 import { openStorage } from "./storage";
 import { authorize, login } from "./auth";
 import { HttpError } from "../worker/src/payments";
@@ -38,12 +39,44 @@ export async function createStand(dir: string, clock = Date.now) {
           contact: row.contact_name,
           problem: JSON.parse(row.issues).join(" · "),
         };
+      if (role !== "admin") view.files = fileList(db, job, role, uid, clock());
       return [{ job, view }];
     });
   }
   async function handle(req: Request) {
     try {
       const path = new URL(req.url).pathname;
+      const fileMatch =
+        /^\/api\/studio\/([1-9]\d{0,8})\/files(?:\/([1-9]\d{0,8})(?:\/(release|revoke))?)?$/.exec(
+          path,
+        );
+      if (fileMatch) {
+        // Check membership before decoding; recheck session and project after asynchronous work.
+        const { me, role } = authorize(db, req);
+        const job = visible(me.id, role, talents(), Number(fileMatch[1]))[0]
+          ?.job;
+        ensure(job && role !== "admin", "Нет такого проекта", 404);
+        if (!fileMatch[2])
+          ensure(
+            role === "manager" || role === "maker",
+            "Загрузка запрещена",
+            403,
+          );
+        const file = await prepareFile(req, fileMatch);
+        return db.tx(() => {
+          const { me, role } = authorize(db, req);
+          const talent = talents();
+          const active = visible(me.id, role, talent, file.project)[0]?.job;
+          ensure(active, "Нет такого проекта", 404);
+          return (
+            transfer(db, active, role, me.id, file, clock()) ??
+            Response.json({
+              role,
+              jobs: visible(me.id, role, talent).map((x) => x.view),
+            } satisfies View)
+          );
+        });
+      }
       const match = /^\/api\/studio\/(\d{1,9})$/.exec(path);
       const signIn = req.method === "POST" && path === "/api/studio/login";
       if (req.method === "POST" && path === "/api/studio/logout") {
@@ -108,6 +141,13 @@ export async function createStand(dir: string, clock = Date.now) {
               talent,
               clock(),
             );
+            if (action === "deliver" || action === "receipt") {
+              ensure(
+                fileList(db, job, "client", 0, clock()).length > 0,
+                "Передайте хотя бы один файл с действующим доступом",
+                409,
+              );
+            }
             db.run(
               "UPDATE pilot_jobs SET state=? WHERE id=?",
               JSON.stringify(job),

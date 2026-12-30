@@ -243,6 +243,14 @@ try {
     .waitFor();
   await note(c, "Запросить правку", "Доработка");
   await refresh(w, "Доработка");
+  const payload = "Инструкция для учебного каталога";
+  await w.locator("input[type=file]").setInputFiles({
+    name: "manual.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from(payload),
+  });
+  await click(w, "Загрузить файл");
+  await w.getByText("Файл №1 · v3").waitFor();
   await w.locator('[name="title"]').selectOption({ index: 1 });
   await w.locator('[name="note"]').selectOption({ index: 2 });
   await step(w, "Сдать версию", "Ревью XORUS");
@@ -263,6 +271,21 @@ try {
   await c.locator(".versions select").selectOption("1");
   await confirm(c, "Принять результат", "Передача");
   await refresh(m, "Передача");
+  await m.locator(".attachments input[type=checkbox]").check();
+  await click(m, "Открыть клиенту");
+  await m
+    .getByText(/Доступ до/)
+    .first()
+    .waitFor();
+  await m.locator(".attachments").scrollIntoViewIfNeeded();
+  await snap(m, "access");
+  await refresh(c, "Передача");
+  const fileDownload = c.waitForEvent("download");
+  await click(c, "Скачать файл №1");
+  const asset = await fileDownload;
+  assert.equal(asset.suggestedFilename(), "XORUS-1-1.txt");
+  assert.equal(await readFile(await asset.path(), "utf8"), payload);
+  await fit(c);
   await check(m);
   await snap(m, "handoff", true);
   await m.locator(".steps").scrollIntoViewIfNeeded();
@@ -282,13 +305,39 @@ try {
   const resumed = await open("manager", width);
   await resumed.locator(".status").filter({ hasText: "Закрыто" }).waitFor();
   assert.equal(await resumed.locator(".versions option").count(), 3);
+  const customer = await open("client", width);
+  await customer.getByText("Файл №1 · v3").waitFor();
+  const second = customer.waitForEvent("download");
+  await click(customer, "Скачать файл №1");
+  assert.equal(await readFile(await (await second).path(), "utf8"), payload);
+  const backup = dir + "-backup",
+    restored = dir + "-restore";
+  execFileSync("bun", ["scripts/studio-storage.ts", "backup", backup], { env });
+  await click(resumed, "Отозвать доступ");
+  await resumed.getByText("Доступ клиента отозван").waitFor();
+  await customer.reload();
+  await customer.locator(".status").filter({ hasText: "Закрыто" }).waitFor();
+  assert.equal(await customer.locator(".attachments").count(), 0);
   await click(resumed, "Выйти");
   await resumed.getByLabel("Логин").waitFor();
+  await stop();
+  execFileSync("bun", ["scripts/studio-storage.ts", "restore", restored], {
+    env: { ...env, STUDIO_DIR: backup },
+  });
+  env.STUDIO_DIR = restored;
+  await start();
+  const archive = await open("manager", width);
+  await archive.locator(".status").filter({ hasText: "Закрыто" }).waitFor();
+  const recovered = archive.waitForEvent("download");
+  await click(archive, "Скачать файл №1");
+  assert.equal(await readFile(await (await recovered).path(), "utf8"), payload);
+  const unshared = await open("client", width);
+  assert.equal(await unshared.locator(".attachments").count(), 0);
   assert.deepEqual(errors, []);
   console.log(
     "PASS studio · " +
       width +
-      " px · Radar → 3 versions → closed · 4 roles · no external requests",
+      " px · Radar → 3 versions → closed · 4 roles · file, restart, download, revoke, restore · no external requests",
   );
 } catch (e) {
   console.error(errors);

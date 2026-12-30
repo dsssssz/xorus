@@ -13,7 +13,13 @@ await provision(dir);
 await assert.rejects(provision(dir));
 let r = await openStorage(dir);
 const db = r.api;
+// Recreate a v1 Studio database and run the actual incremental upgrade twice.
+db.sql.exec("DROP TABLE pilot_files");
+db.run("UPDATE studio_private SET version=1");
 migrate(db);
+migrate(db);
+assert.equal(db.one("SELECT version FROM studio_private").version, 2);
+assert.equal(db.q("SELECT * FROM pilot_files").length, 0);
 assert.throws(() =>
   db.tx(() => {
     db.run("UPDATE pilot_jobs SET state='{}'");

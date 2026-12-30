@@ -231,7 +231,17 @@ export type Talent = {
   about: string;
   portfolio: string;
 };
+export const fileLimit = 2 * 1024 * 1024;
+export type Attachment = {
+  id: number;
+  version: number;
+  mime: string;
+  bytes: number;
+  expires: number;
+  revoked: number;
+};
 export type Job = {
+  files?: Attachment[];
   id: number;
   stage: Stage;
   rev: number;

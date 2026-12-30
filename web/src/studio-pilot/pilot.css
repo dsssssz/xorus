@@ -438,3 +438,16 @@ body {
     max-width: 110px;
   }
 }
+
+.attachments form {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+}
+.attachments input[type="file"] {
+  max-width: 100%;
+  font-size: 14px;
+}
+.attachments .entry {
+  overflow-wrap: anywhere;
+}

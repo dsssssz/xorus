@@ -1,3 +1,4 @@
+import { fileLimit } from "../studio/contract";
 import { createStand } from "../studio/stand";
 import { PREVIEW_SEC_HEADERS } from "../worker/src/radar-sites";
 
@@ -23,7 +24,7 @@ const headers = {
 const server = Bun.serve({
   hostname: "127.0.0.1",
   port: 0,
-  maxRequestBodySize: 16384,
+  maxRequestBodySize: fileLimit,
   async fetch(req) {
     const { pathname } = new URL(req.url);
     if (

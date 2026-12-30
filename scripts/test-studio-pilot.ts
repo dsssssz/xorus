@@ -13,6 +13,8 @@ import {
   type Job,
   type Quote,
 } from "../studio/contract";
+import { snapshot } from "../studio/storage";
+import sharp from "sharp";
 let now = Date.now();
 import { mkdtempSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
@@ -200,6 +202,76 @@ assert.doesNotMatch(
   JSON.stringify(worker),
   /Контур|example.invalid|Казань|offer|2490000|budget|quote|reserve|paid|talent/,
 );
+async function file(
+  actor: string,
+  route: string,
+  status: number,
+  options: {
+    body?: BodyInit;
+    mime?: string;
+    hours?: number;
+    project?: number;
+    key?: string;
+    rev?: number;
+  } = {},
+) {
+  const upload = route === "";
+  const res = await handle(
+    new Request(
+      "http://localhost/api/studio/" +
+        (options.project ?? 1) +
+        "/files" +
+        route,
+      {
+        method:
+          upload || route.endsWith("release") || route.endsWith("revoke")
+            ? "POST"
+            : "GET",
+        headers: {
+          Authorization: "Bearer " + tokens[actor],
+          "Idempotency-Key": options.key ?? crypto.randomUUID(),
+          "X-Revision": String(options.rev ?? job.rev),
+          "X-Hours": String(options.hours ?? 24),
+          "Content-Type": options.mime ?? "text/plain",
+        },
+        body: options.body,
+      },
+    ),
+  );
+  assert.equal(res.status, status, actor + " " + route);
+  calls++;
+  if (res.ok && res.headers.get("content-type")?.startsWith("application/json"))
+    [job] = await api("manager");
+  return res;
+}
+await file("maker", "", 415, { body: "<script>alert(1)</script>" });
+await file("maker", "", 415, { body: "token=forbidden" });
+await file("maker", "", 415, { body: "fake", mime: "image/png" });
+await file("maker", "", 415, { body: "fake", mime: "application/zip" });
+await file("maker", "", 413, { body: "A".repeat(2097153) });
+await file("client", "", 403, { body: "test" });
+const image = await sharp({
+  create: { width: 18, height: 20, channels: 3, background: "white" },
+})
+  .withMetadata()
+  .png()
+  .toBuffer();
+await file("maker", "", 200, {
+  body: new Uint8Array(image),
+  mime: "image/png",
+});
+assert.equal(
+  (
+    await sharp(
+      await (await file("manager", "/1", 200)).arrayBuffer(),
+    ).metadata()
+  ).exif,
+  undefined,
+);
+await file("client", "/1", 404);
+await file("alternate", "/1", 404);
+await file("maker", "/1/release", 403);
+await file("manager", "/1/release", 409);
 const demo = {
   title: previewTitles[0],
   accent: palettes[0],
@@ -216,6 +288,15 @@ await act("manager", "pass", { confirmed: true });
 await act("client", "extra", { note: notes.extra[0] });
 assert.equal(job.offer?.total, 2490000);
 await act("client", "change", { note: notes.change[0] });
+const artifact = {
+  key: crypto.randomUUID(),
+  rev: job.rev,
+  body: "Инструкция к каталогу",
+};
+await file("maker", "", 200, artifact);
+await file("maker", "", 200, artifact);
+await file("maker", "", 409, { ...artifact, body: "another" });
+assert.equal(job.files!.length, 2);
 await act("maker", "submit", {
   ...demo,
   note: notes.submit[2],
@@ -225,7 +306,48 @@ await act("manager", "pass", { confirmed: true });
 await act("client", "change", { note: notes.change[0] }, 409);
 await act("client", "accept", { confirmed: true });
 await act("manager", "deliver", { checks: [true] }, 400);
+await act("manager", "deliver", { checks: checks.map(() => true) }, 409);
+await file("manager", "/1/release", 409);
+await file("manager", "/2/release", 400, { hours: 169 });
+await file("othermanager", "/2", 404);
+await file("manager", "/2", 404, { project: 2 });
+await file("manager", "/2/release", 200, { hours: 1 });
+await file("client2", "/2", 404);
+await file("admin", "/2", 404);
+await file("unknown", "/2", 401);
+const download = await file("client", "/2", 200);
+assert.match(download.headers.get("content-disposition")!, /^attachment;/);
+assert.equal(await download.text(), artifact.body);
+now += 3600000;
+await file("client", "/2", 404);
+await file("manager", "/2/release", 200);
 await act("manager", "deliver", { checks: checks.map(() => true) });
+await file("manager", "/2/revoke", 200);
+await file("client", "/2", 404);
+await act("client", "receipt", { confirmed: true }, 409);
+await file("manager", "", 200, { body: artifact.body });
+await file("maker", "/3", 404);
+await file("manager", "/3/release", 200);
+snapshot(dir, root + "/backup");
+snapshot(root + "/backup", root + "/restored", true);
+const restored = await createStand(root + "/restored", () => now);
+assert.equal(
+  restored.db.one("SELECT expires FROM pilot_files WHERE id=3").expires,
+  0,
+);
+assert.equal(restored.db.q("SELECT * FROM sessions").length, 0);
+assert.equal(
+  new TextDecoder().decode(
+    restored.db.one("SELECT payload FROM pilot_files WHERE id=3").payload,
+  ),
+  artifact.body,
+);
+assert.equal(
+  JSON.parse(restored.db.one("SELECT state FROM pilot_jobs WHERE id=1").state)
+    .stage,
+  "delivered",
+);
+await restored.close();
 await act("client", "receipt", { confirmed: true });
 await act("manager", "close", {}, 409);
 now += 7 * 86400000;
@@ -292,7 +414,9 @@ assert.deepEqual(totals(), before);
 db.run("DELETE FROM sessions WHERE token=?", tokens.manager);
 await api("manager", 401);
 assert.equal(
-  db.one("SELECT count(*) n FROM pilot_audit WHERE project=1").n,
+  db.one(
+    "SELECT count(*) n FROM pilot_audit WHERE project=1 AND action<>'file.download'",
+  ).n,
   job.rev,
 );
 await close();

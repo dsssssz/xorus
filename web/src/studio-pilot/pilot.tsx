@@ -1,3 +1,4 @@
+import { Attachments, type Transfer } from "./attachments";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Icon, PlatinumX, Wordmark, dateTime } from "../ui";
@@ -65,7 +66,17 @@ function Versions({
   );
 }
 
-function Details({ job: j, send, role }: { job: Job; send: Send; role: Role }) {
+function Details({
+  job: j,
+  send,
+  role,
+  transfer,
+}: {
+  job: Job;
+  send: Send;
+  role: Role;
+  transfer: Transfer;
+}) {
   const [index, set] = useState(j.versions.length - 1);
   const available = (flow[j.stage][role] ?? []).filter(
     (a) => !(a === "defect" && j.stage === "warranty" && j.end! <= Date.now()),
@@ -172,6 +183,7 @@ function Details({ job: j, send, role }: { job: Job; send: Send; role: Role }) {
         </section>
       )}
       {j.versions.length > 0 && <Versions job={j} index={index} set={set} />}
+      <Attachments job={j} role={role} transfer={transfer} />
       {j.handoff && (
         <section>
           <h2>Комплект передан</h2>
@@ -308,6 +320,76 @@ function App() {
     if (sessionStorage.getItem(sessionKey)) void run();
     else setBusy(false);
   }, []);
+  const pendingFile = useRef<
+    | {
+        upload?: File;
+        route: string;
+        key: string;
+        rev: number;
+        job: number;
+        hours?: number;
+      }
+    | undefined
+  >(undefined);
+  const transfer: Transfer = async (route, upload, hours) => {
+    if (!j || busy) return;
+    const download = /^\/\d+$/.test(route);
+    setBusy(true);
+    setError("");
+    try {
+      const old = pendingFile.current;
+      if (
+        !old ||
+        old.route !== route ||
+        old.rev !== j.rev ||
+        old.job !== j.id ||
+        old.hours !== hours ||
+        old.upload !== upload
+      )
+        pendingFile.current = {
+          route,
+          job: j.id,
+          rev: j.rev,
+          key: crypto.randomUUID(),
+          upload,
+          hours,
+        };
+      const res = await fetch("/api/studio/" + j.id + "/files" + route, {
+        method: download ? "GET" : "POST",
+        body: upload,
+        signal: AbortSignal.timeout(30000),
+        headers: {
+          Authorization: "Bearer " + (sessionStorage.getItem(sessionKey) ?? ""),
+          "X-Revision": String(j.rev),
+          "Idempotency-Key": pendingFile.current!.key,
+          "X-Hours": String(hours ?? 0),
+        },
+      });
+      if (!res.ok) {
+        if (res.status === 401 || res.status === 403) {
+          sessionStorage.removeItem(sessionKey);
+          setView(undefined);
+        }
+        const detail = await res.json().catch(() => null);
+        throw Error(detail?.error ?? "Ошибка передачи файла");
+      }
+      if (download) {
+        const link = document.createElement("a");
+        link.download =
+          res.headers
+            .get("Content-Disposition")
+            ?.match(/filename="([\w.-]+)"/)?.[1] ?? "XORUS";
+        link.href = URL.createObjectURL(await res.blob());
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+      } else setView(await res.json());
+      pendingFile.current = undefined;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Не удалось передать файл");
+    } finally {
+      setBusy(false);
+    }
+  };
   const send: Send = (action, data = {}) => {
     if (!j || busy) return;
     const fingerprint = JSON.stringify([j.id, j.rev, action, data]);
@@ -451,6 +533,7 @@ function App() {
               key={j.id + "-" + j.rev}
               job={j}
               send={send}
+              transfer={transfer}
               role={view.role}
             />
           </fieldset>
