@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
@@ -310,9 +311,13 @@ try {
   const second = customer.waitForEvent("download");
   await click(customer, "Скачать файл №1");
   assert.equal(await readFile(await (await second).path(), "utf8"), payload);
+  const key = randomBytes(32);
   const backup = dir + "-backup",
     restored = dir + "-restore";
-  execFileSync("bun", ["scripts/studio-storage.ts", "backup", backup], { env });
+  execFileSync("bun", ["scripts/studio-storage.ts", "backup", backup], {
+    env,
+    input: key,
+  });
   await click(resumed, "Отозвать доступ");
   await resumed.getByText("Доступ клиента отозван").waitFor();
   await customer.reload();
@@ -323,6 +328,7 @@ try {
   await stop();
   execFileSync("bun", ["scripts/studio-storage.ts", "restore", restored], {
     env: { ...env, STUDIO_DIR: backup },
+    input: key,
   });
   env.STUDIO_DIR = restored;
   await start();

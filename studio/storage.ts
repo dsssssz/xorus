@@ -1,3 +1,4 @@
+import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { Database } from "bun:sqlite";
 import {
   mkdirSync,
@@ -5,6 +6,8 @@ import {
   statSync,
   lstatSync,
   renameSync,
+  readFileSync,
+  writeFileSync,
 } from "node:fs";
 import { join, resolve, isAbsolute } from "node:path";
 import { openRfDatabase } from "../server/rf-server";
@@ -65,7 +68,7 @@ function fresh(dir: string) {
   mkdirSync(dir, { mode: 0o700 });
   checkDir(dir);
 }
-function inspect(dir: string, backup = false) {
+function inspect(dir: string) {
   checkDir(dir);
   for (const name of [
     "xorus.sqlite",
@@ -86,7 +89,7 @@ function inspect(dir: string, backup = false) {
   try {
     const row = db
       .query("SELECT version FROM studio_private WHERE id=1 AND purpose=?")
-      .get(backup ? "synthetic-rf-backup" : "synthetic-rf-staging") as {
+      .get("synthetic-rf-staging") as {
       version: number;
     } | null;
     if (!row || row.version < 1 || row.version > migrations.length)
@@ -145,19 +148,89 @@ export async function openStorage(dir: string) {
   }
 }
 
-// Entire isolated main DB, including BLOBs. runtime.sqlite contains only RF scheduler metadata.
-export function snapshot(dir: string, target: string, restore = false) {
-  const source = inspect(dir, restore);
-  fresh(target);
-  const file = join(target, "snapshot.partial");
-  const db = new Database(source, { readonly: true });
+// Only snapshot processing uses a transient SQLite copy. The live DB remains on disk.
+// Bound memory for the local adapter. Never write an unencrypted backup or pass
+// unauthenticated bytes to SQLite, including during failed restores.
+const header = Buffer.from("XORUS-STUDIO-01");
+const maxSnapshot = 256 * 1024 * 1024;
+const backupFile = "studio.xsb";
+function seal(plain: Uint8Array, key: Buffer) {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", key, iv, { authTagLength: 16 });
+  cipher.setAAD(header);
+  return Buffer.concat([
+    header,
+    iv,
+    cipher.update(plain),
+    cipher.final(),
+    cipher.getAuthTag(),
+  ]);
+}
+function unseal(dir: string, key: Buffer) {
+  checkDir(dir);
+  const file = join(dir, backupFile);
+  const stat = lstatSync(file);
+  const start = header.length + 12;
+  if (
+    !stat.isFile() ||
+    stat.size <= start + 16 ||
+    stat.size > maxSnapshot + start + 16
+  )
+    throw Error("Invalid Studio snapshot");
+  const bytes = readFileSync(file);
+  if (!bytes.subarray(0, header.length).equals(header))
+    throw Error("Invalid Studio snapshot");
+  const cipher = createDecipheriv(
+    "aes-256-gcm",
+    key,
+    bytes.subarray(header.length, start),
+    { authTagLength: 16 },
+  );
+  cipher.setAAD(header);
+  cipher.setAuthTag(bytes.subarray(-16));
   try {
-    db.query("VACUUM INTO ?").run(file);
+    return Buffer.concat([
+      cipher.update(bytes.subarray(start, -16)),
+      cipher.final(),
+    ]);
+  } catch {
+    throw Error("Snapshot authentication failed");
+  }
+}
+function readMain(dir: string) {
+  const db = new Database(inspect(dir), { readonly: true });
+  try {
+    return db.transaction(() => {
+      const { size } = db
+        .query(
+          "SELECT page_count * page_size AS size FROM pragma_page_count(),pragma_page_size()",
+        )
+        .get() as { size: number };
+      if (size > maxSnapshot) throw Error("Studio database exceeds 256 MiB");
+      return db.serialize();
+    })();
   } finally {
     db.close();
   }
-  const copy = new Database(file, { readwrite: true });
+}
+export function snapshot(
+  dir: string,
+  target: string,
+  key: Buffer,
+  restore = false,
+) {
+  if (!Buffer.isBuffer(key) || key.length !== 32)
+    throw Error("Expected a separate 32-byte backup key");
+  const copy = Database.deserialize(restore ? unseal(dir, key) : readMain(dir));
   try {
+    copy.exec("PRAGMA temp_store=MEMORY");
+    const marker = copy
+      .query("SELECT version FROM studio_private WHERE id=1 AND purpose=?")
+      .get(restore ? "synthetic-rf-backup" : "synthetic-rf-staging") as {
+      version: number;
+    } | null;
+    if (!marker || marker.version < 1 || marker.version > migrations.length)
+      throw Error("Unsupported Studio snapshot");
     if (
       (copy.query("PRAGMA integrity_check").get() as any)?.integrity_check !==
       "ok"
@@ -183,9 +256,18 @@ export function snapshot(dir: string, target: string, restore = false) {
       }
     })();
     copy.exec("VACUUM");
+
+    const bytes = copy.serialize();
+    if (bytes.length > maxSnapshot)
+      throw Error("Studio database exceeds 256 MiB");
+    const output = restore ? bytes : seal(bytes, key);
+    fresh(target);
+    const name = restore ? "xorus.sqlite" : backupFile;
+    const partial = join(target, name + ".partial");
+    writeFileSync(partial, output, { flag: "wx", mode: 0o600 });
+    renameSync(partial, join(target, name));
+    if (restore) inspect(target);
   } finally {
     copy.close();
   }
-  renameSync(file, join(target, "xorus.sqlite"));
-  inspect(target, !restore);
 }

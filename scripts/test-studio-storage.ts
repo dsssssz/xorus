@@ -1,5 +1,14 @@
+import { randomBytes } from "node:crypto";
+const backupKey = randomBytes(32);
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync } from "node:fs";
+import {
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+  existsSync,
+  readdirSync,
+} from "node:fs";
 import { resolve } from "node:path";
 import { openStorage, snapshot, migrate } from "../studio/storage";
 import { provision } from "./studio-init";
@@ -35,11 +44,38 @@ db.run(
 );
 assert.throws(() => db.run("DELETE FROM pilot_audit"));
 db.startSession(new Request("http://localhost"), 1, 60000);
-snapshot(dir, root + "/backup");
+assert.throws(() => snapshot(dir, root + "/missing-key", Buffer.alloc(0)));
+snapshot(dir, root + "/backup", backupKey);
+assert.deepEqual(readdirSync(root + "/backup"), ["studio.xsb"]);
+const file = root + "/backup/studio.xsb";
+const encrypted = readFileSync(file);
+assert(
+  !encrypted.includes("SQLite format 3") &&
+    !encrypted.includes(backupKey) &&
+    !encrypted.includes("pilot_jobs"),
+);
+assert.throws(
+  () => snapshot(root + "/backup", root + "/reject", randomBytes(32), true),
+  /authentication/,
+);
+for (const pos of [0, 16, 100, encrypted.length - 1]) {
+  const corrupted = Buffer.from(encrypted);
+  corrupted[pos] ^= 1;
+  writeFileSync(file, corrupted);
+  assert.throws(() =>
+    snapshot(root + "/backup", root + "/reject", backupKey, true),
+  );
+}
+writeFileSync(file, encrypted.subarray(0, encrypted.length - 8));
+assert.throws(() =>
+  snapshot(root + "/backup", root + "/reject", backupKey, true),
+);
+assert(!existsSync(root + "/reject"));
+writeFileSync(file, encrypted);
 await r.close();
 await assert.rejects(openStorage(root + "/backup"));
-snapshot(root + "/backup", root + "/restored", true);
-assert.throws(() => snapshot(root + "/backup", dir, true));
+snapshot(root + "/backup", root + "/restored", backupKey, true);
+assert.throws(() => snapshot(root + "/backup", dir, backupKey, true));
 r = await openStorage(root + "/restored");
 assert.equal(r.api.q("SELECT * FROM sessions").length, 0);
 assert.deepEqual(
@@ -50,5 +86,5 @@ r.api.run("UPDATE studio_private SET version=9999");
 await r.close();
 await assert.rejects(openStorage(root + "/restored"));
 console.log(
-  "PASS storage · required disk, migration, rollback, WAL snapshot, restore, session purge, audit, version fence",
+  "PASS storage · required disk, migration, rollback, encrypted WAL, wrong key, corruption, restore, session purge, audit, version fence",
 );

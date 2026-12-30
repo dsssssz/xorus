@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto";
+const backupKey = randomBytes(32);
 import assert from "node:assert/strict";
 import { createStand } from "../studio/stand";
 import {
@@ -328,8 +330,8 @@ await act("client", "receipt", { confirmed: true }, 409);
 await file("manager", "", 200, { body: artifact.body });
 await file("maker", "/3", 404);
 await file("manager", "/3/release", 200);
-snapshot(dir, root + "/backup");
-snapshot(root + "/backup", root + "/restored", true);
+snapshot(dir, root + "/backup", backupKey);
+snapshot(root + "/backup", root + "/restored", backupKey, true);
 const restored = await createStand(root + "/restored", () => now);
 assert.equal(
   restored.db.one("SELECT expires FROM pilot_files WHERE id=3").expires,
