@@ -66,18 +66,40 @@ const options = (i = 0) =>
         `<option value="${j}" ${i === j ? "selected" : ""}>${n} · ${s}</option>`,
     )
     .join("");
+const picker =
+  '<div id="picker" hidden><label>HTML до 32 КиБ · UTF-8 · без стилей, скриптов и внешних ресурсов<input type="file" id="file" accept=".html,text/html"></label></div>';
+function bindPicker() {
+  const el = $("#design") || $("[name=design]");
+  if (!el) return;
+  el.onchange = () => {
+    $("#picker").hidden = el.value !== "4";
+  };
+  el.onchange();
+}
+async function attachment() {
+  const file = $("#file").files[0];
+  if (!file || file.type !== "text/html" || file.size > 32768)
+    throw Error("Выберите .html до 32 КиБ");
+  return {
+    name: file.name,
+    type: file.type,
+    bytes: btoa(
+      String.fromCharCode(...new Uint8Array(await file.arrayBuffer())),
+    ),
+  };
+}
 const date = (t) => new Date(t).toLocaleString("ru");
 function card(x, full = false) {
   const { id, name, price, state, summary: s, design: d } = x;
-  return `<article data-id="${id}"><img class="${mobile ? "mobile" : ""}" src="/shot/${d}/${mobile ? 390 : 1366}" alt="Макет ${data.designs[d][0]}">
+  return `<article data-id="${id}">${x.upload ? "" : `<img class="${mobile ? "mobile" : ""}" src="/shot/${d}/${mobile ? 390 : 1366}" alt="Макет ${data.designs[d][0]}">`}
 <small>ДЕМО · ${data.designs[d][1]} · ${labels[state]}</small>
 <h2>${name} ${x.external ? "· Вне площадки" : "· " + price.toLocaleString("ru") + " ₽"}</h2>
-<div>Исходник HTML/CSS · Без поддержки</div><small>${x.license} · Без домена и хостинга</small>
-<p>${s && !full ? `<em>✓ Standard v1 · ${new Date(s.date).toLocaleDateString("ru")}</em><br><small>HTML, ссылки, 5 ширин · ${s.manual ? "Рецензент" : "Автотест"}</small>` : s ? `<em>✓ ${x.status}</em> · ${date(s.date)}<br><small>${s.scope} · ${s.manual ? "С рецензентом" : "Автотест демо"}</small>` : x.status}</p>
+<div>Исходник ${x.upload ? "HTML" : "HTML/CSS"} · Без поддержки</div><small>${x.license} · Без домена и хостинга</small>
+<p>${s && !full ? `<em>${s.verified ? "✓ " : ""}${x.upload ? "Static" : "Standard"} · ${s.coverage} · ${new Date(s.date).toLocaleDateString("ru")}</em><br><small>${x.upload ? "Статика без запуска" : "HTML, ссылки, 5 ширин"} · ${s.manual ? "Рецензент" : "Автотест"}</small>` : s ? `<em>${s.verified ? "✓ " : ""}${x.status} · ${s.coverage}</em> · ${date(s.date)}<br><small>${s.scope} · ${s.manual ? "С рецензентом" : "Автотест демо"}</small>` : x.status}</p>
 ${
   full
-    ? `<p>Поставка v${x.version} · index.html со стилями. Сохраните файл в корне статического хостинга. Демо доступно только как снимок. Сервера и формы нет.</p>
-${btn("mobile", mobile ? "Десктоп" : "Мобильный вид")}
+    ? `<p>Поставка v${x.version} · index.html${x.upload ? " · " + x.upload.size + " Б · " + (x.upload.quarantine ? "Карантин" : "Статический файл") : " со стилями"}. Сохраните файл в корне статического хостинга. ${x.upload ? "Без запуска и превью. SHA256 " + x.upload.sha : "Демо доступно только как снимок. Сервера и формы нет."}</p>
+${x.upload ? "" : btn("mobile", mobile ? "Десктоп" : "Мобильный вид")}
 ${s ? `<details><summary>Границы проверки</summary>SHA256 ${s.sha}<p>Не проверены лицензии, зависимости, скорость, данные и полная доступность. Без гарантий безопасности.</p></details>` : ""}${actions(x)}`
     : `<div class="row">${btn("open", "Подробнее", true)}${data.role === "buyer" && state === "live" ? btn("fav", fav.includes(id) ? "♥" : "♡") + btn("compare", "Сравнить", compare.includes(id)) : ""}</div>`
 }</article>`;
@@ -104,13 +126,14 @@ function actions(x) {
     extra =
       '<label>Замена файла и снимков<select id="design">' +
       options(x.design) +
-      "</select></label>";
+      "</select></label>" +
+      picker +
+      '<label><input type="checkbox" id="consent"> Подтверждаю права и согласие на проверку замены</label>';
   }
   if (role === "seller" && ["reserved", "revision"].includes(s)) a.push("send");
   if (role === "reviewer") {
     a.push("review");
-    extra =
-      '<label><input type="checkbox"> Сверил оба снимка, состав и результаты</label>';
+    extra = `<label>Решение<select id="outcome"><option value="clear">Без дополнительных замечаний</option><option value="failed">Есть замечание</option><option value="na">Форма отсутствует · N/A</option></select></label><label>Важность<select id="severity"><option>Высокая</option><option>Средняя</option><option>Блокирует</option></select></label><label>Наблюдение или основание N/A · от 10 знаков, без секретов<input id="note" maxlength="240"></label><label><input type="checkbox"> Сверил ${x.upload ? "метаданные" : "оба снимка"}, состав и результаты</label>`;
   }
   if (role === "admin")
     a.push(x.flagged ? "moderate" : s === "dispute" ? "return" : "publish");
@@ -136,7 +159,7 @@ function actions(x) {
       .reverse()
       .map(
         (r) =>
-          `<details><summary>Standard v1 · файл v${r.version} · ${date(r.date)}</summary>SHA256 ${r.sha}${r.controls.map((c) => `<p class="${c.result}">${c.id} · ${c.label} · ${c.method} · ${c.importance}<br><b>${c.result}</b> — ${c.evidence}</p>`).join("")}</details>`,
+          `<details><summary>${r.controls[0].profile} v1 · ${r.coverage || "—"} · файл v${r.version} · ${date(r.date)}</summary>SHA256 ${r.sha}${r.controls.map((c) => `<p class="${c.result}">${c.id} · ${c.label} · ${c.method} · ${c.importance}<br><b>${c.result}</b> — ${c.evidence}</p>`).join("")}</details>`,
       )
       .join("") +
     extra +
@@ -167,12 +190,13 @@ function render() {
   if (x) {
     main.innerHTML =
       "<section>" + btn("back", "← Назад") + card(x, true) + "</section>";
+    bindPicker();
     return;
   }
   const completed = items.filter((x) => x.state === "done"),
     reviews = completed.filter((x) => x.rating);
   const ext = tab === "Verified";
-  main.innerHTML = `<h1>${tab === "Сайты" ? "Готовые сайты" : ext ? "XORUS Verified" : tab}</h1><p>Локальный пилот · 18+ · Без оплаты</p>`;
+  main.innerHTML = `<h1>${tab === "Сайты" ? "Готовые сайты" : ext ? "XORUS Verified" : tab}</h1>`;
   if (buyer && tab === "Сайты")
     main.innerHTML += `<details><summary>Продавец · Studio Demo · ${reviews.length ? "★ " + (reviews.reduce((s, x) => s + x.rating.score, 0) / reviews.length).toFixed(1) : "Нет оценок"}</summary>Завершено сделок — ${completed.length}. В продаже — ${
       items
@@ -181,13 +205,14 @@ function render() {
         .join(", ") || "нет"
     }.${reviews.map((x) => `<p>Демо · №${x.id} · ${x.name} · ★ ${x.rating.score} · ${x.rating.text}</p>`).join("")}</details>`;
   if (ext || tab === "Продать") {
-    main.innerHTML += `<form><h2>${ext ? "Проверить сайт вне XORUS" : "Новый листинг"}</h2>Только синтетические файлы. Снимки сформированы автоматически.
+    main.innerHTML += `<form><h2>${ext ? "Проверить сайт вне XORUS" : "Новый листинг"}</h2>Только синтетические файлы. 18+ · Без оплаты.
 <label>Название<input name="name" required minlength="2" maxlength="45"></label>
-<label>Файл и снимки<select name="design">${options()}</select></label>
+<label>Файл<select name="design">${options()}</select></label>${picker}
 ${ext ? "" : '<label>Цена, ₽<input name="price" type="number" min="1" max="1000000" required></label>'}
 <label>Лицензия<select name="license"><option>Один проект</option><option>Свободная адаптация</option></select></label>
 index.html · статический хостинг · без домена, сервера и поддержки
 <label><input required type="checkbox" name="rights"> Владею правами и разрешаю проверку</label><button class="primary">Создать черновик</button></form>`;
+    bindPicker();
     const key = crypto.randomUUID();
     $("form").onsubmit = async (e) => {
       e.preventDefault();
@@ -197,6 +222,7 @@ index.html · статический хостинг · без домена, се
           await api("create", {
             ...p,
             design: +p.design,
+            file: p.design === "4" ? await attachment() : undefined,
             price: +p.price || 1,
             external: ext,
             rights: !!p.rights,
@@ -286,6 +312,14 @@ document.onclick = async (e) => {
           id,
           rev,
           design: Number($("#design")?.value),
+          file:
+            a === "edit" && $("#design")?.value === "4"
+              ? await attachment()
+              : undefined,
+          rights: $("#consent")?.checked,
+          outcome: $("#outcome")?.value,
+          severity: $("#severity")?.value,
+          evidence: $("#note")?.value,
           score: Number($("#score")?.value),
           text: $("#text")?.value,
           checked: !$("input[type=checkbox]:not(:checked)"),

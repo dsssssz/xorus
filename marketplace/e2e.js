@@ -61,7 +61,7 @@ try {
       .first()
       .getByText("Подробнее")
       .click();
-    await wait(p, "Мобильный вид");
+    await wait(p, "Поставка v");
   }
   async function api(role, action, id = 4, p = {}, status = 200) {
     const res = await fetch(origin + "/api", {
@@ -243,6 +243,116 @@ try {
   await wait(r, "Пока пусто");
   assert.equal((await get("seller", 5)).state, "checked");
   assert.equal(await get("buyer", 5), undefined);
+  const html = await Bun.file("example.html").text();
+  const blob = (content) => ({
+    name: "sample.html",
+    type: "text/html",
+    bytes: Buffer.from(content).toString("base64"),
+  });
+  const create = {
+    name: "Тест",
+    price: 50,
+    external: false,
+    license: "Один проект",
+    rights: true,
+    design: 4,
+    key: crypto.randomUUID(),
+  };
+  for (const file of [
+    blob("x".repeat(32769)),
+    blob(html.replace("</main>", "<script>void 0</script></main>")),
+    blob(html.replace("#about", "https://example.invalid/")),
+    { ...blob(html), bytes: "/w==" },
+    { ...blob(html), name: "x.zip" },
+  ])
+    await api("seller", "create", 6, { ...create, file }, 403);
+  await api(
+    "seller",
+    "create",
+    6,
+    { ...create, rights: false, file: blob(html) },
+    403,
+  );
+  await click(s, "Продать");
+  await s.fill("[name=name]", "Бюро");
+  await s.fill("[name=price]", "7500");
+  await s.selectOption("[name=design]", "4");
+  await s.setInputFiles("#file", "example.html");
+  await s.check("[name=rights]");
+  await shot(s, "intake");
+  await click(s, "Создать черновик");
+  await wait(s, "Карантин");
+  await click(s, "Запросить проверку");
+  await wait(s, "В проверке");
+  await deny("seller", "review", 1, 6);
+  await api("reviewer", "review", 6, { rev: 1, checked: false }, 403);
+  await show(r, "Бюро");
+  await r.selectOption("#outcome", "failed");
+  await r.fill("#note", "В разделе команды нет списка участников");
+  await r.check("input[type=checkbox]");
+  await shot(r, "manual");
+  await click(r, "Подписать отчёт");
+  await wait(r, "Пока пусто");
+  await deny("admin", "publish", 2, 6);
+  await show(s, "Бюро");
+  await s.locator("summary").first().click();
+  await wait(s, "В разделе команды");
+  await shot(s, "private");
+  const revised = html.replace("Синтетический пример", "Группа А и группа Б");
+  await s.setInputFiles("#file", {
+    name: "v2.html",
+    mimeType: "text/html",
+    buffer: Buffer.from(revised),
+  });
+  await s.check("#consent");
+  await click(s, "Заменить исходник");
+  await wait(s, "Проверка устарела");
+  await click(s, "Запросить проверку");
+  await wait(s, "В проверке");
+  await show(r, "Бюро");
+  await r.selectOption("#outcome", "na");
+  await r.fill("#note", "В документе отсутствуют поля и формы");
+  await r.check("input[type=checkbox]");
+  await click(r, "Подписать отчёт");
+  await wait(r, "Пока пусто");
+  await show(a, "Бюро");
+  await click(a, "Опубликовать");
+  await wait(a, "Пока пусто");
+  const uploaded = (await get("seller", 6)).reports;
+  assert.equal(uploaded[0].sha, hash(html));
+  assert.equal(uploaded[1].sha, hash(revised));
+  assert.equal(uploaded[1].complete, true);
+  assert.equal(
+    uploaded[1].controls.find((c) => c.id === "R1").result,
+    "not tested",
+  );
+  const publicView = await get("buyer", 6);
+  assert(
+    !publicView.reports &&
+      !publicView.upload.key &&
+      !JSON.stringify(publicView).includes("Группа А"),
+  );
+  await deny("buyer", "ticket", 6, 6);
+  await show(b, "Бюро");
+  assert.equal(await b.locator("article img").count(), 0);
+  await click(b, "Купить · тест");
+  await wait(b, "Резерв");
+  await show(s, "Бюро");
+  await click(s, "Передать файл");
+  await wait(s, "На приёмке");
+  await deny("reviewer", "ticket", 8, 6);
+  await click(b, "Обновить");
+  await wait(b, "Скачать HTML");
+  const received = b.waitForEvent("download");
+  await click(b, "Скачать HTML");
+  assert.equal(
+    hash(await Bun.file(await (await received).path()).bytes()),
+    hash(revised),
+  );
+  await wait(b, "Покупатель · Скачать HTML");
+  console.log(
+    "PASS static intake, quarantine, consent, manual rejection, new SHA, N/A, private byte delivery",
+  );
   assert.deepEqual(errors, []);
   const contrast =
     1.05 /
@@ -268,6 +378,10 @@ try {
         contrast,
         bad,
         good,
+        uploaded,
+        code: Bun.spawnSync(["git", "rev-parse", "HEAD"])
+          .stdout.toString()
+          .trim(),
         externalRequests: errors.length,
       },
       null,

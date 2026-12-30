@@ -1,6 +1,7 @@
 import { matrix } from "./standard.js";
 import { Database } from "bun:sqlite";
-import { inspect, designs } from "./fixtures.js";
+import { analyze, decode } from "./intake.js";
+import { inspect, designs, hash } from "./fixtures.js";
 let fixtures = await inspect();
 const db = new Database(
   process.env.TEST_MEMORY === "1" ? ":memory:" : "pilot.sqlite",
@@ -21,28 +22,123 @@ const tickets = new Map();
 const requireOk = (value) => {
   if (!value) throw Error("denied");
 };
+db.run(
+  "create table if not exists attachments(key text primary key, owner text, version integer, sha text, payload blob, consent text)",
+);
+const staticScope = "Static v1 · статический разбор HTML без запуска";
+function attach(p, version) {
+  requireOk(p.rights === true);
+  const bytes = decode(p.file);
+  const { sha } = analyze(bytes);
+  const key = crypto.randomUUID(),
+    consent = new Date().toISOString();
+  db.query("insert into attachments values(?,?,?,?,?,?)").run(
+    key,
+    "seller",
+    version,
+    sha,
+    bytes,
+    consent,
+  );
+  return { key, sha, size: bytes.length, consent };
+}
+function payload(x) {
+  if (!x.upload) return fixtures[x.design].html;
+  const row = db
+    .query(
+      "select payload from attachments where key=? and owner=? and version=? and sha=?",
+    )
+    .get(x.upload.key, x.owner, x.version, x.upload.sha);
+  requireOk(row && hash(row.payload) === x.upload.sha);
+  return row.payload;
+}
 const scope =
   "Standard v1 · HTML, контакты, ссылки, консоль, ширина 320–1366, маркеры debug/token";
-function report(x, manual = true) {
-  const { sha, issues, date } = fixtures[x.design];
+function report(x, manual = false, decision = {}) {
+  const input = x.upload ? analyze(payload(x)) : fixtures[x.design];
+  const controls = x.upload ? input.controls : matrix(input.issues, manual);
+  if (x.upload)
+    controls.push({
+      id: "M1",
+      label: "Состав и статический отчёт",
+      applicable: true,
+      profile: "Static",
+      version: 1,
+      method: "manual",
+      importance: "Высокая",
+      result: manual ? "passed" : "not tested",
+      evidence: manual
+        ? "Рецензент сверил метаданные и отчёт"
+        : "Нет подтверждения",
+    });
+  const issues = [
+    ...(input.issues ||
+      controls
+        .filter((c) => c.result === "failed")
+        .map((c) => ({
+          severity: c.importance,
+          message: c.label + " · " + c.evidence,
+        }))),
+  ];
+  if (manual && decision.outcome && decision.outcome !== "clear") {
+    const { outcome, severity, evidence } = decision;
+    requireOk(
+      ["failed", "na"].includes(outcome) &&
+        ["Средняя", "Высокая", "Блокирует"].includes(severity) &&
+        typeof evidence === "string" &&
+        /^[\p{L}\d .,!?()№-]{10,240}$/u.test(evidence.trim()),
+    );
+    const na = outcome === "na";
+    if (na)
+      requireOk(
+        controls.find((c) => c.id === "S3").result === "not applicable",
+      );
+    const note = evidence
+      .trim()
+      .replace(
+        /(token|key|secret|пароль|password|bearer)\s+\S+/gi,
+        "$1 [скрыто]",
+      );
+    controls.push({
+      id: "M2",
+      label: na ? "Функциональная проверка формы" : "Замечание рецензента",
+      profile: x.upload ? "Static" : "Standard",
+      version: 1,
+      method: "manual",
+      applicable: !na,
+      importance: severity,
+      result: na ? "not applicable" : "failed",
+      evidence: note,
+    });
+    if (!na) issues.push({ severity, message: note });
+  }
+  const required = controls.filter(
+    (c) =>
+      !["D1", "P1", "L1", "S2", "A2", "S3"].includes(c.id) &&
+      !(x.upload && ["R1", "F2"].includes(c.id)) &&
+      c.applicable,
+  );
+  const passed = required.filter((c) => c.result === "passed").length;
   return {
-    sha,
+    sha: input.sha,
+    date: input.date,
     issues,
-    date,
-    scope,
+    scope: x.upload ? staticScope : scope,
     version: x.version,
-    controls: matrix(issues, manual),
+    controls,
     manual,
-    reviewed: new Date().toISOString(),
+    coverage: passed + "/" + required.length,
+    complete: passed === required.length && !issues.length,
+    reviewed: manual ? new Date().toISOString() : null,
   };
 }
 function fresh(x) {
   const r = x.reports.at(-1);
   return (
     r &&
-    r.sha === fixtures[x.design].sha &&
+    r.sha === hash(payload(x)) &&
     r.version === x.version &&
-    r.scope === scope
+    r.scope === (x.upload ? staticScope : scope)
   );
 }
 function item(name, price, design, external = false, license = "Один проект") {
@@ -78,13 +174,16 @@ function visible(x, role) {
   );
 }
 function view(id, x, role) {
-  const { reports, history, ...rest } = x;
+  const { reports, history, upload, ...rest } = x;
   const current = fresh(x) && reports.at(-1);
   const verified =
-    current && !current.issues.length && !["draft", "queue"].includes(x.state);
+    current && current.complete && !["draft", "queue"].includes(x.state);
   return {
     id,
     ...rest,
+    upload: upload
+      ? { sha: upload.sha, size: upload.size, quarantine: !verified }
+      : undefined,
     history: x.state === "live" ? [] : history,
     candidate: role === "reviewer" ? report(x, false) : undefined,
     reports: role === x.owner || role === "reviewer" ? reports : undefined,
@@ -97,10 +196,21 @@ function view(id, x, role) {
             : "Не проверен"
           : verified
             ? "Проверен в указанном объёме"
-            : "Замечания",
-    summary: verified
-      ? { date: current.date, scope, sha: current.sha, manual: current.manual }
-      : null,
+            : current.issues.length
+              ? "Замечания"
+              : "Неполная проверка",
+    summary:
+      verified ||
+      (current && !current.issues.length && x.state === "live" && !upload)
+        ? {
+            date: current.date,
+            verified,
+            coverage: current.coverage || "5/6",
+            scope: current.scope,
+            sha: current.sha,
+            manual: current.manual,
+          }
+        : null,
   };
 }
 const rules = {
@@ -119,9 +229,11 @@ const rules = {
   accept: ["buyer", "sent"],
   help: ["buyer", "sent reserved revision dispute"],
 };
-const designOk = (i) => Number.isInteger(i) && i >= 0 && i < fixtures.length;
+const designOk = (i) => Number.isInteger(i) && i >= 0 && i <= fixtures.length;
 const mutate = db.transaction((role, p) => {
   const { action, id, rev, design } = p;
+  if (["create", "edit"].includes(action))
+    requireOk((design === 4) === !!p.file);
   if (action === "create") {
     requireOk(
       role === "seller" &&
@@ -143,6 +255,7 @@ const mutate = db.transaction((role, p) => {
     return insert({
       ...item(p.name.trim(), p.price, design, p.external, p.license),
       key: p.key,
+      upload: design === 4 ? attach(p, 1) : null,
     });
   }
   const x = read(id),
@@ -179,6 +292,7 @@ const mutate = db.transaction((role, p) => {
       requireOk(designOk(design));
       x.design = design;
       x.version++;
+      x.upload = design === 4 ? attach(p, x.version) : null;
       x.state = "draft";
       break;
     case "submit":
@@ -186,18 +300,21 @@ const mutate = db.transaction((role, p) => {
       break;
     case "review": {
       requireOk(role !== x.owner && p.checked === true);
-      const r = report(x);
+      const r = report(x, true, p);
       x.reports.push(r);
-      x.state = r.issues.length
-        ? "issues"
-        : x.external
-          ? "checked"
-          : "approved";
+      x.state = !r.complete ? "issues" : x.external ? "checked" : "approved";
       break;
     }
     case "publish":
     case "reserve":
-      requireOk(!x.external && fresh(x) && !x.reports.at(-1).issues.length);
+      const last = x.reports.at(-1);
+      const demo = action === "reserve" && !x.upload && !x.key && !last.manual;
+      requireOk(
+        !x.external &&
+          fresh(x) &&
+          !last.issues.length &&
+          (last.complete || demo),
+      );
       x.state = action === "publish" ? "live" : "reserved";
       break;
     case "send":
@@ -240,7 +357,7 @@ const json = (data) => Response.json(data, { headers });
 Bun.serve({
   hostname: "127.0.0.1",
   port,
-  maxRequestBodySize: 4096,
+  maxRequestBodySize: 49152,
   async fetch(req) {
     try {
       requireOk(req.headers.get("host") === origin.slice(7));
@@ -267,7 +384,16 @@ Bun.serve({
           req.headers.get("origin") === origin &&
           req.headers.get("content-type") === "application/json",
       );
-      const p = await req.json();
+      const body = await req.bytes();
+      const p = JSON.parse(
+        new TextDecoder("utf-8", { fatal: true }).decode(body),
+      );
+      requireOk(
+        body.length <= 4096 ||
+          (role === "seller" &&
+            p.design === 4 &&
+            ["create", "edit"].includes(p.action)),
+      );
       requireOk(
         typeof p.action === "string" &&
           (["list", "create"].includes(p.action) || Number.isSafeInteger(p.id)),
@@ -275,7 +401,10 @@ Bun.serve({
       if (p.action === "list")
         return json({
           role,
-          designs: designs.map((d) => d.slice(0, 2)),
+          designs: [
+            ...designs.map((d) => d.slice(0, 2)),
+            ["Свой HTML", "Статика"],
+          ],
           items: db
             .query("select * from items order by id desc")
             .all()
@@ -302,7 +431,7 @@ Bun.serve({
         tickets.delete(p.key);
         x.downloaded = true;
         save(p.id, x, "download", role);
-        return new Response(fixtures[x.design].html, {
+        return new Response(payload(x), {
           headers: {
             ...headers,
             "Content-Type": "application/octet-stream",
@@ -313,6 +442,7 @@ Bun.serve({
       if (
         p.action === "submit" &&
         role === "seller" &&
+        !read(p.id)?.upload &&
         read(p.id)?.rev === p.rev
       )
         fixtures = await inspect();
