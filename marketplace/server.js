@@ -1,6 +1,7 @@
+import { matrix } from "./standard.js";
 import { Database } from "bun:sqlite";
 import { inspect, designs } from "./fixtures.js";
-const fixtures = await inspect();
+let fixtures = await inspect();
 const db = new Database(
   process.env.TEST_MEMORY === "1" ? ":memory:" : "pilot.sqlite",
 );
@@ -21,8 +22,8 @@ const requireOk = (value) => {
   if (!value) throw Error("denied");
 };
 const scope =
-  "HTML, контакты, ссылки, консоль, ширина 320–1366, маркеры debug/token";
-function report(x) {
+  "Standard v1 · HTML, контакты, ссылки, консоль, ширина 320–1366, маркеры debug/token";
+function report(x, manual = true) {
   const { sha, issues, date } = fixtures[x.design];
   return {
     sha,
@@ -30,6 +31,8 @@ function report(x) {
     date,
     scope,
     version: x.version,
+    controls: matrix(issues, manual),
+    manual,
     reviewed: new Date().toISOString(),
   };
 }
@@ -60,7 +63,7 @@ function item(name, price, design, external = false, license = "Один про�
 if (!read(1))
   for (let i = 0; i < 3; i++) {
     const x = item(designs[i][0], [9800, 14500, 7200][i], i);
-    x.reports.push(report(x));
+    x.reports.push(report(x, false));
     if (!x.reports[0].issues.length) x.state = "live";
     insert(x);
   }
@@ -82,6 +85,7 @@ function view(id, x, role) {
     id,
     ...rest,
     history: x.state === "live" ? [] : history,
+    candidate: role === "reviewer" ? report(x, false) : undefined,
     reports: role === x.owner || role === "reviewer" ? reports : undefined,
     status:
       x.state === "queue"
@@ -93,7 +97,9 @@ function view(id, x, role) {
           : verified
             ? "Проверен в указанном объёме"
             : "Замечания",
-    summary: verified ? { date: current.date, scope, sha: current.sha } : null,
+    summary: verified
+      ? { date: current.date, scope, sha: current.sha, manual: current.manual }
+      : null,
   };
 }
 const rules = {
@@ -276,6 +282,12 @@ Bun.serve({
           },
         });
       }
+      if (
+        p.action === "submit" &&
+        role === "seller" &&
+        read(p.id)?.rev === p.rev
+      )
+        fixtures = await inspect();
       return json({ id: mutate.immediate(role, p) });
     } catch {
       return new Response("Недоступно. Обновите список и проверьте поля.", {
