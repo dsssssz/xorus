@@ -114,7 +114,7 @@ function sellerProfile(full) {
   }</p>${reviews.map((x) => `<p>Демо, №${x.id}, ${x.name}, ★ ${x.rating.score}, ${x.rating.text}</p>`).join("")}</details>`;
 }
 const icons = {
-  grid: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
+  tiles: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
   bag: '<path d="M4 7h16l1 12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2L4 7Z M8 9V6a4 4 0 0 1 8 0v3 M9 14l2 2 4-4"/>',
   add: '<circle cx="12" cy="12" r="9"/><path d="M7 12h10M12 7v10"/>',
   shield: '<path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5Z M8 12l3 3 5-6"/>',
@@ -273,7 +273,7 @@ function filters(grid) {
     dismiss();
     grid();
     motion(
-      $(".grid"),
+      $("main .grid"),
       { opacity: [0.45, 1], transform: ["translateY(4px)", "none"] },
       180,
     );
@@ -515,8 +515,8 @@ function render() {
   if (!tabs.includes(tab)) tab = tabs[0];
   $("nav").hidden = tabs.length === 1;
   const symbols = buyer
-    ? ["grid", "heart", "compare", "bag"]
-    : ["grid", "add", "shield"];
+    ? ["tiles", "heart", "compare", "bag"]
+    : ["tiles", "add", "shield"];
   $("nav").innerHTML = tabs
     .map(
       (t, i) =>
@@ -576,7 +576,7 @@ index.html, статический хостинг, без домена, серв
  <dialog id="filters" aria-label="Фильтры">
  <div class="panelHead"><h2 id="filterTitle">Ниши</h2><button id="closeFilters" aria-label="Закрыть">${icon("close")}</button></div>
  <div class="niches" role="group" aria-labelledby="filterTitle">
- ${["", ...new Set(items.filter(inTab).map((x) => data.designs[x.design][1]))].map((n) => `<button data-niche="${n}">${icon(nicheIcons[n] || "grid")}<span>${n || "Все ниши"}</span>${icon("check")}</button>`).join("")}</div>
+ ${["", ...new Set(items.filter(inTab).map((x) => data.designs[x.design][1]))].map((n) => `<button data-niche="${n}">${icon(nicheIcons[n] || "tiles")}<span>${n || "Все ниши"}</span>${icon("check")}</button>`).join("")}</div>
  <h3 id="sortTitle">Сортировка</h3>
  <div class="sort" role="group" aria-labelledby="sortTitle">${orders.map((name, i) => `<button data-order="${i}">${name}</button>`).join("")}</div>
  <button id="resetFilters">Сбросить всё</button></dialog>
@@ -603,7 +603,7 @@ index.html, статический хостинг, без домена, серв
     if (order)
       list.sort((a, b) => (a.price - b.price) * (order === 1 ? 1 : -1));
     updateHints?.(list);
-    $(".grid").innerHTML =
+    $("main .grid").innerHTML =
       tab === "Сравнить" && list.length < 2
         ? "Выберите 2–3 сайта в каталоге"
         : list.map((x) => card(x)).join("") || "Пока пусто";
