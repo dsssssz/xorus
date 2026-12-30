@@ -275,12 +275,80 @@ try {
           return clear;
         }),
       );
+    const measures = await b.evaluate(() => {
+      const targets = [
+        ...document.querySelectorAll(
+          "header button:not([hidden]),header summary,nav button,#categories button,.marks button,#filter,[type=search]",
+        ),
+      ].filter(
+        (el) =>
+          el.getClientRects().length &&
+          (!el.closest("details") || el.tagName === "SUMMARY"),
+      );
+      const min = Math.min(
+        ...targets.map((el) => Math.min(el.offsetWidth, el.offsetHeight)),
+      );
+      return {
+        columns: getComputedStyle(
+          document.querySelector(".grid"),
+        ).gridTemplateColumns.split(" ").length,
+        min,
+        loaded: [...document.fonts].some(
+          (f) => f.family === "Onest" && f.status === "loaded",
+        ),
+      };
+    });
+    console.log("UI", width, JSON.stringify(measures));
+    assert(
+      measures.loaded &&
+        measures.min >= 44 &&
+        measures.columns === (width < 650 ? 2 : 3),
+    );
+    const ray = b.locator(".marks [data-a=ray]").first();
+    await ray.press("Enter");
+    const panel = b.locator("#ray");
+    await panel.waitFor();
+    assert.match(await panel.innerText(), /5\/6/);
+    assert(
+      await panel.evaluate(
+        (el) =>
+          el.scrollWidth <= el.clientWidth && el.getAnimations().length === 0,
+      ),
+    );
+    const slider = panel.getByRole("slider");
+    await slider.press("End");
+    assert.equal(await slider.inputValue(), "100");
+    await slider.press("Home");
+    assert.equal(await slider.inputValue(), "0");
+    await slider.press("End");
+    if (width === 390) {
+      await slider.press("Home");
+      for (let n = 0; n < 6; n++) await slider.press("PageUp");
+      assert.equal(await slider.inputValue(), "60");
+      await b.screenshot({ path: "screens/ray.png" });
+    }
+    await b.keyboard.press("Escape");
+    assert(await ray.evaluate((el) => el === document.activeElement));
+    await b.evaluate(() => {
+      scrollTo(0, 0);
+      document.querySelector("main").scrollTop = 0;
+    });
     await shot(b, "catalog-" + width);
   }
   console.log(
     "PASS mobile dock active area, last row clearance, wide search, hidden empty seller profile",
   );
   await b.emulateMedia({ reducedMotion: "no-preference" });
+  await b.setViewportSize({ width: 375, height: 500 });
+  await b.evaluate(() => (document.querySelector("main").scrollTop = 9999));
+  await b.waitForTimeout(250);
+  assert.equal(await hint.textContent(), "");
+  await b.evaluate(() => (document.querySelector("main").scrollTop = 0));
+  await b.waitForFunction(
+    () => document.querySelector(".hint").textContent.length > 0,
+  );
+  await b.setViewportSize({ width: 1366, height: 812 });
+  console.log("PASS offscreen hint pause and resume");
   const previousSize = b.viewportSize();
   await b.setViewportSize({ width: 375, height: 812 });
   const demo = b.locator("#demo summary");
@@ -418,6 +486,18 @@ try {
   assert.deepEqual(await names(), ["Forma", "Orbit"]);
   await trigger.click();
   await b.locator("#resetFilters").click();
+  await b.locator('[data-category="Интерьер"]').press("Enter");
+  assert.equal(await trigger.innerText(), "1");
+  assert.deepEqual(await names(), ["Grove"]);
+  await b.locator('[data-category=""]').click();
+  assert.equal(await trigger.innerText(), "");
+  await field.fill("нет-такого-сайта");
+  assert.equal(await b.locator(".lot").count(), 0);
+  await click(b, "Очистить фильтры");
+  assert.equal(await field.inputValue(), "");
+  await b.locator("#rayHelp").click();
+  await wait(b, "Как читать паспорт");
+  await b.locator("#ray .panelHead button").click();
   await favorite.focus();
   await b.keyboard.press("Space");
   await comparison.click();
@@ -426,6 +506,13 @@ try {
     document.querySelector("main").scrollTop = 0;
   });
   await snap("selected");
+  assert.equal(
+    await favorite.locator("path").evaluate((el) => getComputedStyle(el).fill),
+    "rgb(210, 58, 73)",
+  );
+  console.log(
+    "PASS Onest, X-Ray keyboard bounds, focus return, reduced motion, empty reset and red heart",
+  );
   for (const btn of [favorite, comparison]) {
     assert.equal(await btn.getAttribute("aria-pressed"), "true");
     assert(
@@ -1080,6 +1167,9 @@ try {
   await show(b, setTitle);
   await wait(b, "Тест-драйв недоступен");
   assert.equal(await b.locator("article img,iframe").count(), 0);
+  await b.locator("article [data-a=ray]").click();
+  assert.equal(await b.locator("#ray img,#ray iframe,#ray input").count(), 0);
+  await b.keyboard.press("Escape");
   const summary = await get("buyer", 8);
   assert(
     !summary.reports &&

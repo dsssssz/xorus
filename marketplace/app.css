@@ -1,23 +1,22 @@
 @font-face {
-  font-family: Inter;
-  src: url(/inter-latin-wght-normal.woff2);
-}
-@font-face {
-  font-family: Inter;
-  src: url(/inter-cyrillic-wght-normal.woff2);
-  unicode-range: U+0400-04FF;
+  font-family: Onest;
+  src: url(/Onest.ttf) format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
 }
 :root {
-  --ink: #1b1d20;
+  --ink: #131415;
   --accent: #303136;
-  --sub: #555b64;
-  --rule: #e2e4e7;
+  --sub: #5f6266;
+  --rule: #e4e5e7;
   --silver: #f4f5f6;
   --error: #aa252b;
+  --ray: #2949a3;
+  --save: #d23a49;
   --unit: 4px;
   --gap: calc(3 * var(--unit));
-  --gutter: clamp(14px, 4vw, 24px);
-  --radius: 6px;
+  --gutter: clamp(13px, calc(7.14vw - 10px), 24px);
+  --radius: 9px;
   --hit: 44px;
   --label: 0.8125rem;
   --body: 0.9375rem;
@@ -38,7 +37,7 @@ body {
   color: var(--ink);
   background: white;
   font:
-    400 var(--body)/1.5 Inter,
+    400 var(--body)/1.5 Onest,
     sans-serif;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
@@ -62,8 +61,9 @@ h3 {
   margin: 20px 0 var(--gap);
 }
 h1 {
-  font-size: clamp(1.58rem, 4vw, 2rem);
-  margin: 22px 0 16px;
+  font-size: clamp(1.75rem, 8.46vw, 2.5rem);
+  font-weight: 650;
+  margin: 16px 0 12px;
 }
 h2 {
   font-size: var(--title);
@@ -122,16 +122,24 @@ header {
   padding: 5px 0;
   border-bottom: 1px solid var(--rule);
 }
-header strong {
-  font-size: 1.25rem;
-  letter-spacing: -0.06em;
-  font-weight: 720;
-  display: flex;
-  align-items: center;
+.brand {
+  width: 35px;
+  height: 32px;
 }
-header strong svg {
-  width: 18px;
-  margin-right: 1px;
+#rayHelp {
+  padding: 0 5px;
+}
+@media (max-width: 370px) {
+  header {
+    gap: 3px;
+  }
+  .brand {
+    width: 28px;
+  }
+  #inbox svg,
+  #rayHelp svg {
+    display: none;
+  }
 }
 button,
 input,
@@ -229,7 +237,7 @@ button:active:not(:disabled) {
   transform: scale(0.98);
 }
 @media (hover: hover) and (pointer: fine) {
-  button:enabled:hover:not(.lot, .primary, #apply) {
+  button:enabled:hover:not(.lot, .primary, #apply, [data-a="fav"]) {
     background: #eef0f2;
   }
   button.primary:enabled:hover,
@@ -324,10 +332,7 @@ nav button[aria-current] {
   transform: translateX(var(--left, 0px));
   pointer-events: none;
 }
-nav button[aria-current] .heart,
-[aria-pressed="true"] .heart {
-  fill: currentColor;
-}
+
 main {
   min-width: 0;
 }
@@ -389,6 +394,39 @@ main[aria-busy="true"] {
   flex-wrap: nowrap;
   margin-bottom: 20px;
   max-width: 620px;
+}
+.search:has(+ #categories) {
+  margin-bottom: 0;
+}
+#categories {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 2px 0 12px;
+  gap: 0 clamp(6px, 2vw, 16px);
+  max-width: 100%;
+  border-bottom: 1px solid var(--rule);
+}
+#categories button {
+  background: none;
+  border-radius: 0;
+  padding: 0 2px;
+  font-size: 0.8125rem;
+  color: var(--sub);
+  font-weight: 500;
+}
+#categories button[aria-pressed="true"] {
+  box-shadow: inset 0 -2px var(--ink);
+  font-weight: 650;
+  color: var(--ink);
+}
+@media (max-width: 359px) {
+  #categories {
+    gap: 0 3px;
+  }
+  #categories button {
+    font-size: 0.75rem;
+  }
 }
 .query {
   position: relative;
@@ -578,6 +616,12 @@ body:has(dialog[open]) {
 article {
   min-width: 0;
 }
+.grid article {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  min-width: 0;
+}
 .lot {
   display: block;
   text-align: left;
@@ -594,8 +638,9 @@ img,
 }
 .lot img,
 .file {
-  aspect-ratio: 1.72;
+  aspect-ratio: 1.36;
   object-fit: cover;
+  object-position: left center;
 }
 .file {
   display: grid;
@@ -607,7 +652,7 @@ img,
 .brief small {
   font-size: 0.75rem;
   color: var(--sub);
-  font-weight: 430;
+  font-weight: 500;
   gap: 2px;
 }
 .lot b,
@@ -615,86 +660,204 @@ img,
   display: block;
 }
 .lot b {
-  font-size: 1rem;
-  margin: 5px 0 1px;
-  letter-spacing: -0.02em;
-  font-weight: 560;
+  font-size: 0.9375rem;
+  margin: 4px 0 0;
+  letter-spacing: -0.015em;
+  font-weight: 620;
 }
 .lot strong {
-  font-size: 1.17rem;
-  letter-spacing: -0.035em;
-  color: var(--accent);
-  font-weight: 670;
+  font-size: 1.3125rem;
+  letter-spacing: -0.04em;
+  color: var(--ink);
+  font-weight: 700;
 }
 .lot .arrow {
-  margin-left: 5px;
-  vertical-align: -3px;
+  margin-left: 6px;
+  width: 16px;
+  color: var(--sub);
 }
 .brief {
-  margin: 7px 0 5px;
+  margin: 5px 0 7px;
   font-size: var(--label);
 }
 .brief b {
-  font-weight: 500;
+  font-weight: 540;
 }
 .marks {
+  margin-top: auto;
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
   border-top: 1px solid var(--rule);
-  gap: 2px;
 }
 .marks button {
   padding: 0;
-  color: #555b64;
+  color: var(--sub);
 }
 .marks button svg {
-  width: 20px;
-  height: 20px;
+  width: 21px;
+  height: 21px;
 }
-.heart {
-  fill: transparent;
+[data-a="ray"],
+.marks [data-a="ray"],
+#rayHelp,
+#ray .panelHead strong {
+  color: var(--ray);
+  font-weight: 610;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--label);
+}
+[data-a="ray"] {
+  padding-left: 0;
+}
+.marks button[data-a="ray"] svg {
+  width: 17px;
+}
+.marks button[data-a="fav"] {
+  position: absolute;
+  right: 0;
+  top: 0;
+  color: white;
+  background: transparent;
+}
+.marks button[data-a="fav"]:focus-visible {
+  outline: 2px solid white;
+  box-shadow: 0 0 0 4px var(--ink);
+}
+.marks button[data-a="fav"] svg {
+  width: 24px;
+  height: 24px;
+  filter: drop-shadow(0 1px 2px #0009) drop-shadow(0 0 1px #0008);
+}
+.marks [aria-pressed="true"] .heart path {
+  fill: var(--save);
+  stroke: white;
+  stroke-width: 1.4;
+}
+nav button[aria-current] .heart path {
+  fill: var(--save);
+  stroke: var(--save);
+}
+.marks button[data-a="compare"][aria-pressed="true"] {
+  color: var(--ray);
+  box-shadow: inset 0 -2px currentColor;
+  border-radius: 0;
 }
 .compare {
   overflow: visible;
 }
-.marks button[aria-pressed="true"] {
-  color: #121315;
-}
 .marks [aria-pressed="true"] .compare {
-  stroke-width: 2.6;
+  stroke-width: 2.4;
 }
 #total {
   font-size: var(--label);
-  margin: 10px 0;
+  margin: 12px 0;
+}
+.empty {
+  grid-column: 1/-1;
+  padding: 24px 0;
+  text-align: center;
+}
+.empty button {
+  color: var(--ray);
 }
 @media (min-width: 650px) {
   .grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 30px 24px;
   }
+  .lot img,
+  .file {
+    aspect-ratio: 1.66;
+  }
   .lot strong {
-    font-size: 1.35rem;
+    font-size: 1.5rem;
   }
   .lot b {
-    font-size: 1.12rem;
-  }
-  .grid article:has(.marks) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-content: start;
-    column-gap: 16px;
-  }
-  .grid .lot,
-  .grid .profile,
-  .grid article > small {
-    grid-column: 1/-1;
-  }
-  .marks {
-    border: 0;
+    font-size: 1.125rem;
   }
   .category,
   .brief small {
     font-size: var(--label);
+  }
+}
+#ray {
+  width: min(452px, 100%);
+  padding: 16px 22px 24px;
+  max-width: 100%;
+  margin: auto;
+}
+#ray h2 {
+  margin-top: 6px;
+}
+#ray h3 {
+  font-size: 1rem;
+}
+#ray input[type="range"] {
+  border: none;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--ray);
+  cursor: ew-resize;
+}
+#ray label {
+  color: var(--sub);
+  margin: 12px 0;
+}
+.reveal {
+  --reveal: 62%;
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--silver);
+}
+.reveal img {
+  margin: 0;
+  aspect-ratio: 1.68;
+  object-fit: cover;
+}
+.reveal div {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-left: 5%;
+  font-size: 0.8125rem;
+  background: #f1f4fb;
+  color: var(--ray);
+  clip-path: inset(0 calc(100% - var(--reveal)) 0 0);
+}
+.reveal div b {
+  font-size: 2rem;
+  letter-spacing: -0.05em;
+}
+.reveal:after {
+  content: "";
+  position: absolute;
+  left: var(--reveal);
+  inset-block: 0;
+  width: 2px;
+  background: var(--ray);
+}
+@media (max-width: 649px) {
+  #ray {
+    margin: auto auto 0;
+    border-radius: 14px 14px 0 0;
+    padding: 10px var(--gutter) max(16px, env(safe-area-inset-bottom));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #ray[open] {
+    animation: revealPanel var(--speed) var(--ease);
+  }
+  @keyframes revealPanel {
+    from {
+      transform: translateY(14px);
+      opacity: 0.2;
+    }
   }
 }
 main > article,

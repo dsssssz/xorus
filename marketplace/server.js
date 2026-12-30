@@ -865,7 +865,7 @@ Bun.serve({
         return json({ ok: true });
       }
       if (req.method === "GET") {
-        if (["/", "/app.js", "/app.css"].includes(path))
+        if (["/", "/app.js", "/app.css", "/Onest.ttf"].includes(path))
           return new Response(
             Bun.file(path === "/" ? "index.html" : path.slice(1)),
             { headers },

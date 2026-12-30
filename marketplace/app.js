@@ -80,7 +80,7 @@ async function api(action, p = {}) {
     throw Error(
       p.file
         ? "Файл отклонён. Проверьте согласие, структуру по example.html и допустимые теги."
-        : "Действие недоступно. Проверьте поля и обновите список.",
+        : "Действие недоступно. Проверьте данные. Обновите список.",
     );
   if (action === "download")
     return { file: await res.blob(), receipt: res.headers.get("X-Receipt") };
@@ -171,12 +171,18 @@ function sellerProfile(full, uid) {
       .join(", ") || "нет"
   }</p>${reviews.map((x) => `<p>Демо №${x.id}<br>${x.name}　★ ${x.rating.score}<br>${x.rating.text}</p>`).join("")}</details>`;
 }
+// Tabler via Iconify, MIT. See Tabler-LICENSE.txt.
 const icons = {
+  layers:
+    '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M12 4L4 8l8 4l8-4zm-8 8l8 4l8-4M4 16l8 4l8-4"/>',
+  message:
+    '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="m3 20l1.3-3.9C1.976 12.663 2.874 8.228 6.4 5.726c3.526-2.501 8.59-2.296 11.845.48c3.255 2.777 3.695 7.266 1.029 10.501S11.659 20.922 7.7 19z"/>',
   tiles:
-    '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
+    '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M4 5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zm10 0a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1zM4 15a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zm10 0a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1z"/>',
   bag: '<path d="M4 7h16l1 12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2L4 7Z M8 9V6a4 4 0 0 1 8 0v3 M9 14l2 2 4-4"/>',
-  add: '<circle cx="12" cy="12" r="9"/><path d="M7 12h10M12 7v10"/>',
-  shield: '<path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5Z M8 12l3 3 5-6"/>',
+  add: '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M12 5v14m-7-7h14"/>',
+  shield:
+    '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M11.46 20.846A12 12 0 0 1 3.5 6A12 12 0 0 0 12 3a12 12 0 0 0 8.5 3a12 12 0 0 1-.09 7.06M15 19l2 2l4-4"/>',
   culture:
     '<path d="M9 17V6l11-3v11 M9 10l11-3"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="17" cy="14.5" rx="3" ry="2.5"/>',
   interior:
@@ -185,7 +191,7 @@ const icons = {
   code: '<path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/>',
 
   heart:
-    '<path d="M20.6 5.9c-2.3-2.5-6.4-2.2-8.6.8C9.8 3.7 5.7 3.4 3.4 5.9.5 9.1 2 13.3 5.8 16.7L12 22l6.2-5.3c3.8-3.4 5.3-7.6 2.4-10.8Z"/>',
+    '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M19.5 12.572L12 20l-7.5-7.428A5 5 0 1 1 12 6.006a5 5 0 1 1 7.5 6.572"/>',
   compare:
     '<path d="M3.5 8h16m-4.3-4.3L19.5 8l-4.3 4.3"/><path d="M20.5 16h-16m4.3-4.3L4.5 16l4.3 4.3"/>',
   save: '<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',
@@ -193,19 +199,22 @@ const icons = {
   refresh: '<path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6"/>',
   leave: '<path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/>',
   mode: '<path d="M3 8h18l-4-4m4 12H3l4 4"/>',
-  find: '<circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/>',
-  arrow: '<path d="M4 12h15m-6-6 6 6-6 6"/>',
-  chevron: '<path d="m6 9 6 6 6-6"/>',
-  tune: '<path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/>',
-  check: '<path d="m4 13 5 5L20 6"/>',
+  find: '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0-14 0m18 11l-6-6"/>',
+  arrow:
+    '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M5 12h14m-6 6l6-6m-6-6l6 6"/>',
+  chevron:
+    '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="m6 9l6 6l6-6"/>',
+  tune: '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M12 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M4 6h8m4 0h4M6 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0m-2 0h2m4 0h10m-5 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M4 18h11m4 0h1"/>',
+  check:
+    '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="m5 12l5 5L20 7"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
 };
 const icon = (k) =>
-  `<svg class="${k}" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${icons[k]}</svg>`;
+  `<svg class="${k}" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${icons[k]}</svg>`;
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 function motion(el, frames, duration = 210) {
   el.getAnimations().forEach((a) => a.cancel());
-  if (!reduced.matches)
+  if (!reduced.matches && !document.hidden)
     return el.animate(frames, {
       duration,
       easing: "cubic-bezier(.2,.7,.25,1)",
@@ -293,8 +302,15 @@ function filters(grid) {
     trigger.classList.toggle("chosen", !!count);
     trigger.setAttribute(
       "aria-description",
-      [filter, orders[order]].filter(Boolean).join(", "),
+      [count ? "Выбрано: " + count : "", filter, orders[order]]
+        .filter(Boolean)
+        .join(", "),
     );
+    main
+      .querySelectorAll("[data-category]")
+      .forEach((el) =>
+        el.setAttribute("aria-pressed", String(el.dataset.category === filter)),
+      );
     panel
       .querySelectorAll("[data-niche]")
       .forEach((el) =>
@@ -380,7 +396,7 @@ function filters(grid) {
         fields.map((el) => [el.dataset.facet, el.value]),
       );
       if (next.min && next.max && +next.min > +next.max)
-        return alert("Минимальная цена выше максимальной");
+        return alert("Укажите максимальную цену не ниже минимальной.");
       facets = next;
     } else if (b.id === "resetFilters") {
       facets = {};
@@ -400,6 +416,14 @@ function filters(grid) {
       180,
     );
   };
+  main.querySelectorAll("[data-category]").forEach((el) => {
+    el.onclick = () => {
+      if (filter === el.dataset.category) return;
+      filter = el.dataset.category;
+      sync();
+      grid();
+    };
+  });
   sync();
 }
 let purchases = false;
@@ -470,6 +494,60 @@ async function drive(x, button) {
   paint();
   dialog.showModal();
 }
+// Render only the same authorized snapshot as the card. No source, report or URL input.
+function showRay(item, trigger) {
+  if (document.querySelector("#ray")) return;
+  const dialog = document.createElement("dialog");
+  dialog.id = "ray";
+  dialog.setAttribute("aria-labelledby", "rayTitle");
+  const summary = item?.summary;
+  const image = item && !item.upload && summary;
+  dialog.innerHTML = `<div class="panelHead"><strong>${icon("layers")} X-Ray</strong><button autofocus aria-label="Закрыть">${icon("close")}</button></div>
+    <h2 id="rayTitle">${item ? item.name + " / v" + item.version : "Как читать паспорт"}</h2>
+    ${
+      image
+        ? `<div class="reveal" aria-hidden="true"><img src="/shot/${item.design}/1366" alt=""><div><b>${summary.coverage}</b>Пройдено<br>${summary.manual ? "С экспертом" : "Автотест"}</div></div>
+    <label>Раскрыть данные проверки<input type="range" min="0" max="100" step="1" value="62"></label>`
+        : ""
+    }
+    ${item ? `<h3>${item.status}</h3>` : ""}
+    ${
+      summary
+        ? `<p>Обязательные проверки <b>${summary.coverage}</b><br>${date(summary.date)}</p><p>${separate(summary.scope)}</p>${checksum(summary.sha)}`
+        : item
+          ? "<p>Для этой версии нет доступной сводки.</p>"
+          : "<p>Откройте X-Ray у сайта. Первое число показывает, сколько проверок пройдено. Второе — сколько проверок требуется. Автотест не заменяет проверку эксперта.</p>"
+    }
+    <p>Результат относится только к указанной версии и объёму проверки. Он не гарантирует безопасность.</p>
+    ${item?.upload ? "<small>Загруженные страницы не запускаются. Превью недоступно.</small>" : ""}`;
+  const slider = dialog.querySelector("input");
+  if (slider)
+    slider.oninput = () =>
+      dialog
+        .querySelector(".reveal")
+        .style.setProperty("--reveal", slider.value + "%");
+  dialog.querySelector("button").onclick = () => dialog.close();
+  dialog.onclick = (e) => {
+    if (e.target !== dialog) return;
+    const box = dialog.getBoundingClientRect();
+    if (
+      e.clientX < box.left ||
+      e.clientX > box.right ||
+      e.clientY < box.top ||
+      e.clientY > box.bottom
+    )
+      dialog.close();
+  };
+  dialog.onclose = () => {
+    dialog.remove();
+    trigger.focus({ preventScroll: true });
+  };
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+$("#rayHelp").insertAdjacentHTML("afterbegin", icon("layers"));
+$("#rayHelp").onclick = (e) => showRay(null, e.currentTarget);
 function card(x, full = false) {
   const { id, name, price, state, summary: s, design: d } = x;
   if (state === "invited" && data.role === "buyer")
@@ -485,7 +563,7 @@ function card(x, full = false) {
     : x.status;
   const marks =
     data.role === "buyer" && !x.recipient && state === "live"
-      ? `<div class="marks"><button data-a="compare" aria-label="Сравнить" aria-pressed="${compare.includes(id)}" title="Сравнить">${icon("compare")}</button><button data-a="fav" aria-label="Избранное" aria-pressed="${fav.includes(id)}" title="Избранное">${icon("heart")}</button></div>`
+      ? `<div class="marks"><button data-a="ray" aria-haspopup="dialog" aria-label="X-Ray: ${name}">${icon("layers")}X-Ray</button><button data-a="compare" aria-label="Сравнить" aria-pressed="${compare.includes(id)}" title="Сравнить">${icon("compare")}</button><button data-a="fav" aria-label="Избранное" aria-pressed="${fav.includes(id)}" title="Избранное">${icon("heart")}</button></div>`
       : "";
   const terms = `Исходник ${x.upload ? "HTML" : "HTML/CSS"} без поддержки<br>${x.license}<br>Без домена и хостинга`;
   if (!full)
@@ -498,7 +576,7 @@ function card(x, full = false) {
         ? `<details><summary>Версия и границы проверки</summary>${s ? separate(s.scope) + "<br>" + date(s.date) : "Файл в карантине"}${checksum((s || x.upload).sha)}Лицензии, зависимости, скорость и полная доступность не проверены.</details>`
         : "";
   return `<article data-id="${id}">${x.upload ? "" : preview}<small><span>${x.recipient ? "Приватно / Демо" : "Демо"}</span>　${data.designs[d][1]}　${labels[state]}</small>
- <h2>${name} <span>${cost}</span></h2>${seller}
+ <h2>${name} <span>${cost}</span></h2>${s ? '<button data-a="ray" aria-haspopup="dialog">' + icon("layers") + "X-Ray</button>" : ""}${seller}
  <div>${terms}</div>
  ${x.upload ? "<small>Тест-драйв недоступен. Только статическая проверка.</small>" : x.offer && s ? btn("drive", "Тест-драйв") : ""}
  <details><summary>Права и развёртывание</summary>Лицензия по заявлению продавца. ${x.license === "Один проект" ? "Разрешено использовать в одном проекте." : "Разрешена адаптация для собственных проектов."} Перепродажа не включена. Нужен статический хостинг с UTF-8. Сборка, сервер и база не входят. Неисключительная лицензия. Обновления и сопровождение отсутствуют.</details>
@@ -639,7 +717,7 @@ function actions(x) {
     )
   )
     extra +=
-      '<label>Вопрос, ответ или причина (5–350 знаков, без личных данных)<textarea id="reason" rows="2" maxlength="350"></textarea></label>';
+      '<label>Опишите ситуацию без личных данных. От 5 до 350 знаков.<textarea id="reason" rows="2" maxlength="350"></textarea></label>';
   return (
     (role === "buyer" && s === "live"
       ? '<details><summary>Жалоба на лот</summary><label>Причина без личных данных<input id="reason" maxlength="350"></label>' +
@@ -704,6 +782,7 @@ function searchHints(input, layer) {
   const events = new AbortController(),
     opts = { signal: events.signal };
   let timer,
+    visible = true,
     composing = false,
     examples = [];
   function restart() {
@@ -711,6 +790,7 @@ function searchHints(input, layer) {
     layer.textContent = "";
     layer.classList.remove("cycling");
     if (
+      !visible ||
       !examples.length ||
       document.hidden ||
       reduced.matches ||
@@ -772,7 +852,17 @@ function searchHints(input, layer) {
   }
   document.addEventListener("visibilitychange", restart, opts);
   reduced.addEventListener("change", restart, opts);
+  const observer =
+    typeof IntersectionObserver === "function"
+      ? new IntersectionObserver(([entry]) => {
+          if (visible === entry.isIntersecting || events.signal.aborted) return;
+          visible = entry.isIntersecting;
+          restart();
+        })
+      : null;
+  observer?.observe(input);
   disposeHints = () => {
+    observer?.disconnect();
     events.abort();
     clearTimeout(timer);
   };
@@ -841,7 +931,8 @@ function bubbles(messages, name) {
 function badge() {
   const count = data.unread;
   $("#inbox").hidden = false;
-  $("#inbox").textContent = "Входящие" + (count ? " " + count : "");
+  $("#inbox").innerHTML =
+    icon("message") + "Входящие" + (count ? " " + Number(count) : "");
 }
 let timer,
   pending,
@@ -1140,12 +1231,17 @@ HTML для статического хостинга, без домена, се
     !items.some((x) => inTab(x) && data.designs[x.design][1] === filter)
   )
     filter = "";
+  const niches = [
+    "",
+    ...new Set(items.filter(inTab).map((x) => data.designs[x.design][1])),
+  ];
   main.innerHTML += `<div class="row search"><div class="query">${icon("find")}<input type="search" aria-label="Найти сайт" placeholder="Найти сайт"><span aria-hidden="true" class="hint"></span></div>
  <button id="filter" aria-label="Фильтры" aria-haspopup="dialog" aria-controls="filters" aria-expanded="false">${icon("tune")}<span aria-hidden="true"></span></button></div>
+ ${buyer && tab === "Сайты" && niches.length > 1 ? `<div id="categories" role="group" aria-label="Ниши">${niches.map((n) => `<button data-category="${n}">${n || "Все"}</button>`).join("")}</div>` : ""}
  <dialog id="filters" aria-label="Фильтры">
  <div class="panelHead"><h2 id="filterTitle">Ниши</h2><button id="closeFilters" aria-label="Закрыть">${icon("close")}</button></div>
  <div class="niches" role="group" aria-labelledby="filterTitle">
- ${["", ...new Set(items.filter(inTab).map((x) => data.designs[x.design][1]))].map((n) => `<button data-niche="${n}">${icon(nicheIcons[n] || "tiles")}<span>${n || "Все ниши"}</span>${icon("check")}</button>`).join("")}</div>
+ ${niches.map((n) => `<button data-niche="${n}">${icon(nicheIcons[n] || "tiles")}<span>${n || "Все ниши"}</span>${icon("check")}</button>`).join("")}</div>
  <h3 id="sortTitle">Сортировка</h3>
  <div class="sort" role="group" aria-labelledby="sortTitle">${orders.map((name, i) => `<button data-order="${i}">${name}</button>`).join("")}</div>
  ${buyer && tab !== "Сделки" ? moreFilters(items.filter(inTab)) : ""}
@@ -1182,7 +1278,9 @@ HTML для статического хостинга, без домена, се
       tab === "Сравнить" && list.length < 2
         ? "Выберите 2–3 сайта в каталоге"
         : list.map((x) => card(x)).join("") ||
-          "<div>Пока пусто. " + btn("reset", "Очистить фильтры") + "</div>";
+          "<div class=empty>Пока пусто. " +
+            btn("reset", "Очистить фильтры") +
+            "</div>";
   }
   $("input").value = q;
   filters(grid);
@@ -1215,6 +1313,13 @@ document.onclick = async (e) => {
   const button = e.target.closest("button");
   const a = button?.dataset.a;
   if (!a || button.disabled) return;
+  if (a === "ray") {
+    const item = data.items.find(
+      (x) => x.id === Number(button.closest("article")?.dataset.id),
+    );
+    if (item) showRay(item, button);
+    return;
+  }
   if (
     a === "tab" &&
     button.dataset.tab === tab &&
@@ -1367,7 +1472,8 @@ document.onclick = async (e) => {
     else if (["fav", "compare"].includes(a)) {
       const list = a === "fav" ? fav : compare;
       if (list.includes(id)) list.splice(list.indexOf(id), 1);
-      else if (a === "compare" && list.length === 3) return alert("Максимум 3");
+      else if (a === "compare" && list.length === 3)
+        return alert("Можно сравнить до трёх сайтов.");
       else list.push(id);
       localStorage.setItem("fav-" + data.me.uid, JSON.stringify(fav));
       react(e.target.closest("button"), list.includes(id));
