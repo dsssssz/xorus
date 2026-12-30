@@ -1,3 +1,5 @@
+import { operate } from "./operator.js";
+import { members } from "./accounts.js";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -19,12 +21,7 @@ try {
   for await (const chunk of child.stdout) {
     if (new TextDecoder().decode(chunk).includes("ready")) break;
   }
-  for (const line of (await Bun.file(join(dir, "access.txt")).text())
-    .trim()
-    .split("\n")) {
-    const [role, url] = line.split(" ");
-    urls[role] = url;
-  }
+  for (const [role] of members) urls[role] = operate(dir, "issue", role);
   browser = await chromium.launch(browserOptions);
   const errors = [];
   async function open(role) {

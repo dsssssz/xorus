@@ -652,11 +652,12 @@ Bun.serve({
       );
       requireOk(
         typeof p.action === "string" &&
-          (["list", "create", "seen"].includes(p.action) ||
+          (["list", "create", "seen", "mail"].includes(p.action) ||
             Number.isSafeInteger(p.id)),
       );
       if (["message", "seen"].includes(p.action))
         return json(mail.act.immediate(user, p));
+      if (p.action === "mail") return json(mail.list(uid));
       if (p.action === "list")
         return json({
           role,
@@ -758,5 +759,5 @@ Bun.serve({
   },
 });
 console.log(
-  "Local pilot ready. Open access.txt in the private pilot directory.",
+  "Local pilot ready. Use bun operator.js issue buyer in a private terminal.",
 );

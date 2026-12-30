@@ -1,6 +1,5 @@
 import { randomBytes, createHash } from "node:crypto";
-import { mkdirSync, writeFileSync, renameSync, chmodSync } from "node:fs";
-import { join } from "node:path";
+import { initialize } from "./operator.js";
 const secret = () => randomBytes(32).toString("base64url");
 const digest = (s) => createHash("sha256").update(s).digest("hex");
 export const members = [
@@ -31,20 +30,13 @@ export function migrate(db) {
   }).immediate();
 }
 export function accounts(db, origin, dir) {
-  const invites = new Map(),
-    sessions = new Map();
-  const lines = [];
-  for (const [uid, name] of members) {
-    const code = secret();
-    invites.set(digest(code), { uid, end: Date.now() + 1800000 });
-    lines.push(uid + " " + origin + "/#" + code + " " + name);
-  }
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const file = join(dir, "access.txt"),
-    temp = file + "." + secret();
-  writeFileSync(temp, lines.join("\n"), { flag: "wx", mode: 0o600 });
-  renameSync(temp, file);
-  chmodSync(file, 0o600);
+  const gates = initialize(dir, origin, members);
+  const sessions = new Map();
+  const current = (entry) =>
+    entry &&
+    entry.end > Date.now() &&
+    gates.query("SELECT generation FROM gates WHERE uid=?").get(entry.uid)
+      ?.generation === entry.generation;
   let failures = 0,
     until = 0;
   function authenticate(raw, login) {
@@ -54,9 +46,17 @@ export function accounts(db, origin, dir) {
       failures = 0;
     }
     const key = digest(raw || "");
-    const entry = (login ? invites : sessions).get(key);
-    if (!entry || entry.end <= now || (login && failures >= 12)) {
-      failures++;
+    const entry = login
+      ? failures < 12 &&
+        gates
+          .query(
+            "UPDATE gates SET hash=NULL WHERE hash=? AND expires>? RETURNING uid,generation,expires AS end",
+          )
+          .get(key, now)
+      : sessions.get(key);
+    if (!current(entry)) {
+      if (login) failures++;
+      else sessions.delete(key);
       throw Error("access");
     }
     const user = db
@@ -66,10 +66,11 @@ export function accounts(db, origin, dir) {
       .get(entry.uid);
     if (!user) throw Error("inactive");
     if (login) {
-      invites.delete(key);
+      for (const [k, v] of sessions) if (!current(v)) sessions.delete(k);
       const token = secret();
       sessions.set(digest(token), {
         uid: user.uid,
+        generation: entry.generation,
         end: now + 7200000,
         window: now,
         count: 0,
@@ -86,6 +87,6 @@ export function accounts(db, origin, dir) {
   return {
     authenticate,
     revoke: (key) => sessions.delete(key),
-    active: (key) => sessions.get(key)?.end > Date.now(),
+    active: (key) => current(sessions.get(key)),
   };
 }

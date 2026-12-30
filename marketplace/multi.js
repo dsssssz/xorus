@@ -1,3 +1,5 @@
+import { operate } from "./operator.js";
+import { members } from "./accounts.js";
 import assert from "node:assert/strict";
 import {
   mkdtempSync,
@@ -50,14 +52,13 @@ async function start(dir) {
   assert.deepEqual(await (await fetch(origin + "/health")).json(), {
     ok: true,
   });
-  const path = join(dir, "access.txt");
+  const path = join(dir, "operator.sqlite");
   for (const f of [path, join(dir, "pilot.sqlite")])
     assert.equal(statSync(f).mode & 0o777, 0o600);
   const old = tokens;
   tokens = {};
-  for (const line of readFileSync(path, "utf8").trim().split("\n")) {
-    const [name, url] = line.split(" "),
-      code = url.split("#")[1];
+  for (const [name] of members) {
+    const code = operate(dir, "issue", name).split("#")[1];
     const r = await request(name, "login", {}, code);
     assert.equal(r.status, 200);
     tokens[name] = (await r.json()).token;
@@ -92,6 +93,22 @@ try {
   legacy.run("CREATE TABLE items(id INTEGER PRIMARY KEY,data TEXT)");
   legacy.close();
   await start(live);
+  const issue = () => operate(live, "issue", "third").split("#")[1];
+  const stale = issue(),
+    unused = issue();
+  assert.equal((await request("third", "login", {}, stale)).status, 403);
+  operate(live, "revoke", "third");
+  await call("third", "list", {}, 403);
+  assert.equal((await request("third", "login", {}, unused)).status, 403);
+  await call("buyer", "list");
+  await call("seller", "list");
+  tokens.third = (
+    await (await request("third", "login", {}, issue())).json()
+  ).token;
+  await call("third", "list");
+  console.log(
+    "PASS isolated revocation, invitation replacement, operator recovery without restart",
+  );
   const names = ["buyer", "third"];
   const one = await find("buyer", 1);
   await call("seller", "reserve", reserve(one), 403);
