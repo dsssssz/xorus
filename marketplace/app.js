@@ -6,6 +6,9 @@ if (location.hash) {
 }
 const labels = {
   buyer: "Покупатель",
+  rate: "Оставить отзыв",
+  flag: "Пожаловаться",
+  moderate: "Проверено · оставить отзыв",
   seller: "Продавец",
   reviewer: "Рецензент",
   admin: "Модератор",
@@ -84,6 +87,15 @@ function actions(x) {
     a = [],
     s = x.state;
   let extra = "";
+  if (s === "done" && x.rating) {
+    extra = `<p>Демо-отзыв №${x.id} · ★ ${x.rating.score} · ${x.rating.text} ${x.flagged ? "· На рассмотрении" : ""}</p>`;
+    if (role === "seller" && !x.flagged && !x.resolved) a.push("flag");
+  }
+  if (role === "buyer" && s === "done" && !x.rating) {
+    extra =
+      '<label>Оценка<select id="score"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label><input id="text" maxlength="160" placeholder="Демо-отзыв">';
+    a.push("rate");
+  }
   if (
     role === "seller" &&
     ["draft", "issues", "live", "checked", "approved"].includes(s)
@@ -100,7 +112,8 @@ function actions(x) {
     extra =
       '<label><input type="checkbox"> Сверил оба снимка, состав и результаты</label>';
   }
-  if (role === "admin") a.push(s === "dispute" ? "return" : "publish");
+  if (role === "admin")
+    a.push(x.flagged ? "moderate" : s === "dispute" ? "return" : "publish");
   if (role === "buyer") {
     if (s === "live") a.push("reserve");
     if (s === "sent") {
@@ -156,8 +169,17 @@ function render() {
       "<section>" + btn("back", "← Назад") + card(x, true) + "</section>";
     return;
   }
+  const completed = items.filter((x) => x.state === "done"),
+    reviews = completed.filter((x) => x.rating);
   const ext = tab === "Verified";
   main.innerHTML = `<h1>${tab === "Сайты" ? "Готовые сайты" : ext ? "XORUS Verified" : tab}</h1><p>Локальный пилот · 18+ · Без оплаты</p>`;
+  if (buyer && tab === "Сайты")
+    main.innerHTML += `<details><summary>Продавец · Studio Demo · ${reviews.length ? "★ " + (reviews.reduce((s, x) => s + x.rating.score, 0) / reviews.length).toFixed(1) : "Нет оценок"}</summary>Завершено сделок — ${completed.length}. В продаже — ${
+      items
+        .filter((x) => x.state === "live")
+        .map((x) => x.name)
+        .join(", ") || "нет"
+    }.${reviews.map((x) => `<p>Демо · №${x.id} · ${x.name} · ★ ${x.rating.score} · ${x.rating.text}</p>`).join("")}</details>`;
   if (ext || tab === "Продать") {
     main.innerHTML += `<form><h2>${ext ? "Проверить сайт вне XORUS" : "Новый листинг"}</h2>Только синтетические файлы. Снимки сформированы автоматически.
 <label>Название<input name="name" required minlength="2" maxlength="45"></label>
@@ -258,6 +280,8 @@ document.onclick = async (e) => {
           id,
           rev,
           design: Number($("#design")?.value),
+          score: Number($("#score")?.value),
+          text: $("#text")?.value,
           checked: !$("input[type=checkbox]:not(:checked)"),
         });
       await load();

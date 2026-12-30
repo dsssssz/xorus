@@ -72,7 +72,8 @@ function visible(x, role) {
   return (
     role === x.owner ||
     (role === "reviewer" && x.state === "queue") ||
-    (role === "admin" && ["approved", "dispute"].includes(x.state)) ||
+    (role === "admin" &&
+      (["approved", "dispute"].includes(x.state) || x.flagged)) ||
     (role === "buyer" && (x.state === "live" || deal.includes(x.state)))
   );
 }
@@ -103,6 +104,9 @@ function view(id, x, role) {
   };
 }
 const rules = {
+  rate: ["buyer", "done"],
+  flag: ["seller", "done"],
+  moderate: ["admin", "done"],
   edit: ["seller", "draft issues checked approved live queue"],
   submit: ["seller", "draft issues checked live approved"],
   review: ["reviewer", "queue"],
@@ -151,6 +155,26 @@ const mutate = db.transaction((role, p) => {
       x.rev === rev,
   );
   switch (action) {
+    case "rate":
+      requireOk(
+        !x.rating &&
+          Number.isInteger(p.score) &&
+          p.score >= 1 &&
+          p.score <= 5 &&
+          typeof p.text === "string" &&
+          /^[\p{L}\d .,!-]{2,160}$/u.test(p.text.trim()),
+      );
+      x.rating = { score: p.score, text: p.text.trim() };
+      break;
+    case "flag":
+      requireOk(x.rating && !x.flagged && !x.resolved);
+      x.flagged = true;
+      break;
+    case "moderate":
+      requireOk(x.flagged);
+      x.flagged = false;
+      x.resolved = true;
+      break;
     case "edit":
       requireOk(designOk(design));
       x.design = design;
@@ -244,6 +268,10 @@ Bun.serve({
           req.headers.get("content-type") === "application/json",
       );
       const p = await req.json();
+      requireOk(
+        typeof p.action === "string" &&
+          (["list", "create"].includes(p.action) || Number.isSafeInteger(p.id)),
+      );
       if (p.action === "list")
         return json({
           role,
