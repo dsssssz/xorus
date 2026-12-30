@@ -85,8 +85,15 @@ export async function inspect() {
           )
         )
           flag("Ошибка", "Горизонтальная прокрутка при " + width + " px");
-        if (width === 390 || width === 1366)
+        if (width === 390 || width === 1366) {
           images[width] = await page.screenshot();
+          if (i < 3) {
+            images[width + "full"] = await page.screenshot({ fullPage: true });
+            images[width + "contact"] = await page
+              .locator("footer")
+              .screenshot();
+          }
+        }
       }
       results.push({
         html,

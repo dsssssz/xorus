@@ -746,7 +746,7 @@ const auth = accounts(db, origin, dir);
 const headers = {
   "Cache-Control": "no-store",
   "Content-Security-Policy":
-    "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "no-referrer",
 };
@@ -854,6 +854,30 @@ Bun.serve({
               return [v];
             }),
         });
+      if (p.action === "drive") {
+        const x = read(p.id);
+        requireOk(
+          kind === "member" &&
+            visible(x, "buyer", uid) &&
+            x.state === "live" &&
+            !x.upload &&
+            x.design < 3 &&
+            x.rev === p.rev &&
+            fresh(x) &&
+            !x.reports.at(-1).issues.length,
+        );
+        const frames = fixtures[x.design].images;
+        return json({
+          sha: x.reports.at(-1).sha,
+          version: x.version,
+          frames: Object.fromEntries(
+            ["390full", "390contact", "1366full", "1366contact"].map((k) => [
+              k,
+              frames[k].toString("base64"),
+            ]),
+          ),
+        });
+      }
       if (["copyTicket", "copyFile", "proof"].includes(p.action)) {
         const value = shelf.access(user, p);
         if (p.action !== "copyFile") return json(value);

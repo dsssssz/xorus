@@ -365,6 +365,52 @@ function purchaseCard(x) {
  <div class="row">${btn("write", "Диалог")}${btn("purchase", "Сделка и поддержка")}</div>
  <small>${x.help ? (x.help.status === "open" ? "Заявка открыта" : "Есть ответ") : "Заявок нет"}</small></article>`;
 }
+async function drive(x, button) {
+  const demo = await api("drive", { id: x.id, rev: x.rev });
+  if (
+    !button.isConnected ||
+    demo.sha !== x.summary?.sha ||
+    demo.version !== x.version
+  )
+    return;
+  const dialog = document.createElement("dialog");
+  dialog.id = "drive";
+  dialog.setAttribute("aria-label", "Тест-драйв");
+  dialog.innerHTML = `<div class="row"><b>Тест-драйв v${demo.version}</b><button id="dismiss">Закрыть</button></div>
+ <small>Снимки проверенной версии. Без отправки данных. Видимое можно скопировать.</small>
+ <div class="row"><button data-size="390">Телефон</button><button data-size="1366">Компьютер</button></div>
+ <iframe title="Кадр демонстрации" sandbox="" referrerpolicy="no-referrer"></iframe>
+ <div class="row"><button data-view="full">Главная</button><button data-view="contact">Контакты</button></div>`;
+  document.body.append(dialog);
+  const frame = dialog.querySelector("iframe");
+  let size = "390",
+    view = "full";
+  function paint() {
+    const png = demo.frames[size + view];
+    if (!/^[a-zA-Z0-9+/]+=*$/.test(png)) throw Error("Неверный кадр");
+    frame.className = size === "390" ? "phone" : "desktop";
+    frame.srcdoc = `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; form-action 'none'; base-uri 'none'"><body marginwidth="0" marginheight="0"><img alt="Демо ${size} px" width="100%" src="data:image/png;base64,${png}">`;
+    for (const b of dialog.querySelectorAll("[data-view],[data-size]"))
+      b.setAttribute(
+        "aria-pressed",
+        String(b.dataset.size === size || b.dataset.view === view),
+      );
+  }
+  dialog.onclick = (e) => {
+    if (e.target.id === "dismiss") return dialog.close();
+    if (e.target.dataset.size || e.target.dataset.view) {
+      size = e.target.dataset.size || size;
+      view = e.target.dataset.view || view;
+      paint();
+    }
+  };
+  dialog.onclose = () => {
+    dialog.remove();
+    button.focus({ preventScroll: true });
+  };
+  paint();
+  dialog.showModal();
+}
 function card(x, full = false) {
   const { id, name, price, state, summary: s, design: d } = x;
   const preview = x.upload
@@ -393,6 +439,7 @@ function card(x, full = false) {
   return `<article data-id="${id}">${x.upload ? "" : preview}<small><span>Демо</span>　${data.designs[d][1]}　${labels[state]}</small>
  <h2>${name} <span>${cost}</span></h2>${seller}
  <div>${terms}</div>
+ ${x.upload ? "<small>Тест-драйв недоступен. Только статическая проверка.</small>" : x.offer && s ? btn("drive", "Тест-драйв") : ""}
  <details><summary>Права и развёртывание</summary>Лицензия по заявлению продавца. ${x.license === "Один проект" ? "Разрешено использовать в одном проекте." : "Разрешена адаптация для собственных проектов."} Перепродажа не включена. Нужен статический хостинг с UTF-8. Сборка, сервер и база не входят. Неисключительная лицензия. Обновления и сопровождение отсутствуют.</details>
  <p>${s ? `<em>${s.verified ? "✓ " : ""}${x.status} ${s.coverage}</em><br>${scope}<br>${date(s.date)}` : x.status}</p>
  <p>Поставка v${x.version}, index.html${x.upload ? ", " + x.upload.size + " Б, " + (x.upload.quarantine ? "Карантин" : "Статический файл") + ". Без запуска и превью" : " со стилями"}. Сохраните в корне статического хостинга.</p>
@@ -974,6 +1021,11 @@ document.onclick = async (e) => {
   if (!a) return;
   const id = Number(e.target.closest("article")?.dataset.id);
   try {
+    if (a === "drive")
+      return await drive(
+        data.items.find((x) => x.id === id),
+        e.target.closest("button"),
+      );
     if (a === "library") {
       purchases = !purchases;
       await load();

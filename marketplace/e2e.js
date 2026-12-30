@@ -437,6 +437,49 @@ try {
     "third",
   );
   assert.equal(await get("third", 5), undefined);
+  let childRequests = 0;
+  b.on("request", (req) => {
+    if (
+      !req.isNavigationRequest() &&
+      req.frame() !== b.mainFrame() &&
+      /^https?:/.test(req.url())
+    )
+      childRequests++;
+  });
+  for (const width of [320, 375, 390, 430, 1366]) {
+    await b.setViewportSize({ width, height: 812 });
+    await click(b, "Тест-драйв");
+    const frame = b.frameLocator("#drive iframe");
+    await frame.locator("img").waitFor();
+    assert(
+      await frame.locator("body").evaluate(() => {
+        try {
+          void sessionStorage.length;
+          return false;
+        } catch {
+          return self.origin === "null";
+        }
+      }),
+    );
+    assert.equal(await frame.locator("script,form,a").count(), 0);
+    if (width === 375) await b.screenshot({ path: "screens/drive.png" });
+    await click(b, "Компьютер");
+    await frame.locator('img[alt*="1366"]').waitFor();
+    if (width === 1366)
+      await b.screenshot({ path: "screens/drive-desktop.png" });
+    const old = await frame.locator("img").getAttribute("src");
+    await click(b, "Контакты");
+    await b.waitForTimeout(180);
+    assert(old !== (await frame.locator("img").getAttribute("src")));
+    await b.keyboard.press("Escape");
+    await b.locator("#drive").waitFor({ state: "detached" });
+    await wait(b, "Поставка v2");
+  }
+  await b.setViewportSize({ width: 375, height: 812 });
+  assert.equal(childRequests, 0);
+  console.log(
+    "PASS five test-drive widths, sandbox opaque origin, switching and contact navigation, Escape, no HTTP from frame",
+  );
   assert.notEqual(b.context(), s.context());
   await s.locator("#inbox").click();
   await wait(s, "Последние 250");
@@ -732,6 +775,8 @@ try {
   await deny("buyer", "ticket", 6, 6);
   await show(b, "Бюро");
   assert.equal(await b.locator("article img").count(), 0);
+  await wait(b, "Тест-драйв недоступен");
+  await api("buyer", "drive", 6, { rev: 6 }, 403);
   await b.check("#agree");
   await click(b, "Купить (тест)");
   await wait(b, "Резерв");

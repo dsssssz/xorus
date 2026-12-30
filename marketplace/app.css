@@ -736,3 +736,32 @@ textarea {
 #total {
   font-size: 12px;
 }
+#drive {
+  width: min(900px, 96vw);
+  max-height: 90dvh;
+  border: 1px solid #dfe3e6;
+  border-radius: 18px;
+  padding: 16px;
+}
+#drive::backdrop {
+  background: #18202866;
+}
+#drive .row {
+  margin: 8px 0;
+  justify-content: space-between;
+}
+#drive button[aria-pressed="true"] {
+  background: #303136;
+  color: white;
+}
+#drive iframe {
+  display: block;
+  border: 0;
+  width: 100%;
+  height: min(42dvh, 490px);
+  margin: auto;
+  background: #f6f7f8;
+}
+#drive iframe.phone {
+  max-width: 390px;
+}
