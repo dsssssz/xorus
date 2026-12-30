@@ -12,7 +12,10 @@
     "deploy:api:staging": "wrangler deploy --env staging --name xorus-api-staging",
     "e2e:pilot": "node scripts/e2e-pilot.mjs",
     "e2e": "bun run scripts/e2e.ts",
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "tsc --noEmit -p .",
+    "studio:pilot": "bun scripts/studio-pilot.ts",
+    "test:studio-pilot": "bun scripts/test-studio-pilot.ts",
+    "e2e:studio-pilot": "node scripts/e2e-studio-pilot.mjs"
   },
   "dependencies": {
     "@tesseract.js-data/eng": "1.0.0",

@@ -1,0 +1,415 @@
+body {
+  background: #f5f6f8;
+}
+.pilot {
+  max-width: 1076px;
+  margin: auto;
+  padding: 0 24px calc(60px + env(safe-area-inset-bottom));
+  overflow-wrap: anywhere;
+}
+.pilot header,
+.pilot header > div,
+.pay,
+.buttons,
+.eyebrow,
+.status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.pilot header,
+.pay,
+.cost > div {
+  justify-content: space-between;
+}
+.pilot header {
+  padding: 18px 0 12px;
+}
+.pilot header > div {
+  gap: 9px;
+}
+.pilot header b {
+  font-size: 20px;
+  letter-spacing: -0.04em;
+  font-weight: 450;
+  color: #545967;
+}
+.pilot header span,
+.notice,
+.pilot small,
+.eyebrow {
+  font-size: 14px;
+  color: #555c68;
+}
+.pilot .iconbtn {
+  border: 1px solid var(--edge);
+}
+.notice {
+  padding: 0 0 17px;
+  border-bottom: 1px solid var(--edge);
+}
+.pilot main {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 26px;
+  margin-top: 24px;
+  align-items: start;
+}
+.pilot nav {
+  position: sticky;
+  top: 24px;
+}
+.pilot nav button {
+  display: grid;
+  text-align: left;
+  gap: 4px;
+  padding: 17px;
+  width: 100%;
+  border-radius: 17px;
+  margin-top: 5px;
+  border: 1px solid transparent;
+}
+.pilot nav h2 {
+  padding: 0 15px;
+}
+.pilot nav button[aria-current="true"],
+.pilot section {
+  border: 1px solid #e3e5e9;
+  background: white;
+  box-shadow: 0 4px 12px #242b3605;
+}
+.pilot nav button[aria-current="true"] {
+  box-shadow: inset 4px 0 #272c35;
+}
+.pilot nav button:hover {
+  background: #fff;
+}
+.pilot fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.pilot h1,
+.pilot h2,
+.pilot h3 {
+  margin: 0;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+  font-weight: 620;
+}
+.pilot h1 {
+  font-size: clamp(26px, 4.7vw, 39px);
+  margin: 10px 0 17px;
+}
+.pilot h2 {
+  font-size: 23px;
+  margin: 6px 0 14px;
+}
+.pilot h3 {
+  font-size: 18px;
+  margin: 18px 0 12px;
+}
+.pilot section,
+.ribbon {
+  padding: 25px;
+  border-radius: 24px;
+  margin-top: 15px;
+}
+.ribbon {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: linear-gradient(112deg, #101318 25%, #343b47 73%, #717988);
+  color: white;
+  margin-top: 0;
+}
+.metal {
+  position: absolute;
+  z-index: -1;
+  right: -16px;
+  top: 13%;
+  transform: rotate(-9deg);
+  opacity: 0.64;
+}
+.ribbon small {
+  color: #e3e7ed;
+}
+.ribbon h1 {
+  max-width: 80%;
+}
+.status,
+.eyebrow {
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 560;
+}
+.status i {
+  height: 8px;
+  width: 8px;
+  border-radius: 9px;
+  background: #a5eac9;
+}
+.scale,
+.bar {
+  height: 5px;
+  background: #ffffff30;
+  overflow: hidden;
+  border-radius: 8px;
+  margin-top: 23px;
+}
+.scale div,
+.bar i {
+  display: block;
+  height: 100%;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+.pilot p {
+  margin: 9px 0 14px;
+  color: #505663;
+  line-height: 1.46;
+}
+.pilot section > :last-child {
+  margin-bottom: 0;
+}
+.pilot details,
+.entry,
+.pay {
+  border-top: 1px solid var(--edge);
+  margin-top: 12px;
+}
+.pilot summary {
+  padding: 14px 0;
+  cursor: pointer;
+  font-weight: 540;
+}
+.pilot details[open] {
+  padding-bottom: 10px;
+}
+.pilot .btn {
+  min-height: 48px;
+  height: auto;
+  white-space: normal;
+  line-height: 1.25;
+  padding: 12px 17px;
+  max-width: 100%;
+  border-radius: 25px;
+  font-size: 15px;
+}
+.pilot button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.steps .btn {
+  margin: 12px 8px 0 0;
+}
+.pilot label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  color: #454d5a;
+  align-content: end;
+}
+.pilot input,
+.pilot select {
+  background: #f7f8fa;
+  color: var(--text);
+  border: 1px solid #dfe3e9;
+  border-radius: 13px;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 10px;
+  font-size: 16px;
+  text-overflow: ellipsis;
+}
+.pilot .tick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  color: #272c35;
+}
+.tick input {
+  width: 21px;
+  height: 21px;
+  min-height: 0;
+  flex: none;
+  margin: 0;
+  accent-color: #17191f;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 14px;
+  margin: 15px 0;
+}
+.pilot pre {
+  font: inherit;
+  white-space: pre-wrap;
+  line-height: 1.58;
+  margin: 0;
+  color: #363d49;
+}
+.cost {
+  background: #f4f6f8 !important;
+  border: 0 !important;
+}
+.cost strong,
+.amount {
+  display: block;
+  font-size: 32px;
+  letter-spacing: -0.05em;
+  line-height: 1.25;
+}
+.cost > div {
+  display: flex;
+  gap: 10px;
+  margin: 12px 0;
+  font-size: 15px;
+}
+.cost b {
+  text-align: right;
+  font-weight: 590;
+  font-variant-numeric: tabular-nums;
+}
+.cost .bar {
+  background: #9cdcc2;
+  height: 8px;
+}
+.bar i {
+  background: #2a303b;
+}
+.cost .warn {
+  color: #924318;
+}
+.entry,
+.pay {
+  padding-top: 12px;
+}
+.buttons {
+  flex-wrap: wrap;
+  margin-top: 13px;
+}
+.versions iframe {
+  width: 100%;
+  height: 430px;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  margin-top: 16px;
+}
+.floating {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #22262c;
+  color: white;
+  border-radius: 18px;
+  padding: 16px 21px;
+  z-index: 5;
+  max-width: 90%;
+}
+.floating.error {
+  background: #702730;
+  width: max-content;
+}
+.floating button {
+  display: block;
+  color: white;
+  text-decoration: underline;
+  min-height: 44px;
+}
+@media (max-width: 760px) {
+  .pilot {
+    padding-inline: 14px;
+  }
+  .pilot main {
+    display: block;
+    margin-top: 13px;
+  }
+  .pilot nav {
+    display: flex;
+    position: static;
+    overflow: auto;
+    gap: 8px;
+    margin: 0 -14px;
+    padding: 2px 14px 14px;
+  }
+  .pilot nav button {
+    width: auto;
+    flex: none;
+    margin: 0;
+    padding: 10px 15px;
+    font-size: 14px;
+    border: 1px solid var(--edge);
+    gap: 1px;
+  }
+  .pilot nav h2,
+  .pilot nav:has(button:only-of-type) {
+    display: none;
+  }
+  .pilot nav small,
+  .notice,
+  .pilot header span {
+    font-size: 12px;
+  }
+  .pilot header {
+    padding: 9px 0 6px;
+  }
+  .pilot header > div {
+    gap: 6px;
+  }
+  .pilot header b {
+    font-size: 17px;
+  }
+  .pilot .wm {
+    font-size: 18px !important;
+  }
+  .pilot section,
+  .ribbon {
+    border-radius: 20px;
+    padding: 18px;
+    margin-top: 12px;
+  }
+  .pilot .ribbon {
+    margin-top: 0;
+  }
+  .metal {
+    right: -55px;
+    opacity: 0.38;
+  }
+  .pilot h2 {
+    font-size: 21px;
+  }
+  .pilot .btn {
+    font-size: 14px;
+    padding: 12px 14px;
+  }
+  .steps .btn {
+    width: 100%;
+    margin-right: 0;
+  }
+  .pilot .buttons {
+    gap: 6px;
+  }
+  .buttons .btn {
+    flex: 1;
+  }
+}
+@media (max-width: 510px) {
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cost {
+    margin-inline: -8px;
+  }
+  .cost > div {
+    font-size: 14px;
+  }
+  .pilot header span {
+    max-width: 90px;
+  }
+}
