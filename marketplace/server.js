@@ -171,13 +171,76 @@ if (!read(1))
     if (!x.reports[0].issues.length) x.state = "live";
     insert(x);
   }
-const deal = ["reserved", "sent", "revision", "dispute", "done"];
+const deal = [
+  "reserved",
+  "sent",
+  "revision",
+  "dispute",
+  "done",
+  "cancelled",
+  "refunded",
+];
+const windowMs = 72 * 3600000;
+function quote(id, x) {
+  const report = x.reports.at(-1);
+  const terms = {
+    id,
+    owner: x.owner,
+    rev: x.rev,
+    version: x.version,
+    sha: report?.sha,
+    scope: report?.scope,
+    coverage: report?.coverage || "архив",
+    reviewed: report?.reviewed,
+    price: x.price,
+    fee: 0,
+    total: x.price,
+    license: x.license,
+    delivery: "index.html",
+    support: "Без поддержки",
+    hours: 72,
+  };
+  return { ...terms, digest: hash(JSON.stringify(terms)) };
+}
+function validDelivery(x) {
+  return (
+    fresh(x) &&
+    x.contract?.sha === hash(payload(x)) &&
+    x.contract.version === x.version &&
+    x.contract.price === x.price
+  );
+}
+function reason(p) {
+  requireOk(
+    typeof p.reason === "string" &&
+      /^[\p{L}\d ,.?!()-]{5,350}$/u.test(p.reason.trim()),
+  );
+  return p.reason.trim();
+}
+// Legacy transfers retain their recorded artifact. Do not claim a new confirmation.
+db.transaction(() => {
+  for (const { id, data } of db.query("SELECT * FROM items").all()) {
+    const x = JSON.parse(data);
+    if (!x.buyer || x.contract) continue;
+    x.contract = { ...quote(id, x), legacy: true };
+    if (x.state === "sent")
+      x.due =
+        Date.parse(x.history.findLast((e) => e.action === "send")?.time || 0) +
+        windowMs;
+    if (x.help === true)
+      x.help = { question: "Запрос из предыдущей версии", status: "open" };
+    db.query("UPDATE items SET data=? WHERE id=?").run(JSON.stringify(x), id);
+  }
+}).immediate();
+
 function visible(x, role, uid) {
   return (
     (role === "seller" && uid === x.owner) ||
     (role === "reviewer" && x.state === "queue") ||
     (role === "admin" &&
-      (["approved", "dispute"].includes(x.state) || x.flagged)) ||
+      (["approved", "dispute"].includes(x.state) ||
+        x.flagged ||
+        x.help?.status === "open")) ||
     (role === "buyer" &&
       uid !== x.owner &&
       (x.state === "live" || (x.buyer === uid && deal.includes(x.state))))
@@ -191,10 +254,21 @@ function view(id, x, role) {
   return {
     id,
     ...rest,
+    offer:
+      x.state === "live" && role === "buyer" && current
+        ? quote(id, x)
+        : undefined,
+    rejection: role === "seller" ? x.rejection : undefined,
+    history:
+      role === "seller"
+        ? history
+        : x.state === "live"
+          ? []
+          : history.filter((h) => !h.reason || h.action !== "reject"),
     upload: upload
       ? { sha: upload.sha, size: upload.size, quarantine: !verified }
       : undefined,
-    history: x.state === "live" ? [] : history,
+
     candidate: role === "reviewer" ? report(x, false) : undefined,
     reports: role === "seller" || role === "reviewer" ? reports : undefined,
     status:
@@ -237,7 +311,13 @@ const rules = {
   dispute: ["buyer", "sent"],
   return: ["admin", "dispute"],
   accept: ["buyer", "sent"],
-  help: ["buyer", "sent reserved revision dispute"],
+  help: ["buyer", "reserved sent revision dispute done"],
+  resolve: ["admin", "reserved sent revision dispute done cancelled refunded"],
+  cancel: ["buyer", "reserved"],
+  refund: ["admin", "dispute"],
+  archive: ["seller", "draft queue issues checked approved live"],
+  restore: ["seller", "archived"],
+  reject: ["admin", "approved"],
 };
 const designOk = (i) => Number.isInteger(i) && i >= 0 && i <= fixtures.length;
 const mutate = db.transaction((user, p) => {
@@ -289,6 +369,29 @@ const mutate = db.transaction((user, p) => {
       x.rev === rev,
   );
   switch (action) {
+    case "archive":
+      x.state = "archived";
+      break;
+    case "restore":
+      x.state = "draft";
+      break;
+    case "reject":
+      x.rejection = reason(p);
+      x.state = "issues";
+      break;
+    case "cancel":
+      x.state = "cancelled";
+      break;
+    case "refund":
+      x.state = "refunded";
+      x.refund = { amount: x.contract.total, reason: reason(p), test: true };
+      break;
+    case "resolve":
+      requireOk(x.help?.status === "open");
+      x.help.status = "answered";
+      x.help.answer = reason(p);
+      x.help.answered = new Date().toISOString();
+      break;
     case "rate":
       requireOk(
         !x.rating &&
@@ -311,6 +414,20 @@ const mutate = db.transaction((user, p) => {
       break;
     case "edit":
       requireOk(designOk(design));
+      if (p.title !== undefined) {
+        requireOk(
+          typeof p.title === "string" &&
+            /^[\p{L}\d .-]{2,45}$/u.test(p.title.trim()) &&
+            Number.isSafeInteger(p.amount) &&
+            p.amount > 0 &&
+            p.amount <= 1000000 &&
+            ["Один проект", "Свободная адаптация"].includes(p.license),
+        );
+        x.name = p.title.trim();
+        x.price = p.amount;
+        x.license = p.license;
+      }
+      delete x.rejection;
       x.design = design;
       x.version++;
       x.upload = design === 4 ? attach(p, x.version, uid) : null;
@@ -336,10 +453,17 @@ const mutate = db.transaction((user, p) => {
           !last.issues.length &&
           (last.complete || demo),
       );
-      if (action === "reserve") x.buyer = uid;
+      if (action === "reserve") {
+        const terms = quote(id, x);
+        requireOk(p.agreed === true && p.digest === terms.digest && !x.buyer);
+        x.contract = { ...terms, accepted: new Date().toISOString() };
+        x.buyer = uid;
+      }
       x.state = action === "publish" ? "live" : "reserved";
       break;
     case "send":
+      requireOk(validDelivery(x));
+      x.due = Date.now() + windowMs;
       x.state = "sent";
       x.downloaded = false;
       break;
@@ -351,11 +475,25 @@ const mutate = db.transaction((user, p) => {
       x.state = "dispute";
       break;
     case "accept":
-      requireOk(x.downloaded && p.checked === true);
+      requireOk(
+        x.downloaded &&
+          p.checked === true &&
+          validDelivery(x) &&
+          Date.now() <= x.due &&
+          Array.isArray(p.checks) &&
+          p.checks.length === 5 &&
+          p.checks.every((c) => c === true),
+      );
+      x.acceptance = { checks: p.checks, stamp: new Date().toISOString() };
       x.state = "done";
       break;
     case "help":
-      x.help = true;
+      requireOk(!x.help);
+      x.help = {
+        question: reason(p),
+        status: "open",
+        stamp: new Date().toISOString(),
+      };
       break;
   }
   save(id, x, action, role);
@@ -364,7 +502,13 @@ const mutate = db.transaction((user, p) => {
 function save(id, x, action, role) {
   x.rev++;
   mail.notify(id, x, action);
-  x.history.push({ action, role, time: new Date().toISOString() });
+  x.history.push({
+    action,
+    role,
+    time: new Date().toISOString(),
+    version: x.version,
+    reason: action === "reject" ? x.rejection : undefined,
+  });
   db.query("update items set data=? where id=?").run(JSON.stringify(x), id);
 }
 const port = Number(process.env.PORT || 3811),
@@ -476,7 +620,9 @@ Bun.serve({
           kind === "member" &&
             x.buyer === uid &&
             x.state === "sent" &&
-            fresh(x),
+            validDelivery(x) &&
+            !x.downloaded &&
+            Date.now() <= x.due,
         );
         if (p.action === "ticket") {
           for (const [k, t] of tickets)
@@ -499,8 +645,16 @@ Bun.serve({
             Date.now() < t.end,
         );
         tickets.delete(p.key);
-        x.downloaded = true;
-        save(p.id, x, "download", role);
+        db.transaction(() => {
+          const locked = read(p.id);
+          requireOk(
+            locked.rev === x.rev &&
+              !locked.downloaded &&
+              Date.now() <= locked.due,
+          );
+          locked.downloaded = true;
+          save(p.id, locked, "download", "buyer");
+        }).immediate();
         return new Response(payload(x), {
           headers: {
             ...headers,

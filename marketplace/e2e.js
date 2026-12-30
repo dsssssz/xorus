@@ -462,6 +462,7 @@ try {
     "PASS member mode, conversation delivery and receipt, nonce replay, private messages excluded from staff and third party",
   );
   await shot(b, "buy");
+  await b.check("#agree");
   await click(b, "Купить (тест)");
   await wait(b, "Резерв");
   assert.equal(await get("third"), undefined);
@@ -634,6 +635,7 @@ try {
   await deny("buyer", "ticket", 6, 6);
   await show(b, "Бюро");
   assert.equal(await b.locator("article img").count(), 0);
+  await b.check("#agree");
   await click(b, "Купить (тест)");
   await wait(b, "Резерв");
   await show(s, "Бюро");
@@ -652,6 +654,17 @@ try {
   console.log(
     "PASS static intake, quarantine, consent, manual rejection, new SHA, N/A, private byte delivery",
   );
+  await b.fill("#reason", "Как повторить скачивание файла?");
+  await click(b, "Обратиться в поддержку");
+  await wait(b, "Заявка №6");
+  await show(a, "Бюро");
+  await a.fill("#reason", "Запросите правки для повторной передачи");
+  await click(a, "Ответить на заявку");
+  await wait(a, "Пока пусто");
+  await click(b, "Обновить");
+  await wait(b, "Есть ответ");
+  await shot(b, "support");
+  console.log("PASS support question, admin answer and status");
   await third.locator("#demo summary").click();
   await click(third, "Выйти");
   await wait(third, "Откройте одноразовую");

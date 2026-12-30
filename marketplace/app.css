@@ -706,3 +706,12 @@ textarea {
   border-radius: 14px;
   padding: 12px;
 }
+.quote {
+  padding: 14px;
+  background: #f3f5f7;
+  border-radius: 16px;
+  margin: 12px 0;
+}
+.quote details {
+  padding: 8px;
+}

@@ -35,7 +35,16 @@ const labels = {
   fix: "Запросить правки",
   disputeAction: "Открыть спор",
   return: "Вернуть на правки",
-  help: "Запросить помощь",
+  help: "Обратиться в поддержку",
+  resolve: "Ответить на заявку",
+  cancel: "Отменить резерв",
+  refund: "Оформить тестовый возврат",
+  cancelled: "Отменено",
+  refunded: "Тестовый возврат",
+  archive: "Снять и архивировать",
+  archived: "В архиве",
+  restore: "Вернуть в черновики",
+  reject: "Отклонить",
 };
 let data,
   tab = "Сайты",
@@ -366,25 +375,33 @@ function actions(x) {
     role === "seller" &&
     ["draft", "issues", "live", "checked", "approved"].includes(s)
   ) {
-    a.push("submit", "edit");
+    a.push("submit", "edit", "archive");
     extra =
-      '<label>Замена файла<select id="design">' +
+      `<details><summary>Название, лицензия и цена</summary><label>Название<input id="title" maxlength="45" value="${x.name}"></label><label>Цена<input type="number" id="amount" value="${x.price}"></label><label>Лицензия<select id="terms">${["Один проект", "Свободная адаптация"].map((t) => `<option ${x.license === t ? "selected" : ""}>${t}</option>`).join("")}</select></label></details><label>Замена файла<select id="design">` +
       options(x.design) +
       "</select></label>" +
       picker +
       '<label><input type="checkbox" id="consent"> Подтверждаю права и согласие на проверку замены</label>';
   }
+  if (role === "seller" && s === "archived") a.push("restore");
+  if (role === "seller" && s === "queue") a.push("archive");
   if (role === "seller" && ["reserved", "revision"].includes(s)) a.push("send");
   if (role === "reviewer") {
     a.push("review");
     extra = `<label>Решение<select id="outcome"><option value="clear">Без дополнительных замечаний</option><option value="failed">Есть замечание</option><option value="na">Форма отсутствует, N/A</option></select></label><label>Важность<select id="severity"><option>Высокая</option><option>Средняя</option><option>Блокирует</option></select></label><label>Наблюдение или основание N/A, от 10 знаков, без секретов<input id="note" maxlength="240"></label><label><input type="checkbox"> Сверил ${x.upload ? "метаданные" : "оба снимка"}, состав и результаты</label>`;
   }
-  if (role === "admin")
-    a.push(x.flagged ? "moderate" : s === "dispute" ? "return" : "publish");
+  if (role === "admin") {
+    if (x.flagged) a.push("moderate");
+    if (s === "dispute") a.push("return", "refund");
+    if (s === "approved") a.push("publish", "reject");
+    if (x.help?.status === "open") a.push("resolve");
+  }
   if (role === "buyer") {
-    if (s === "live") a.push("reserve");
+    if (s === "live" && x.offer) a.push("reserve");
+    if (s === "reserved") a.push("cancel");
     if (s === "sent") {
-      a.push("download", "fix", "disputeAction", "accept");
+      if (Date.now() <= x.due) a.push(x.downloaded ? "accept" : "download");
+      a.push("fix", "disputeAction");
       extra = [
         "Получил исходник",
         "Домен и хостинг исключены",
@@ -395,20 +412,44 @@ function actions(x) {
         .map((t) => '<label><input type="checkbox"> ' + t + "</label>")
         .join("");
     }
-    if (["reserved", "sent", "revision", "dispute"].includes(s) && !x.help)
+    if (
+      ["reserved", "sent", "revision", "dispute", "done"].includes(s) &&
+      !x.help
+    )
       a.push("help");
   }
+  const terms = x.offer || x.contract;
+  const quote = terms
+    ? `<div class="quote"><b>${terms.legacy ? "Старый заказ" : x.offer ? "Условия тестовой покупки" : "Условия заказа"} №${x.id}</b><p>${terms.delivery} v${terms.version}<br>${terms.license}<br>${terms.support}<br>Комиссия ${terms.fee} ₽. Итого ${terms.total} ₽</p><small>На приёмку ${terms.hours} ч с момента передачи. После срока доступны правки и спор. Списаний нет.</small><details><summary>Проверяемая версия</summary>${separate(terms.scope || "Нет отчёта")}<br>Покрытие ${terms.coverage}<br>SHA256 ${terms.sha}</details>${x.offer ? '<label><input type="checkbox" id="agree"> Принимаю условия теста</label>' : ""}</div>`
+    : "";
+  const support = x.help
+    ? `<p>Заявка №${x.id} / ${x.help.status === "open" ? "Открыта" : "Есть ответ"}<br>${x.help.stamp ? date(x.help.stamp) : ""} ${x.help.question}<br>${x.help.answer ? date(x.help.answered) + " " + x.help.answer : ""}</p>`
+    : "";
+  if (a.some((k) => ["help", "resolve", "reject", "refund"].includes(k)))
+    extra +=
+      '<label>Вопрос, ответ или причина (5–350 знаков, без личных данных)<textarea id="reason" rows="2" maxlength="350"></textarea></label>';
   return (
     reports(x) +
+    quote +
+    support +
+    (x.rejection ? "<p>Причина отказа — " + x.rejection + "</p>" : "") +
+    (x.refund
+      ? "<p>Симуляция возврата " +
+        x.refund.amount +
+        " ₽. " +
+        x.refund.reason +
+        "</p>"
+      : "") +
+    (s === "sent" ? "<p>Приёмка до " + date(x.due) + "</p>" : "") +
     extra +
     (role === "buyer"
-      ? "<small>Тест без оплаты и эскроу. Правки — повторная выдача файла. Помощь — отметка продавцу.</small>"
+      ? "<small>Тест без оплаты и эскроу. Правки — повторная выдача файла. Заявку видят стороны и куратор.</small>"
       : "") +
     '<div class="row">' +
     a.map((k, i) => btn(k, labels[k], !i)).join("") +
     (role === "buyer" ? btn("write", "Написать продавцу") : "") +
     "</div>" +
-    (x.help ? "<p>Запрошена помощь</p>" : "") +
+    "<details><summary>Частые вопросы</summary>Деньги не списываются. Продавец передаёт один HTML. Если скачивание прервалось, запросите правки. До передачи можно отменить резерв. После передачи спор разбирает куратор. Срок ответа не гарантируется.</details>" +
     x.history
       .map(
         (h) =>
@@ -778,11 +819,23 @@ document.onclick = async (e) => {
       }
       return;
     } else {
-      const rev = data.items.find((x) => x.id === id).rev;
+      const currentItem = data.items.find((x) => x.id === id),
+        rev = currentItem.rev;
+      if (a === "reserve" && !$("#agree").checked)
+        return alert("Подтвердите условия теста");
       if (a === "download") {
         const { key } = await api("ticket", { id }),
           el = document.createElement("a");
-        el.href = URL.createObjectURL(await api("download", { key, id }));
+        const file = await api("download", { key, id });
+        const digest = Array.from(
+          new Uint8Array(
+            await crypto.subtle.digest("SHA-256", await file.arrayBuffer()),
+          ),
+          (x) => x.toString(16).padStart(2, "0"),
+        ).join("");
+        if (digest !== currentItem.contract.sha)
+          throw Error("Файл не совпал с согласованной версией");
+        el.href = URL.createObjectURL(file);
         el.download = "index.html";
         el.click();
         setTimeout(() => URL.revokeObjectURL(el.href), 5000);
@@ -790,6 +843,15 @@ document.onclick = async (e) => {
         await api(a === "disputeAction" ? "dispute" : a, {
           id,
           rev,
+          digest: currentItem.offer?.digest,
+          agreed: $("#agree")?.checked,
+          checks: [
+            ...document.querySelectorAll("article input[type=checkbox]"),
+          ].map((el) => el.checked),
+          reason: $("#reason")?.value,
+          title: $("#title")?.value,
+          amount: Number($("#amount")?.value),
+          license: $("#terms")?.value,
           design: Number($("#design")?.value),
           file:
             a === "edit" && $("#design")?.value === "4"
