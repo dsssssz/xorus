@@ -1,5 +1,4 @@
 import "./approved-feed.css";
-import {StudioFeed} from "./StudioFeed";
 import {ApprovedListing} from "./ApprovedListing";
 import {useMixedPage} from "./mixedFeed";
 import { OperationPill, type OperationPhase } from "./OperationPill";
@@ -3218,7 +3217,7 @@ function App() {
     cats={me?.platform?.cats || CATS} stages={STAGE}
     login={() => askAuth({kind:"generic"})}
     post={() => me ? go("/new") : askAuth({kind:"post", route:"/new"})}
-    selectCategory={cat => { filters.selectTaskCategory(cat); go("/tasks"); }} />;
+    selectCategory={cat => { filters.selectTaskCategory(cat); go("/"); }} />;
   const routePath = route.split("?")[0];
   const routeQuery = new URLSearchParams(route.includes("?") ? route.slice(route.indexOf("?") + 1) : "");
   const legalParts = routePath.split("/").filter(Boolean);
@@ -3245,11 +3244,9 @@ function App() {
   if (standalone) return <>{palette}{standalone}
     {!me && <AuthSheet intent={authIntent} onClose={closeSheet} onIn={onGuestIn} />}
     <Toaster /></>;
-  const studioHome = route === "/" && !new URLSearchParams(location.search).has("category");
   if (!me) {
-    if(studioHome)return <div className="app">{palette}<StudioFeed key="guest" visit={kind=>askAuth({kind,route:"/"+kind})}/><AuthSheet intent={authIntent} onClose={closeSheet} onIn={onGuestIn}/><Toaster/></div>;
     const gseg = route.split("/").filter(Boolean); const gtid = gseg[0] === "task" ? +gseg[1] : 0;
-    const known = gseg[0]==="tasks" || gseg[0]==="services" || gseg[0]==="radar" || gseg[0]==="sites" || !gseg[0] || gseg[0] === "task" || ["chats", "deals", "deal", "profile", "appeal", "new", "login"].includes(gseg[0]);
+    const known = gseg[0]==="services" || gseg[0]==="radar" || gseg[0]==="sites" || !gseg[0] || gseg[0] === "task" || ["chats", "deals", "deal", "profile", "appeal", "new", "login"].includes(gseg[0]);
     const gscreen = !known ? <NotFound /> : gseg[0] === "radar" ? <RadarView me={null} /> : gseg[0] === "sites" ? <SitesView me={null} /> : <Feed marketMotion={marketMotion} filters={filters} me={null} wide={wide} onQuestions={() => {}} />;
     return (
       <div className="app">
@@ -3283,11 +3280,9 @@ function App() {
     toast("Жалоба"+(r.caseId?" № "+r.caseId:"")+" отправлена."+(r.frozen?" Чат на проверке.":""));
     refreshMe();
   };
-  const studio = studioHome && (role==="teen"||role==="customer");
   let screen: React.ReactNode = null; let chrome = true; let full = false;
   const tid = seg[0] === "task" ? +seg[1] : 0;
-  if (studio) screen=<StudioFeed key={me.user.id} visit={kind=>go("/"+kind)} />;
-  else if (seg[0] && !["tasks","services", "radar", "sites", "task", "chats", "deals", "deal", "profile", "appeal", "new", "mod", "parent"].includes(seg[0])) screen = <NotFound />;
+  if (seg[0] && !["services", "radar", "sites", "task", "chats", "deals", "deal", "profile", "appeal", "new", "mod", "parent"].includes(seg[0])) screen = <NotFound />;
   else if (role === "parent") {
     if (seg[0] === "parent" && seg[1]) screen = <ParentJoin token={seg[1]} me={me} onIn={refreshMe} />;
     else if (seg[0] === "profile") screen = <Profile me={me} refreshMe={refreshMe} onLogout={logout} />;
@@ -3321,8 +3316,8 @@ function App() {
     <CardSelectionContext.Provider value={{ skin: me.card?.selected ?? "obsidian", select: selectSkin }}>
     <div className="app">
       {me.user.status === "review" && <div className="statusbar">Аккаунт на проверке</div>}
-      {palette}{!studio && <Consultant/>}
-      {studio ? null : wide ? <TopNav me={me} route={route} chats={me.unreadMessages || me.unreadChats || 0} onBell={() => setBell(true)} /> : chrome && <MobileHead me={me} onBell={() => setBell(true)} />}
+      {palette}<Consultant/>
+      {wide ? <TopNav me={me} route={route} chats={me.unreadMessages || me.unreadChats || 0} onBell={() => setBell(true)} /> : chrome && <MobileHead me={me} onBell={() => setBell(true)} />}
       <Sheet open={gate===me.user.id && !!requestConsent} onClose={()=>{setGate(null);refreshMe()}} label="Согласие родителей">
         <ConsentPrompt linked={!!me.parent?.linked}/>
       </Sheet>
@@ -3337,7 +3332,7 @@ function App() {
           {tid ? <Suspense fallback={<InlineFallback />}><TaskDetail id={tid} me={me} onReport={setReport} asDrawer /></Suspense> : null}
         </TaskSheet>
       </>))}
-      {!studio && !wide && chrome && <TabBar createTask={createTask} createService={async () => {
+      {!wide && chrome && <TabBar createTask={createTask} createService={async () => {
         if (!me.market) return toast("Публикация услуг пока недоступна");
         if (requestConsent) return requestConsent();
         if (!me.user.consent || me.eligibility?.orderAllowed === false) return toast("Для публикации заверши проверки в профиле");
