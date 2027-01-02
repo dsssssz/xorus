@@ -1,0 +1,71 @@
+Code 5a0295f29c2757439c66b5dd65406b770a4aba6a
+$ bun test intake.test.js boundary.test.js && bun multi.js && bun e2e.js
+bun test v1.5.0 (9749a871a)
+
+boundary.test.js:
+(pass) no transport by default, one retry on 429, replay, expiry, budget [5.23ms]
+(pass) timeout, provider failure and per-IP cap fail closed [5.90ms]
+(pass) SQLite writer exits before commit, no partial order or bytes on restart [35.55ms]
+(pass) an unavailable optional explainer leaves evidence unchanged [0.17ms]
+
+intake.test.js:
+(pass) reject active, network, malformed, wrong encoding and oversize [8.70ms]
+(pass) structure, link, field, debug and redacted findings [2.18ms]
+(pass) static set: canonical order, per-file identity and exact manifest [4.32ms]
+(pass) static set: internal links, unreachable pages and redacted findings [3.66ms]
+
+ 8 pass
+ 0 fail
+ 65 expect() calls
+Ran 8 tests across 2 files. [725.00ms]
+PASS isolated revocation, invitation replacement, operator recovery without restart
+PASS migration, health, private modes, invite replay, stale terms, reserve race, buyer-only cancellation
+PASS interrupted delivery, new ticket, stale acknowledgement denied, separate SHA receipt
+PASS concurrent send, private ticket, byte identity, concurrent download, acceptance and review
+PASS frozen bytes, expiry, revocation, parallel tickets, stale and replay denial, signed proof, changed terms, key and file rejected
+PASS elapsed window, dispute, simulated refund, same profile buys and sells, rejection, edit, archive and stale offer
+PASS inert note ACL, quotas, MIME, UTF8, size, path, duplicate and older mail
+PASS private multi-page offer, no preview, manifest and byte identity, withdrawn offer, mutation and foreign download denied
+PASS closed enrollment, private invite expiry/revoke/race, ACL, rollback, support reopening, hidden review, complaint suspension and incomplete Sensitive
+PASS authenticated backup, wrong key rejected before writing
+PASS restored site.json, signed original package and verified both HTML hashes
+PASS restored invited account and exact private order bytes
+PASS restored purchase bound to original issuer
+PASS report expiry, role-gated diagnostics, invalid JSON and mismatched Origin denied, no-store
+PASS trusted local XORUS fixture only: E1 session revoked after restore, E2 order isolation, E3 simulated amount and refund, E4 signed recovery, P4 revoked ticket denied; no Extended/Sensitive award
+PASS incomplete Extended excluded, restart revocation, restore and byte delivery, tamper rejection, logout {"items":13,"accounts":7,"mail":411,"attachments":5}
+PASS type/delete, exact accessible label, no input or grid writes, focus, caret, blur, synthetic IME and visibility, reduced motion
+UI 320 {"columns":2,"min":44,"loaded":true}
+UI 375 {"columns":2,"min":44,"loaded":true}
+UI 390 {"columns":2,"min":44,"loaded":true}
+UI 430 {"columns":2,"min":44,"loaded":true}
+UI 1366 {"columns":3,"min":44,"loaded":true}
+PASS mobile dock active area, last row clearance, wide search, hidden empty seller profile
+PASS offscreen hint pause and resume
+PASS active tab no list, menu arrows/Escape, cancelled exit, outside click, accordion, five catalogue widths 200% root text
+PASS Onest, X-Ray keyboard bounds, focus return, reduced motion, empty reset and red heart
+PASS responsive sheet, keyboard and focus, Escape, sorting, search, filter and reset, rapid taps, reduced motion
+PASS catalogue widths, favourites, comparison
+PASS bad artifact, redaction, blocked publication, stale SHA, retest, private evidence
+PASS combined budget, scope, license, stack, verification and empty-state reset
+PASS five test-drive widths, sandbox opaque origin, switching and contact navigation, Escape, no HTTP from frame
+PASS live inbox and unread counter, hidden pause, receipt, draft and selection, duplicate-free conversation
+PASS member mode, conversation delivery and receipt, nonce replay, private messages excluded from staff and third party
+PASS document 503, fixed busy width and retry enabled
+PASS mobile purchase library, downloads, offline Ed25519 CLI, prior chat and deal
+PASS reservation, dispute, byte hash, acceptance, negative feedback retained, duplicate denied
+PASS static intake, quarantine, consent, manual rejection, new SHA, N/A, private byte delivery
+PASS support question, admin answer and status
+PASS enrolled buyer, private invitation outside search, accepted version in library
+PASS Chromium package quarantine, broken anchor, one page replaced, stale report, signed bundle and two exact individual downloads at five library widths
+PASS standalone, self-review denied, zero external requests or JS errors, contrast 12.98
+
+$ bun run scripts/build-web.ts
+build 202612301916 main-1zr7waa1.js main-hzdk3ge0.css chunks: 19
+Root build and regression exit codes (bun scripts/test-NAME.ts)
+build 0
+stage5-radar-sites 0
+handoff 0
+market 0
+studio 0
+rf-server 0

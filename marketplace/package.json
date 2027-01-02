@@ -1,0 +1,14 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "bun server.js",
+    "test": "bun e2e.js",
+    "test:multi": "bun multi.js",
+    "test:all": "bun test intake.test.js boundary.test.js && bun multi.js && bun e2e.js"
+  },
+  "dependencies": {
+    "parse5": "7.3.0",
+    "playwright": "1.66.1"
+  }
+}
