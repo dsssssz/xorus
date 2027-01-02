@@ -1,3 +1,4 @@
+import {composerSlot} from "./goal";
 import {PriceInput} from "./Money";
 import { withChunkCss } from "./lazyCss";
 import {taskTemplates} from "./taskTemplates";
@@ -15,7 +16,7 @@ import "./live-contract.css";
 const AiTaskDraftHelper = lazy(() => withChunkCss("Stage4AI", import("./Stage4AI")).then(m => ({ default: m.AiTaskDraftHelper })));
 
 type Draft = {title:string; desc:string; beginner:boolean; cat:string; price:string; days:string; deliveryFormat?:string};
-type Props = {rates?:Platform; market?:boolean; uid:number; cats:string[]; onPublished:(id:number)=>void};
+type Props = {fromGoal?:boolean; rates?:Platform; market?:boolean; uid:number; cats:string[]; onPublished:(id:number)=>void};
 
 function Preview({f,rates}:{f:Draft;rates?:Platform}) {
   const price=+f.price || 0, days=+f.days;
@@ -41,8 +42,8 @@ function Preview({f,rates}:{f:Draft;rates?:Platform}) {
   </aside>;
 }
 
-export function LiveContractComposer({market,uid,cats,rates,onPublished}:Props) {
-  const [draft,setF,clear]=useDraft<Draft>(uid,"task",{title:"",desc:"",beginner:false,cat:cats[0]||"ТГ-боты",price:"1500",days:"2"});
+export function LiveContractComposer({fromGoal,market,uid,cats,rates,onPublished}:Props) {
+  const [draft,setF,clear]=useDraft<Draft>(fromGoal?0:uid,fromGoal?composerSlot(uid):"task",{title:"",desc:"",beginner:false,cat:cats[0]||"ТГ-боты",price:"1500",days:"2"});
   const [published,setPublished]=useState<Draft>();
   const f=published ?? draft;
   const [e,setE]=useState("");
@@ -50,7 +51,7 @@ export function LiveContractComposer({market,uid,cats,rates,onPublished}:Props) 
   const [checked,verify]=useState<Draft>();
   const [invalid,mark]=useState("");
   const action=useRef<HTMLDivElement>(null);
-  const requestKey="xorus-draft:"+uid+":publish-request";
+  const requestKey="xorus-draft:"+(fromGoal?"0:"+composerSlot(uid):uid)+":publish-request";
   function forgetRequest() {try {sessionStorage.removeItem(requestKey);}catch{}}
   function publishRequest() {
     try {

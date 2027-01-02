@@ -1,3 +1,5 @@
+import {GoalPath} from "./GoalPath";
+import {prepareComposer,goalKey,type Goal,type GoalFields} from "./goal";
 import "./approved-feed.css";
 import {ApprovedListing} from "./ApprovedListing";
 import {useMixedPage} from "./mixedFeed";
@@ -206,7 +208,7 @@ const AGE: Record<string, string> = { under18: "14–17 лет", "18+": "18 и �
 const STAGE: Record<string, string> = { accepted: "Ждёт оплаты", held: "На удержании", delivered: "Сдано, на проверке", dispute: "Спор", paid: "Выплачено", split: "Решено 50/50", refunded: "Возврат", cancelled: "Отменена" };
 const REPORT_REASONS = ["Просят фото или встречу", "Просят личные данные", "Зовут в другой мессенджер", "Просят платить вне XORUS", "Угрозы или шантаж", "Оскорбления или давление", "Неподходящий контент (18+)", "Обман или подозрительная задача", "Другое"];
 
-type Intent = { site?: "asset" | "order" | number; kind: "respond" | "write" | "chats" | "deals" | "profile" | "post" | "publishService" | "report" | "generic"; route?: string; taskId?: number; text?: string };
+type Intent = { goal?:Goal; site?: "asset" | "order" | number; kind: "respond" | "write" | "chats" | "deals" | "profile" | "post" | "publishService" | "report" | "generic"; route?: string; taskId?: number; text?: string };
 let pendingIntent: Intent | null = null; // что человек хотел сделать до входа (в памяти: страница при входе не перезагружается)
 const askAuth = (i: Intent) => {
   productEvent("auth_started",i.kind);
@@ -708,7 +710,7 @@ function readInterestMeta(key: string): { saved: boolean; focus: InterestFocus }
   return { saved: false, focus: "both" };
 }
 
-function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMotion: React.RefObject<SilverMemory>; filters: ReturnType<typeof useFeedFilters>; me: Me | null; wide: boolean; onQuestions: () => void }) {
+function Feed(p: { proceed:(goal:Goal)=>void; createService?: boolean|GoalFields; serviceOpened?: () => void; marketMotion: React.RefObject<SilverMemory>; filters: ReturnType<typeof useFeedFilters>; me: Me | null; wide: boolean; onQuestions: () => void }) {
   const [data, setData] = useState<any>(null);
   const {q,setQ}=p.filters;
   const {cat, setCat, budget, setBudget, sort, setSort, mode, change, days, setDays, easy, setEasy} = p.filters;
@@ -1222,6 +1224,9 @@ function Feed(p: { createService?: boolean; serviceOpened?: () => void; marketMo
           </button>)}
       </div>
     </div>}
+    {!services && !aiMode && !aiRes && <GoalPath key={uid} uid={uid} cats={data?.platform?.cats || CATS}
+      {...{cat,days,minBudget,maxBudget}} proceed={p.proceed}
+      openService={row=>openFeedService({...row,serviceId:row.id})}/>}
     {refinements}
     {(browsing || (services && p.wide)) && <>
     <div className="results-bar xref-bar">
@@ -3142,7 +3147,8 @@ function App() {
   useEffect(() => syncTelegramBackButton(route), [route]);
   const [me, setMe] = useState<Me | null>(null); const [ready, setReady] = useState(false);
   const [siteIntent, setSiteIntent] = useState<Intent["site"]>();
-  const [createService, setCreateService] = useState(false);
+  const openingGoal=useRef(false);
+  const [createService, setCreateService] = useState<boolean|GoalFields>(false);
   const marketMotion = useRef<SilverMemory>(null);
   const filters = useFeedFilters(me?.user.id??0,route==="/services");
   useEffect(() => {
@@ -3160,7 +3166,13 @@ function App() {
     if (!token) { setMe(null); setReady(true); return; }
     const current = () => token===auth.token && id===meRequest.current;
     call<Me>(document.visibilityState === "visible" ? "/me?visible=1" : "/me")
-      .then(m => { if(current()){setMe(m);setDown("");setReady(true);} })
+      .then(m => {
+        if(!current())return;
+        // Login clears guest storage. Transfer only the explicitly submitted goal.
+        const goal=pendingIntent?.goal;
+        if(goal)try{sessionStorage.setItem(goalKey(m.user.id,goal.mode),JSON.stringify(goal.fields))}catch{}
+        setMe(m);setDown("");setReady(true);
+      })
       .catch(x => { if(current()){setDown(err(x));setReady(true);} });
   }, []);
   useLive(me?.live && !me.mfa?.required && me.user.status!=="banned"?me.user.id:undefined);
@@ -3198,6 +3210,7 @@ function App() {
     const i = pendingIntent; const role = me.user.role;
     if (role === "teen" && (i.kind === "respond" || i.kind === "write")) return;
     pendingIntent = null;
+    if (i.goal) {void proceed(i.goal);return}
     if ((i.kind === "respond" || i.kind === "write") && role === "customer") toast("Отклики доступны исполнителям. Для публикации задачи — «+».");
     else if (i.kind === "post" && role === "teen") void createTask();
     else if (i.kind === "publishService" && role === "teen") setCreateService(true);
@@ -3209,7 +3222,7 @@ function App() {
     const i = authIntent; pendingIntent = i; setAuthIntent(null);
     if (role === "moderator") { pendingIntent = null; go("/mod"); }
     else if (i?.route) {setSiteIntent(i.site);go(i.route);}
-    else if (!/^\/(task\/|radar$|sites$)/.test(route)) go("/");
+    else if (!i?.goal && !/^\/(task\/|radar$|sites$)/.test(route)) go("/");
     refreshMe();
   };
   if (!me && auth.token && down) return <><div className="view" style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: "24px 18px" }}><div style={{ maxWidth: 420, textAlign: "center" }}><Wordmark size={30} /><DownNote big message={down} onRetry={refreshMe} /></div></div><Toaster /></>;
@@ -3224,7 +3237,7 @@ function App() {
   const legalSeg = legalParts[0] || "";
   const helpDealId = routeQuery.get("deal") ? Number(routeQuery.get("deal")) : null;
   const supportTicketId = legalSeg === "support" && legalParts[1] ? Number(legalParts[1]) : null;
-  const createTask = async () => {
+  const createTask = async (goal?:GoalFields) => {
     if (!me) return askAuth({kind:"post", route:"/new"});
     if (me.user.role === "teen") {
       try {
@@ -3233,9 +3246,24 @@ function App() {
         toast("Включён режим заказчика");
       } catch (x) { toast(err(x)); return; }
     } else if (me.user.role !== "customer") return toast("Задачи можно создавать в режиме заказчика");
-    go("/new");
+    go(goal?"/new/goal":"/new");
   };
-  const standalone = routePath === "/how-it-works" ? <HowItWorks create={createTask} switchMode={me?.user.role === "teen"}/>
+  async function proceed(goal:Goal){
+    const hire=goal.mode==="hire";
+    if(!me)return askAuth({kind:hire?"post":"publishService",goal});
+    if(openingGoal.current || !["teen","customer"].includes(me.user.role))return;
+    if((me.user.role==="customer")!==hire &&
+      !confirm(hire?"Перейти в режим заказчика и открыть форму?":"Перейти в режим исполнителя и открыть форму?"))return;
+    try {
+      if(hire && !prepareComposer(me.user.id,goal.fields))return;
+    } catch {return toast("Не удалось сохранить черновик в этой вкладке")}
+    openingGoal.current=true;
+    try{
+      if(hire)await createTask(goal.fields);
+      else await openServiceForm(goal.fields);
+    }finally{openingGoal.current=false}
+  }
+  const standalone = routePath === "/how-it-works" ? <HowItWorks create={()=>createTask()} switchMode={me?.user.role === "teen"}/>
     : /^\/u\/\d+$/.test(routePath) ? <PublicProfile key={routePath} id={Number(legalParts[1])}/>
     : ["terms", "privacy", "rules"].includes(legalSeg)
     ? <LegalPage kind={legalSeg} standalone={!me} />
@@ -3247,7 +3275,7 @@ function App() {
   if (!me) {
     const gseg = route.split("/").filter(Boolean); const gtid = gseg[0] === "task" ? +gseg[1] : 0;
     const known = gseg[0]==="services" || gseg[0]==="radar" || gseg[0]==="sites" || !gseg[0] || gseg[0] === "task" || ["chats", "deals", "deal", "profile", "appeal", "new", "login"].includes(gseg[0]);
-    const gscreen = !known ? <NotFound /> : gseg[0] === "radar" ? <RadarView me={null} /> : gseg[0] === "sites" ? <SitesView me={null} /> : <Feed marketMotion={marketMotion} filters={filters} me={null} wide={wide} onQuestions={() => {}} />;
+    const gscreen = !known ? <NotFound /> : gseg[0] === "radar" ? <RadarView me={null} /> : gseg[0] === "sites" ? <SitesView me={null} /> : <Feed proceed={proceed} marketMotion={marketMotion} filters={filters} me={null} wide={wide} onQuestions={() => {}} />;
     return (
       <div className="app">
         {palette}<Consultant/>
@@ -3301,8 +3329,8 @@ function App() {
   else if (seg[0] === "appeal") screen = <div className="page view" style={{ maxWidth: 680 }}><div style={{ display: "flex", alignItems: "center", gap: 12, margin: "14px 0" }}><button className="iconbtn" aria-label="Назад" onClick={() => go("/profile")}><Icon n="back" /></button><h1 className="h2" style={{ margin: 0 }}>Обжаловать решение</h1></div><Appeals onChanged={refreshMe} /></div>;
   else if (seg[0] === "radar") screen = <RadarView me={me} />;
   else if (seg[0] === "sites") screen = <SitesView me={me} resume={siteIntent} consumed={()=>setSiteIntent(undefined)} />;
-  else if (seg[0] === "new" && role === "customer") screen = <LiveContractComposer onPublished={id=>go("/task/"+id)} rates={me.platform} key={me.user.id} uid={me.user.id} cats={me.platform?.cats||CATS} market={me.market}/>;
-  else screen = <Feed createService={createService} serviceOpened={() => setCreateService(false)} marketMotion={marketMotion} filters={filters} me={me} wide={wide} onQuestions={() => setQOpen(true)} />;
+  else if (seg[0] === "new" && role === "customer") screen = <LiveContractComposer fromGoal={route==="/new/goal"} onPublished={id=>go("/task/"+id)} rates={me.platform} key={me.user.id} uid={me.user.id} cats={me.platform?.cats||CATS} market={me.market}/>;
+  else screen = <Feed proceed={proceed} createService={createService} serviceOpened={() => setCreateService(false)} marketMotion={marketMotion} filters={filters} me={me} wide={wide} onQuestions={() => setQOpen(true)} />;
   const selectSkin = async (id: CardSkinId) => {
     const token = auth.token;
     const { card } = await call<{ card: CardProgress }>("/profile/card-skin", { skin: id });
@@ -3311,6 +3339,20 @@ function App() {
   const minor=me.eligibility?.underage ?? ["under18","14-15","16-17"].includes(me.user.ageBand ?? "");
   const needsConsent=minor && (!me.user.consent || (me.eligibility?.pilot && !me.eligibility.guardianVerified));
   const requestConsent=needsConsent ? ()=>setGate(me.user.id) : null;
+  const openServiceForm=async(seed?:GoalFields)=>{
+    if (!me.market) return toast("Публикация услуг пока недоступна");
+    if (requestConsent) return requestConsent();
+    if (!me.user.consent || me.eligibility?.orderAllowed === false) return toast("Для публикации заверши проверки в профиле");
+    if(role==="customer"){
+      try {
+        await call("/me/mode",{mode:"teen"});
+        setMe(await call<Me>("/me"));
+        toast("Включён режим исполнителя");
+      } catch(x){toast(err(x));return}
+    }
+    setCreateService(seed??true);
+    go("/services");
+  };
   return (
     <ParentConsent.Provider value={requestConsent}>
     <CardSelectionContext.Provider value={{ skin: me.card?.selected ?? "obsidian", select: selectSkin }}>
@@ -3332,20 +3374,7 @@ function App() {
           {tid ? <Suspense fallback={<InlineFallback />}><TaskDetail id={tid} me={me} onReport={setReport} asDrawer /></Suspense> : null}
         </TaskSheet>
       </>))}
-      {!wide && chrome && <TabBar createTask={createTask} createService={async () => {
-        if (!me.market) return toast("Публикация услуг пока недоступна");
-        if (requestConsent) return requestConsent();
-        if (!me.user.consent || me.eligibility?.orderAllowed === false) return toast("Для публикации заверши проверки в профиле");
-        if(role==="customer"){
-          try {
-            await call("/me/mode",{mode:"teen"});
-            setMe(await call<Me>("/me"));
-            toast("Включён режим исполнителя");
-          } catch(x){toast(err(x));return}
-        }
-        setCreateService(true);
-        go("/services");
-      }} me={me} route={route} chats={me.unreadMessages || me.unreadChats || 0} />}
+      {!wide && chrome && <TabBar createTask={()=>createTask()} createService={()=>openServiceForm()} me={me} route={route} chats={me.unreadMessages || me.unreadChats || 0} />}
       <Notifications open={bell} onClose={() => setBell(false)} onRead={refreshMe} />
       <Questions open={qOpen} onClose={() => setQOpen(false)} onDone={refreshMe} />
       <Report target={report} onClose={() => setReport(null)} onDone={onReportDone} />
