@@ -1,0 +1,5353 @@
+{
+  "bun": "1.5.0",
+  "cpu": 9,
+  "ram": 10451402752,
+  "phases": [
+    {
+      "name": "window1",
+      "vu": 1000,
+      "interval": 5000,
+      "cycles": 6,
+      "ms": 30005,
+      "peak": 10,
+      "requests": 6480,
+      "rps": 216,
+      "p50": 2.3,
+      "p95": 6.5,
+      "p99": 20.1,
+      "lag95": 0.3,
+      "errors": 0,
+      "timeouts": 0,
+      "failures": 0,
+      "cpu": 50.8,
+      "rss": 73.1,
+      "byType": {
+        "accept": {
+          "n": 60,
+          "p50": 1.5,
+          "p95": 4.9,
+          "p99": 5.5,
+          "avgBytes": 2181.6
+        },
+        "chat": {
+          "n": 600,
+          "p50": 1.3,
+          "p95": 5.6,
+          "p99": 17.9,
+          "avgBytes": 2310.3
+        },
+        "choose": {
+          "n": 60,
+          "p50": 1.2,
+          "p95": 4,
+          "p99": 8.8,
+          "avgBytes": 22.9
+        },
+        "deliver": {
+          "n": 60,
+          "p50": 1.2,
+          "p95": 4.9,
+          "p99": 9.1,
+          "avgBytes": 2183.6
+        },
+        "feed": {
+          "n": 1738,
+          "p50": 2.6,
+          "p95": 6.3,
+          "p99": 19.3,
+          "avgBytes": 16547.5
+        },
+        "file": {
+          "n": 300,
+          "p50": 0.6,
+          "p95": 3.3,
+          "p99": 21,
+          "avgBytes": 3008
+        },
+        "filter": {
+          "n": 900,
+          "p50": 2.2,
+          "p95": 6.7,
+          "p99": 20.1,
+          "avgBytes": 16527.4
+        },
+        "login": {
+          "n": 2,
+          "p50": 18.8,
+          "p95": 27.9,
+          "p99": 27.9,
+          "avgBytes": 199
+        },
+        "message": {
+          "n": 360,
+          "p50": 1.8,
+          "p95": 4.4,
+          "p99": 20,
+          "avgBytes": 2985.9
+        },
+        "offer": {
+          "n": 60,
+          "p50": 0.8,
+          "p95": 3.3,
+          "p99": 9.6,
+          "avgBytes": 23.9
+        },
+        "publish": {
+          "n": 60,
+          "p50": 1.1,
+          "p95": 8.6,
+          "p99": 17.5,
+          "avgBytes": 21
+        },
+        "reserve": {
+          "n": 60,
+          "p50": 1.9,
+          "p95": 5.4,
+          "p99": 16.3,
+          "avgBytes": 1567.7
+        },
+        "respond": {
+          "n": 60,
+          "p50": 1.2,
+          "p95": 4.4,
+          "p99": 10.7,
+          "avgBytes": 14
+        },
+        "search": {
+          "n": 900,
+          "p50": 4,
+          "p95": 8.1,
+          "p99": 22.2,
+          "avgBytes": 16430
+        },
+        "services": {
+          "n": 600,
+          "p50": 3,
+          "p95": 7.7,
+          "p99": 17.7,
+          "avgBytes": 7265
+        },
+        "state": {
+          "n": 600,
+          "p50": 1.2,
+          "p95": 4.6,
+          "p99": 21.5,
+          "avgBytes": 2177
+        },
+        "upload": {
+          "n": 60,
+          "p50": 1.3,
+          "p95": 5.1,
+          "p99": 6.5,
+          "avgBytes": 174.9
+        }
+      },
+      "counts": {
+        "tasks": 1561,
+        "messages": 3787,
+        "ledger": 805,
+        "deals": 61,
+        "deal_events": 305,
+        "chats": 561,
+        "offers": 61,
+        "files": 61,
+        "file_chunks": 61,
+        "rl": 3,
+        "ops_events": 0,
+        "security_events": 2,
+        "sessions": 1002,
+        "notifications": 366
+      },
+      "metrics": {
+        "event": "rf_status",
+        "uptimeSec": 30,
+        "ready": true,
+        "active": 0,
+        "uploads": 0,
+        "peak": 2,
+        "completed": 6490,
+        "failed": 0,
+        "rejected": 0,
+        "limited": 0,
+        "alarmErrors": 0,
+        "alarmFailed": false,
+        "slow": 0,
+        "maxMs": 30,
+        "rssMiB": 71,
+        "alarmJobErrors": 0
+      },
+      "bytes": 2568192,
+      "wal": 4144752
+    },
+    {
+      "name": "window2",
+      "vu": 1000,
+      "interval": 5000,
+      "cycles": 6,
+      "ms": 30001,
+      "peak": 26,
+      "requests": 6480,
+      "rps": 216,
+      "p50": 2.5,
+      "p95": 8.3,
+      "p99": 33.2,
+      "lag95": 0.2,
+      "errors": 0,
+      "timeouts": 0,
+      "failures": 0,
+      "cpu": 52.8,
+      "rss": 75.5,
+      "byType": {
+        "accept": {
+          "n": 60,
+          "p50": 1.5,
+          "p95": 7.7,
+          "p99": 16,
+          "avgBytes": 2184.5
+        },
+        "chat": {
+          "n": 600,
+          "p50": 1.4,
+          "p95": 7.7,
+          "p99": 39.3,
+          "avgBytes": 2309.9
+        },
+        "choose": {
+          "n": 60,
+          "p50": 1.1,
+          "p95": 4.9,
+          "p99": 9.2,
+          "avgBytes": 23.4
+        },
+        "deliver": {
+          "n": 60,
+          "p50": 1.3,
+          "p95": 4.7,
+          "p99": 11.7,
+          "avgBytes": 2186.5
+        },
+        "feed": {
+          "n": 1739,
+          "p50": 2.8,
+          "p95": 7.8,
+          "p99": 30.5,
+          "avgBytes": 16548
+        },
+        "file": {
+          "n": 300,
+          "p50": 0.6,
+          "p95": 6.3,
+          "p99": 18.9,
+          "avgBytes": 3008
+        },
+        "filter": {
+          "n": 900,
+          "p50": 2.3,
+          "p95": 7.7,
+          "p99": 29,
+          "avgBytes": 16527.3
+        },
+        "login": {
+          "n": 1,
+          "p50": 15.3,
+          "p95": 15.3,
+          "p99": 15.3,
+          "avgBytes": 196
+        },
+        "message": {
+          "n": 360,
+          "p50": 1.9,
+          "p95": 8.3,
+          "p99": 35.2,
+          "avgBytes": 3230.4
+        },
+        "offer": {
+          "n": 60,
+          "p50": 0.9,
+          "p95": 1.8,
+          "p99": 13,
+          "avgBytes": 24.4
+        },
+        "publish": {
+          "n": 60,
+          "p50": 1,
+          "p95": 2.7,
+          "p99": 35.3,
+          "avgBytes": 21
+        },
+        "reserve": {
+          "n": 60,
+          "p50": 2.8,
+          "p95": 7.1,
+          "p99": 12.5,
+          "avgBytes": 1568.7
+        },
+        "respond": {
+          "n": 60,
+          "p50": 1.2,
+          "p95": 2.3,
+          "p99": 44.1,
+          "avgBytes": 14
+        },
+        "search": {
+          "n": 900,
+          "p50": 4.3,
+          "p95": 10.6,
+          "p99": 40.4,
+          "avgBytes": 16430
+        },
+        "services": {
+          "n": 600,
+          "p50": 3.1,
+          "p95": 8.7,
+          "p99": 36.3,
+          "avgBytes": 7265
+        },
+        "state": {
+          "n": 600,
+          "p50": 1.2,
+          "p95": 6.3,
+          "p99": 28.5,
+          "avgBytes": 2177
+        },
+        "upload": {
+          "n": 60,
+          "p50": 2.2,
+          "p95": 6.6,
+          "p99": 8.7,
+          "avgBytes": 175.4
+        }
+      },
+      "counts": {
+        "tasks": 1621,
+        "messages": 4567,
+        "ledger": 1105,
+        "deals": 121,
+        "deal_events": 605,
+        "chats": 621,
+        "offers": 121,
+        "files": 121,
+        "file_chunks": 121,
+        "rl": 4,
+        "ops_events": 0,
+        "security_events": 3,
+        "sessions": 1003,
+        "notifications": 726
+      },
+      "metrics": {
+        "event": "rf_status",
+        "uptimeSec": 60,
+        "ready": true,
+        "active": 0,
+        "uploads": 0,
+        "peak": 2,
+        "completed": 12970,
+        "failed": 0,
+        "rejected": 0,
+        "limited": 0,
+        "alarmErrors": 0,
+        "alarmFailed": false,
+        "slow": 0,
+        "maxMs": 62,
+        "rssMiB": 72,
+        "alarmJobErrors": 0
+      },
+      "bytes": 3231744,
+      "wal": 4165352
+    },
+    {
+      "name": "window3",
+      "vu": 1000,
+      "interval": 5000,
+      "cycles": 6,
+      "ms": 30001,
+      "peak": 11,
+      "requests": 6480,
+      "rps": 216,
+      "p50": 2.5,
+      "p95": 6.9,
+      "p99": 23.3,
+      "lag95": 0.2,
+      "errors": 0,
+      "timeouts": 0,
+      "failures": 0,
+      "cpu": 52.2,
+      "rss": 75.7,
+      "byType": {
+        "accept": {
+          "n": 60,
+          "p50": 1.5,
+          "p95": 4.7,
+          "p99": 11.2,
+          "avgBytes": 2187
+        },
+        "chat": {
+          "n": 600,
+          "p50": 1.3,
+          "p95": 5.8,
+          "p99": 21.6,
+          "avgBytes": 2309.8
+        },
+        "choose": {
+          "n": 60,
+          "p50": 1.1,
+          "p95": 4.4,
+          "p99": 20.8,
+          "avgBytes": 24
+        },
+        "deliver": {
+          "n": 60,
+          "p50": 1.3,
+          "p95": 5.2,
+          "p99": 8.8,
+          "avgBytes": 2189
+        },
+        "feed": {
+          "n": 1738,
+          "p50": 2.8,
+          "p95": 6.7,
+          "p99": 22,
+          "avgBytes": 16547.5
+        },
+        "file": {
+          "n": 300,
+          "p50": 0.7,
+          "p95": 4.2,
+          "p99": 17.2,
+          "avgBytes": 3008
+        },
+        "filter": {
+          "n": 900,
+          "p50": 2.4,
+          "p95": 6.1,
+          "p99": 26.7,
+          "avgBytes": 16527.2
+        },
+        "login": {
+          "n": 2,
+          "p50": 20.2,
+          "p95": 54.5,
+          "p99": 54.5,
+          "avgBytes": 199
+        },
+        "message": {
+          "n": 360,
+          "p50": 1.9,
+          "p95": 6.9,
+          "p99": 12.2,
+          "avgBytes": 3230.3
+        },
+        "offer": {
+          "n": 60,
+          "p50": 0.8,
+          "p95": 5.5,
+          "p99": 40.5,
+          "avgBytes": 25
+        },
+        "publish": {
+          "n": 60,
+          "p50": 1.1,
+          "p95": 4,
+          "p99": 23.8,
+          "avgBytes": 21
+        },
+        "reserve": {
+          "n": 60,
+          "p50": 1.8,
+          "p95": 7.6,
+          "p99": 27.4,
+          "avgBytes": 1570
+        },
+        "respond": {
+          "n": 60,
+          "p50": 1.2,
+          "p95": 2.6,
+          "p99": 3.9,
+          "avgBytes": 14
+        },
+        "search": {
+          "n": 900,
+          "p50": 4.2,
+          "p95": 8.9,
+          "p99": 24.3,
+          "avgBytes": 16430
+        },
+        "services": {
+          "n": 600,
+          "p50": 3,
+          "p95": 7.7,
+          "p99": 20.9,
+          "avgBytes": 7265
+        },
+        "state": {
+          "n": 600,
+          "p50": 1.2,
+          "p95": 4.2,
+          "p99": 22.5,
+          "avgBytes": 2177
+        },
+        "upload": {
+          "n": 60,
+          "p50": 2.3,
+          "p95": 9,
+          "p99": 33.2,
+          "avgBytes": 176
+        }
+      },
+      "counts": {
+        "tasks": 1681,
+        "messages": 5347,
+        "ledger": 1405,
+        "deals": 181,
+        "deal_events": 905,
+        "chats": 681,
+        "offers": 181,
+        "files": 181,
+        "file_chunks": 181,
+        "rl": 6,
+        "ops_events": 0,
+        "security_events": 5,
+        "sessions": 1005,
+        "notifications": 1086
+      },
+      "metrics": {
+        "event": "rf_status",
+        "uptimeSec": 90,
+        "ready": true,
+        "active": 0,
+        "uploads": 0,
+        "peak": 2,
+        "completed": 19450,
+        "failed": 0,
+        "rejected": 0,
+        "limited": 0,
+        "alarmErrors": 0,
+        "alarmFailed": false,
+        "slow": 0,
+        "maxMs": 62,
+        "rssMiB": 73,
+        "alarmJobErrors": 0
+      },
+      "bytes": 3878912,
+      "wal": 4202432
+    },
+    {
+      "name": "window4",
+      "vu": 1000,
+      "interval": 5000,
+      "cycles": 6,
+      "ms": 30001,
+      "peak": 16,
+      "requests": 6480,
+      "rps": 216,
+      "p50": 2.4,
+      "p95": 6.4,
+      "p99": 15.8,
+      "lag95": 0.2,
+      "errors": 0,
+      "timeouts": 0,
+      "failures": 0,
+      "cpu": 50.1,
+      "rss": 78.2,
+      "byType": {
+        "accept": {
+          "n": 60,
+          "p50": 1.6,
+          "p95": 4.6,
+          "p99": 4.9,
+          "avgBytes": 2187
+        },
+        "chat": {
+          "n": 600,
+          "p50": 1.3,
+          "p95": 4.6,
+          "p99": 14,
+          "avgBytes": 2317.9
+        },
+        "choose": {
+          "n": 60,
+          "p50": 1.1,
+          "p95": 3.6,
+          "p99": 6.5,
+          "avgBytes": 24
+        },
+        "deliver": {
+          "n": 60,
+          "p50": 1.3,
+          "p95": 3.8,
+          "p99": 6.3,
+          "avgBytes": 2189
+        },
+        "feed": {
+          "n": 1739,
+          "p50": 2.7,
+          "p95": 6.5,
+          "p99": 17.1,
+          "avgBytes": 16547.9
+        },
+        "file": {
+          "n": 300,
+          "p50": 0.6,
+          "p95": 3.5,
+          "p99": 13.1,
+          "avgBytes": 3008
+        },
+        "filter": {
+          "n": 900,
+          "p50": 2.3,
+          "p95": 5.6,
+          "p99": 14.9,
+          "avgBytes": 16527.3
+        },
+        "login": {
+          "n": 1,
+          "p50": 29.1,
+          "p95": 29.1,
+          "p99": 29.1,
+          "avgBytes": 202
+        },
+        "message": {
+          "n": 360,
+          "p50": 1.8,
+          "p95": 6.5,
+          "p99": 18.9,
+          "avgBytes": 3230
+        },
+        "offer": {
+          "n": 60,
+          "p50": 0.8,
+          "p95": 2.1,
+          "p99": 83.3,
+          "avgBytes": 25
+        },
+        "publish": {
+          "n": 60,
+          "p50": 1,
+          "p95": 2.8,
+          "p99": 25.8,
+          "avgBytes": 21
+        },
+        "reserve": {
+          "n": 60,
+          "p50": 1.9,
+          "p95": 6.2,
+          "p99": 9.6,
+          "avgBytes": 1570
+        },
+        "respond": {
+          "n": 60,
+          "p50": 1.1,
+          "p95": 2.8,
+          "p99": 8.9,
+          "avgBytes": 14
+        },
+        "search": {
+          "n": 900,
+          "p50": 4,
+          "p95": 8.6,
+          "p99": 15.8,
+          "avgBytes": 16430
+        },
+        "services": {
+          "n": 600,
+          "p50": 2.9,
+          "p95": 7.3,
+          "p99": 17.2,
+          "avgBytes": 7265
+        },
+        "state": {
+          "n": 600,
+          "p50": 1.2,
+          "p95": 3.8,
+          "p99": 7.2,
+          "avgBytes": 2177
+        },
+        "upload": {
+          "n": 60,
+          "p50": 2.1,
+          "p95": 4.7,
+          "p99": 5.9,
+          "avgBytes": 176
+        }
+      },
+      "counts": {
+        "tasks": 1741,
+        "messages": 6127,
+        "ledger": 1705,
+        "deals": 241,
+        "deal_events": 1205,
+        "chats": 741,
+        "offers": 241,
+        "files": 241,
+        "file_chunks": 241,
+        "rl": 7,
+        "ops_events": 0,
+        "security_events": 6,
+        "sessions": 1006,
+        "notifications": 1446
+      },
+      "metrics": {
+        "event": "rf_status",
+        "uptimeSec": 120,
+        "ready": true,
+        "active": 0,
+        "uploads": 0,
+        "peak": 2,
+        "completed": 25930,
+        "failed": 0,
+        "rejected": 0,
+        "limited": 0,
+        "alarmErrors": 0,
+        "alarmFailed": false,
+        "slow": 0,
+        "maxMs": 62,
+        "rssMiB": 76,
+        "alarmJobErrors": 0
+      },
+      "bytes": 4534272,
+      "wal": 4202432
+    },
+    {
+      "name": "window5",
+      "vu": 1000,
+      "interval": 5000,
+      "cycles": 6,
+      "ms": 30001,
+      "peak": 9,
+      "requests": 6480,
+      "rps": 216,
+      "p50": 2.5,
+      "p95": 6.4,
+      "p99": 16.7,
+      "lag95": 0.2,
+      "errors": 0,
+      "timeouts": 0,
+      "failures": 0,
+      "cpu": 50.9,
+      "rss": 78.1,
+      "byType": {
+        "accept": {
+          "n": 60,
+          "p50": 1.3,
+          "p95": 4.4,
+          "p99": 6.8,
+          "avgBytes": 2187
+        },
+        "chat": {
+          "n": 600,
+          "p50": 1.3,
+          "p95": 4,
+          "p99": 10.7,
+          "avgBytes": 2544.5
+        },
+        "choose": {
+          "n": 60,
+          "p50": 1.1,
+          "p95": 3.5,
+          "p99": 4.9,
+          "avgBytes": 24
+        },
+        "deliver": {
+          "n": 60,
+          "p50": 1.2,
+          "p95": 3.9,
+          "p99": 4.6,
+          "avgBytes": 2189
+        },
+        "feed": {
+          "n": 1738,
+          "p50": 2.8,
+          "p95": 6.2,
+          "p99": 16.5,
+          "avgBytes": 16547.5
+        },
+        "file": {
+          "n": 300,
+          "p50": 0.6,
+          "p95": 3.7,
+          "p99": 17.7,
+          "avgBytes": 3008
+        },
+        "filter": {
+          "n": 900,
+          "p50": 2.4,
+          "p95": 6.2,
+          "p99": 18.6,
+          "avgBytes": 16527.3
+        },
+        "login": {
+          "n": 2,
+          "p50": 14.1,
+          "p95": 18.6,
+          "p99": 18.6,
+          "avgBytes": 199
+        },
+        "message": {
+          "n": 360,
+          "p50": 1.9,
+          "p95": 5.5,
+          "p99": 13.3,
+          "avgBytes": 3229.8
+        },
+        "offer": {
+          "n": 60,
+          "p50": 0.8,
+          "p95": 5.3,
+          "p99": 10.5,
+          "avgBytes": 25
+        },
+        "publish": {
+          "n": 60,
+          "p50": 0.9,
+          "p95": 3.2,
+          "p99": 31.9,
+          "avgBytes": 21
+        },
+        "reserve": {
+          "n": 60,
+          "p50": 1.8,
+          "p95": 5.9,
+          "p99": 8.6,
+          "avgBytes": 1570
+        },
+        "respond": {
+          "n": 60,
+          "p50": 1.1,
+          "p95": 2.7,
+          "p99": 5.8,
+          "avgBytes": 14
+        },
+        "search": {
+          "n": 900,
+          "p50": 4.1,
+          "p95": 7.7,
+          "p99": 15.1,
+          "avgBytes": 16430
+        },
+        "services": {
+          "n": 600,
+          "p50": 2.9,
+          "p95": 7.7,
+          "p99": 21.4,
+          "avgBytes": 7265
+        },
+        "state": {
+          "n": 600,
+          "p50": 1.2,
+          "p95": 4.5,
+          "p99": 19,
+          "avgBytes": 2177
+        },
+        "upload": {
+          "n": 60,
+          "p50": 2.2,
+          "p95": 4.5,
+          "p99": 5.6,
+          "avgBytes": 176
+        }
+      },
+      "counts": {
+        "tasks": 1801,
+        "messages": 6907,
+        "ledger": 2005,
+        "deals": 301,
+        "deal_events": 1505,
+        "chats": 801,
+        "offers": 301,
+        "files": 301,
+        "file_chunks": 301,
+        "rl": 9,
+        "ops_events": 0,
+        "security_events": 8,
+        "sessions": 1008,
+        "notifications": 1806
+      },
+      "metrics": {
+        "event": "rf_status",
+        "uptimeSec": 150,
+        "ready": true,
+        "active": 0,
+        "uploads": 0,
+        "peak": 2,
+        "completed": 32410,
+        "failed": 0,
+        "rejected": 0,
+        "limited": 0,
+        "alarmErrors": 0,
+        "alarmFailed": false,
+        "slow": 0,
+        "maxMs": 62,
+        "rssMiB": 75,
+        "alarmJobErrors": 0
+      },
+      "bytes": 5197824,
+      "wal": 4202432
+    },
+    {
+      "name": "window6",
+      "vu": 1000,
+      "interval": 5000,
+      "cycles": 6,
+      "ms": 30001,
+      "peak": 12,
+      "requests": 6480,
+      "rps": 216,
+      "p50": 2.6,
+      "p95": 6.6,
+      "p99": 14.5,
+      "lag95": 0.1,
+      "errors": 0,
+      "timeouts": 0,
+      "failures": 0,
+      "cpu": 53.4,
+      "rss": 78.5,
+      "byType": {
+        "accept": {
+          "n": 60,
+          "p50": 1.3,
+          "p95": 6.6,
+          "p99": 18.5,
+          "avgBytes": 2187
+        },
+        "chat": {
+          "n": 600,
+          "p50": 1.3,
+          "p95": 5.4,
+          "p99": 15.2,
+          "avgBytes": 2947.5
+        },
+        "choose": {
+          "n": 60,
+          "p50": 1.1,
+          "p95": 4,
+          "p99": 5.8,
+          "avgBytes": 24
+        },
+        "deliver": {
+          "n": 60,
+          "p50": 1.2,
+          "p95": 3.7,
+          "p99": 6,
+          "avgBytes": 2189
+        },
+        "feed": {
+          "n": 1739,
+          "p50": 2.9,
+          "p95": 6.2,
+          "p99": 14.4,
+          "avgBytes": 16547.9
+        },
+        "file": {
+          "n": 300,
+          "p50": 0.6,
+          "p95": 3.5,
+          "p99": 11.3,
+          "avgBytes": 3008
+        },
+        "filter": {
+          "n": 900,
+          "p50": 2.6,
+          "p95": 6,
+          "p99": 12.6,
+          "avgBytes": 16527.4
+        },
+        "login": {
+          "n": 1,
+          "p50": 14.6,
+          "p95": 14.6,
+          "p99": 14.6,
+          "avgBytes": 196
+        },
+        "message": {
+          "n": 360,
+          "p50": 1.9,
+          "p95": 6,
+          "p99": 12.6,
+          "avgBytes": 3299.6
+        },
+        "offer": {
+          "n": 60,
+          "p50": 0.8,
+          "p95": 3.7,
+          "p99": 8.5,
+          "avgBytes": 25
+        },
+        "publish": {
+          "n": 60,
+          "p50": 1.1,
+          "p95": 7.6,
+          "p99": 14,
+          "avgBytes": 21
+        },
+        "reserve": {
+          "n": 60,
+          "p50": 1.8,
+          "p95": 4.3,
+          "p99": 8.2,
+          "avgBytes": 1570
+        },
+        "respond": {
+          "n": 60,
+          "p50": 1.1,
+          "p95": 3.3,
+          "p99": 4.5,
+          "avgBytes": 14
+        },
+        "search": {
+          "n": 900,
+          "p50": 4.2,
+          "p95": 8.6,
+          "p99": 17.8,
+          "avgBytes": 16430
+        },
+        "services": {
+          "n": 600,
+          "p50": 3,
+          "p95": 7.8,
+          "p99": 16,
+          "avgBytes": 7265
+        },
+        "state": {
+          "n": 600,
+          "p50": 1.2,
+          "p95": 3.8,
+          "p99": 12.1,
+          "avgBytes": 2177
+        },
+        "upload": {
+          "n": 60,
+          "p50": 2.2,
+          "p95": 4.6,
+          "p99": 12.2,
+          "avgBytes": 176
+        }
+      },
+      "counts": {
+        "tasks": 1861,
+        "messages": 7687,
+        "ledger": 2305,
+        "deals": 361,
+        "deal_events": 1805,
+        "chats": 861,
+        "offers": 361,
+        "files": 361,
+        "file_chunks": 361,
+        "rl": 10,
+        "ops_events": 0,
+        "security_events": 9,
+        "sessions": 1009,
+        "notifications": 2166
+      },
+      "metrics": {
+        "event": "rf_status",
+        "uptimeSec": 180,
+        "ready": true,
+        "active": 0,
+        "uploads": 0,
+        "peak": 2,
+        "completed": 38890,
+        "failed": 0,
+        "rejected": 0,
+        "limited": 0,
+        "alarmErrors": 0,
+        "alarmFailed": false,
+        "slow": 0,
+        "maxMs": 62,
+        "rssMiB": 76,
+        "alarmJobErrors": 0
+      },
+      "bytes": 5844992,
+      "wal": 4202432
+    },
+    {
+      "name": "window7",
+      "vu": 1000,
+      "interval": 5000,
+      "cycles": 6,
+      "ms": 30001,
+      "peak": 7,
+      "requests": 6480,
+      "rps": 216,
+      "p50": 2.4,
+      "p95": 5.6,
+      "p99": 10.3,
+      "lag95": 0.1,
+      "errors": 0,
+      "timeouts": 0,
+      "failures": 0,
+      "cpu": 50.1,
+      "rss": 77.9,
+      "byType": {
+        "accept": {
+          "n": 60,
+          "p50": 1.2,
+          "p95": 5.4,
+          "p99": 8.1,
+          "avgBytes": 2187
+        },
+        "chat": {
+          "n": 600,
+          "p50": 1.3,
+          "p95": 4.1,
+          "p99": 7.6,
+          "avgBytes": 3064.7
+        },
+        "choose": {
+          "n": 60,
+          "p50": 1.1,
+          "p95": 3.4,
+          "p99": 6.8,
+          "avgBytes": 24
+        },
+        "deliver": {
+          "n": 60,
+          "p50": 1.3,
+          "p95": 3.8,
+          "p99": 6.3,
+          "avgBytes": 2189
+        },
+        "feed": {
+          "n": 1738,
+          "p50": 2.8,
+          "p95": 5.6,
+          "p99": 10.4,
+          "avgBytes": 16547.5
+        },
+        "file": {
+          "n": 300,
+          "p50": 0.6,
+          "p95": 2.8,
+          "p99": 5.4,
+          "avgBytes": 3008
+        },
+        "filter": {
+          "n": 900,
+          "p50": 2.3,
+          "p95": 4.8,
+          "p99": 7.9,
+          "avgBytes": 16527.1
+        },
+        "login": {
+          "n": 2,
+          "p50": 14.4,
+          "p95": 15.3,
+          "p99": 15.3,
+          "avgBytes": 199
+        },
+        "message": {
+          "n": 360,
+          "p50": 1.7,
+          "p95": 4.2,
+          "p99": 8.2,
+          "avgBytes": 3789.3
+        },
+        "offer": {
+          "n": 60,
+          "p50": 0.8,
+          "p95": 2.4,
+          "p99": 7.8,
+          "avgBytes": 25
+        },
+        "publish": {
+          "n": 60,
+          "p50": 0.9,
+          "p95": 1.5,
+          "p99": 8.1,
+          "avgBytes": 21
+        },
+        "reserve": {
+          "n": 60,
+          "p50": 1.8,
+          "p95": 10.1,
+          "p99": 14.8,
+          "avgBytes": 1570
+        },
+        "respond": {
+          "n": 60,
+          "p50": 1.1,
+          "p95": 1.8,
+          "p99": 4.4,
+          "avgBytes": 14
+        },
+        "search": {
+          "n": 900,
+          "p50": 4.1,
+          "p95": 7.5,
+          "p99": 11.8,
+          "avgBytes": 16430
+        },
+        "services": {
+          "n": 600,
+          "p50": 2.9,
+          "p95": 5.4,
+          "p99": 8.9,
+          "avgBytes": 7265
+        },
+        "state": {
+          "n": 600,
+          "p50": 1.2,
+          "p95": 3.7,
+          "p99": 9.5,
+          "avgBytes": 2177
+        },
+        "upload": {
+          "n": 60,
+          "p50": 2.5,
+          "p95": 5.9,
+          "p99": 7.4,
+          "avgBytes": 176
+        }
+      },
+      "counts": {
+        "tasks": 1921,
+        "messages": 8467,
+        "ledger": 2605,
+        "deals": 421,
+        "deal_events": 2105,
+        "chats": 921,
+        "offers": 421,
+        "files": 421,
+        "file_chunks": 421,
+        "rl": 12,
+        "ops_events": 0,
+        "security_events": 11,
+        "sessions": 1011,
+        "notifications": 2526
+      },
+      "metrics": {
+        "event": "rf_status",
+        "uptimeSec": 210,
+        "ready": true,
+        "active": 0,
+        "uploads": 0,
+        "peak": 2,
+        "completed": 45370,
+        "failed": 0,
+        "rejected": 0,
+        "limited": 0,
+        "alarmErrors": 0,
+        "alarmFailed": false,
+        "slow": 0,
+        "maxMs": 62,
+        "rssMiB": 76,
+        "alarmJobErrors": 0
+      },
+      "bytes": 6488064,
+      "wal": 4202432
+    },
+    {
+      "name": "window8",
+      "vu": 1000,
+      "interval": 5000,
+      "cycles": 6,
+      "ms": 30001,
+      "peak": 8,
+      "requests": 6480,
+      "rps": 216,
+      "p50": 3.1,
+      "p95": 9.1,
+      "p99": 24.6,
+      "lag95": 0.3,
+      "errors": 0,
+      "timeouts": 0,
+      "failures": 0,
+      "cpu": 60.4,
+      "rss": 79.1,
+      "byType": {
+        "accept": {
+          "n": 60,
+          "p50": 1.7,
+          "p95": 7,
+          "p99": 7.5,
+          "avgBytes": 2187
+        },
+        "chat": {
+          "n": 600,
+          "p50": 1.6,
+          "p95": 9,
+          "p99": 24,
+          "avgBytes": 3064.4
+        },
+        "choose": {
+          "n": 60,
+          "p50": 1.6,
+          "p95": 6.1,
+          "p99": 13.1,
+          "avgBytes": 24
+        },
+        "deliver": {
+          "n": 60,
+          "p50": 1.7,
+          "p95": 6.7,
+          "p99": 9.8,
+          "avgBytes": 2189
+        },
+        "feed": {
+          "n": 1739,
+          "p50": 3.4,
+          "p95": 8.8,
+          "p99": 24.4,
+          "avgBytes": 16547.9
+        },
+        "file": {
+          "n": 300,
+          "p50": 0.8,
+          "p95": 6,
+          "p99": 23.3,
+          "avgBytes": 3008
+        },
+        "filter": {
+          "n": 900,
+          "p50": 2.9,
+          "p95": 8.5,
+          "p99": 24.8,
+          "avgBytes": 16527.6
+        },
+        "login": {
+          "n": 1,
+          "p50": 21.4,
+          "p95": 21.4,
+          "p99": 21.4,
+          "avgBytes": 202
+        },
+        "message": {
+          "n": 360,
+          "p50": 2.4,
+          "p95": 10.5,
+          "p99": 28.8,
+          "avgBytes": 3985
+        },
+        "offer": {
+          "n": 60,
+          "p50": 0.9,
+          "p95": 3.4,
+          "p99": 7.8,
+          "avgBytes": 25
+        },
+        "publish": {
+          "n": 60,
+          "p50": 1.2,
+          "p95": 4.4,
+          "p99": 8.8,
+          "avgBytes": 21
+        },
+        "reserve": {
+          "n": 60,
+          "p50": 2.9,
+          "p95": 5.4,
+          "p99": 8.6,
+          "avgBytes": 1570
+        },
+        "respond": {
+          "n": 60,
+          "p50": 1.3,
+          "p95": 4,
+          "p99": 6.1,
+          "avgBytes": 14
+        },
+        "search": {
+          "n": 900,
+          "p50": 4.9,
+          "p95": 11.5,
+          "p99": 25.2,
+          "avgBytes": 16430
+        },
+        "services": {
+          "n": 600,
+          "p50": 3.4,
+          "p95": 8.8,
+          "p99": 25.4,
+          "avgBytes": 7265
+        },
+        "state": {
+          "n": 600,
+          "p50": 1.4,
+          "p95": 6.9,
+          "p99": 26,
+          "avgBytes": 2177
+        },
+        "upload": {
+          "n": 60,
+          "p50": 2.5,
+          "p95": 8.3,
+          "p99": 16,
+          "avgBytes": 176
+        }
+      },
+      "counts": {
+        "tasks": 1981,
+        "messages": 9247,
+        "ledger": 2905,
+        "deals": 481,
+        "deal_events": 2405,
+        "chats": 981,
+        "offers": 481,
+        "files": 481,
+        "file_chunks": 481,
+        "rl": 13,
+        "ops_events": 0,
+        "security_events": 12,
+        "sessions": 1012,
+        "notifications": 2886
+      },
+      "metrics": {
+        "event": "rf_status",
+        "uptimeSec": 240,
+        "ready": true,
+        "active": 0,
+        "uploads": 0,
+        "peak": 2,
+        "completed": 51850,
+        "failed": 0,
+        "rejected": 0,
+        "limited": 0,
+        "alarmErrors": 0,
+        "alarmFailed": false,
+        "slow": 0,
+        "maxMs": 62,
+        "rssMiB": 77,
+        "alarmJobErrors": 0
+      },
+      "bytes": 7069696,
+      "wal": 4202432
+    },
+    {
+      "name": "window9",
+      "vu": 1000,
+      "interval": 5000,
+      "cycles": 6,
+      "ms": 30002,
+      "peak": 24,
+      "requests": 6480,
+      "rps": 216,
+      "p50": 3.4,
+      "p95": 18.7,
+      "p99": 50.2,
+      "lag95": 0.3,
+      "errors": 0,
+      "timeouts": 0,
+      "failures": 0,
+      "cpu": 65.1,
+      "rss": 77.6,
+      "byType": {
+        "accept": {
+          "n": 60,
+          "p50": 1.7,
+          "p95": 11.5,
+          "p99": 72,
+          "avgBytes": 2187
+        },
+        "chat": {
+          "n": 600,
+          "p50": 1.9,
+          "p95": 17.1,
+          "p99": 41.5,
+          "avgBytes": 3181.8
+        },
+        "choose": {
+          "n": 60,
+          "p50": 1.5,
+          "p95": 16.9,
+          "p99": 24,
+          "avgBytes": 24
+        },
+        "deliver": {
+          "n": 60,
+          "p50": 1.5,
+          "p95": 8.3,
+          "p99": 56.2,
+          "avgBytes": 2189
+        },
+        "feed": {
+          "n": 1738,
+          "p50": 3.6,
+          "p95": 18.6,
+          "p99": 56.5,
+          "avgBytes": 16547.6
+        },
+        "file": {
+          "n": 300,
+          "p50": 1,
+          "p95": 17.6,
+          "p99": 43.4,
+          "avgBytes": 3008
+        },
+        "filter": {
+          "n": 900,
+          "p50": 3.2,
+          "p95": 18.2,
+          "p99": 45.4,
+          "avgBytes": 16527.7
+        },
+        "login": {
+          "n": 2,
+          "p50": 39.3,
+          "p95": 112.5,
+          "p99": 112.5,
+          "avgBytes": 199
+        },
+        "message": {
+          "n": 360,
+          "p50": 2.6,
+          "p95": 18.4,
+          "p99": 56.4,
+          "avgBytes": 3984.8
+        },
+        "offer": {
+          "n": 60,
+          "p50": 1,
+          "p95": 16.5,
+          "p99": 22.1,
+          "avgBytes": 25
+        },
+        "publish": {
+          "n": 60,
+          "p50": 1.3,
+          "p95": 15,
+          "p99": 41.1,
+          "avgBytes": 21
+        },
+        "reserve": {
+          "n": 60,
+          "p50": 3.4,
+          "p95": 16.8,
+          "p99": 29.6,
+          "avgBytes": 1570.7
+        },
+        "respond": {
+          "n": 60,
+          "p50": 1.2,
+          "p95": 16.8,
+          "p99": 32.1,
+          "avgBytes": 14.7
+        },
+        "search": {
+          "n": 900,
+          "p50": 5.3,
+          "p95": 21,
+          "p99": 45.7,
+          "avgBytes": 16430
+        },
+        "services": {
+          "n": 600,
+          "p50": 3.7,
+          "p95": 21.2,
+          "p99": 52.8,
+          "avgBytes": 7265
+        },
+        "state": {
+          "n": 600,
+          "p50": 1.5,
+          "p95": 17.5,
+          "p99": 45.9,
+          "avgBytes": 2177
+        },
+        "upload": {
+          "n": 60,
+          "p50": 2.6,
+          "p95": 11.3,
+          "p99": 23,
+          "avgBytes": 176
+        }
+      },
+      "counts": {
+        "tasks": 2041,
+        "messages": 10027,
+        "ledger": 3205,
+        "deals": 541,
+        "deal_events": 2705,
+        "chats": 1041,
+        "offers": 541,
+        "files": 541,
+        "file_chunks": 541,
+        "rl": 15,
+        "ops_events": 0,
+        "security_events": 14,
+        "sessions": 1014,
+        "notifications": 3246
+      },
+      "metrics": {
+        "event": "rf_status",
+        "uptimeSec": 270,
+        "ready": true,
+        "active": 0,
+        "uploads": 0,
+        "peak": 2,
+        "completed": 58330,
+        "failed": 0,
+        "rejected": 0,
+        "limited": 0,
+        "alarmErrors": 0,
+        "alarmFailed": false,
+        "slow": 0,
+        "maxMs": 63,
+        "rssMiB": 75,
+        "alarmJobErrors": 0
+      },
+      "bytes": 7708672,
+      "wal": 4202432
+    },
+    {
+      "name": "window10",
+      "vu": 1000,
+      "interval": 5000,
+      "cycles": 6,
+      "ms": 30001,
+      "peak": 7,
+      "requests": 6480,
+      "rps": 216,
+      "p50": 2.7,
+      "p95": 6.6,
+      "p99": 13,
+      "lag95": 0.1,
+      "errors": 0,
+      "timeouts": 0,
+      "failures": 0,
+      "cpu": 55,
+      "rss": 88.4,
+      "byType": {
+        "accept": {
+          "n": 60,
+          "p50": 1.6,
+          "p95": 6.2,
+          "p99": 10.6,
+          "avgBytes": 2187.9
+        },
+        "chat": {
+          "n": 600,
+          "p50": 1.4,
+          "p95": 5.7,
+          "p99": 13,
+          "avgBytes": 3585.6
+        },
+        "choose": {
+          "n": 60,
+          "p50": 1.1,
+          "p95": 3.4,
+          "p99": 8.3,
+          "avgBytes": 24
+        },
+        "deliver": {
+          "n": 60,
+          "p50": 1.5,
+          "p95": 4.5,
+          "p99": 15.9,
+          "avgBytes": 2189.9
+        },
+        "feed": {
+          "n": 1739,
+          "p50": 3,
+          "p95": 6.3,
+          "p99": 13.1,
+          "avgBytes": 16547.9
+        },
+        "file": {
+          "n": 300,
+          "p50": 0.7,
+          "p95": 4.8,
+          "p99": 10.8,
+          "avgBytes": 3008
+        },
+        "filter": {
+          "n": 900,
+          "p50": 2.6,
+          "p95": 6,
+          "p99": 11.2,
+          "avgBytes": 16527.2
+        },
+        "login": {
+          "n": 1,
+          "p50": 20.5,
+          "p95": 20.5,
+          "p99": 20.5,
+          "avgBytes": 196
+        },
+        "message": {
+          "n": 360,
+          "p50": 1.9,
+          "p95": 5.5,
+          "p99": 11.5,
+          "avgBytes": 4002.3
+        },
+        "offer": {
+          "n": 60,
+          "p50": 0.8,
+          "p95": 3.9,
+          "p99": 6.2,
+          "avgBytes": 25
+        },
+        "publish": {
+          "n": 60,
+          "p50": 1,
+          "p95": 8.2,
+          "p99": 17.5,
+          "avgBytes": 21
+        },
+        "reserve": {
+          "n": 60,
+          "p50": 2,
+          "p95": 5.6,
+          "p99": 7.4,
+          "avgBytes": 1571
+        },
+        "respond": {
+          "n": 60,
+          "p50": 1.1,
+          "p95": 2.3,
+          "p99": 3.8,
+          "avgBytes": 15
+        },
+        "search": {
+          "n": 900,
+          "p50": 4.4,
+          "p95": 8.6,
+          "p99": 15.6,
+          "avgBytes": 16430
+        },
+        "services": {
+          "n": 600,
+          "p50": 3,
+          "p95": 6.3,
+          "p99": 11.9,
+          "avgBytes": 7265
+        },
+        "state": {
+          "n": 600,
+          "p50": 1.3,
+          "p95": 4,
+          "p99": 8.6,
+          "avgBytes": 2177
+        },
+        "upload": {
+          "n": 60,
+          "p50": 2.7,
+          "p95": 6.4,
+          "p99": 8.4,
+          "avgBytes": 176
+        }
+      },
+      "counts": {
+        "tasks": 2101,
+        "messages": 10807,
+        "ledger": 3505,
+        "deals": 601,
+        "deal_events": 3005,
+        "chats": 1101,
+        "offers": 601,
+        "files": 601,
+        "file_chunks": 601,
+        "rl": 16,
+        "ops_events": 0,
+        "security_events": 15,
+        "sessions": 1015,
+        "notifications": 3606
+      },
+      "metrics": {
+        "event": "rf_status",
+        "uptimeSec": 300,
+        "ready": true,
+        "active": 0,
+        "uploads": 0,
+        "peak": 2,
+        "completed": 64810,
+        "failed": 0,
+        "rejected": 0,
+        "limited": 0,
+        "alarmErrors": 0,
+        "alarmFailed": false,
+        "slow": 0,
+        "maxMs": 63,
+        "rssMiB": 78,
+        "alarmJobErrors": 0
+      },
+      "bytes": 8335360,
+      "wal": 4202432
+    },
+    {
+      "name": "window11",
+      "vu": 1000,
+      "interval": 5000,
+      "cycles": 6,
+      "ms": 30001,
+      "peak": 7,
+      "requests": 6480,
+      "rps": 216,
+      "p50": 2.4,
+      "p95": 5.8,
+      "p99": 11.4,
+      "lag95": 0.1,
+      "errors": 0,
+      "timeouts": 0,
+      "failures": 0,
+      "cpu": 50.4,
+      "rss": 80.2,
+      "byType": {
+        "accept": {
+          "n": 60,
+          "p50": 1.2,
+          "p95": 6.3,
+          "p99": 11.9,
+          "avgBytes": 2188
+        },
+        "chat": {
+          "n": 600,
+          "p50": 1.2,
+          "p95": 4.3,
+          "p99": 9.1,
+          "avgBytes": 3813.2
+        },
+        "choose": {
+          "n": 60,
+          "p50": 1.2,
+          "p95": 2.6,
+          "p99": 3.7,
+          "avgBytes": 24
+        },
+        "deliver": {
+          "n": 60,
+          "p50": 1.2,
+          "p95": 2.5,
+          "p99": 20.2,
+          "avgBytes": 2190
+        },
+        "feed": {
+          "n": 1738,
+          "p50": 2.8,
+          "p95": 5.6,
+          "p99": 13.1,
+          "avgBytes": 16547.5
+        },
+        "file": {
+          "n": 300,
+          "p50": 0.6,
+          "p95": 2.3,
+          "p99": 5.4,
+          "avgBytes": 3008
+        },
+        "filter": {
+          "n": 900,
+          "p50": 2.4,
+          "p95": 5.6,
+          "p99": 9.2,
+          "avgBytes": 16527.1
+        },
+        "login": {
+          "n": 2,
+          "p50": 13.4,
+          "p95": 14.7,
+          "p99": 14.7,
+          "avgBytes": 199
+        },
+        "message": {
+          "n": 360,
+          "p50": 1.7,
+          "p95": 5.6,
+          "p99": 16.7,
+          "avgBytes": 4367.5
+        },
+        "offer": {
+          "n": 60,
+          "p50": 0.8,
+          "p95": 1.5,
+          "p99": 5.8,
+          "avgBytes": 25
+        },
+        "publish": {
+          "n": 60,
+          "p50": 0.9,
+          "p95": 2.8,
+          "p99": 9.8,
+          "avgBytes": 21
+        },
+        "reserve": {
+          "n": 60,
+          "p50": 1.8,
+          "p95": 6.1,
+          "p99": 9.4,
+          "avgBytes": 1571
+        },
+        "respond": {
+          "n": 60,
+          "p50": 1,
+          "p95": 3.3,
+          "p99": 6.6,
+          "avgBytes": 15
+        },
+        "search": {
+          "n": 900,
+          "p50": 4,
+          "p95": 7.3,
+          "p99": 13.5,
+          "avgBytes": 16430
+        },
+        "services": {
+          "n": 600,
+          "p50": 2.8,
+          "p95": 6.6,
+          "p99": 10.4,
+          "avgBytes": 7265
+        },
+        "state": {
+          "n": 600,
+          "p50": 1.1,
+          "p95": 2.8,
+          "p99": 7.1,
+          "avgBytes": 2177
+        },
+        "upload": {
+          "n": 60,
+          "p50": 2.5,
+          "p95": 4,
+          "p99": 5.7,
+          "avgBytes": 176
+        }
+      },
+      "counts": {
+        "tasks": 2161,
+        "messages": 11587,
+        "ledger": 3805,
+        "deals": 661,
+        "deal_events": 3305,
+        "chats": 1161,
+        "offers": 661,
+        "files": 661,
+        "file_chunks": 661,
+        "rl": 18,
+        "ops_events": 0,
+        "security_events": 17,
+        "sessions": 1017,
+        "notifications": 3966
+      },
+      "metrics": {
+        "event": "rf_status",
+        "uptimeSec": 330,
+        "ready": true,
+        "active": 0,
+        "uploads": 0,
+        "peak": 2,
+        "completed": 71290,
+        "failed": 0,
+        "rejected": 0,
+        "limited": 0,
+        "alarmErrors": 0,
+        "alarmFailed": false,
+        "slow": 0,
+        "maxMs": 63,
+        "rssMiB": 79,
+        "alarmJobErrors": 0
+      },
+      "bytes": 8974336,
+      "wal": 4202432
+    },
+    {
+      "name": "window12",
+      "vu": 1000,
+      "interval": 5000,
+      "cycles": 6,
+      "ms": 30002,
+      "peak": 8,
+      "requests": 6480,
+      "rps": 216,
+      "p50": 2.8,
+      "p95": 8.9,
+      "p99": 21.5,
+      "lag95": 0.1,
+      "errors": 0,
+      "timeouts": 0,
+      "failures": 0,
+      "cpu": 57,
+      "rss": 80.6,
+      "byType": {
+        "accept": {
+          "n": 60,
+          "p50": 1.8,
+          "p95": 6.7,
+          "p99": 21.5,
+          "avgBytes": 2188
+        },
+        "chat": {
+          "n": 600,
+          "p50": 1.4,
+          "p95": 8.5,
+          "p99": 22.2,
+          "avgBytes": 3821.8
+        },
+        "choose": {
+          "n": 60,
+          "p50": 1.2,
+          "p95": 5.2,
+          "p99": 24.3,
+          "avgBytes": 24
+        },
+        "deliver": {
+          "n": 60,
+          "p50": 1.5,
+          "p95": 7.5,
+          "p99": 18.5,
+          "avgBytes": 2190
+        },
+        "feed": {
+          "n": 1739,
+          "p50": 3.1,
+          "p95": 8.8,
+          "p99": 22.1,
+          "avgBytes": 16547.9
+        },
+        "file": {
+          "n": 300,
+          "p50": 0.6,
+          "p95": 5.6,
+          "p99": 24.6,
+          "avgBytes": 3008
+        },
+        "filter": {
+          "n": 900,
+          "p50": 2.8,
+          "p95": 8.2,
+          "p99": 19.5,
+          "avgBytes": 16527.3
+        },
+        "login": {
+          "n": 1,
+          "p50": 19.1,
+          "p95": 19.1,
+          "p99": 19.1,
+          "avgBytes": 202
+        },
+        "message": {
+          "n": 360,
+          "p50": 1.9,
+          "p95": 9.3,
+          "p99": 20.7,
+          "avgBytes": 4732.5
+        },
+        "offer": {
+          "n": 60,
+          "p50": 0.8,
+          "p95": 3.4,
+          "p99": 11.1,
+          "avgBytes": 25
+        },
+        "publish": {
+          "n": 60,
+          "p50": 1,
+          "p95": 2.8,
+          "p99": 13.6,
+          "avgBytes": 21
+        },
+        "reserve": {
+          "n": 60,
+          "p50": 1.8,
+          "p95": 11.1,
+          "p99": 19.4,
+          "avgBytes": 1571
+        },
+        "respond": {
+          "n": 60,
+          "p50": 1.1,
+          "p95": 3.3,
+          "p99": 4.5,
+          "avgBytes": 15
+        },
+        "search": {
+          "n": 900,
+          "p50": 4.4,
+          "p95": 10.9,
+          "p99": 22.1,
+          "avgBytes": 16430
+        },
+        "services": {
+          "n": 600,
+          "p50": 3.1,
+          "p95": 8.3,
+          "p99": 19.6,
+          "avgBytes": 7265
+        },
+        "state": {
+          "n": 600,
+          "p50": 1.2,
+          "p95": 5.6,
+          "p99": 17.5,
+          "avgBytes": 2177
+        },
+        "upload": {
+          "n": 60,
+          "p50": 2.9,
+          "p95": 6.7,
+          "p99": 22.9,
+          "avgBytes": 176
+        }
+      },
+      "counts": {
+        "tasks": 2221,
+        "messages": 12367,
+        "ledger": 4105,
+        "deals": 721,
+        "deal_events": 3605,
+        "chats": 1221,
+        "offers": 721,
+        "files": 721,
+        "file_chunks": 721,
+        "rl": 19,
+        "ops_events": 0,
+        "security_events": 18,
+        "sessions": 1018,
+        "notifications": 4326
+      },
+      "metrics": {
+        "event": "rf_status",
+        "uptimeSec": 360,
+        "ready": true,
+        "active": 0,
+        "uploads": 0,
+        "peak": 2,
+        "completed": 77770,
+        "failed": 0,
+        "rejected": 0,
+        "limited": 0,
+        "alarmErrors": 0,
+        "alarmFailed": false,
+        "slow": 0,
+        "maxMs": 63,
+        "rssMiB": 78,
+        "alarmJobErrors": 0
+      },
+      "bytes": 9605120,
+      "wal": 4223032
+    },
+    {
+      "name": "window13",
+      "vu": 1000,
+      "interval": 5000,
+      "cycles": 6,
+      "ms": 30000,
+      "peak": 9,
+      "requests": 6480,
+      "rps": 216,
+      "p50": 2.9,
+      "p95": 7.5,
+      "p99": 17,
+      "lag95": 0.2,
+      "errors": 0,
+      "timeouts": 0,
+      "failures": 0,
+      "cpu": 57.6,
+      "rss": 79.2,
+      "byType": {
+        "accept": {
+          "n": 60,
+          "p50": 1.4,
+          "p95": 5.5,
+          "p99": 9.7,
+          "avgBytes": 2188
+        },
+        "chat": {
+          "n": 600,
+          "p50": 1.4,
+          "p95": 5.6,
+          "p99": 17.5,
+          "avgBytes": 3821.8
+        },
+        "choose": {
+          "n": 60,
+          "p50": 1.2,
+          "p95": 3.9,
+          "p99": 18.1,
+          "avgBytes": 24
+        },
+        "deliver": {
+          "n": 60,
+          "p50": 1.5,
+          "p95": 5.6,
+          "p99": 11.6,
+          "avgBytes": 2190
+        },
+        "feed": {
+          "n": 1738,
+          "p50": 3.2,
+          "p95": 7.8,
+          "p99": 19.3,
+          "avgBytes": 16547.5
+        },
+        "file": {
+          "n": 300,
+          "p50": 0.7,
+          "p95": 4.3,
+          "p99": 8.6,
+          "avgBytes": 3008
+        },
+        "filter": {
+          "n": 900,
+          "p50": 2.9,
+          "p95": 7,
+          "p99": 13.5,
+          "avgBytes": 16527.4
+        },
+        "login": {
+          "n": 2,
+          "p50": 13.4,
+          "p95": 20.6,
+          "p99": 20.6,
+          "avgBytes": 199
+        },
+        "message": {
+          "n": 360,
+          "p50": 2,
+          "p95": 8.4,
+          "p99": 21.3,
+          "avgBytes": 4746.8
+        },
+        "offer": {
+          "n": 60,
+          "p50": 0.9,
+          "p95": 4.9,
+          "p99": 5.5,
+          "avgBytes": 25
+        },
+        "publish": {
+          "n": 60,
+          "p50": 1,
+          "p95": 7.1,
+          "p99": 11.4,
+          "avgBytes": 21
+        },
+        "reserve": {
+          "n": 60,
+          "p50": 2.1,
+          "p95": 5.5,
+          "p99": 7.5,
+          "avgBytes": 1571
+        },
+        "respond": {
+          "n": 60,
+          "p50": 1.2,
+          "p95": 4.8,
+          "p99": 27.8,
+          "avgBytes": 15
+        },
+        "search": {
+          "n": 900,
+          "p50": 4.6,
+          "p95": 9.3,
+          "p99": 20.5,
+          "avgBytes": 16430
+        },
+        "services": {
+          "n": 600,
+          "p50": 3.1,
+          "p95": 7.7,
+          "p99": 16.8,
+          "avgBytes": 7265
+        },
+        "state": {
+          "n": 600,
+          "p50": 1.2,
+          "p95": 4.6,
+          "p99": 11.5,
+          "avgBytes": 2177
+        },
+        "upload": {
+          "n": 60,
+          "p50": 1.7,
+          "p95": 5.6,
+          "p99": 11.1,
+          "avgBytes": 176
+        }
+      },
+      "counts": {
+        "tasks": 2281,
+        "messages": 13147,
+        "ledger": 4405,
+        "deals": 781,
+        "deal_events": 3905,
+        "chats": 1281,
+        "offers": 781,
+        "files": 781,
+        "file_chunks": 781,
+        "rl": 21,
+        "ops_events": 0,
+        "security_events": 20,
+        "sessions": 1020,
+        "notifications": 4686
+      },
+      "metrics": {
+        "event": "rf_status",
+        "uptimeSec": 390,
+        "ready": true,
+        "active": 0,
+        "uploads": 0,
+        "peak": 2,
+        "completed": 84250,
+        "failed": 0,
+        "rejected": 0,
+        "limited": 0,
+        "alarmErrors": 0,
+        "alarmFailed": false,
+        "slow": 0,
+        "maxMs": 63,
+        "rssMiB": 78,
+        "alarmJobErrors": 0
+      },
+      "bytes": 10256384,
+      "wal": 4223032
+    },
+    {
+      "name": "window14",
+      "vu": 1000,
+      "interval": 5000,
+      "cycles": 6,
+      "ms": 30000,
+      "peak": 7,
+      "requests": 6480,
+      "rps": 216,
+      "p50": 2.6,
+      "p95": 5.7,
+      "p99": 12.1,
+      "lag95": 0.1,
+      "errors": 0,
+      "timeouts": 0,
+      "failures": 0,
+      "cpu": 51.7,
+      "rss": 78.9,
+      "byType": {
+        "accept": {
+          "n": 60,
+          "p50": 1.3,
+          "p95": 6.8,
+          "p99": 11.8,
+          "avgBytes": 2188
+        },
+        "chat": {
+          "n": 600,
+          "p50": 1.2,
+          "p95": 4.3,
+          "p99": 9.5,
+          "avgBytes": 3822.7
+        },
+        "choose": {
+          "n": 60,
+          "p50": 1.2,
+          "p95": 3.6,
+          "p99": 7.4,
+          "avgBytes": 24
+        },
+        "deliver": {
+          "n": 60,
+          "p50": 1.3,
+          "p95": 4.5,
+          "p99": 7.6,
+          "avgBytes": 2190
+        },
+        "feed": {
+          "n": 1739,
+          "p50": 2.9,
+          "p95": 5.7,
+          "p99": 12.7,
+          "avgBytes": 16547.9
+        },
+        "file": {
+          "n": 300,
+          "p50": 0.6,
+          "p95": 3,
+          "p99": 11.9,
+          "avgBytes": 3008
+        },
+        "filter": {
+          "n": 900,
+          "p50": 2.6,
+          "p95": 5,
+          "p99": 8.8,
+          "avgBytes": 16527.2
+        },
+        "login": {
+          "n": 1,
+          "p50": 15.7,
+          "p95": 15.7,
+          "p99": 15.7,
+          "avgBytes": 196
+        },
+        "message": {
+          "n": 360,
+          "p50": 1.7,
+          "p95": 4.7,
+          "p99": 7.6,
+          "avgBytes": 4746.8
+        },
+        "offer": {
+          "n": 60,
+          "p50": 0.8,
+          "p95": 2.8,
+          "p99": 9.5,
+          "avgBytes": 25
+        },
+        "publish": {
+          "n": 60,
+          "p50": 0.9,
+          "p95": 4.1,
+          "p99": 24.9,
+          "avgBytes": 21
+        },
+        "reserve": {
+          "n": 60,
+          "p50": 2,
+          "p95": 5.3,
+          "p99": 12,
+          "avgBytes": 1571
+        },
+        "respond": {
+          "n": 60,
+          "p50": 1.1,
+          "p95": 2.9,
+          "p99": 12.4,
+          "avgBytes": 15
+        },
+        "search": {
+          "n": 900,
+          "p50": 4.1,
+          "p95": 7.5,
+          "p99": 15.7,
+          "avgBytes": 16430
+        },
+        "services": {
+          "n": 600,
+          "p50": 2.8,
+          "p95": 5.8,
+          "p99": 14.2,
+          "avgBytes": 7265
+        },
+        "state": {
+          "n": 600,
+          "p50": 1.1,
+          "p95": 3.3,
+          "p99": 8.8,
+          "avgBytes": 2177
+        },
+        "upload": {
+          "n": 60,
+          "p50": 2.8,
+          "p95": 4.1,
+          "p99": 9.3,
+          "avgBytes": 176
+        }
+      },
+      "counts": {
+        "tasks": 2341,
+        "messages": 13927,
+        "ledger": 4705,
+        "deals": 841,
+        "deal_events": 4205,
+        "chats": 1341,
+        "offers": 841,
+        "files": 841,
+        "file_chunks": 841,
+        "rl": 22,
+        "ops_events": 0,
+        "security_events": 21,
+        "sessions": 1021,
+        "notifications": 5046
+      },
+      "metrics": {
+        "event": "rf_status",
+        "uptimeSec": 420,
+        "ready": true,
+        "active": 0,
+        "uploads": 0,
+        "peak": 2,
+        "completed": 90730,
+        "failed": 0,
+        "rejected": 0,
+        "limited": 0,
+        "alarmErrors": 0,
+        "alarmFailed": false,
+        "slow": 0,
+        "maxMs": 63,
+        "rssMiB": 77,
+        "alarmJobErrors": 0
+      },
+      "bytes": 10903552,
+      "wal": 4223032
+    },
+    {
+      "name": "window15",
+      "vu": 1000,
+      "interval": 5000,
+      "cycles": 6,
+      "ms": 30001,
+      "peak": 13,
+      "requests": 6480,
+      "rps": 216,
+      "p50": 2.8,
+      "p95": 7,
+      "p99": 18.3,
+      "lag95": 0.1,
+      "errors": 0,
+      "timeouts": 0,
+      "failures": 0,
+      "cpu": 55.3,
+      "rss": 77.4,
+      "byType": {
+        "accept": {
+          "n": 60,
+          "p50": 1.4,
+          "p95": 6.5,
+          "p99": 7.3,
+          "avgBytes": 2188
+        },
+        "chat": {
+          "n": 600,
+          "p50": 1.4,
+          "p95": 5,
+          "p99": 17.4,
+          "avgBytes": 3970.6
+        },
+        "choose": {
+          "n": 60,
+          "p50": 1.4,
+          "p95": 5.9,
+          "p99": 6.4,
+          "avgBytes": 24
+        },
+        "deliver": {
+          "n": 60,
+          "p50": 1.3,
+          "p95": 6.8,
+          "p99": 12.2,
+          "avgBytes": 2190
+        },
+        "feed": {
+          "n": 1738,
+          "p50": 3.1,
+          "p95": 7.1,
+          "p99": 19.2,
+          "avgBytes": 16547.5
+        },
+        "file": {
+          "n": 300,
+          "p50": 0.6,
+          "p95": 3.9,
+          "p99": 10.3,
+          "avgBytes": 3008
+        },
+        "filter": {
+          "n": 900,
+          "p50": 2.8,
+          "p95": 6.6,
+          "p99": 23.8,
+          "avgBytes": 16527.4
+        },
+        "login": {
+          "n": 2,
+          "p50": 14.6,
+          "p95": 26.2,
+          "p99": 26.2,
+          "avgBytes": 199
+        },
+        "message": {
+          "n": 360,
+          "p50": 1.7,
+          "p95": 6.2,
+          "p99": 19.3,
+          "avgBytes": 4747.2
+        },
+        "offer": {
+          "n": 60,
+          "p50": 0.8,
+          "p95": 6.1,
+          "p99": 8.1,
+          "avgBytes": 25
+        },
+        "publish": {
+          "n": 60,
+          "p50": 1,
+          "p95": 5.2,
+          "p99": 29.2,
+          "avgBytes": 21
+        },
+        "reserve": {
+          "n": 60,
+          "p50": 2.1,
+          "p95": 6.2,
+          "p99": 13.2,
+          "avgBytes": 1571
+        },
+        "respond": {
+          "n": 60,
+          "p50": 1.2,
+          "p95": 3.6,
+          "p99": 19.8,
+          "avgBytes": 15
+        },
+        "search": {
+          "n": 900,
+          "p50": 4.4,
+          "p95": 9.1,
+          "p99": 17.6,
+          "avgBytes": 16430
+        },
+        "services": {
+          "n": 600,
+          "p50": 3,
+          "p95": 7.3,
+          "p99": 15.8,
+          "avgBytes": 7265
+        },
+        "state": {
+          "n": 600,
+          "p50": 1.1,
+          "p95": 4,
+          "p99": 17.7,
+          "avgBytes": 2177
+        },
+        "upload": {
+          "n": 60,
+          "p50": 2.9,
+          "p95": 5.5,
+          "p99": 8.6,
+          "avgBytes": 176
+        }
+      },
+      "counts": {
+        "tasks": 2401,
+        "messages": 14707,
+        "ledger": 5005,
+        "deals": 901,
+        "deal_events": 4505,
+        "chats": 1401,
+        "offers": 901,
+        "files": 901,
+        "file_chunks": 901,
+        "rl": 24,
+        "ops_events": 0,
+        "security_events": 23,
+        "sessions": 1023,
+        "notifications": 5406
+      },
+      "metrics": {
+        "event": "rf_status",
+        "uptimeSec": 450,
+        "ready": true,
+        "active": 0,
+        "uploads": 0,
+        "peak": 2,
+        "completed": 97210,
+        "failed": 0,
+        "rejected": 0,
+        "limited": 0,
+        "alarmErrors": 0,
+        "alarmFailed": false,
+        "slow": 0,
+        "maxMs": 63,
+        "rssMiB": 75,
+        "alarmJobErrors": 0
+      },
+      "bytes": 11530240,
+      "wal": 4223032
+    },
+    {
+      "name": "window16",
+      "vu": 1000,
+      "interval": 5000,
+      "cycles": 6,
+      "ms": 30001,
+      "peak": 13,
+      "requests": 6480,
+      "rps": 216,
+      "p50": 2.9,
+      "p95": 8.2,
+      "p99": 20.3,
+      "lag95": 0.2,
+      "errors": 0,
+      "timeouts": 0,
+      "failures": 0,
+      "cpu": 57.5,
+      "rss": 77.2,
+      "byType": {
+        "accept": {
+          "n": 60,
+          "p50": 1.6,
+          "p95": 7.3,
+          "p99": 16.2,
+          "avgBytes": 2188
+        },
+        "chat": {
+          "n": 600,
+          "p50": 1.4,
+          "p95": 8,
+          "p99": 18.1,
+          "avgBytes": 4724.4
+        },
+        "choose": {
+          "n": 60,
+          "p50": 1.3,
+          "p95": 5.4,
+          "p99": 11,
+          "avgBytes": 24
+        },
+        "deliver": {
+          "n": 60,
+          "p50": 1.4,
+          "p95": 9.6,
+          "p99": 13.5,
+          "avgBytes": 2190
+        },
+        "feed": {
+          "n": 1739,
+          "p50": 3.2,
+          "p95": 8.7,
+          "p99": 21.6,
+          "avgBytes": 16547.9
+        },
+        "file": {
+          "n": 300,
+          "p50": 0.7,
+          "p95": 5.4,
+          "p99": 18.1,
+          "avgBytes": 3008
+        },
+        "filter": {
+          "n": 900,
+          "p50": 2.9,
+          "p95": 7.7,
+          "p99": 17.8,
+          "avgBytes": 16527.3
+        },
+        "login": {
+          "n": 1,
+          "p50": 20.1,
+          "p95": 20.1,
+          "p99": 20.1,
+          "avgBytes": 202
+        },
+        "message": {
+          "n": 360,
+          "p50": 1.8,
+          "p95": 7.6,
+          "p99": 26.6,
+          "avgBytes": 4755.7
+        },
+        "offer": {
+          "n": 60,
+          "p50": 0.8,
+          "p95": 4.2,
+          "p99": 12.5,
+          "avgBytes": 25
+        },
+        "publish": {
+          "n": 60,
+          "p50": 0.9,
+          "p95": 2.3,
+          "p99": 4.8,
+          "avgBytes": 21
+        },
+        "reserve": {
+          "n": 60,
+          "p50": 2.2,
+          "p95": 8.6,
+          "p99": 12.6,
+          "avgBytes": 1571
+        },
+        "respond": {
+          "n": 60,
+          "p50": 1.1,
+          "p95": 3.5,
+          "p99": 8.5,
+          "avgBytes": 15
+        },
+        "search": {
+          "n": 900,
+          "p50": 4.6,
+          "p95": 10.9,
+          "p99": 24,
+          "avgBytes": 16430
+        },
+        "services": {
+          "n": 600,
+          "p50": 3.1,
+          "p95": 7.5,
+          "p99": 20.1,
+          "avgBytes": 7265
+        },
+        "state": {
+          "n": 600,
+          "p50": 1.2,
+          "p95": 6.2,
+          "p99": 19.8,
+          "avgBytes": 2177
+        },
+        "upload": {
+          "n": 60,
+          "p50": 2.4,
+          "p95": 5.2,
+          "p99": 7.4,
+          "avgBytes": 176
+        }
+      },
+      "counts": {
+        "tasks": 2461,
+        "messages": 15487,
+        "ledger": 5305,
+        "deals": 961,
+        "deal_events": 4805,
+        "chats": 1461,
+        "offers": 961,
+        "files": 961,
+        "file_chunks": 961,
+        "rl": 25,
+        "ops_events": 0,
+        "security_events": 24,
+        "sessions": 1024,
+        "notifications": 5766
+      },
+      "metrics": {
+        "event": "rf_status",
+        "uptimeSec": 480,
+        "ready": true,
+        "active": 0,
+        "uploads": 0,
+        "peak": 2,
+        "completed": 103690,
+        "failed": 0,
+        "rejected": 0,
+        "limited": 0,
+        "alarmErrors": 0,
+        "alarmFailed": false,
+        "slow": 0,
+        "maxMs": 63,
+        "rssMiB": 75,
+        "alarmJobErrors": 0
+      },
+      "bytes": 12165120,
+      "wal": 4223032
+    },
+    {
+      "name": "window17",
+      "vu": 1000,
+      "interval": 5000,
+      "cycles": 6,
+      "ms": 30000,
+      "peak": 16,
+      "requests": 6480,
+      "rps": 216,
+      "p50": 2.6,
+      "p95": 6.9,
+      "p99": 16.1,
+      "lag95": 0.1,
+      "errors": 0,
+      "timeouts": 0,
+      "failures": 0,
+      "cpu": 52.7,
+      "rss": 76.5,
+      "byType": {
+        "accept": {
+          "n": 60,
+          "p50": 1.5,
+          "p95": 5.7,
+          "p99": 19,
+          "avgBytes": 2189.1
+        },
+        "chat": {
+          "n": 600,
+          "p50": 1.2,
+          "p95": 5.7,
+          "p99": 17,
+          "avgBytes": 5289
+        },
+        "choose": {
+          "n": 60,
+          "p50": 1.3,
+          "p95": 6.4,
+          "p99": 11.1,
+          "avgBytes": 24.4
+        },
+        "deliver": {
+          "n": 60,
+          "p50": 1.3,
+          "p95": 3.4,
+          "p99": 6.3,
+          "avgBytes": 2191.1
+        },
+        "feed": {
+          "n": 1738,
+          "p50": 2.9,
+          "p95": 6.8,
+          "p99": 15.5,
+          "avgBytes": 16547.5
+        },
+        "file": {
+          "n": 300,
+          "p50": 0.6,
+          "p95": 6.8,
+          "p99": 16.5,
+          "avgBytes": 3008
+        },
+        "filter": {
+          "n": 900,
+          "p50": 2.6,
+          "p95": 7.8,
+          "p99": 16.2,
+          "avgBytes": 16527.3
+        },
+        "login": {
+          "n": 2,
+          "p50": 12.9,
+          "p95": 17.9,
+          "p99": 17.9,
+          "avgBytes": 199
+        },
+        "message": {
+          "n": 360,
+          "p50": 1.7,
+          "p95": 5.8,
+          "p99": 12.9,
+          "avgBytes": 5314.8
+        },
+        "offer": {
+          "n": 60,
+          "p50": 0.8,
+          "p95": 3.3,
+          "p99": 7.6,
+          "avgBytes": 25.4
+        },
+        "publish": {
+          "n": 60,
+          "p50": 0.9,
+          "p95": 3.7,
+          "p99": 32.2,
+          "avgBytes": 21
+        },
+        "reserve": {
+          "n": 60,
+          "p50": 1.9,
+          "p95": 6.6,
+          "p99": 11.8,
+          "avgBytes": 1571.7
+        },
+        "respond": {
+          "n": 60,
+          "p50": 1,
+          "p95": 3.1,
+          "p99": 10.4,
+          "avgBytes": 15
+        },
+        "search": {
+          "n": 900,
+          "p50": 4.2,
+          "p95": 8.5,
+          "p99": 21.6,
+          "avgBytes": 16430
+        },
+        "services": {
+          "n": 600,
+          "p50": 2.8,
+          "p95": 6.2,
+          "p99": 16.6,
+          "avgBytes": 7265
+        },
+        "state": {
+          "n": 600,
+          "p50": 1.1,
+          "p95": 4.8,
+          "p99": 11.3,
+          "avgBytes": 2177
+        },
+        "upload": {
+          "n": 60,
+          "p50": 3,
+          "p95": 7.2,
+          "p99": 10.8,
+          "avgBytes": 176.4
+        }
+      },
+      "counts": {
+        "tasks": 2521,
+        "messages": 16267,
+        "ledger": 5605,
+        "deals": 1021,
+        "deal_events": 5105,
+        "chats": 1521,
+        "offers": 1021,
+        "files": 1021,
+        "file_chunks": 1021,
+        "rl": 27,
+        "ops_events": 0,
+        "security_events": 26,
+        "sessions": 1026,
+        "notifications": 6126
+      },
+      "metrics": {
+        "event": "rf_status",
+        "uptimeSec": 510,
+        "ready": true,
+        "active": 0,
+        "uploads": 0,
+        "peak": 2,
+        "completed": 110170,
+        "failed": 0,
+        "rejected": 0,
+        "limited": 0,
+        "alarmErrors": 0,
+        "alarmFailed": false,
+        "slow": 0,
+        "maxMs": 68,
+        "rssMiB": 73,
+        "alarmJobErrors": 0
+      },
+      "bytes": 12808192,
+      "wal": 4223032
+    },
+    {
+      "name": "window18",
+      "vu": 1000,
+      "interval": 5000,
+      "cycles": 6,
+      "ms": 30009,
+      "peak": 7,
+      "requests": 6480,
+      "rps": 215.9,
+      "p50": 3.2,
+      "p95": 8.3,
+      "p99": 16.4,
+      "lag95": 0.1,
+      "errors": 0,
+      "timeouts": 0,
+      "failures": 0,
+      "cpu": 61.3,
+      "rss": 76.8,
+      "byType": {
+        "accept": {
+          "n": 60,
+          "p50": 1.8,
+          "p95": 10.4,
+          "p99": 12.9,
+          "avgBytes": 2191.5
+        },
+        "chat": {
+          "n": 600,
+          "p50": 1.5,
+          "p95": 7.4,
+          "p99": 15.7,
+          "avgBytes": 5331.4
+        },
+        "choose": {
+          "n": 60,
+          "p50": 1.4,
+          "p95": 5.8,
+          "p99": 7.5,
+          "avgBytes": 25
+        },
+        "deliver": {
+          "n": 60,
+          "p50": 1.7,
+          "p95": 9.1,
+          "p99": 15.8,
+          "avgBytes": 2193.5
+        },
+        "feed": {
+          "n": 1739,
+          "p50": 3.5,
+          "p95": 7.9,
+          "p99": 15.2,
+          "avgBytes": 16547.9
+        },
+        "file": {
+          "n": 300,
+          "p50": 0.8,
+          "p95": 8.9,
+          "p99": 13.7,
+          "avgBytes": 3008
+        },
+        "filter": {
+          "n": 900,
+          "p50": 3.1,
+          "p95": 7.7,
+          "p99": 15.7,
+          "avgBytes": 16527.3
+        },
+        "login": {
+          "n": 1,
+          "p50": 14.1,
+          "p95": 14.1,
+          "p99": 14.1,
+          "avgBytes": 196
+        },
+        "message": {
+          "n": 360,
+          "p50": 2,
+          "p95": 8.1,
+          "p99": 21.1,
+          "avgBytes": 6186.1
+        },
+        "offer": {
+          "n": 60,
+          "p50": 0.8,
+          "p95": 3.5,
+          "p99": 5.5,
+          "avgBytes": 26
+        },
+        "publish": {
+          "n": 60,
+          "p50": 1,
+          "p95": 2.6,
+          "p99": 3.3,
+          "avgBytes": 21
+        },
+        "reserve": {
+          "n": 60,
+          "p50": 2.4,
+          "p95": 8.6,
+          "p99": 15.7,
+          "avgBytes": 1573
+        },
+        "respond": {
+          "n": 60,
+          "p50": 1.2,
+          "p95": 3.3,
+          "p99": 7.6,
+          "avgBytes": 15
+        },
+        "search": {
+          "n": 900,
+          "p50": 4.9,
+          "p95": 10.3,
+          "p99": 19,
+          "avgBytes": 16430
+        },
+        "services": {
+          "n": 600,
+          "p50": 3.1,
+          "p95": 8.4,
+          "p99": 19.3,
+          "avgBytes": 7265
+        },
+        "state": {
+          "n": 600,
+          "p50": 1.3,
+          "p95": 4.9,
+          "p99": 13.1,
+          "avgBytes": 2177
+        },
+        "upload": {
+          "n": 60,
+          "p50": 3,
+          "p95": 7.3,
+          "p99": 10.8,
+          "avgBytes": 177
+        }
+      },
+      "counts": {
+        "tasks": 2581,
+        "messages": 17047,
+        "ledger": 5905,
+        "deals": 1081,
+        "deal_events": 5405,
+        "chats": 1581,
+        "offers": 1081,
+        "files": 1081,
+        "file_chunks": 1081,
+        "rl": 28,
+        "ops_events": 0,
+        "security_events": 27,
+        "sessions": 1027,
+        "notifications": 6486
+      },
+      "metrics": {
+        "event": "rf_status",
+        "uptimeSec": 540,
+        "ready": true,
+        "active": 0,
+        "uploads": 0,
+        "peak": 2,
+        "completed": 116650,
+        "failed": 0,
+        "rejected": 0,
+        "limited": 0,
+        "alarmErrors": 0,
+        "alarmFailed": false,
+        "slow": 0,
+        "maxMs": 68,
+        "rssMiB": 74,
+        "alarmJobErrors": 0
+      },
+      "bytes": 13438976,
+      "wal": 4223032
+    },
+    {
+      "name": "window19",
+      "vu": 1000,
+      "interval": 5000,
+      "cycles": 6,
+      "ms": 30001,
+      "peak": 27,
+      "requests": 6480,
+      "rps": 216,
+      "p50": 2.9,
+      "p95": 10.1,
+      "p99": 49.6,
+      "lag95": 0.2,
+      "errors": 0,
+      "timeouts": 0,
+      "failures": 0,
+      "cpu": 58.4,
+      "rss": 76.4,
+      "byType": {
+        "accept": {
+          "n": 60,
+          "p50": 1.4,
+          "p95": 7.2,
+          "p99": 12.1,
+          "avgBytes": 2192
+        },
+        "chat": {
+          "n": 600,
+          "p50": 1.3,
+          "p95": 10.3,
+          "p99": 55.8,
+          "avgBytes": 5332.9
+        },
+        "choose": {
+          "n": 60,
+          "p50": 1.4,
+          "p95": 8.1,
+          "p99": 47.6,
+          "avgBytes": 25
+        },
+        "deliver": {
+          "n": 60,
+          "p50": 1.4,
+          "p95": 6.7,
+          "p99": 15,
+          "avgBytes": 2194
+        },
+        "feed": {
+          "n": 1738,
+          "p50": 3.2,
+          "p95": 9.8,
+          "p99": 51.1,
+          "avgBytes": 16547.6
+        },
+        "file": {
+          "n": 300,
+          "p50": 0.6,
+          "p95": 6.1,
+          "p99": 28.2,
+          "avgBytes": 3008
+        },
+        "filter": {
+          "n": 900,
+          "p50": 2.9,
+          "p95": 10.7,
+          "p99": 46.5,
+          "avgBytes": 16527.7
+        },
+        "login": {
+          "n": 2,
+          "p50": 18.7,
+          "p95": 28.7,
+          "p99": 28.7,
+          "avgBytes": 199
+        },
+        "message": {
+          "n": 360,
+          "p50": 1.9,
+          "p95": 9.5,
+          "p99": 38.9,
+          "avgBytes": 6256
+        },
+        "offer": {
+          "n": 60,
+          "p50": 0.9,
+          "p95": 8.7,
+          "p99": 49.6,
+          "avgBytes": 26
+        },
+        "publish": {
+          "n": 60,
+          "p50": 0.9,
+          "p95": 12,
+          "p99": 117.9,
+          "avgBytes": 21
+        },
+        "reserve": {
+          "n": 60,
+          "p50": 2.2,
+          "p95": 9,
+          "p99": 61.3,
+          "avgBytes": 1573
+        },
+        "respond": {
+          "n": 60,
+          "p50": 1.1,
+          "p95": 14.7,
+          "p99": 68.9,
+          "avgBytes": 15
+        },
+        "search": {
+          "n": 900,
+          "p50": 4.5,
+          "p95": 12.4,
+          "p99": 52.1,
+          "avgBytes": 16430
+        },
+        "services": {
+          "n": 600,
+          "p50": 3,
+          "p95": 9.9,
+          "p99": 36,
+          "avgBytes": 7265
+        },
+        "state": {
+          "n": 600,
+          "p50": 1.2,
+          "p95": 7.6,
+          "p99": 49.6,
+          "avgBytes": 2177
+        },
+        "upload": {
+          "n": 60,
+          "p50": 2.9,
+          "p95": 5.3,
+          "p99": 15.2,
+          "avgBytes": 177
+        }
+      },
+      "counts": {
+        "tasks": 2641,
+        "messages": 17827,
+        "ledger": 6205,
+        "deals": 1141,
+        "deal_events": 5705,
+        "chats": 1641,
+        "offers": 1141,
+        "files": 1141,
+        "file_chunks": 1141,
+        "rl": 30,
+        "ops_events": 0,
+        "security_events": 29,
+        "sessions": 1029,
+        "notifications": 6846
+      },
+      "metrics": {
+        "event": "rf_status",
+        "uptimeSec": 570,
+        "ready": true,
+        "active": 0,
+        "uploads": 0,
+        "peak": 2,
+        "completed": 123130,
+        "failed": 0,
+        "rejected": 0,
+        "limited": 0,
+        "alarmErrors": 0,
+        "alarmFailed": false,
+        "slow": 0,
+        "maxMs": 130,
+        "rssMiB": 73,
+        "alarmJobErrors": 0
+      },
+      "bytes": 14094336,
+      "wal": 4223032
+    },
+    {
+      "name": "window20",
+      "vu": 1000,
+      "interval": 5000,
+      "cycles": 6,
+      "ms": 30000,
+      "peak": 28,
+      "requests": 6480,
+      "rps": 216,
+      "p50": 3.4,
+      "p95": 19.2,
+      "p99": 71.4,
+      "lag95": 0.1,
+      "errors": 0,
+      "timeouts": 0,
+      "failures": 0,
+      "cpu": 64.5,
+      "rss": 77.3,
+      "byType": {
+        "accept": {
+          "n": 60,
+          "p50": 1.6,
+          "p95": 10.8,
+          "p99": 53.1,
+          "avgBytes": 2192
+        },
+        "chat": {
+          "n": 600,
+          "p50": 1.6,
+          "p95": 17.5,
+          "p99": 80.2,
+          "avgBytes": 5333.8
+        },
+        "choose": {
+          "n": 60,
+          "p50": 1.4,
+          "p95": 13.9,
+          "p99": 53.8,
+          "avgBytes": 25
+        },
+        "deliver": {
+          "n": 60,
+          "p50": 1.6,
+          "p95": 14.9,
+          "p99": 70.3,
+          "avgBytes": 2194
+        },
+        "feed": {
+          "n": 1739,
+          "p50": 3.7,
+          "p95": 20.6,
+          "p99": 71.4,
+          "avgBytes": 16548.1
+        },
+        "file": {
+          "n": 300,
+          "p50": 0.7,
+          "p95": 16.2,
+          "p99": 54.9,
+          "avgBytes": 3008
+        },
+        "filter": {
+          "n": 900,
+          "p50": 3.3,
+          "p95": 19.2,
+          "p99": 70.8,
+          "avgBytes": 16527.8
+        },
+        "login": {
+          "n": 1,
+          "p50": 13.7,
+          "p95": 13.7,
+          "p99": 13.7,
+          "avgBytes": 202
+        },
+        "message": {
+          "n": 360,
+          "p50": 2.4,
+          "p95": 15.8,
+          "p99": 88,
+          "avgBytes": 6257.3
+        },
+        "offer": {
+          "n": 60,
+          "p50": 0.9,
+          "p95": 11.6,
+          "p99": 54.4,
+          "avgBytes": 26
+        },
+        "publish": {
+          "n": 60,
+          "p50": 1,
+          "p95": 7.7,
+          "p99": 45.8,
+          "avgBytes": 21
+        },
+        "reserve": {
+          "n": 60,
+          "p50": 2.6,
+          "p95": 12.9,
+          "p99": 36.9,
+          "avgBytes": 1573
+        },
+        "respond": {
+          "n": 60,
+          "p50": 1.2,
+          "p95": 13.6,
+          "p99": 63.1,
+          "avgBytes": 15
+        },
+        "search": {
+          "n": 900,
+          "p50": 5,
+          "p95": 20.9,
+          "p99": 70.6,
+          "avgBytes": 16430
+        },
+        "services": {
+          "n": 600,
+          "p50": 3.3,
+          "p95": 19.6,
+          "p99": 80.3,
+          "avgBytes": 7265
+        },
+        "state": {
+          "n": 600,
+          "p50": 1.3,
+          "p95": 16,
+          "p99": 61.2,
+          "avgBytes": 2177
+        },
+        "upload": {
+          "n": 60,
+          "p50": 3.2,
+          "p95": 12.1,
+          "p99": 35,
+          "avgBytes": 177
+        }
+      },
+      "counts": {
+        "tasks": 2701,
+        "messages": 18607,
+        "ledger": 6505,
+        "deals": 1201,
+        "deal_events": 6005,
+        "chats": 1701,
+        "offers": 1201,
+        "files": 1201,
+        "file_chunks": 1201,
+        "rl": 31,
+        "ops_events": 0,
+        "security_events": 30,
+        "sessions": 1030,
+        "notifications": 7206
+      },
+      "metrics": {
+        "event": "rf_status",
+        "uptimeSec": 600,
+        "ready": true,
+        "active": 0,
+        "uploads": 0,
+        "peak": 2,
+        "completed": 129610,
+        "failed": 0,
+        "rejected": 0,
+        "limited": 0,
+        "alarmErrors": 0,
+        "alarmFailed": false,
+        "slow": 0,
+        "maxMs": 130,
+        "rssMiB": 75,
+        "alarmJobErrors": 0
+      },
+      "bytes": 14729216,
+      "wal": 4223032
+    },
+    {
+      "name": "window21",
+      "vu": 1000,
+      "interval": 5000,
+      "cycles": 6,
+      "ms": 30001,
+      "peak": 10,
+      "requests": 6480,
+      "rps": 216,
+      "p50": 2.9,
+      "p95": 7.2,
+      "p99": 19.4,
+      "lag95": 0.2,
+      "errors": 0,
+      "timeouts": 0,
+      "failures": 0,
+      "cpu": 57.8,
+      "rss": 77.9,
+      "byType": {
+        "accept": {
+          "n": 60,
+          "p50": 1.4,
+          "p95": 4.8,
+          "p99": 6.9,
+          "avgBytes": 2192
+        },
+        "chat": {
+          "n": 600,
+          "p50": 1.4,
+          "p95": 5,
+          "p99": 17,
+          "avgBytes": 5375.9
+        },
+        "choose": {
+          "n": 60,
+          "p50": 1.3,
+          "p95": 4.8,
+          "p99": 7.9,
+          "avgBytes": 25
+        },
+        "deliver": {
+          "n": 60,
+          "p50": 1.4,
+          "p95": 4.8,
+          "p99": 11,
+          "avgBytes": 2194
+        },
+        "feed": {
+          "n": 1738,
+          "p50": 3.3,
+          "p95": 7,
+          "p99": 17.9,
+          "avgBytes": 16547.6
+        },
+        "file": {
+          "n": 300,
+          "p50": 0.6,
+          "p95": 4.3,
+          "p99": 10,
+          "avgBytes": 3008
+        },
+        "filter": {
+          "n": 900,
+          "p50": 3,
+          "p95": 7.5,
+          "p99": 19.5,
+          "avgBytes": 16527.3
+        },
+        "login": {
+          "n": 2,
+          "p50": 15.6,
+          "p95": 27,
+          "p99": 27,
+          "avgBytes": 199
+        },
+        "message": {
+          "n": 360,
+          "p50": 1.9,
+          "p95": 6.2,
+          "p99": 19.9,
+          "avgBytes": 6258.9
+        },
+        "offer": {
+          "n": 60,
+          "p50": 0.8,
+          "p95": 4.4,
+          "p99": 7.8,
+          "avgBytes": 26
+        },
+        "publish": {
+          "n": 60,
+          "p50": 1,
+          "p95": 8.4,
+          "p99": 25,
+          "avgBytes": 21
+        },
+        "reserve": {
+          "n": 60,
+          "p50": 2.3,
+          "p95": 7.9,
+          "p99": 11.5,
+          "avgBytes": 1573
+        },
+        "respond": {
+          "n": 60,
+          "p50": 1.1,
+          "p95": 6.5,
+          "p99": 12.2,
+          "avgBytes": 15
+        },
+        "search": {
+          "n": 900,
+          "p50": 4.6,
+          "p95": 8.8,
+          "p99": 22.5,
+          "avgBytes": 16430
+        },
+        "services": {
+          "n": 600,
+          "p50": 3,
+          "p95": 6.7,
+          "p99": 18.7,
+          "avgBytes": 7265
+        },
+        "state": {
+          "n": 600,
+          "p50": 1.1,
+          "p95": 4.5,
+          "p99": 13.4,
+          "avgBytes": 2177
+        },
+        "upload": {
+          "n": 60,
+          "p50": 2.9,
+          "p95": 5.6,
+          "p99": 8.8,
+          "avgBytes": 177
+        }
+      },
+      "counts": {
+        "tasks": 2761,
+        "messages": 19387,
+        "ledger": 6805,
+        "deals": 1261,
+        "deal_events": 6305,
+        "chats": 1761,
+        "offers": 1261,
+        "files": 1261,
+        "file_chunks": 1261,
+        "rl": 33,
+        "ops_events": 0,
+        "security_events": 32,
+        "sessions": 1032,
+        "notifications": 7566
+      },
+      "metrics": {
+        "event": "rf_status",
+        "uptimeSec": 630,
+        "ready": true,
+        "active": 0,
+        "uploads": 0,
+        "peak": 2,
+        "completed": 136090,
+        "failed": 0,
+        "rejected": 0,
+        "limited": 0,
+        "alarmErrors": 0,
+        "alarmFailed": false,
+        "slow": 0,
+        "maxMs": 130,
+        "rssMiB": 76,
+        "alarmJobErrors": 0
+      },
+      "bytes": 15360000,
+      "wal": 4223032
+    },
+    {
+      "name": "window22",
+      "vu": 1000,
+      "interval": 5000,
+      "cycles": 6,
+      "ms": 30001,
+      "peak": 13,
+      "requests": 6480,
+      "rps": 216,
+      "p50": 2.8,
+      "p95": 7.6,
+      "p99": 21.5,
+      "lag95": 0.1,
+      "errors": 0,
+      "timeouts": 0,
+      "failures": 0,
+      "cpu": 55.4,
+      "rss": 77.3,
+      "byType": {
+        "accept": {
+          "n": 60,
+          "p50": 1.5,
+          "p95": 6.7,
+          "p99": 7.4,
+          "avgBytes": 2192
+        },
+        "chat": {
+          "n": 600,
+          "p50": 1.3,
+          "p95": 6.7,
+          "p99": 21.5,
+          "avgBytes": 5711.9
+        },
+        "choose": {
+          "n": 60,
+          "p50": 1.3,
+          "p95": 7.2,
+          "p99": 13.7,
+          "avgBytes": 25
+        },
+        "deliver": {
+          "n": 60,
+          "p50": 1.4,
+          "p95": 4.7,
+          "p99": 10.7,
+          "avgBytes": 2194
+        },
+        "feed": {
+          "n": 1739,
+          "p50": 3.1,
+          "p95": 7.4,
+          "p99": 23.7,
+          "avgBytes": 16548
+        },
+        "file": {
+          "n": 300,
+          "p50": 0.6,
+          "p95": 6,
+          "p99": 14.3,
+          "avgBytes": 3008
+        },
+        "filter": {
+          "n": 900,
+          "p50": 2.9,
+          "p95": 7.5,
+          "p99": 24.4,
+          "avgBytes": 16527.3
+        },
+        "login": {
+          "n": 1,
+          "p50": 13.5,
+          "p95": 13.5,
+          "p99": 13.5,
+          "avgBytes": 196
+        },
+        "message": {
+          "n": 360,
+          "p50": 1.7,
+          "p95": 6.1,
+          "p99": 16.2,
+          "avgBytes": 6258.8
+        },
+        "offer": {
+          "n": 60,
+          "p50": 0.8,
+          "p95": 2.8,
+          "p99": 42.2,
+          "avgBytes": 26
+        },
+        "publish": {
+          "n": 60,
+          "p50": 0.8,
+          "p95": 4.7,
+          "p99": 22,
+          "avgBytes": 21
+        },
+        "reserve": {
+          "n": 60,
+          "p50": 2.1,
+          "p95": 6.8,
+          "p99": 11.6,
+          "avgBytes": 1573
+        },
+        "respond": {
+          "n": 60,
+          "p50": 1,
+          "p95": 4.9,
+          "p99": 70.1,
+          "avgBytes": 15
+        },
+        "search": {
+          "n": 900,
+          "p50": 4.3,
+          "p95": 10,
+          "p99": 18.7,
+          "avgBytes": 16430
+        },
+        "services": {
+          "n": 600,
+          "p50": 2.8,
+          "p95": 6.8,
+          "p99": 21.4,
+          "avgBytes": 7265
+        },
+        "state": {
+          "n": 600,
+          "p50": 1.1,
+          "p95": 4.4,
+          "p99": 19.2,
+          "avgBytes": 2177
+        },
+        "upload": {
+          "n": 60,
+          "p50": 3.1,
+          "p95": 5.9,
+          "p99": 8.3,
+          "avgBytes": 177
+        }
+      },
+      "counts": {
+        "tasks": 2821,
+        "messages": 20167,
+        "ledger": 7105,
+        "deals": 1321,
+        "deal_events": 6605,
+        "chats": 1821,
+        "offers": 1321,
+        "files": 1321,
+        "file_chunks": 1321,
+        "rl": 34,
+        "ops_events": 0,
+        "security_events": 33,
+        "sessions": 1033,
+        "notifications": 7926
+      },
+      "metrics": {
+        "event": "rf_status",
+        "uptimeSec": 660,
+        "ready": true,
+        "active": 0,
+        "uploads": 0,
+        "peak": 2,
+        "completed": 142570,
+        "failed": 0,
+        "rejected": 0,
+        "limited": 0,
+        "alarmErrors": 0,
+        "alarmFailed": false,
+        "slow": 0,
+        "maxMs": 130,
+        "rssMiB": 75,
+        "alarmJobErrors": 0
+      },
+      "bytes": 15990784,
+      "wal": 4223032
+    },
+    {
+      "name": "window23",
+      "vu": 1000,
+      "interval": 5000,
+      "cycles": 6,
+      "ms": 30005,
+      "peak": 8,
+      "requests": 6480,
+      "rps": 216,
+      "p50": 3.6,
+      "p95": 10.4,
+      "p99": 22.4,
+      "lag95": 0.2,
+      "errors": 0,
+      "timeouts": 0,
+      "failures": 0,
+      "cpu": 67.1,
+      "rss": 77.3,
+      "byType": {
+        "accept": {
+          "n": 60,
+          "p50": 2.3,
+          "p95": 8.7,
+          "p99": 21.5,
+          "avgBytes": 2192
+        },
+        "chat": {
+          "n": 600,
+          "p50": 1.9,
+          "p95": 10.2,
+          "p99": 22.4,
+          "avgBytes": 6047.8
+        },
+        "choose": {
+          "n": 60,
+          "p50": 1.5,
+          "p95": 7.7,
+          "p99": 11.3,
+          "avgBytes": 25
+        },
+        "deliver": {
+          "n": 60,
+          "p50": 1.9,
+          "p95": 8.7,
+          "p99": 16.7,
+          "avgBytes": 2194
+        },
+        "feed": {
+          "n": 1738,
+          "p50": 3.9,
+          "p95": 10.5,
+          "p99": 23.8,
+          "avgBytes": 16547.6
+        },
+        "file": {
+          "n": 300,
+          "p50": 0.8,
+          "p95": 7.8,
+          "p99": 20.2,
+          "avgBytes": 3008
+        },
+        "filter": {
+          "n": 900,
+          "p50": 3.6,
+          "p95": 10.4,
+          "p99": 21.2,
+          "avgBytes": 16527.6
+        },
+        "login": {
+          "n": 2,
+          "p50": 28.6,
+          "p95": 29.6,
+          "p99": 29.6,
+          "avgBytes": 199
+        },
+        "message": {
+          "n": 360,
+          "p50": 2.4,
+          "p95": 10.9,
+          "p99": 20.2,
+          "avgBytes": 6454.9
+        },
+        "offer": {
+          "n": 60,
+          "p50": 1,
+          "p95": 6,
+          "p99": 10.1,
+          "avgBytes": 26
+        },
+        "publish": {
+          "n": 60,
+          "p50": 1.1,
+          "p95": 4.8,
+          "p99": 12,
+          "avgBytes": 21
+        },
+        "reserve": {
+          "n": 60,
+          "p50": 4.1,
+          "p95": 9.2,
+          "p99": 13,
+          "avgBytes": 1573
+        },
+        "respond": {
+          "n": 60,
+          "p50": 1.4,
+          "p95": 3.8,
+          "p99": 8.6,
+          "avgBytes": 15
+        },
+        "search": {
+          "n": 900,
+          "p50": 5.3,
+          "p95": 12.4,
+          "p99": 23.9,
+          "avgBytes": 16430
+        },
+        "services": {
+          "n": 600,
+          "p50": 3.5,
+          "p95": 11.2,
+          "p99": 24.3,
+          "avgBytes": 7265
+        },
+        "state": {
+          "n": 600,
+          "p50": 1.4,
+          "p95": 8,
+          "p99": 17.2,
+          "avgBytes": 2177
+        },
+        "upload": {
+          "n": 60,
+          "p50": 2.9,
+          "p95": 6.9,
+          "p99": 13.4,
+          "avgBytes": 177
+        }
+      },
+      "counts": {
+        "tasks": 2881,
+        "messages": 20947,
+        "ledger": 7405,
+        "deals": 1381,
+        "deal_events": 6905,
+        "chats": 1881,
+        "offers": 1381,
+        "files": 1381,
+        "file_chunks": 1381,
+        "rl": 36,
+        "ops_events": 0,
+        "security_events": 35,
+        "sessions": 1035,
+        "notifications": 8286
+      },
+      "metrics": {
+        "event": "rf_status",
+        "uptimeSec": 690,
+        "ready": true,
+        "active": 0,
+        "uploads": 0,
+        "peak": 2,
+        "completed": 149050,
+        "failed": 0,
+        "rejected": 0,
+        "limited": 0,
+        "alarmErrors": 0,
+        "alarmFailed": false,
+        "slow": 0,
+        "maxMs": 130,
+        "rssMiB": 76,
+        "alarmJobErrors": 0
+      },
+      "bytes": 16662528,
+      "wal": 4223032
+    },
+    {
+      "name": "window24",
+      "vu": 1000,
+      "interval": 5000,
+      "cycles": 6,
+      "ms": 30000,
+      "peak": 17,
+      "requests": 6480,
+      "rps": 216,
+      "p50": 3.8,
+      "p95": 17.3,
+      "p99": 43.1,
+      "lag95": 0.3,
+      "errors": 0,
+      "timeouts": 0,
+      "failures": 0,
+      "cpu": 69.1,
+      "rss": 76.8,
+      "byType": {
+        "accept": {
+          "n": 60,
+          "p50": 1.6,
+          "p95": 11.1,
+          "p99": 77.1,
+          "avgBytes": 2192
+        },
+        "chat": {
+          "n": 600,
+          "p50": 1.9,
+          "p95": 14.2,
+          "p99": 38.1,
+          "avgBytes": 6090.4
+        },
+        "choose": {
+          "n": 60,
+          "p50": 1.5,
+          "p95": 7.9,
+          "p99": 13.8,
+          "avgBytes": 25
+        },
+        "deliver": {
+          "n": 60,
+          "p50": 1.7,
+          "p95": 9.6,
+          "p99": 19.1,
+          "avgBytes": 2194
+        },
+        "feed": {
+          "n": 1739,
+          "p50": 4.1,
+          "p95": 17.7,
+          "p99": 44.8,
+          "avgBytes": 16548
+        },
+        "file": {
+          "n": 300,
+          "p50": 0.8,
+          "p95": 13.4,
+          "p99": 28.1,
+          "avgBytes": 3008
+        },
+        "filter": {
+          "n": 900,
+          "p50": 3.8,
+          "p95": 17.5,
+          "p99": 42.4,
+          "avgBytes": 16527.4
+        },
+        "login": {
+          "n": 1,
+          "p50": 16,
+          "p95": 16,
+          "p99": 16,
+          "avgBytes": 202
+        },
+        "message": {
+          "n": 360,
+          "p50": 2.6,
+          "p95": 19.8,
+          "p99": 45.5,
+          "avgBytes": 6944.9
+        },
+        "offer": {
+          "n": 60,
+          "p50": 0.9,
+          "p95": 11.7,
+          "p99": 15.6,
+          "avgBytes": 26
+        },
+        "publish": {
+          "n": 60,
+          "p50": 1.1,
+          "p95": 16,
+          "p99": 34,
+          "avgBytes": 21
+        },
+        "reserve": {
+          "n": 60,
+          "p50": 4.5,
+          "p95": 11,
+          "p99": 14.8,
+          "avgBytes": 1573
+        },
+        "respond": {
+          "n": 60,
+          "p50": 1.3,
+          "p95": 7.8,
+          "p99": 14.2,
+          "avgBytes": 15
+        },
+        "search": {
+          "n": 900,
+          "p50": 5.5,
+          "p95": 18.7,
+          "p99": 47,
+          "avgBytes": 16430
+        },
+        "services": {
+          "n": 600,
+          "p50": 3.7,
+          "p95": 20.3,
+          "p99": 43.2,
+          "avgBytes": 7265
+        },
+        "state": {
+          "n": 600,
+          "p50": 1.4,
+          "p95": 14.2,
+          "p99": 41.5,
+          "avgBytes": 2177
+        },
+        "upload": {
+          "n": 60,
+          "p50": 3,
+          "p95": 7,
+          "p99": 24.4,
+          "avgBytes": 177
+        }
+      },
+      "counts": {
+        "tasks": 2941,
+        "messages": 21727,
+        "ledger": 7705,
+        "deals": 1441,
+        "deal_events": 7205,
+        "chats": 1941,
+        "offers": 1441,
+        "files": 1441,
+        "file_chunks": 1441,
+        "rl": 37,
+        "ops_events": 0,
+        "security_events": 36,
+        "sessions": 1036,
+        "notifications": 8646
+      },
+      "metrics": {
+        "event": "rf_status",
+        "uptimeSec": 720,
+        "ready": true,
+        "active": 0,
+        "uploads": 0,
+        "peak": 2,
+        "completed": 155530,
+        "failed": 0,
+        "rejected": 0,
+        "limited": 0,
+        "alarmErrors": 0,
+        "alarmFailed": false,
+        "slow": 0,
+        "maxMs": 130,
+        "rssMiB": 75,
+        "alarmJobErrors": 0
+      },
+      "bytes": 17199104,
+      "wal": 4223032
+    },
+    {
+      "name": "window25",
+      "vu": 1000,
+      "interval": 5000,
+      "cycles": 6,
+      "ms": 30000,
+      "peak": 8,
+      "requests": 6480,
+      "rps": 216,
+      "p50": 3.3,
+      "p95": 7.7,
+      "p99": 14.4,
+      "lag95": 0.1,
+      "errors": 0,
+      "timeouts": 0,
+      "failures": 0,
+      "cpu": 61.9,
+      "rss": 77.2,
+      "byType": {
+        "accept": {
+          "n": 60,
+          "p50": 1.5,
+          "p95": 5.8,
+          "p99": 14.4,
+          "avgBytes": 2192
+        },
+        "chat": {
+          "n": 600,
+          "p50": 1.5,
+          "p95": 6.3,
+          "p99": 15.5,
+          "avgBytes": 6101.8
+        },
+        "choose": {
+          "n": 60,
+          "p50": 1.3,
+          "p95": 5.5,
+          "p99": 9.8,
+          "avgBytes": 25
+        },
+        "deliver": {
+          "n": 60,
+          "p50": 1.5,
+          "p95": 4.9,
+          "p99": 10.8,
+          "avgBytes": 2194
+        },
+        "feed": {
+          "n": 1738,
+          "p50": 3.6,
+          "p95": 7.7,
+          "p99": 14,
+          "avgBytes": 16547.5
+        },
+        "file": {
+          "n": 300,
+          "p50": 0.7,
+          "p95": 6.7,
+          "p99": 12.9,
+          "avgBytes": 3008
+        },
+        "filter": {
+          "n": 900,
+          "p50": 3.4,
+          "p95": 7.3,
+          "p99": 12.7,
+          "avgBytes": 16527.2
+        },
+        "login": {
+          "n": 2,
+          "p50": 14.1,
+          "p95": 14.8,
+          "p99": 14.8,
+          "avgBytes": 199
+        },
+        "message": {
+          "n": 360,
+          "p50": 2,
+          "p95": 6.8,
+          "p99": 12.6,
+          "avgBytes": 7014.8
+        },
+        "offer": {
+          "n": 60,
+          "p50": 0.9,
+          "p95": 2.4,
+          "p99": 5.4,
+          "avgBytes": 26
+        },
+        "publish": {
+          "n": 60,
+          "p50": 1,
+          "p95": 3.8,
+          "p99": 8.8,
+          "avgBytes": 21
+        },
+        "reserve": {
+          "n": 60,
+          "p50": 2.2,
+          "p95": 9.5,
+          "p99": 12.4,
+          "avgBytes": 1573
+        },
+        "respond": {
+          "n": 60,
+          "p50": 1.1,
+          "p95": 4.7,
+          "p99": 13.5,
+          "avgBytes": 15
+        },
+        "search": {
+          "n": 900,
+          "p50": 5,
+          "p95": 9.7,
+          "p99": 16.8,
+          "avgBytes": 16430
+        },
+        "services": {
+          "n": 600,
+          "p50": 3.1,
+          "p95": 6.5,
+          "p99": 13.6,
+          "avgBytes": 7265
+        },
+        "state": {
+          "n": 600,
+          "p50": 1.3,
+          "p95": 4.2,
+          "p99": 10.7,
+          "avgBytes": 2177
+        },
+        "upload": {
+          "n": 60,
+          "p50": 3.4,
+          "p95": 7.4,
+          "p99": 20.9,
+          "avgBytes": 177
+        }
+      },
+      "counts": {
+        "tasks": 3001,
+        "messages": 22507,
+        "ledger": 8005,
+        "deals": 1501,
+        "deal_events": 7505,
+        "chats": 2001,
+        "offers": 1501,
+        "files": 1501,
+        "file_chunks": 1501,
+        "rl": 39,
+        "ops_events": 0,
+        "security_events": 38,
+        "sessions": 1038,
+        "notifications": 9006
+      },
+      "metrics": {
+        "event": "rf_status",
+        "uptimeSec": 750,
+        "ready": true,
+        "active": 0,
+        "uploads": 0,
+        "peak": 2,
+        "completed": 162010,
+        "failed": 0,
+        "rejected": 0,
+        "limited": 0,
+        "alarmErrors": 0,
+        "alarmFailed": false,
+        "slow": 0,
+        "maxMs": 130,
+        "rssMiB": 75,
+        "alarmJobErrors": 0
+      },
+      "bytes": 17833984,
+      "wal": 4223032
+    },
+    {
+      "name": "window26",
+      "vu": 1000,
+      "interval": 5000,
+      "cycles": 6,
+      "ms": 30003,
+      "peak": 31,
+      "requests": 6480,
+      "rps": 216,
+      "p50": 3.1,
+      "p95": 9.9,
+      "p99": 49.7,
+      "lag95": 0.1,
+      "errors": 0,
+      "timeouts": 0,
+      "failures": 0,
+      "cpu": 60.2,
+      "rss": 76.7,
+      "byType": {
+        "accept": {
+          "n": 60,
+          "p50": 1.5,
+          "p95": 7.3,
+          "p99": 12.4,
+          "avgBytes": 2191.2
+        },
+        "chat": {
+          "n": 600,
+          "p50": 1.5,
+          "p95": 10.6,
+          "p99": 43.2,
+          "avgBytes": 6330.9
+        },
+        "choose": {
+          "n": 60,
+          "p50": 1.4,
+          "p95": 4.6,
+          "p99": 26.6,
+          "avgBytes": 25
+        },
+        "deliver": {
+          "n": 60,
+          "p50": 1.3,
+          "p95": 6.8,
+          "p99": 7.4,
+          "avgBytes": 2193.2
+        },
+        "feed": {
+          "n": 1739,
+          "p50": 3.4,
+          "p95": 10.5,
+          "p99": 49.7,
+          "avgBytes": 16547.9
+        },
+        "file": {
+          "n": 300,
+          "p50": 0.6,
+          "p95": 7.3,
+          "p99": 41.3,
+          "avgBytes": 3008
+        },
+        "filter": {
+          "n": 900,
+          "p50": 3.1,
+          "p95": 9.4,
+          "p99": 49.6,
+          "avgBytes": 16527.3
+        },
+        "login": {
+          "n": 1,
+          "p50": 15.4,
+          "p95": 15.4,
+          "p99": 15.4,
+          "avgBytes": 196
+        },
+        "message": {
+          "n": 360,
+          "p50": 1.9,
+          "p95": 8.4,
+          "p99": 51.5,
+          "avgBytes": 7017.1
+        },
+        "offer": {
+          "n": 60,
+          "p50": 0.8,
+          "p95": 3.8,
+          "p99": 27.3,
+          "avgBytes": 26
+        },
+        "publish": {
+          "n": 60,
+          "p50": 1,
+          "p95": 1.8,
+          "p99": 79.8,
+          "avgBytes": 21
+        },
+        "reserve": {
+          "n": 60,
+          "p50": 2.3,
+          "p95": 7.9,
+          "p99": 19.2,
+          "avgBytes": 1573
+        },
+        "respond": {
+          "n": 60,
+          "p50": 1.1,
+          "p95": 4.5,
+          "p99": 19.6,
+          "avgBytes": 15
+        },
+        "search": {
+          "n": 900,
+          "p50": 4.8,
+          "p95": 12.5,
+          "p99": 50.9,
+          "avgBytes": 16430
+        },
+        "services": {
+          "n": 600,
+          "p50": 3.1,
+          "p95": 8.8,
+          "p99": 51.9,
+          "avgBytes": 7265
+        },
+        "state": {
+          "n": 600,
+          "p50": 1.2,
+          "p95": 5.6,
+          "p99": 43.6,
+          "avgBytes": 2177
+        },
+        "upload": {
+          "n": 60,
+          "p50": 3,
+          "p95": 5.1,
+          "p99": 52,
+          "avgBytes": 177
+        }
+      },
+      "counts": {
+        "tasks": 3061,
+        "messages": 23287,
+        "ledger": 8305,
+        "deals": 1561,
+        "deal_events": 7805,
+        "chats": 2061,
+        "offers": 1561,
+        "files": 1561,
+        "file_chunks": 1561,
+        "rl": 40,
+        "ops_events": 0,
+        "security_events": 39,
+        "sessions": 1039,
+        "notifications": 9366
+      },
+      "metrics": {
+        "event": "rf_status",
+        "uptimeSec": 780,
+        "ready": true,
+        "active": 0,
+        "uploads": 0,
+        "peak": 2,
+        "completed": 168490,
+        "failed": 0,
+        "rejected": 0,
+        "limited": 0,
+        "alarmErrors": 0,
+        "alarmFailed": false,
+        "slow": 0,
+        "maxMs": 130,
+        "rssMiB": 74,
+        "alarmJobErrors": 0
+      },
+      "bytes": 18477056,
+      "wal": 4223032
+    },
+    {
+      "name": "window27",
+      "vu": 1000,
+      "interval": 5000,
+      "cycles": 6,
+      "ms": 30000,
+      "peak": 8,
+      "requests": 6480,
+      "rps": 216,
+      "p50": 3,
+      "p95": 6.8,
+      "p99": 12,
+      "lag95": 0.2,
+      "errors": 0,
+      "timeouts": 0,
+      "failures": 0,
+      "cpu": 58.6,
+      "rss": 76.7,
+      "byType": {
+        "accept": {
+          "n": 60,
+          "p50": 1.3,
+          "p95": 7.6,
+          "p99": 12,
+          "avgBytes": 2192
+        },
+        "chat": {
+          "n": 600,
+          "p50": 1.4,
+          "p95": 5.5,
+          "p99": 11.1,
+          "avgBytes": 6734.3
+        },
+        "choose": {
+          "n": 60,
+          "p50": 1.5,
+          "p95": 5.3,
+          "p99": 6.9,
+          "avgBytes": 25
+        },
+        "deliver": {
+          "n": 60,
+          "p50": 1.5,
+          "p95": 5.4,
+          "p99": 8.3,
+          "avgBytes": 2194
+        },
+        "feed": {
+          "n": 1738,
+          "p50": 3.4,
+          "p95": 6.5,
+          "p99": 11.9,
+          "avgBytes": 16547.5
+        },
+        "file": {
+          "n": 300,
+          "p50": 0.6,
+          "p95": 5,
+          "p99": 10.9,
+          "avgBytes": 3008
+        },
+        "filter": {
+          "n": 900,
+          "p50": 3,
+          "p95": 6.8,
+          "p99": 11.5,
+          "avgBytes": 16527.1
+        },
+        "login": {
+          "n": 2,
+          "p50": 14.3,
+          "p95": 22.2,
+          "p99": 22.2,
+          "avgBytes": 199
+        },
+        "message": {
+          "n": 360,
+          "p50": 1.8,
+          "p95": 6.1,
+          "p99": 12.4,
+          "avgBytes": 7090.5
+        },
+        "offer": {
+          "n": 60,
+          "p50": 0.8,
+          "p95": 3.8,
+          "p99": 4.8,
+          "avgBytes": 26
+        },
+        "publish": {
+          "n": 60,
+          "p50": 0.9,
+          "p95": 2.8,
+          "p99": 13,
+          "avgBytes": 21
+        },
+        "reserve": {
+          "n": 60,
+          "p50": 3.6,
+          "p95": 8,
+          "p99": 19.5,
+          "avgBytes": 1573
+        },
+        "respond": {
+          "n": 60,
+          "p50": 1,
+          "p95": 2.3,
+          "p99": 4.4,
+          "avgBytes": 15
+        },
+        "search": {
+          "n": 900,
+          "p50": 4.7,
+          "p95": 8.8,
+          "p99": 13.6,
+          "avgBytes": 16430
+        },
+        "services": {
+          "n": 600,
+          "p50": 2.9,
+          "p95": 6.6,
+          "p99": 13.8,
+          "avgBytes": 7265
+        },
+        "state": {
+          "n": 600,
+          "p50": 1.1,
+          "p95": 4.3,
+          "p99": 10.3,
+          "avgBytes": 2177
+        },
+        "upload": {
+          "n": 60,
+          "p50": 3,
+          "p95": 6.2,
+          "p99": 8.5,
+          "avgBytes": 177
+        }
+      },
+      "counts": {
+        "tasks": 3121,
+        "messages": 24067,
+        "ledger": 8605,
+        "deals": 1621,
+        "deal_events": 8105,
+        "chats": 2121,
+        "offers": 1621,
+        "files": 1621,
+        "file_chunks": 1621,
+        "rl": 42,
+        "ops_events": 0,
+        "security_events": 41,
+        "sessions": 1041,
+        "notifications": 9726
+      },
+      "metrics": {
+        "event": "rf_status",
+        "uptimeSec": 810,
+        "ready": true,
+        "active": 0,
+        "uploads": 0,
+        "peak": 2,
+        "completed": 174970,
+        "failed": 0,
+        "rejected": 0,
+        "limited": 0,
+        "alarmErrors": 0,
+        "alarmFailed": false,
+        "slow": 0,
+        "maxMs": 130,
+        "rssMiB": 75,
+        "alarmJobErrors": 0
+      },
+      "bytes": 19111936,
+      "wal": 4223032
+    },
+    {
+      "name": "window28",
+      "vu": 1000,
+      "interval": 5000,
+      "cycles": 6,
+      "ms": 30001,
+      "peak": 11,
+      "requests": 6480,
+      "rps": 216,
+      "p50": 3.5,
+      "p95": 10.6,
+      "p99": 22.9,
+      "lag95": 0.2,
+      "errors": 0,
+      "timeouts": 0,
+      "failures": 0,
+      "cpu": 65.1,
+      "rss": 76.7,
+      "byType": {
+        "accept": {
+          "n": 60,
+          "p50": 1.6,
+          "p95": 8.7,
+          "p99": 10.7,
+          "avgBytes": 2192
+        },
+        "chat": {
+          "n": 600,
+          "p50": 1.6,
+          "p95": 9.9,
+          "p99": 23.5,
+          "avgBytes": 6851.8
+        },
+        "choose": {
+          "n": 60,
+          "p50": 1.5,
+          "p95": 7.4,
+          "p99": 16.9,
+          "avgBytes": 25
+        },
+        "deliver": {
+          "n": 60,
+          "p50": 1.5,
+          "p95": 7.7,
+          "p99": 22.6,
+          "avgBytes": 2194
+        },
+        "feed": {
+          "n": 1739,
+          "p50": 3.9,
+          "p95": 10.8,
+          "p99": 22.4,
+          "avgBytes": 16547.9
+        },
+        "file": {
+          "n": 300,
+          "p50": 0.7,
+          "p95": 7.1,
+          "p99": 20.3,
+          "avgBytes": 3008
+        },
+        "filter": {
+          "n": 900,
+          "p50": 3.6,
+          "p95": 10.6,
+          "p99": 20.9,
+          "avgBytes": 16527.4
+        },
+        "login": {
+          "n": 1,
+          "p50": 17.8,
+          "p95": 17.8,
+          "p99": 17.8,
+          "avgBytes": 202
+        },
+        "message": {
+          "n": 360,
+          "p50": 2.4,
+          "p95": 10.7,
+          "p99": 20.4,
+          "avgBytes": 7581
+        },
+        "offer": {
+          "n": 60,
+          "p50": 0.8,
+          "p95": 11.4,
+          "p99": 31.6,
+          "avgBytes": 26
+        },
+        "publish": {
+          "n": 60,
+          "p50": 1,
+          "p95": 12.7,
+          "p99": 19.7,
+          "avgBytes": 21
+        },
+        "reserve": {
+          "n": 60,
+          "p50": 2.5,
+          "p95": 8.6,
+          "p99": 18.2,
+          "avgBytes": 1573
+        },
+        "respond": {
+          "n": 60,
+          "p50": 1.2,
+          "p95": 6,
+          "p99": 20.2,
+          "avgBytes": 15
+        },
+        "search": {
+          "n": 900,
+          "p50": 5.2,
+          "p95": 12.3,
+          "p99": 25,
+          "avgBytes": 16430
+        },
+        "services": {
+          "n": 600,
+          "p50": 3.3,
+          "p95": 11.6,
+          "p99": 21.6,
+          "avgBytes": 7265
+        },
+        "state": {
+          "n": 600,
+          "p50": 1.3,
+          "p95": 7.6,
+          "p99": 19.2,
+          "avgBytes": 2177
+        },
+        "upload": {
+          "n": 60,
+          "p50": 3.6,
+          "p95": 9.5,
+          "p99": 23.2,
+          "avgBytes": 177
+        }
+      },
+      "counts": {
+        "tasks": 3181,
+        "messages": 24847,
+        "ledger": 8905,
+        "deals": 1681,
+        "deal_events": 8405,
+        "chats": 2181,
+        "offers": 1681,
+        "files": 1681,
+        "file_chunks": 1681,
+        "rl": 43,
+        "ops_events": 0,
+        "security_events": 42,
+        "sessions": 1042,
+        "notifications": 10086
+      },
+      "metrics": {
+        "event": "rf_status",
+        "uptimeSec": 840,
+        "ready": true,
+        "active": 0,
+        "uploads": 0,
+        "peak": 2,
+        "completed": 181450,
+        "failed": 0,
+        "rejected": 0,
+        "limited": 0,
+        "alarmErrors": 0,
+        "alarmFailed": false,
+        "slow": 0,
+        "maxMs": 130,
+        "rssMiB": 75,
+        "alarmJobErrors": 0
+      },
+      "bytes": 19738624,
+      "wal": 4235392
+    },
+    {
+      "name": "window29",
+      "vu": 1000,
+      "interval": 5000,
+      "cycles": 6,
+      "ms": 30001,
+      "peak": 11,
+      "requests": 6480,
+      "rps": 216,
+      "p50": 3.6,
+      "p95": 9.5,
+      "p99": 19.1,
+      "lag95": 0.1,
+      "errors": 0,
+      "timeouts": 0,
+      "failures": 0,
+      "cpu": 66.2,
+      "rss": 77.5,
+      "byType": {
+        "accept": {
+          "n": 60,
+          "p50": 2.3,
+          "p95": 10.2,
+          "p99": 15.5,
+          "avgBytes": 2192
+        },
+        "chat": {
+          "n": 600,
+          "p50": 1.7,
+          "p95": 9.7,
+          "p99": 20.4,
+          "avgBytes": 6851.9
+        },
+        "choose": {
+          "n": 60,
+          "p50": 1.6,
+          "p95": 5.8,
+          "p99": 10.6,
+          "avgBytes": 25
+        },
+        "deliver": {
+          "n": 60,
+          "p50": 1.9,
+          "p95": 10.6,
+          "p99": 16.8,
+          "avgBytes": 2194
+        },
+        "feed": {
+          "n": 1738,
+          "p50": 4,
+          "p95": 9.6,
+          "p99": 20.2,
+          "avgBytes": 16547.5
+        },
+        "file": {
+          "n": 300,
+          "p50": 0.7,
+          "p95": 9.1,
+          "p99": 15.7,
+          "avgBytes": 3008
+        },
+        "filter": {
+          "n": 900,
+          "p50": 3.6,
+          "p95": 8.9,
+          "p99": 17.8,
+          "avgBytes": 16527.3
+        },
+        "login": {
+          "n": 2,
+          "p50": 18.3,
+          "p95": 18.6,
+          "p99": 18.6,
+          "avgBytes": 199
+        },
+        "message": {
+          "n": 360,
+          "p50": 2.3,
+          "p95": 8.6,
+          "p99": 21.3,
+          "avgBytes": 7776.7
+        },
+        "offer": {
+          "n": 60,
+          "p50": 0.8,
+          "p95": 4.3,
+          "p99": 6.7,
+          "avgBytes": 26
+        },
+        "publish": {
+          "n": 60,
+          "p50": 1,
+          "p95": 4.6,
+          "p99": 9.1,
+          "avgBytes": 21
+        },
+        "reserve": {
+          "n": 60,
+          "p50": 4.8,
+          "p95": 11.9,
+          "p99": 15.4,
+          "avgBytes": 1573
+        },
+        "respond": {
+          "n": 60,
+          "p50": 1.2,
+          "p95": 3.8,
+          "p99": 9.1,
+          "avgBytes": 15
+        },
+        "search": {
+          "n": 900,
+          "p50": 5.4,
+          "p95": 11.5,
+          "p99": 18.5,
+          "avgBytes": 16430
+        },
+        "services": {
+          "n": 600,
+          "p50": 3.4,
+          "p95": 9.6,
+          "p99": 21,
+          "avgBytes": 7265
+        },
+        "state": {
+          "n": 600,
+          "p50": 1.3,
+          "p95": 6.5,
+          "p99": 15.5,
+          "avgBytes": 2177
+        },
+        "upload": {
+          "n": 60,
+          "p50": 3.4,
+          "p95": 9.3,
+          "p99": 10.8,
+          "avgBytes": 177
+        }
+      },
+      "counts": {
+        "tasks": 3241,
+        "messages": 25627,
+        "ledger": 9205,
+        "deals": 1741,
+        "deal_events": 8705,
+        "chats": 2241,
+        "offers": 1741,
+        "files": 1741,
+        "file_chunks": 1741,
+        "rl": 45,
+        "ops_events": 0,
+        "security_events": 44,
+        "sessions": 1044,
+        "notifications": 10446
+      },
+      "metrics": {
+        "event": "rf_status",
+        "uptimeSec": 870,
+        "ready": true,
+        "active": 0,
+        "uploads": 0,
+        "peak": 2,
+        "completed": 187930,
+        "failed": 0,
+        "rejected": 0,
+        "limited": 0,
+        "alarmErrors": 0,
+        "alarmFailed": false,
+        "slow": 0,
+        "maxMs": 130,
+        "rssMiB": 70,
+        "alarmJobErrors": 0
+      },
+      "bytes": 20357120,
+      "wal": 4235392
+    },
+    {
+      "name": "window30",
+      "vu": 1000,
+      "interval": 5000,
+      "cycles": 6,
+      "ms": 30001,
+      "peak": 16,
+      "requests": 6480,
+      "rps": 216,
+      "p50": 3.8,
+      "p95": 13.3,
+      "p99": 37.7,
+      "lag95": 0.2,
+      "errors": 0,
+      "timeouts": 0,
+      "failures": 0,
+      "cpu": 68.5,
+      "rss": 76.9,
+      "byType": {
+        "accept": {
+          "n": 60,
+          "p50": 2,
+          "p95": 7.3,
+          "p99": 9.9,
+          "avgBytes": 2192
+        },
+        "chat": {
+          "n": 600,
+          "p50": 1.8,
+          "p95": 11.5,
+          "p99": 34.3,
+          "avgBytes": 6852
+        },
+        "choose": {
+          "n": 60,
+          "p50": 1.5,
+          "p95": 4.7,
+          "p99": 9.9,
+          "avgBytes": 25
+        },
+        "deliver": {
+          "n": 60,
+          "p50": 1.4,
+          "p95": 8.8,
+          "p99": 11.8,
+          "avgBytes": 2194
+        },
+        "feed": {
+          "n": 1739,
+          "p50": 4.2,
+          "p95": 13.8,
+          "p99": 38.5,
+          "avgBytes": 16548
+        },
+        "file": {
+          "n": 300,
+          "p50": 0.7,
+          "p95": 11.7,
+          "p99": 36.4,
+          "avgBytes": 3008
+        },
+        "filter": {
+          "n": 900,
+          "p50": 3.8,
+          "p95": 14.2,
+          "p99": 35.2,
+          "avgBytes": 16527.4
+        },
+        "login": {
+          "n": 1,
+          "p50": 14.9,
+          "p95": 14.9,
+          "p99": 14.9,
+          "avgBytes": 196
+        },
+        "message": {
+          "n": 360,
+          "p50": 2.7,
+          "p95": 12.4,
+          "p99": 39.1,
+          "avgBytes": 7777
+        },
+        "offer": {
+          "n": 60,
+          "p50": 0.8,
+          "p95": 5.4,
+          "p99": 27.9,
+          "avgBytes": 26
+        },
+        "publish": {
+          "n": 60,
+          "p50": 1.1,
+          "p95": 9,
+          "p99": 64.8,
+          "avgBytes": 21
+        },
+        "reserve": {
+          "n": 60,
+          "p50": 2.9,
+          "p95": 8.1,
+          "p99": 10,
+          "avgBytes": 1573
+        },
+        "respond": {
+          "n": 60,
+          "p50": 1.2,
+          "p95": 7.4,
+          "p99": 40.1,
+          "avgBytes": 15
+        },
+        "search": {
+          "n": 900,
+          "p50": 5.5,
+          "p95": 16.2,
+          "p99": 37.6,
+          "avgBytes": 16430
+        },
+        "services": {
+          "n": 600,
+          "p50": 3.2,
+          "p95": 15.8,
+          "p99": 40.1,
+          "avgBytes": 7265
+        },
+        "state": {
+          "n": 600,
+          "p50": 1.4,
+          "p95": 13.4,
+          "p99": 46.3,
+          "avgBytes": 2177
+        },
+        "upload": {
+          "n": 60,
+          "p50": 3.4,
+          "p95": 6.6,
+          "p99": 12.9,
+          "avgBytes": 177
+        }
+      },
+      "counts": {
+        "tasks": 3301,
+        "messages": 26407,
+        "ledger": 9505,
+        "deals": 1801,
+        "deal_events": 9005,
+        "chats": 2301,
+        "offers": 1801,
+        "files": 1801,
+        "file_chunks": 1801,
+        "rl": 46,
+        "ops_events": 0,
+        "security_events": 45,
+        "sessions": 1045,
+        "notifications": 10806
+      },
+      "metrics": {
+        "event": "rf_status",
+        "uptimeSec": 900,
+        "ready": true,
+        "active": 0,
+        "uploads": 0,
+        "peak": 2,
+        "completed": 194410,
+        "failed": 0,
+        "rejected": 0,
+        "limited": 0,
+        "alarmErrors": 0,
+        "alarmFailed": false,
+        "slow": 0,
+        "maxMs": 130,
+        "rssMiB": 73,
+        "alarmJobErrors": 0
+      },
+      "bytes": 21016576,
+      "wal": 4235392
+    }
+  ],
+  "dbBytes": 2023424,
+  "initial": {
+    "counts": {
+      "tasks": 1501,
+      "messages": 3007,
+      "ledger": 505,
+      "deals": 1,
+      "deal_events": 5,
+      "chats": 501,
+      "offers": 1,
+      "files": 1,
+      "file_chunks": 1,
+      "rl": 0,
+      "ops_events": 0,
+      "security_events": 0,
+      "sessions": 1000,
+      "notifications": 6
+    },
+    "metrics": {
+      "event": "rf_status",
+      "uptimeSec": 0,
+      "ready": true,
+      "active": 0,
+      "uploads": 0,
+      "peak": 1,
+      "completed": 10,
+      "failed": 0,
+      "rejected": 0,
+      "limited": 0,
+      "alarmErrors": 0,
+      "alarmFailed": false,
+      "slow": 0,
+      "maxMs": 19,
+      "rssMiB": 54,
+      "alarmJobErrors": 0
+    },
+    "bytes": 2023424,
+    "wal": 424392
+  },
+  "metrics": {
+    "event": "rf_status",
+    "uptimeSec": 900,
+    "ready": true,
+    "active": 0,
+    "uploads": 0,
+    "peak": 2,
+    "completed": 194410,
+    "failed": 0,
+    "rejected": 0,
+    "limited": 0,
+    "alarmErrors": 0,
+    "alarmFailed": false,
+    "slow": 0,
+    "maxMs": 130,
+    "rssMiB": 73,
+    "alarmJobErrors": 0
+  },
+  "checks": {
+    "deals": 1801,
+    "paid": 1801,
+    "tasks": 1801,
+    "invalid": 0,
+    "negative": 0,
+    "duplicateMessages": 0
+  },
+  "finalBytes": 21086208
+}

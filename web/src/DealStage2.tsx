@@ -105,7 +105,7 @@ export function DealFilesVault(p: {
   const uploadRequest = useRef<XMLHttpRequest | null>(null);
   useEffect(() => () => uploadRequest.current?.abort(), [d.id]);
   const [uploadErr, setUploadErr] = useState<string>("");
-  const [lastFile, setLastFile] = useState<{ file: File; role: "source" | "delivery" } | null>(null);
+  const [lastFile, setLastFile] = useState<{ file: File; role: "source" | "delivery"; requestId: string; dealId: number } | null>(null);
   const [preview, setPreview] = useState<{ name: string; mime: string; url: string } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -114,15 +114,15 @@ export function DealFilesVault(p: {
   const sources = files.filter((f) => f.role === "source");
   const deliveries = files.filter((f) => f.role === "delivery");
 
-  const doUpload = (file: File, targetRole: "source" | "delivery") => {
+  const doUpload = (file: File, targetRole: "source" | "delivery", requestId: string = crypto.randomUUID()) => {
     if(uploadRequest.current)return;
     setUploadErr("");
     setUploaded(false);
-    setLastFile({ file, role: targetRole });
+    setLastFile({ file, role: targetRole, requestId, dealId: d.id });
     setProgress(undefined);
     setUploading(true);
     const xhr = uploadRequest.current = new XMLHttpRequest();
-    const qs = new URLSearchParams({ role: targetRole, name: file.name }).toString();
+    const qs = new URLSearchParams({ role: targetRole, name: file.name, requestId }).toString();
     xhr.open("POST", API + "/deals/" + d.id + "/files?" + qs, true);
     if (auth.token) xhr.setRequestHeader("Authorization", "Bearer " + auth.token);
     xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
@@ -256,7 +256,7 @@ export function DealFilesVault(p: {
         phase={uploading?"processing":uploadErr?"error":uploaded?"success":"idle"}
         label={uploading?(progress===100?"Проверяем файл…":"Загружаем файл…"):uploadErr?"Файл не загружен":uploaded?"Файл загружен":"Файл не выбран"}
         progress={progress}
-        onRetry={canUpload&&lastFile?()=>doUpload(lastFile.file,lastFile.role):undefined}/>}
+        onRetry={canUpload&&lastFile&&lastFile.dealId===d.id?()=>doUpload(lastFile.file,lastFile.role,lastFile.requestId):undefined}/>}
       {uploadErr && <p className="mut">{uploadErr}</p>}
 
       <div style={{ marginTop: 12 }}>

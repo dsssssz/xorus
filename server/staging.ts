@@ -91,6 +91,8 @@ async function main() {
   if (action==="health") {
     const res = await fetch("http://127.0.0.1:"+env.PORT+"/api/health",{signal:AbortSignal.timeout(2000)});
     const h = await res.json();
+    const ready=await fetch("http://127.0.0.1:"+env.PORT+"/_rf/ready",{signal:AbortSignal.timeout(2000)});
+    check(ready.ok && (await ready.json()).ready===true,"not ready");
     check(res.ok && h.ok && h.kupolRules && h.payments==="test" && h.demoLogin===false &&
       h.registrationOpen===false && !h.tg && h.emailLoginEnabled===mailAvailable(env),"health");
     return;

@@ -1,0 +1,31 @@
+{
+  "bun": "1.5.0",
+  "cpu": 9,
+  "ram": 10451402752,
+  "phases": [],
+  "dbBytes": 1912832,
+  "fault": {
+    "full": 503,
+    "readOnly": 503,
+    "retry": 200,
+    "bytes": 1050000,
+    "before": {
+      "files": 1,
+      "chunks": 1,
+      "events": 3,
+      "entries": 502,
+      "holds": 1
+    },
+    "after": {
+      "files": 2,
+      "chunks": 6,
+      "events": 4,
+      "entries": 502,
+      "holds": 1
+    },
+    "kvRestored": true,
+    "journalRows": 1001,
+    "expiredCleared": 520
+  },
+  "finalBytes": 3080192
+}

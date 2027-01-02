@@ -454,7 +454,9 @@ async function makeHeldDeal(title: string, amount: number) {
   const decision = "/mod/cases/" + openCases1[0].id + "/decide";
   const refund = { decision:"refund", reason:"Работа не сдана, полный возврат заказчику" };
   await req(decision, C, refund, 403);
-  await req(decision, MOD, refund);
+  const refunds=await Promise.all(Array.from({length:6},()=>reqRaw(decision,MOD,refund)));
+  assert.equal(refunds.filter(r=>r.status===200).length,1);
+  assert(refunds.every(r=>[200,400,409].includes(r.status)));
   await req(decision, MOD, refund, 400);
   assert.equal((await req("/deals/" + dRef.dealId, C)).deal.stage, "refunded");
   const entries = db.q("SELECT type, amount FROM ledger WHERE deal_id=?", dRef.dealId);
@@ -490,7 +492,9 @@ async function makeHeldDeal(title: string, amount: number) {
   const dAuto = await makeHeldDeal("Сделка для автоприёмки через 72ч", 1800);
   await req("/deals/" + dAuto.dealId + "/deliver", T, { note: "Сдал готовую работу для автоприёмки" });
   await req("/admin/deals/" + dAuto.dealId + "/backdate-delivery", "", { hours: 73 }, 200, { "X-Admin-Key": "stage6-admin-key" });
-  await db.alarm();
+  await Promise.all([db.alarm(),...Array.from({length:8},()=>req("/deals/"+dAuto.dealId,C))]);
+  assert.equal(db.one("SELECT COUNT(*) n FROM ledger WHERE deal_id=? AND type='release'",dAuto.dealId).n,1);
+  assert.equal(db.one("SELECT COUNT(*) n FROM deal_events WHERE deal_id=? AND type='paid'",dAuto.dealId).n,1);
   assert.equal((await req("/deals/" + dAuto.dealId, C)).deal.stage, "paid");
 
   ok("4. Dispute full refund, partial split_custom (60/40), 48h no-response escalation, 72h auto-accept");

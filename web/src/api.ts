@@ -60,6 +60,7 @@ async function requestJSON<T>(path: string, body: unknown, signal: AbortSignal, 
   let j: any = null; try { j = JSON.parse(raw); } catch {}
   if (!r.ok) {
     if (r.status === 401 && auth.token && headers.Authorization === "Bearer " + auth.token) { auth.set(""); window.dispatchEvent(new Event("xorus-logout")); }
+    if (r.status===503 && r.headers.get("X-Xorus-Busy")==="1") throw new ApiError(503,"Сервер занят. Попробуй ещё раз через несколько секунд.");
     if (r.status === 429) throw new ApiError(429, j?.error || "Слишком много запросов. Попробуй чуть позже.");
     if (r.status === 503 && j?.error && (path === "/auth/owner-login" || j?.error?.startsWith?.("Проверка безопасности") || j?.error?.startsWith?.("Новые сделки временно на паузе"))) throw new ApiError(503,j.error);
     if (r.status >= 500) throw new ApiError(r.status, "Сервер XORUS временно недоступен (" + r.status + ").");
