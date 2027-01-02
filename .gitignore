@@ -29,3 +29,7 @@ kupol-rules.json
 /deploy/staging/*.env
 *.cms
 *.cms.partial
+
+# Authenticated Studio snapshots
+*.xsb
+*.xsb.partial
